@@ -95,7 +95,7 @@ phpIPAM の特徴である NAT を、OPNsense のポート転送ルールを写�
 - `type`（`one_to_one`/`many_to_one`/`port_forward`）、`src_ip_id` / `dst_ip_id`（FK ip_addresses）、`src_port` / `dst_port`（範囲用に `_to` も）、`protocol`、`src_interface`、`device_id`。
 - OPNsense との対応：`disabled`、`no_rdr`、`ip_version`、`src_not` / `dst_not`、`log`、`category`、`nat_reflection`、`pool_options`、`filter_rule`、そしてエイリアスの参照（`src_alias` / `dst_alias` / `src_port_alias` / `dst_port_alias` / `redirect_alias`）。
 - `disabled` はすべてのファイアウォール連携でファイアウォール上のルールの状態に従います（OPNsense の `disabled` または `enabled`、pfSense、FortiGate VIP の `status`、Palo Alto の `disabled: yes`、Check Point、MikroTik）。無効のルールも一覧に残りますが、外部公開には数えません。
-- 同期の出どころ：`source_origin`（`manual` / `phpipam` / `opnsense:<fw_uuid>` / `pfsense:<fw_uuid>` / `fortigate:<uuid>` / `paloalto:<uuid>` / `checkpoint:<uuid>` / `mikrotik:<uuid>`）と `external_id`（この組み合わせが upsert の鍵です）。
+- 同期の出どころ：`source_origin`（`manual` / `phpipam` / `opnsense:<fw_uuid>` / `pfsense:<fw_uuid>` / `fortigate:<uuid>` / `paloalto:<uuid>` / `sophos:<uuid>` / `vyos:<uuid>` / `openwrt:<uuid>` / `checkpoint:<uuid>` / `mikrotik:<uuid>`）と `external_id`（この組み合わせが upsert の鍵です）。
 
 ### 2.8 `ip_requests` / `ip_request_events`
 IP 申請のワークフローで、状態機械は明確です（`pending → approved → fulfilled` / `rejected` / `cancelled`）。`ip_request_events` は時系列（状態変化ごとに 1 行）です。承認時に IP をアトミックに確保します（`allocated_ip_id`）。
@@ -203,6 +203,20 @@ Management API（`POST <url>/web_api/<コマンド>`、`X-chkp-sid`）で**管�
 - **CheckPointRule**（`checkpoint_rules`）：`domain` / `package` / `layer`（インラインレイヤーは「親 › インラインレイヤー」）ごとのアクセスルール。`section`、`rule_number`、`action`、`enabled`、送信元/宛先/サービス名、`source_negate` / `destination_negate`、`install_on`、`hits`、`last_hit_at`。
 - 宛先 NAT は `port_forward` として共用の `nat_translations` テーブルへ書き込み、`source_origin = checkpoint:<server_uuid>` です。
 - 第 2 段階（`checkpoint_gaia.py`、migration 0195）：**CheckPointGaiaTarget**（`checkpoint_gaia_targets`）は管理サーバー配下のゲートウェイ 1 台分の Gaia API 接続です（`server_id`、ミラーのゲートウェイと対応させる `gateway_uid`/`domain`（任意）、`gaia_url`、`username`、暗号化されたパスワード `secret_enc`/`secret_nonce`（AAD `checkpoint_gateway:<id>:gaia_secret`）、`verify_tls`、`sync_dhcp`（読み取り専用、既定でオン）、`allow_scripts`（migration 0196 から既定でオン。`run-script` で固定の読み取りコマンドを実行し、コマンドを実行できるアカウントが必要。権限がない場合、同期は失敗にせず `last_summary.skipped` に記録）、`sync_arp`、`sync_leases`、`scope_subnet_ids`（任意、空なら管理サーバーの範囲）、`sync_interval_seconds`、`api_version`、前回の同期状態）。**CheckPointDhcpSubnet**（`checkpoint_dhcp_subnets`）はゲートウェイの DHCP サーバーのサブネットのミラー（`subnet_cidr`、`enabled`、`default_gateway`、`dns_servers`、`domain_name`、リース時間、元の `pools`）で、IP 変更評価に使います。配布範囲・リースの印・ホスト名は `source_type`/`source = checkpoint`、`source_id` を Gaia 接続として共用テーブルへ書き込み、ARP とリースは `ip_addresses.arp_seen` に `arp:checkpoint`（期限あり。近隣エントリの確認時刻から逆算）と `lease:checkpoint`（期限なし）として記録します。VPN の状態は同期しません。
+
+### 6.3d Sophos Firewall：`sophos.py`（Beta、migration 0252）
+
+- **SophosFirewall**（`sophos_firewalls`、migration 0252、Beta）：`api_url`（ポート番号付きの WebAdmin の URL。XML API のパスは自動で付加）、`username`、暗号化されたパスワード `password_enc`/`password_nonce`（AAD `sophos_firewall:{id}:password`。XML API にはキーが無く、毎回認証情報を送ります）、`verify_tls`、`api_version`（応答から取得、表示用）、`sync_arp` / `sync_rules` / `sync_hosts` / `sync_nat` / `sync_vpn`、`scope_subnet_ids`。
+- **SophosRule**（`sophos_rules`）：`name` を識別子とするファイアウォールルール。`position`（照合順）、`policy_type`、`action`、`disabled`、送信元/宛先のゾーン・ネットワーク・サービス、`raw` を持ちます。
+- **SophosHostObject**（`sophos_host_objects`）：IP Host（`kind=address`、`obj_type` は IP / Network / IPRange / IPList）、IP Host Group（`group`、`members`）、FQDN Host（`fqdn`）。NAT ルールはこれらのオブジェクト名で書かれているため、同期時にアドレスへ変換してから IP 記録に結び付けます。
+
+### 6.3e VyOS と OpenWrt：`vyos.py`、`openwrt.py`（Beta、migration 0253）
+
+- **VyOSRouter**（`vyos_routers`）：`api_url`、暗号化された API キー `api_key_enc`/`api_key_nonce`（AAD `vyos_router:{id}:api_key`）、`verify_tls`（既定 false：出荷時は自己署名）、`version`（`/info` から取得）、`sync_arp` / `sync_dhcp` / `sync_rules` / `sync_nat` / `sync_vpn`、`scope_subnet_ids`。呼び出すのは `/retrieve`・`/show`・`/info` だけです。
+- **VyOSRule**（`vyos_rules`）：`ruleset`（`ipv4 forward filter`、`ipv4 name LAN-IN`。1.3 は `name LAN-IN`）と `number` で識別するファイアウォールルール。`action`、`disabled`、`source`/`destination`（アドレスまたは `group:<名前>`）、`protocol`、`dst_port`、`raw` を持ちます。**VyOSGroup**（`vyos_groups`）：address / network / port / domain グループと `members`。
+- **OpenWrtRouter**（`openwrt_routers`）：`api_url`（LuCI。`/ubus` は自動付加）、`username`、暗号化されたパスワード `password_enc`/`password_nonce`（AAD `openwrt_router:{id}:password`）、`verify_tls`（既定 false）、`version`（`system board` から取得）、`sync_arp` / `sync_dhcp` / `sync_rules` / `sync_nat`。
+- **OpenWrtRule**（`openwrt_rules`）：fw4 の `rule` セクション。uci の `section` で識別し、`position`、`name`、`target`、ゾーン、`source`/`destination`（アドレスまたは `ipset:<名前>`）、`proto`、`dest_port` を持ちます。**OpenWrtIPSet**（`openwrt_ipsets`）：ipset の `match` と `members`。
+- どちらも宛先 NAT / ポート転送を `nat_translations`（`vyos:<id>` / `openwrt:<id>`）に、DHCP の範囲・固定割り当て・リースを共通の DHCP テーブル（`source_type` は `vyos` / `openwrt`）に書きます。
 
 ### 6.4 Proxmox の仮想化：`virt.py`
 - **ProxmoxInstance**：PVE の API 接続（ノードのフェイルオーバー用の `api_url` と `extra_api_urls`、`auth_username` / `auth_token_id`、秘密は `encrypted_secrets` 経由、`verify_tls`）。

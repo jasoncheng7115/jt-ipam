@@ -30,7 +30,7 @@ _INTEGRATION_ROUTE = {
     "librenms": "/librenms", "wazuh": "/wazuh", "zabbix": "/zabbix", "checkmk": "/checkmk", "k8s": "/k8s",
     "adguard": "/adguard", "proxmox": "/virt-admin", "esxi": "/esxi", "hyperv": "/hyperv", "openstack": "/openstack",
     "opnsense": "/firewall", "pfsense": "/pfsense", "fortigate": "/fortigate",
-    "paloalto": "/paloalto", "checkpoint": "/checkpoint", "checkpoint_gaia": "/checkpoint",
+    "paloalto": "/paloalto", "sophos": "/sophos", "vyos": "/vyos", "openwrt": "/openwrt", "checkpoint": "/checkpoint", "checkpoint_gaia": "/checkpoint",
     "mikrotik": "/mikrotik",
     "windows_dhcp": "/windows-dhcp", "kea_dhcp": "/kea-dhcp", "isc_dhcp": "/isc-dhcp",
     "technitium": "/technitium-dhcp",

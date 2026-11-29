@@ -121,6 +121,49 @@ def normalize_paloalto(rows: list[Any]) -> list[dict[str, str]]:
     return out
 
 
+def normalize_sophos(rows: list[Any]) -> list[dict[str, str]]:
+    """SophosRule ORM 列 → 正規化形狀。
+
+    SFOS 的規則跟 PAN-OS 一樣**沒有數字 id，名稱就是識別**；順序同樣不進 key 也不進比對內容。
+    """
+    out = []
+    for r in rows:
+        out.append({
+            "key": _norm_val(r.name),
+            "action": _norm_val(r.action),
+            "interface": f"{_norm_val(r.source_zones)}->{_norm_val(r.dest_zones)}",
+            "protocol": _norm_val(r.service),
+            "src": _norm_val(r.source), "src_port": "",
+            "dst": _norm_val(r.destination), "dst_port": "",
+            "descr": _norm_val(f"{r.policy_type or ''} {r.description or ''}").strip()[:200],
+            "disabled": "1" if r.disabled else "0",
+        })
+    return out
+
+
+def normalize_vyos(rows: list[Any]) -> list[dict[str, str]]:
+    """VyOSRule ORM 列 → 正規化形狀。key 是「規則集:編號」（編號在 VyOS 就是識別，也是比對順序）。"""
+    return [{
+        "key": f"{_norm_val(r.ruleset)}:{r.number}", "action": _norm_val(r.action),
+        "interface": _norm_val(r.ruleset), "protocol": _norm_val(r.protocol),
+        "src": _norm_val(r.source), "src_port": "", "dst": _norm_val(r.destination),
+        "dst_port": _norm_val(r.dst_port), "descr": _norm_val(r.description)[:200],
+        "disabled": "1" if r.disabled else "0",
+    } for r in rows]
+
+
+def normalize_openwrt(rows: list[Any]) -> list[dict[str, str]]:
+    """OpenWrtRule ORM 列 → 正規化形狀。key 用規則名稱（沒名稱才用 uci 區段名）：匿名區段的名稱會隨位置改變，
+    拿它當識別的話，在上面插一條規則，底下每一條都會被當成「刪掉又新增」。"""
+    return [{
+        "key": _norm_val(r.name) or _norm_val(r.section), "action": _norm_val(r.target),
+        "interface": f"{_norm_val(r.src_zone)}->{_norm_val(r.dest_zone)}", "protocol": _norm_val(r.proto),
+        "src": _norm_val(r.source), "src_port": "", "dst": _norm_val(r.destination),
+        "dst_port": _norm_val(r.dest_port), "descr": _norm_val(r.name)[:200],
+        "disabled": "1" if r.disabled else "0",
+    } for r in rows]
+
+
 def normalize_checkpoint(rows: list[Any]) -> list[dict[str, str]]:
     """CheckPointRule ORM 列 → 正規化形狀。
 
@@ -346,6 +389,24 @@ async def run_sentinel(session: AsyncSession, *, source_type: str,
                 select(PaloAltoPolicy).where(PaloAltoPolicy.firewall_id == instance.id)
             )).scalars().all()
             rules = normalize_paloalto(rows)
+        elif source_type == "vyos":
+            from app.models.vyos import VyOSRule
+            rows = (await session.execute(
+                select(VyOSRule).where(VyOSRule.router_id == instance.id)
+            )).scalars().all()
+            rules = normalize_vyos(rows)
+        elif source_type == "openwrt":
+            from app.models.openwrt import OpenWrtRule
+            rows = (await session.execute(
+                select(OpenWrtRule).where(OpenWrtRule.router_id == instance.id)
+            )).scalars().all()
+            rules = normalize_openwrt(rows)
+        elif source_type == "sophos":
+            from app.models.sophos import SophosRule
+            rows = (await session.execute(
+                select(SophosRule).where(SophosRule.firewall_id == instance.id)
+            )).scalars().all()
+            rules = normalize_sophos(rows)
         elif source_type == "checkpoint":
             from app.models.checkpoint import CheckPointRule
             rows = (await session.execute(

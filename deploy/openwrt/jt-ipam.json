@@ -1,0 +1,34 @@
+{
+	"jt-ipam-read": {
+		"description": "jt-ipam read-only access",
+		"read": {
+			"ubus": {
+				"luci-rpc": [
+					"getDHCPLeases"
+				],
+				"network.interface": [
+					"dump"
+				],
+				"system": [
+					"board"
+				],
+				"file": [
+					"exec"
+				],
+				"uci": [
+					"get"
+				]
+			},
+			"uci": [
+				"firewall",
+				"dhcp",
+				"network"
+			],
+			"file": {
+				"/sbin/ip -4 neigh show": [
+					"exec"
+				]
+			}
+		}
+	}
+}

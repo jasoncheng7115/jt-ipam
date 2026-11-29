@@ -29,6 +29,7 @@ import ColumnPicker from "@/components/ColumnPicker.vue";
 import ExportButton from "@/components/ExportButton.vue";
 import SubnetEditModal from "@/components/SubnetEditModal.vue";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
+import { useCustomFieldColumns } from "@/composables/useCustomFieldColumns";
 import { useCustomers } from "@/composables/useCustomers";
 import { useEntityLinks } from "@/composables/useEntityLinks";
 import { usePinnedSubnets } from "@/composables/usePinnedSubnets";
@@ -219,16 +220,19 @@ const allColumns: DataTableColumns<Subnet> = [
   },
 ];
 
+// 自訂欄位也列進「欄位」選單（GitHub issue #62），預設不顯示
+const cf = useCustomFieldColumns("subnet");
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
   "subnets",
-  ["cidr", "pinned", "description", "usage", "ip_total", "gateway", "customer_id", "scan_enabled", "actions"],
+  () => ["cidr", "pinned", "description", "usage", "ip_total", "gateway", "customer_id", "scan_enabled", "actions",
+         ...cf.keys.value],
   ["cidr", "pinned", "description", "usage", "ip_total", "gateway", "customer_id", "scan_enabled", "actions"],
 );
 const columns = computed<DataTableColumns<Subnet>>(() =>
-  orderColumns(allColumns.filter((c: any) => c.type === "selection" || visibleKeys.value.includes(c.key))),
+  orderColumns(cf.withColumns(allColumns).filter((c: any) => c.type === "selection" || visibleKeys.value.includes(c.key))),
 );
 // 選單順序與表格欄位一致：拖拉排序以選單上看到的順序為準
-const columnPickerItems = computed(() => [
+const columnPickerItems = computed(() => cf.withPickerItems([
   { key: "cidr", label: "CIDR" },
   { key: "pinned", label: t("cols.pinned") },
   { key: "description", label: t("cols.description") },
@@ -237,7 +241,7 @@ const columnPickerItems = computed(() => [
   { key: "customer_id", label: t("cols.unit") },
   { key: "scan_enabled", label: t("cols.scan") },
   { key: "actions", label: t("cols.actions") },
-]);
+]));
 
 async function doBulkDelete() {
   if (!checkedKeys.value.length) return;

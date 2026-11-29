@@ -959,6 +959,10 @@ async def get_address(
         out.rustdesk["connect_uri"] = None
         out.rustdesk["web_available"] = False
         out.rustdesk["file_available"] = False
+    from app.services.cert_delivery import for_host as cert_delivery_for_host
+    out.cert_delivery = await cert_delivery_for_host(
+        session, user, ip_texts=[str(obj.ip).split("/")[0]], device_id=obj.device_id,
+        hostnames=[obj.hostname] if obj.hostname else [])
     # 算出此 IP 實際會被執行的探測（子網路要跑 − IP 略過 ∩ 代理能力）給詳細資料頁顯示
     out.effective_probes = await _effective_probes_for(session, obj)
     # OS 依來源優先序（scanner/librenms/wazuh）解析有效值 + 來源

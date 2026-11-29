@@ -33,6 +33,9 @@ class UserMe(StrictModel):
     has_visibility: bool = True
     # 是否具「全域讀取」（管理員或任一類型有萬用授權）；前端用來隱藏全域基礎設施選單
     has_global_read: bool = True
+    # 看得到哪些物件類型（全域或至少一筆物件授權）；前端照它決定選單與能不能進頁面（GitHub issue #61：
+    # 只被授權某個單位的人以前看不到「單位」頁，因為選單與路由只看 is_admin）
+    visible_types: list[str] = []
     # 是否擁有任一 write/admin 授權；前端用來反灰「新增/編輯/刪除」按鈕（純唯讀→False）
     can_edit: bool = True
     # 可以新增的物件類型（照角色授權；2026-11-12 以前機房／機櫃／裝置的新增只看 is_admin）

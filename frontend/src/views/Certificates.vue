@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { apiErrMsg } from "@/api/client";
 import { srvText } from "@/utils/wsError";
 import { fmtDateTime } from "@/utils/datetime";
@@ -51,6 +51,11 @@ function osText(ns: string, key: string): string {
 }
 const msg = useMessage();
 const router = useRouter();
+// ?tab=agents／push：從 IP 頁、裝置頁的「憑證派送」點過來時直接開到對應頁籤
+const route = useRoute();
+const TABS = ["certs", "agents", "push"];
+const tab = ref(TABS.includes(String(route.query.tab)) ? String(route.query.tab) : "certs");
+watch(() => route.query.tab, (v) => { if (TABS.includes(String(v))) tab.value = String(v); });
 const links = useEntityLinks(router);
 
 const certs = ref<Certificate[]>([]);
@@ -988,7 +993,7 @@ const agentCols = computed<DataTableColumns<CertAgent>>(() =>
       </n-space>
     </template>
 
-    <n-tabs type="line" animated>
+    <n-tabs v-model:value="tab" type="line" animated>
       <!-- 憑證 -->
       <n-tab-pane name="certs">
         <template #tab><n-icon :component="LockIcon" style="margin-right:5px" />{{ t('certs.tab_certs') }}</template>

@@ -658,6 +658,73 @@ async def _load_firewalls(ctx: Ctx) -> list[_FwScope]:
             "dst_not": str(raw.get("negate-destination", "")).lower() == "yes",
             "enabled": not p.disabled, "action": p.action,
             "interface": f"{p.from_zone or ''}->{p.to_zone or ''}", "observed": p.last_sync_at})
+    # Sophos（沒有 vsys／VDOM，一台一個範圍）。IP Host 的清單型（IPList）是逗號分隔的多個位址
+    from app.models.sophos import SophosFirewall, SophosHostObject, SophosRule
+    sps = {f.id: f.name for f in (await s.execute(select(SophosFirewall))).scalars().all()
+           if ("sophos", f.id) in enabled}
+    for o in (await s.execute(select(SophosHostObject))).scalars().all():
+        if o.firewall_id not in sps:
+            continue
+        sc = scope("sophos", o.firewall_id, sps[o.firewall_id])
+        if o.kind == "group":
+            members = [str(x) for x in (o.members or [])]
+        elif o.obj_type == "IPList":
+            members = [x.strip() for x in (o.value or "").split(",") if x.strip()]
+        else:
+            members = [str(o.value)] if o.value else []
+        if o.kind != "group" and any(norm_ip(m) is None and not _is_net(m) for m in members):
+            sc.dynamic_objects += 1          # FQDN、範圍：只看名稱判斷不了
+        sc.groups[o.name] = members
+        sc.objects[o.name] = {"id": o.id, "descr": (o.description or "")[:120], "enabled": True, "type": o.kind,
+                              "members": len(members)}
+    for p in (await s.execute(select(SophosRule))).scalars().all():
+        if p.firewall_id not in sps:
+            continue
+        scope("sophos", p.firewall_id, sps[p.firewall_id]).rules.append({
+            "id": p.id, "key": None, "label": p.name[:120], "src": _split_names(p.source),
+            "dst": _split_names(p.destination), "src_not": False, "dst_not": False,
+            "enabled": not p.disabled, "action": p.action,
+            "interface": f"{p.source_zones or ''}->{p.dest_zones or ''}", "observed": p.last_sync_at})
+    # VyOS（群組名稱在規則裡寫成 group:<名稱>）與 OpenWrt（ipset 寫成 ipset:<名稱>）：一台一個範圍
+    from app.models.openwrt import OpenWrtIPSet, OpenWrtRouter, OpenWrtRule
+    from app.models.vyos import VyOSGroup, VyOSRouter, VyOSRule
+    vys = {f.id: f.name for f in (await s.execute(select(VyOSRouter))).scalars().all() if ("vyos", f.id) in enabled}
+    for g in (await s.execute(select(VyOSGroup))).scalars().all():
+        if g.router_id not in vys or g.kind == "port-group":
+            continue
+        sc = scope("vyos", g.router_id, vys[g.router_id])
+        members = [str(x) for x in (g.members or [])]
+        if g.kind == "domain-group":
+            sc.dynamic_objects += 1
+        sc.groups[f"group:{g.name}"] = members
+        sc.objects[f"group:{g.name}"] = {"id": g.id, "descr": (g.description or "")[:120], "enabled": True,
+                                         "type": g.kind, "members": len(members)}
+    for p in (await s.execute(select(VyOSRule))).scalars().all():
+        if p.router_id not in vys:
+            continue
+        raw = p.raw or {}
+        scope("vyos", p.router_id, vys[p.router_id]).rules.append({
+            "id": p.id, "key": None, "label": (p.description or f"{p.ruleset} {p.number}")[:120],
+            "src": _split_names(p.source), "dst": _split_names(p.destination),
+            "src_not": str((raw.get("source") or {}).get("address") or "").startswith("!"),
+            "dst_not": str((raw.get("destination") or {}).get("address") or "").startswith("!"),
+            "enabled": not p.disabled, "action": p.action, "interface": p.ruleset, "observed": p.last_sync_at})
+    ows = {f.id: f.name for f in (await s.execute(select(OpenWrtRouter))).scalars().all() if ("openwrt", f.id) in enabled}
+    for x in (await s.execute(select(OpenWrtIPSet))).scalars().all():
+        if x.router_id not in ows:
+            continue
+        sc = scope("openwrt", x.router_id, ows[x.router_id])
+        members = [str(m).split(",")[0] for m in (x.members or [])]
+        sc.groups[f"ipset:{x.name}"] = members
+        sc.objects[f"ipset:{x.name}"] = {"id": x.id, "descr": "", "enabled": True, "type": "ipset",
+                                         "members": len(members)}
+    for p in (await s.execute(select(OpenWrtRule))).scalars().all():
+        if p.router_id not in ows:
+            continue
+        scope("openwrt", p.router_id, ows[p.router_id]).rules.append({
+            "id": p.id, "key": None, "label": (p.name or p.section)[:120], "src": _split_names(p.source),
+            "dst": _split_names(p.destination), "src_not": False, "dst_not": False, "enabled": not p.disabled,
+            "action": p.target, "interface": f"{p.src_zone or ''}->{p.dest_zone or ''}", "observed": p.last_sync_at})
     # Check Point（物件與規則以網域為範圍；單一管理伺服器是空網域）
     from app.models.checkpoint import CheckPointObject, CheckPointRule, CheckPointServer
     cps = {f.id: f.name for f in (await s.execute(select(CheckPointServer))).scalars().all()
@@ -1018,6 +1085,17 @@ async def monitoring(ctx: Ctx) -> None:
                                freshness=rsrc.freshness if rsrc else "unknown", visibility=("admin", None)))
         ctx.find(Finding("monitoring.rustdesk_peer", "rustdesk_peer", f"RustDesk {p.rustdesk_id}", [key],
                          subject_id=p.id, params={"address": root.ip_text}, visibility=("admin", None)))
+    # 憑證派送代理：最後回報的來源位址是這個 IP（裝在這台主機上；對應到裝置但從別的位址回報的不受這次改址影響）
+    for a in (await ctx.session.execute(text("""
+        SELECT id, name, last_source_ip, last_seen_at FROM cert_agents WHERE last_source_ip = ANY(:texts)
+    """), {"texts": texts})).all():
+        root = by_text[a.last_source_ip]
+        key = ctx.add(Evidence(key=f"cert_agent:{a.id}", source_type="monitoring", object_type="cert_agent",
+                               object_id=a.id, label=a.name[:300], payload={"source_ip": a.last_source_ip},
+                               observed_at=a.last_seen_at, freshness="unknown", visibility=("admin", None)))
+        ctx.find(Finding("monitoring.cert_agent", "cert_agent", a.name[:300], [key], subject_id=a.id,
+                         match_kind="exact", params={"address": root.ip_text, "agent": a.name},
+                         visibility=("admin", None)))
 
 
 # ─────────────────── 虛擬化 ───────────────────

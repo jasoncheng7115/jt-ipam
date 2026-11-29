@@ -27,8 +27,10 @@ import ExportButton from "@/components/ExportButton.vue";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
 import { useTablePagination } from "@/composables/useTablePagination";
 import { apiErrMsg } from "@/api/client";
+import { useAuthStore } from "@/stores/auth";
 const pg = useTablePagination();
 const { t } = useI18n();
+const auth = useAuthStore();
 const router = useRouter();
 
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
@@ -197,7 +199,7 @@ onMounted(() => { void refresh(); });
         <template #icon><n-icon><RefreshIcon /></n-icon></template>
         {{ t("common.refresh") }}
       </n-button>
-      <n-button type="primary" @click="openCreate">
+      <n-button type="primary" :disabled="!auth.canCreate('customer')" @click="openCreate">
         <template #icon><n-icon><PlusIcon /></n-icon></template>
         {{ t("common.create") }}
       </n-button>

@@ -61,6 +61,7 @@ from app.api.v1.endpoints import (
     novnc_console,
     ocs,
     openstack,
+    openwrt,
     oui,
     paloalto,
     pfsense,
@@ -80,6 +81,7 @@ from app.api.v1.endpoints import (
     sections,
     sftp_console,
     snmp,
+    sophos,
     ssh_console,
     ssh_credentials,
     sso,
@@ -93,6 +95,7 @@ from app.api.v1.endpoints import (
     vlans,
     vnc_console,
     vrfs,
+    vyos,
     warroom,
     wazuh,
     windows_dhcp,
@@ -206,10 +209,16 @@ api_v1_router.include_router(pfsense.view_router)
 api_v1_router.include_router(event_rules.router)
 api_v1_router.include_router(fortigate.router)
 api_v1_router.include_router(paloalto.router)
+api_v1_router.include_router(sophos.router)
+api_v1_router.include_router(vyos.router)
+api_v1_router.include_router(openwrt.router)
 api_v1_router.include_router(macs.router)
 api_v1_router.include_router(mikrotik.router)
 api_v1_router.include_router(fortigate.view_router)
 api_v1_router.include_router(paloalto.view_router)
+api_v1_router.include_router(sophos.view_router)
+api_v1_router.include_router(vyos.view_router)
+api_v1_router.include_router(openwrt.view_router)
 api_v1_router.include_router(mikrotik.view_router)
 api_v1_router.include_router(ocs.router)
 api_v1_router.include_router(ocs.view_router)

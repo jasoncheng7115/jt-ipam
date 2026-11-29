@@ -40,6 +40,7 @@ import OsIcon from "@/components/OsIcon.vue";
 import { renderDeviceKind } from "@/utils/deviceKindCell";
 import { useScanProbes, osDisplayLabel } from "@/api/scanProbes";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
+import { useCustomFieldColumns } from "@/composables/useCustomFieldColumns";
 import { computed } from "vue";
 import { renderMacWithVendor } from "@/utils/macVendor";
 import { listDhcpRanges } from "@/api/integrations";
@@ -333,16 +334,18 @@ const allColumns: DataTableColumns<IPAddress> = [
 ];
 
 // 欄位顯示偏好 (per-user，後端 user_preferences.table_columns)
+// 自訂欄位也列進「欄位」選單（GitHub issue #62），預設不顯示；這張表是後端分頁排序，自訂欄位不給點欄排序
+const cf = useCustomFieldColumns("ip", { remoteSort: true });
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
   "addresses",
-  ["live", "ip", "hostname", "mac", "state", "owner", "switch_port", "note", "discovery_source", "os",
-   "device_kind", "dhcp", "mac_vendor", "device", "description", "last_seen", "stale_days"],
+  () => ["live", "ip", "hostname", "mac", "state", "owner", "switch_port", "note", "discovery_source", "os",
+   "device_kind", "dhcp", "mac_vendor", "device", "description", "last_seen", "stale_days", ...cf.keys.value],
   ["live", "ip", "hostname", "mac", "state", "discovery_source"],
 );
 
 // selection column 永遠顯示；其他依 visibleKeys，再照使用者拖拉的順序排
 const columns = computed<DataTableColumns<IPAddress>>(() => {
-  return orderColumns(allColumns.filter((c: any) => {
+  return orderColumns(cf.withColumns(allColumns as any[]).filter((c: any) => {
     if (c.type === "selection") return true;
     if (!c.key) return true;
     return visibleKeys.value.includes(String(c.key));
@@ -381,6 +384,7 @@ const columnPickerItems = computed(() => [
   { key: "stale_days", label: t("stale.col_stale") },
   { key: "note", label: t("cols.note") },
   { key: "discovery_source", label: t("cols.source") },
+  ...cf.pickerItems.value,
 ]);
 
 const sortField = ref<string | null>(null);

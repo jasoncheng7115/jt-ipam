@@ -151,6 +151,9 @@ CATEGORY: dict[str, str] = {
     "rustdesk_servers": "integrations",
     "fortigate_firewalls": "integrations",
     "paloalto_firewalls": "integrations",
+    "sophos_firewalls": "integrations",
+    "vyos_routers": "integrations",
+    "openwrt_routers": "integrations",
     # Check Point：管理伺服器設定跟著整合走；閘道／物件／規則是可重新拉的鏡像
     "checkpoint_servers": "integrations",
     # 第二階段：每台閘道的 Gaia API 連線跟著整合走；DHCP 子網路鏡像可以重新拉
@@ -186,6 +189,12 @@ CATEGORY: dict[str, str] = {
     "fortigate_address_objects": "synced",
     "paloalto_policies": "synced",
     "paloalto_address_objects": "synced",
+    "sophos_rules": "synced",
+    "sophos_host_objects": "synced",
+    "vyos_rules": "synced",
+    "vyos_groups": "synced",
+    "openwrt_rules": "synced",
+    "openwrt_ipsets": "synced",
     "checkpoint_gateways": "synced",
     "checkpoint_objects": "synced",
     "checkpoint_rules": "synced",

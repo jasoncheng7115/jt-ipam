@@ -136,3 +136,33 @@ test("維護排程：裝置頁一鍵維護、頂端提示、延長與提前結�
     await request.delete(`/api/v1/devices/${dev.id}`, { headers: auth });
   }
 });
+
+test("維護排程：手機寬度下頂端「維護中」只剩圖示＋件數，右側按鈕不被推出畫面", async ({ page, request }) => {
+  const auth = { Authorization: `Bearer ${await token(request)}` };
+  const tag = Date.now().toString(36);
+  const dev = await (await request.post("/api/v1/devices", { headers: auth, data: { name: `maint-m-${tag}`, type: "switch" } })).json();
+  try {
+    await request.post("/api/v1/maintenance/quick", { headers: auth,
+      data: { scope: { scope_type: "device", object_id: dev.id }, minutes: 30 } });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await login(page);
+    await page.goto("/");
+    const ind = page.getByTestId("maint-indicator");
+    await expect(ind).toBeVisible({ timeout: 15_000 });
+    await expect(ind.locator(".topbar-ctl__label")).toBeHidden();
+    await expect(ind.locator(".maint-count")).toHaveText(/^\d+$/);
+    await page.locator(".topbar").screenshot({ path: "test-results/maint-mobile-topbar.png" });
+    // 頂端列右側每顆控制鈕都完整在畫面內
+    for (const b of await page.locator(".topbar-ctls button").all()) {
+      const bb = (await b.boundingBox())!;
+      expect(bb.x).toBeGreaterThanOrEqual(0);
+      expect(bb.x + bb.width).toBeLessThanOrEqual(390);
+    }
+  } finally {
+    const list = await (await request.get("/api/v1/maintenance", { headers: auth })).json();
+    for (const w of list.items ?? []) {
+      if (String(w.title).includes(tag)) await request.delete(`/api/v1/maintenance/${w.id}`, { headers: auth });
+    }
+    await request.delete(`/api/v1/devices/${dev.id}`, { headers: auth });
+  }
+});

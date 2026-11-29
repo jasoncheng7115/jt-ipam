@@ -10,7 +10,7 @@ import {
   useMessage, type DataTableColumns,
 } from "naive-ui";
 import { ArrowLeft as ArrowLeftIcon } from "@iconoir/vue";
-import { DevicesIcon, RefreshIcon, EditIcon, DeleteIcon, TopologyIcon, AddressesIcon, LibreNMSIcon, WazuhIcon, VirtualizationIcon, SubnetsIcon, LinkIcon , DhcpServerIcon, OpenNewWindowIcon, RustDeskIcon, ChangeImpactIcon, CancelIcon, CheckIcon } from "@/icons";
+import { DevicesIcon, RefreshIcon, EditIcon, DeleteIcon, TopologyIcon, AddressesIcon, LibreNMSIcon, WazuhIcon, VirtualizationIcon, SubnetsIcon, LinkIcon , DhcpServerIcon, OpenNewWindowIcon, RustDeskIcon, ChangeImpactIcon, CancelIcon, CheckIcon, LockIcon } from "@/icons";
 import ChangeImpactWizard from "@/components/ChangeImpactWizard.vue";
 import MaintenanceQuickButton from "@/components/MaintenanceQuickButton.vue";
 import type { ScenarioType } from "@/api/changeImpact";
@@ -47,6 +47,8 @@ import { useAuthStore } from "@/stores/auth";
 import { storeToRefs } from "pinia";
 import { useTablePagination } from "@/composables/useTablePagination";
 import { shortOcsAgent } from "@/utils/ocsAgent";
+import CertDeliveryPanel from "@/components/CertDeliveryPanel.vue";
+import type { CertDelivery } from "@/api/certificates";
 import { useDescColumns } from "@/composables/useDescColumns";
 
 // 標題在左的描述表格：寬度不夠三欄就改兩欄（iPad 橫向）
@@ -223,7 +225,7 @@ async function doLinkIp() {
 const vlans = ref<DeviceVLAN[]>([]);
 const lnms = ref<DeviceLibreNMS | null>(null);
 const hasSnmpTarget = ref(false);   // 這台有 SNMP 收集目標才顯示 SNMP 卡片
-const integrations = ref<{ wazuh: any; vm: any; ocs: any; rustdesk?: any } | null>(null);
+const integrations = ref<{ wazuh: any; vm: any; ocs: any; rustdesk?: any; cert_delivery?: CertDelivery | null } | null>(null);
 
 // OCS 硬體摘要（後端 services/ocs.hardware_summary）。記憶體與顯示記憶體是 MiB；
 // 磁碟照 OCS 回報的 MB（廠商標示的容量是十進位，所以用 1000 進位比較對得上）。
@@ -846,6 +848,14 @@ onMounted(() => {
             <template v-else>—</template>
           </n-descriptions-item>
         </n-descriptions>
+      </n-card>
+
+      <!-- 憑證派送：裝在這台主機上的派送代理、jt-ipam 推憑證過去的推送目標（IP 頁同一份元件） -->
+      <n-card v-if="integrations && integrations.cert_delivery" id="card-certdelivery"
+              :class="{ 'card-focus': focusedCard === 'certdelivery' }"
+              :title="() => cardHead(LockIcon, t('cert_delivery.title'))" style="margin-top: 16px"
+              data-testid="device-cert-delivery-card">
+        <CertDeliveryPanel :data="integrations.cert_delivery" />
       </n-card>
 
       <n-card v-if="device && vlans.length" :title="() => cardHead(SubnetsIcon, `VLAN (${vlans.length})`)">

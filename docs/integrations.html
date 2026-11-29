@@ -605,7 +605,7 @@
   <h1><span class="zh">外部整合導入</span><span class="en">Integrations guide</span><span class="ja">外部連携ガイド</span></h1>
   <p class="sub"><span class="zh">每一套整合各一節：它讀進來什麼、帶來什麼管理效益、要準備什麼，以及限制在哪裡。資料來源一律唯讀拉取、不改動來源；只有明確開啟的 OPNsense 別名推送與憑證派送會寫回。</span><span class="en">One section per integration: what it reads, the management benefit, what to prepare and where its limits are. Data sources are read only and never changed; only OPNsense alias push and certificate delivery write back, and only when you turn them on.</span><span class="ja">連携ごとに 1 節：何を読み込むか、管理上の効果、準備するもの、制限。データソースは読み取りのみで変更しません。書き戻すのは明示的に有効にした OPNsense エイリアスの反映と証明書の配布だけです。</span></p>
   <div class="igtoc">
-    <span class="k"><span class="zh">防火牆與路由</span><span class="en">Firewalls &amp; routers</span><span class="ja">ファイアウォールとルーター</span></span><span class="v"><a href="#ig-opnsense">OPNsense</a><a href="#ig-pfsense">pfSense</a><a href="#ig-fortigate">FortiGate</a><a href="#ig-paloalto">Palo Alto</a><a href="#ig-checkpoint">Check Point</a><a href="#ig-mikrotik">MikroTik RouterOS</a></span>
+    <span class="k"><span class="zh">防火牆與路由</span><span class="en">Firewalls &amp; routers</span><span class="ja">ファイアウォールとルーター</span></span><span class="v"><a href="#ig-opnsense">OPNsense</a><a href="#ig-pfsense">pfSense</a><a href="#ig-fortigate">FortiGate</a><a href="#ig-paloalto">Palo Alto</a><a href="#ig-sophos">Sophos Firewall</a><a href="#ig-vyos">VyOS</a><a href="#ig-openwrt">OpenWrt</a><a href="#ig-checkpoint">Check Point</a><a href="#ig-mikrotik">MikroTik RouterOS</a></span>
     <span class="k"><span class="zh">DNS</span><span class="en">DNS</span><span class="ja">DNS</span></span><span class="v"><a href="#ig-powerdns">PowerDNS</a><a href="#ig-bind9">BIND9</a><a href="#ig-unbound">Unbound</a><a href="#ig-windows-dns">Windows DNS</a><a href="#ig-ucs">Univention UCS</a><a href="#ig-adguard">AdGuard Home</a></span>
     <span class="k"><span class="zh">DHCP</span><span class="en">DHCP</span><span class="ja">DHCP</span></span><span class="v"><a href="#ig-windows-dhcp">Windows DHCP</a><a href="#ig-kea">Kea DHCP</a><a href="#ig-isc-dhcp">ISC DHCP</a><a href="#ig-technitium">Technitium DHCP</a><a href="#ig-isoinsight">ISOinsight</a></span>
     <span class="k"><span class="zh">監控</span><span class="en">Monitoring</span><span class="ja">監視</span></span><span class="v"><a href="#ig-librenms">LibreNMS</a><a href="#ig-zabbix">Zabbix</a><a href="#ig-checkmk">Checkmk</a><a href="#ig-snmp">SNMP</a></span>
@@ -614,7 +614,7 @@
     <span class="k"><span class="zh">參考資料</span><span class="en">Reference data</span><span class="ja">参照データ</span></span><span class="v"><a href="#ig-ripe">RIPE</a><a href="#ig-twnic">TWNIC</a><a href="#ig-geoip">MaxMind GeoIP</a><a href="#ig-oui">IEEE OUI</a><a href="#ig-recog">Recog</a></span>
     <span class="k"><span class="zh">匯入與遷移</span><span class="en">Import &amp; migration</span><span class="ja">インポートと移行</span></span><span class="v"><a href="#ig-phpipam">phpIPAM</a><a href="#ig-csv">CSV</a></span>
     <span class="k"><span class="zh">提供給其他系統</span><span class="en">Feeding other systems</span><span class="ja">他システムへの提供</span></span><span class="v"><a href="#ig-graylog">Graylog (Lookup Table)</a><a href="#ig-llm">LLM Server</a><a href="#ig-mcp">MCP server</a><a href="#ig-rest-api">REST API</a><a href="#ig-email">Email</a><a href="#ig-webhook">Webhook</a><a href="#ig-im">Telegram / Slack / Teams / Nextcloud Talk / Zulip</a></span>
-    <span class="k"><span class="zh">你開啟時才寫回</span><span class="en">Writes back only when you turn it on</span><span class="ja">有効にしたときだけ書き戻す</span></span><span class="v"><a href="#ig-opnsense-alias"><span class="zh">OPNsense 防火牆別名</span><span class="en">OPNsense firewall aliases</span><span class="ja">OPNsense ファイアウォールエイリアス</span></a><a href="#ig-cert-agent"><span class="zh">憑證派送代理（nginx / Apache / Proxmox VE / IIS）</span><span class="en">Certificate delivery agent (nginx / Apache / Proxmox VE / IIS)</span><span class="ja">証明書配布エージェント（nginx / Apache / Proxmox VE / IIS）</span></a><a href="#ig-cert-push"><span class="zh">憑證推送到防火牆（FortiGate / OPNsense / Palo Alto / pfSense）</span><span class="en">Certificate push to firewalls (FortiGate / OPNsense / Palo Alto / pfSense)</span><span class="ja">ファイアウォールへの証明書プッシュ（FortiGate / OPNsense / Palo Alto / pfSense）</span></a></span>
+    <span class="k"><span class="zh">你開啟時才寫回</span><span class="en">Writes back only when you turn it on</span><span class="ja">有効にしたときだけ書き戻す</span></span><span class="v"><a href="#ig-opnsense-alias"><span class="zh">OPNsense 防火牆別名</span><span class="en">OPNsense firewall aliases</span><span class="ja">OPNsense ファイアウォールエイリアス</span></a><a href="#ig-cert-agent"><span class="zh">憑證派送代理（nginx / Apache / Proxmox VE / IIS）</span><span class="en">Certificate delivery agent (nginx / Apache / Proxmox VE / IIS)</span><span class="ja">証明書配布エージェント（nginx / Apache / Proxmox VE / IIS）</span></a><a href="#ig-cert-push"><span class="zh">憑證推送到防火牆與 NetScaler（FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF）</span><span class="en">Certificate push to firewalls and NetScaler (FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF)</span><span class="ja">ファイアウォールと NetScaler への証明書プッシュ（FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF）</span></a></span>
   </div>
 
   <section class="igroup" id="sources-fw">
@@ -740,6 +740,90 @@
     </ul></div>
   </div>
   <p class="ig-where"><span class="zh">設定位置：管理 &gt; 外部系統整合 &gt; Palo Alto</span><span class="en">Where: Admin &gt; External integrations &gt; Palo Alto</span><span class="ja">設定場所：管理 &gt; 外部システム連携 &gt; Palo Alto</span></p>
+</article>
+<article class="ig" id="ig-sophos">
+  <div class="ig-h"><h3>Sophos Firewall</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag beta">Beta</span><span class="tag">XML API</span></span></div>
+  <p class="ig-lead"><span class="zh">透過 SFOS 的 XML API 唯讀同步 Sophos Firewall（v20 以後，舊稱 XG）：防火牆規則、主機物件、NAT、動態 ARP 與站對站 IPsec 連線。</span><span class="en">Read-only sync of Sophos Firewall (SFOS v20 and later, formerly XG) over its XML API: firewall rules, host objects, NAT, dynamic ARP and site-to-site IPsec connections.</span><span class="ja">SFOS の XML API による Sophos Firewall（v20 以降、旧称 XG）の読み取り専用同期：ファイアウォールルール、ホストオブジェクト、NAT、動的 ARP、拠点間 IPsec 接続。</span></p>
+  <div class="ig-grid">
+    <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
+      <li><span class="zh">防火牆規則（依比對順序）</span><span class="en">Firewall rules (in match order)</span><span class="ja">ファイアウォールルール（照合順）</span></li>
+      <li><span class="zh">IP Host、IP Host Group 與 FQDN Host</span><span class="en">IP Hosts, IP Host Groups and FQDN Hosts</span><span class="ja">IP Host、IP Host Group、FQDN Host</span></li>
+      <li><span class="zh">有轉換目的地的 NAT 規則（對外開放的部分）</span><span class="en">NAT rules with a translated destination (what is opened to the outside)</span><span class="ja">変換後の宛先がある NAT ルール（外部に公開している部分）</span></li>
+      <li><span class="zh">動態 ARP（鄰居表）與站對站 IPsec 連線</span><span class="en">Dynamic ARP (neighbour table) and site-to-site IPsec connections</span><span class="ja">動的 ARP（近隣テーブル）と拠点間 IPsec 接続</span></li>
+    </ul></div>
+    <div><h4><span class="zh">管理效益</span><span class="en">Management benefit</span><span class="ja">管理上の効果</span></h4><ul>
+      <li><span class="zh">位址的上線時間與 MAC 跟著防火牆更新（只有 REACHABLE 的鄰居算上線）</span><span class="en">Liveness and MAC follow the firewall (only REACHABLE neighbours count as online)</span><span class="ja">稼働確認と MAC がファイアウォールに追従します（REACHABLE の近隣だけをオンラインとします）</span></li>
+      <li><span class="zh">IP 詳細資料與 IP 變更評估找得到引用這個位址的規則與主機物件</span><span class="en">IP details and IP change assessment find the rules and host objects that reference the address</span><span class="ja">IP 詳細と IP 変更評価で、そのアドレスを参照するルールとホストオブジェクトが分かります</span></li>
+      <li><span class="zh">規則異動偵測，與其他廠牌同一套通知與差異</span><span class="en">Rule-change detection with the same notices and diffs as other vendors</span><span class="ja">ルール変更検知。他社製と同じ通知と差分で届きます</span></li>
+      <li><span class="zh">IPsec 通道畫在 IP 拓樸圖；NAT 列入「對外開放服務」，主機物件換成位址後連到 IP 記錄</span><span class="en">IPsec tunnels appear on the IP topology map; NAT feeds "Exposed services", with host objects resolved to addresses and linked to IP records</span><span class="ja">IPsec トンネルが IP トポロジーに描かれ、NAT は「公開されているサービス」に載り、ホストオブジェクトをアドレスに変換して IP 記録に結び付けます</span></li>
+    </ul></div>
+    <div><h4><span class="zh">需要準備</span><span class="en">What to prepare</span><span class="ja">準備するもの</span></h4><ul>
+      <li><span class="zh">在防火牆的 Backup &amp; firmware &gt; API 打開 API，並把 jt-ipam 的位址加進 Allowed IP address</span><span class="en">Turn on the API in Backup &amp; firmware &gt; API and add jt-ipam's address to Allowed IP address</span><span class="ja">ファイアウォールの Backup &amp; firmware &gt; API で API を有効にし、jt-ipam のアドレスを Allowed IP address に追加</span></li>
+      <li><span class="zh">一個唯讀權限的專用管理員（帳號密碼每次請求都會帶，jt-ipam 加密保存）</span><span class="en">A dedicated read-only administrator (the credentials go with every request; jt-ipam stores them encrypted)</span><span class="ja">読み取り専用の専用管理者（認証情報は毎回送信され、jt-ipam は暗号化して保存）</span></li>
+      <li><span class="zh">jt-ipam 伺服器要連得到管理介面（預設埠 4444）</span><span class="en">The jt-ipam server must reach the admin interface (port 4444 by default)</span><span class="ja">jt-ipam サーバーから管理画面（既定はポート 4444）に到達できること</span></li>
+    </ul></div>
+    <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
+      <li><span class="zh">Beta：依官方文件與 Sophos 官方 SDK 實作，尚未在實機驗證；先用「測試」看各項能不能讀</span><span class="en">Beta: built from the official docs and Sophos' own SDK, not yet verified on an appliance; use "Test" to see what is readable</span><span class="ja">Beta：公式ドキュメントと Sophos 公式 SDK に基づく実装で実機検証は未実施。「テスト」で各項目を確認</span></li>
+      <li><span class="zh">XML API 讀不到 DHCP 租約，所以不讀 DHCP；IPAM 沒有的位址不會自動建立</span><span class="en">The XML API does not expose DHCP leases, so DHCP is not read; addresses IPAM lacks are not created</span><span class="ja">XML API では DHCP リースを取得できないため DHCP は読みません。IPAM に無いアドレスは作成しません</span></li>
+      <li><span class="zh">只做來源轉換的 NAT（SNAT、MASQ）不列入對外開放；憑證推送到 Sophos 尚未支援</span><span class="en">Source-only NAT (SNAT, MASQ) is not treated as exposure; certificate push to Sophos is not supported yet</span><span class="ja">送信元だけを変換する NAT（SNAT、MASQ）は公開扱いにしません。Sophos への証明書の配信は未対応です</span></li>
+    </ul></div>
+  </div>
+  <p class="ig-where"><span class="zh">設定位置：管理 &gt; 外部系統整合 &gt; Sophos Firewall</span><span class="en">Where: Admin &gt; External integrations &gt; Sophos Firewall</span><span class="ja">設定場所：管理 &gt; 外部システム連携 &gt; Sophos Firewall</span></p>
+</article>
+<article class="ig" id="ig-vyos">
+  <div class="ig-h"><h3>VyOS</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag beta">Beta</span><span class="tag">REST API</span></span></div>
+  <p class="ig-lead"><span class="zh">透過 VyOS 的 HTTPS REST API 唯讀同步：防火牆規則與群組、目的地 NAT、DHCP、ARP 與站對站 IPsec。</span><span class="en">Read-only sync over the VyOS HTTPS REST API: firewall rules and groups, destination NAT, DHCP, ARP and site-to-site IPsec.</span><span class="ja">VyOS の HTTPS REST API による読み取り専用の同期：ファイアウォールルールとグループ、宛先 NAT、DHCP、ARP、拠点間 IPsec。</span></p>
+  <div class="ig-grid">
+    <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
+      <li><span class="zh">防火牆規則（各規則集，依編號）與 address / network / port / domain 群組</span><span class="en">Firewall rules (every rule set, by number) and address / network / port / domain groups</span><span class="ja">ファイアウォールルール（各ルールセット、番号順）と address / network / port / domain グループ</span></li>
+      <li><span class="zh">目的地 NAT</span><span class="en">Destination NAT</span><span class="ja">宛先 NAT</span></li>
+      <li><span class="zh">DHCP 範圍、固定配置、目前的租約</span><span class="en">DHCP ranges, static mappings and current leases</span><span class="ja">DHCP の範囲、固定割り当て、現在のリース</span></li>
+      <li><span class="zh">ARP 表與站對站 IPsec 連線狀態</span><span class="en">ARP table and site-to-site IPsec connection state</span><span class="ja">ARP テーブルと拠点間 IPsec の接続状態</span></li>
+    </ul></div>
+    <div><h4><span class="zh">管理效益</span><span class="en">Management benefit</span><span class="ja">管理上の効果</span></h4><ul>
+      <li><span class="zh">位址的上線時間、MAC 與租約主機名稱跟著路由器更新（ARP 只有 REACHABLE 算上線）</span><span class="en">Liveness, MAC and lease host names follow the router (only REACHABLE ARP counts as online)</span><span class="ja">稼働確認、MAC、リースのホスト名がルーターに追従します（ARP は REACHABLE だけをオンラインとします）</span></li>
+      <li><span class="zh">DHCP 範圍、固定配置進入 DHCP 總覽與 IP 變更評估，未授權 DHCP 偵測認得它</span><span class="en">DHCP ranges and static leases feed the DHCP overview and IP change assessment, and rogue DHCP detection recognises it</span><span class="ja">DHCP の範囲と固定割り当てが DHCP 一覧と IP 変更評価に入り、不正 DHCP 検知が認識します</span></li>
+      <li><span class="zh">IP 詳細資料找得到引用這個位址的規則；規則異動偵測與其他廠牌同一套</span><span class="en">IP details find the rules that reference the address; rule-change detection works as for other vendors</span><span class="ja">IP 詳細でアドレスを参照するルールが分かり、ルール変更検知は他社製と同じです</span></li>
+      <li><span class="zh">埠轉發列入「對外開放服務」，連到內外兩端的 IP 記錄</span><span class="en">Port forwards feed "Exposed services", linked to the IP records on both sides</span><span class="ja">ポート転送は「公開されているサービス」に載り、内外の IP 記録に結び付きます</span></li>
+      <li><span class="zh">IPsec 通道畫在 IP 拓樸圖</span><span class="en">IPsec tunnels appear on the IP topology map</span><span class="ja">IPsec トンネルが IP トポロジーに描かれます</span></li>
+    </ul></div>
+    <div><h4><span class="zh">需要準備</span><span class="en">What to prepare</span><span class="ja">準備するもの</span></h4><ul>
+      <li><span class="zh">set service https api keys id jtipam key &lt;金鑰&gt;；1.4 起另加 set service https api rest</span><span class="en">set service https api keys id jtipam key &lt;key&gt;; from 1.4 also set service https api rest</span><span class="ja">set service https api keys id jtipam key &lt;キー&gt;。1.4 以降は set service https api rest も</span></li>
+      <li><span class="zh">用 service https allow-client address 限定只有 jt-ipam 能連（金鑰沒有權限等級）</span><span class="en">Limit access to jt-ipam with service https allow-client address (keys have no permission levels)</span><span class="ja">service https allow-client address で接続元を jt-ipam に絞る（キーに権限レベルなし）</span></li>
+    </ul></div>
+    <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
+      <li><span class="zh">Beta：已在 2026.11 rolling 實機驗證；1.3 的設定樹與 ARP 格式不同，依文件支援</span><span class="en">Beta: verified on a 2026.11 rolling build; 1.3's config tree and ARP format differ and are handled from the docs</span><span class="ja">Beta：2026.11 rolling の実機で検証済み。1.3 は設定ツリーと ARP の形式が異なり、ドキュメントに基づいて対応</span></li>
+      <li><span class="zh">只呼叫唯讀端點；IPAM 沒有的位址不會自動建立</span><span class="en">Only read endpoints are called; addresses IPAM lacks are not created</span><span class="ja">読み取りのエンドポイントだけを呼び出します。IPAM に無いアドレスは作成しません</span></li>
+    </ul></div>
+  </div>
+  <p class="ig-where"><span class="zh">設定位置：管理 &gt; 外部系統整合 &gt; VyOS</span><span class="en">Where: Admin &gt; External integrations &gt; VyOS</span><span class="ja">設定場所：管理 &gt; 外部システム連携 &gt; VyOS</span></p>
+</article>
+<article class="ig" id="ig-openwrt">
+  <div class="ig-h"><h3>OpenWrt</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag beta">Beta</span><span class="tag">LuCI ubus</span></span></div>
+  <p class="ig-lead"><span class="zh">透過 LuCI 的 ubus JSON-RPC 唯讀同步 OpenWrt：防火牆規則與 ipset、埠轉發、DHCP 與 ARP。</span><span class="en">Read-only sync of OpenWrt over LuCI's ubus JSON-RPC: firewall rules and ipsets, port forwards, DHCP and ARP.</span><span class="ja">LuCI の ubus JSON-RPC による OpenWrt の読み取り専用の同期：ファイアウォールルールと ipset、ポート転送、DHCP、ARP。</span></p>
+  <div class="ig-grid">
+    <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
+      <li><span class="zh">防火牆規則（依順序）與 ipset</span><span class="en">Firewall rules (in order) and ipsets</span><span class="ja">ファイアウォールルール（順序どおり）と ipset</span></li>
+      <li><span class="zh">埠轉發（DNAT）</span><span class="en">Port forwards (DNAT)</span><span class="ja">ポート転送（DNAT）</span></li>
+      <li><span class="zh">DHCP 範圍（依介面網段換算）、固定配置、目前的租約</span><span class="en">DHCP ranges (computed from the interface network), static leases and current leases</span><span class="ja">DHCP の範囲（インターフェースのネットワークから換算）、固定割り当て、現在のリース</span></li>
+      <li><span class="zh">鄰居表（ARP）</span><span class="en">Neighbour table (ARP)</span><span class="ja">近隣テーブル（ARP）</span></li>
+    </ul></div>
+    <div><h4><span class="zh">管理效益</span><span class="en">Management benefit</span><span class="ja">管理上の効果</span></h4><ul>
+      <li><span class="zh">位址的上線時間、MAC 與租約主機名稱跟著路由器更新（ARP 只有 REACHABLE 算上線）</span><span class="en">Liveness, MAC and lease host names follow the router (only REACHABLE ARP counts as online)</span><span class="ja">稼働確認、MAC、リースのホスト名がルーターに追従します（ARP は REACHABLE だけをオンラインとします）</span></li>
+      <li><span class="zh">DHCP 範圍、固定配置進入 DHCP 總覽與 IP 變更評估，未授權 DHCP 偵測認得它</span><span class="en">DHCP ranges and static leases feed the DHCP overview and IP change assessment, and rogue DHCP detection recognises it</span><span class="ja">DHCP の範囲と固定割り当てが DHCP 一覧と IP 変更評価に入り、不正 DHCP 検知が認識します</span></li>
+      <li><span class="zh">IP 詳細資料找得到引用這個位址的規則；規則異動偵測與其他廠牌同一套</span><span class="en">IP details find the rules that reference the address; rule-change detection works as for other vendors</span><span class="ja">IP 詳細でアドレスを参照するルールが分かり、ルール変更検知は他社製と同じです</span></li>
+      <li><span class="zh">埠轉發列入「對外開放服務」，連到內外兩端的 IP 記錄</span><span class="en">Port forwards feed "Exposed services", linked to the IP records on both sides</span><span class="ja">ポート転送は「公開されているサービス」に載り、内外の IP 記録に結び付きます</span></li>
+    </ul></div>
+    <div><h4><span class="zh">需要準備</span><span class="en">What to prepare</span><span class="ja">準備するもの</span></h4><ul>
+      <li><span class="zh">裝好 LuCI（JSON-RPC 走它的 /ubus）</span><span class="en">LuCI installed (JSON-RPC goes through its /ubus)</span><span class="ja">LuCI（JSON-RPC はその /ubus を使います）</span></li>
+      <li><span class="zh">建議用唯讀帳號：把 deploy/openwrt/jt-ipam.json 放到 /usr/share/rpcd/acl.d/，在 /etc/config/rpcd 新增只給 jt-ipam-read 的登入，重啟 rpcd</span><span class="en">Use a read-only account: put deploy/openwrt/jt-ipam.json in /usr/share/rpcd/acl.d/, add a login in /etc/config/rpcd granted only jt-ipam-read, and restart rpcd</span><span class="ja">読み取り専用アカウントを推奨：deploy/openwrt/jt-ipam.json を /usr/share/rpcd/acl.d/ に置き、/etc/config/rpcd に jt-ipam-read だけのログインを追加して rpcd を再起動</span></li>
+    </ul></div>
+    <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
+      <li><span class="zh">Beta：已在 OpenWrt 25.12.6 實機驗證（含唯讀帳號）</span><span class="en">Beta: verified on OpenWrt 25.12.6, including the read-only account</span><span class="ja">Beta：OpenWrt 25.12.6 の実機で検証済み（読み取り専用アカウントを含む）</span></li>
+      <li><span class="zh">沒有 VPN（OpenWrt 沒有內建的站對站 IPsec 設定）；IPAM 沒有的位址不會自動建立</span><span class="en">No VPN (OpenWrt has no built-in site-to-site IPsec config); addresses IPAM lacks are not created</span><span class="ja">VPN はありません（OpenWrt には標準の拠点間 IPsec 設定がない）。IPAM に無いアドレスは作成しません</span></li>
+    </ul></div>
+  </div>
+  <p class="ig-where"><span class="zh">設定位置：管理 &gt; 外部系統整合 &gt; OpenWrt</span><span class="en">Where: Admin &gt; External integrations &gt; OpenWrt</span><span class="ja">設定場所：管理 &gt; 外部システム連携 &gt; OpenWrt</span></p>
 </article>
 <article class="ig" id="ig-checkpoint">
   <div class="ig-h"><h3>Check Point</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag beta">Beta</span><span class="tag">Management API</span><span class="tag">Gaia API</span></span></div>
@@ -2025,7 +2109,7 @@
 </article>
 
 <article class="ig" id="ig-cert-push">
-  <div class="ig-h"><h3><span class="zh">憑證推送到防火牆（FortiGate / OPNsense / Palo Alto / pfSense）</span><span class="en">Certificate push to firewalls (FortiGate / OPNsense / Palo Alto / pfSense)</span><span class="ja">ファイアウォールへの証明書配布（FortiGate / OPNsense / Palo Alto / pfSense）</span></h3><span class="ig-tags"><span class="tag rw"><span class="zh">會寫回</span><span class="en">Writes back</span><span class="ja">書き戻しあり</span></span> <span class="tag beta">Beta</span> <span class="tag">REST API</span> <span class="tag">PAN-OS XML API</span></span></div>
+  <div class="ig-h"><h3><span class="zh">憑證推送到防火牆與 NetScaler（FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF）</span><span class="en">Certificate push to firewalls and NetScaler (FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF)</span><span class="ja">ファイアウォールと NetScaler への証明書配布（FortiGate / OPNsense / Palo Alto / pfSense / NetScaler ADC / WAF）</span></h3><span class="ig-tags"><span class="tag rw"><span class="zh">會寫回</span><span class="en">Writes back</span><span class="ja">書き戻しあり</span></span> <span class="tag beta">Beta</span> <span class="tag">REST API</span> <span class="tag">PAN-OS XML API</span></span></div>
   <p class="ig-lead"><span class="zh">防火牆裝不了代理，改由 jt-ipam 透過設備的管理 API 把憑證推過去並換上，推完連過去確認對方出示的就是新憑證，確認不到就自動換回原本的。</span><span class="en">Firewalls cannot run an agent, so jt-ipam pushes the certificate through the device's management API, switches it in, connects back to confirm the device now presents the new certificate, and switches back automatically if it cannot confirm.</span><span class="ja">ファイアウォールにはエージェントを入れられないため、jt-ipam が機器の管理 API で証明書を送って切り替え、接続して新しい証明書が提示されているか確認し、確認できなければ自動で元に戻します。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">讀取與寫回的資料</span><span class="en">What it reads and writes</span><span class="ja">読み取りと書き戻すデータ</span></h4><ul>
@@ -2033,6 +2117,7 @@
       <li><span class="zh">OPNsense：直接替換一張既有憑證的內容，引用它的服務一起換，可選擇重啟網頁管理介面</span><span class="en">OPNsense: replaces the content of an existing certificate so every service using it switches too; can restart the web GUI</span><span class="ja">OPNsense：既存の証明書の内容を置き換え、それを参照するサービスも一緒に切り替え。Web 管理画面の再起動も選択可</span></li>
       <li><span class="zh">Palo Alto：匯入憑證與中繼鏈，改 SSL/TLS 服務設定檔並 commit</span><span class="en">Palo Alto: imports the certificate and chain, updates the SSL/TLS service profile and commits</span><span class="ja">Palo Alto：証明書と中間チェーンをインポートし、SSL/TLS サービスプロファイルを変更して commit</span></li>
       <li><span class="zh">pfSense：建立憑證，選擇換成網頁管理介面的憑證</span><span class="en">pfSense: creates the certificate and optionally makes it the web GUI certificate</span><span class="ja">pfSense：証明書を作成し、Web 管理画面の証明書に切り替え（任意）</span></li>
+      <li><span class="zh">NetScaler ADC / WAF（NITRO API，13.1、14.1）：替換一張 certkey 的內容（綁定的虛擬伺服器不用重綁）、上傳並連結中繼憑證、HA 先同步憑證檔，推完存檔；連到綁定的虛擬伺服器確認</span><span class="en">NetScaler ADC / WAF (NITRO API, 13.1 and 14.1): replaces the content of a certkey (bound virtual servers stay bound), uploads and links intermediates, syncs the files to an HA peer first and saves the configuration; verifies on the bound virtual servers</span><span class="ja">NetScaler ADC / WAF（NITRO API、13.1・14.1）：certkey の内容を置き換え（バインドされた仮想サーバーはそのまま）、中間証明書をアップロードしてリンク、HA ピアへ先にファイルを同期し設定を保存。バインドされた仮想サーバーで確認</span></li>
     </ul></div>
     <div><h4><span class="zh">管理效益</span><span class="en">Management benefit</span><span class="ja">管理上の効果</span></h4><ul>
       <li><span class="zh">防火牆管理介面與 SSL VPN 的憑證跟著 jt-ipam 的版本走，不再過期才發現</span><span class="en">Firewall admin GUI and SSL VPN certificates follow the version in jt-ipam, instead of being found expired</span><span class="ja">ファイアウォールの管理画面や SSL VPN の証明書が jt-ipam の版に追従し、期限切れで気付くことがなくなります</span></li>
@@ -2043,11 +2128,12 @@
     <div><h4><span class="zh">需要準備</span><span class="en">What to prepare</span><span class="ja">準備するもの</span></h4><ul>
       <li><span class="zh">另建一組只給換憑證用的帳號或金鑰（既有的整合帳號多半是唯讀）</span><span class="en">A separate account or key used only for certificate changes (existing integration accounts are usually read only)</span><span class="ja">証明書の切り替え専用のアカウントまたはキーを別途作成（既存の連携用は多くが読み取り専用）</span></li>
       <li><span class="zh">權限：FortiGate 要 system 與 VPN 寫入；OPNsense 要憑證管理與重啟服務；Palo Alto 要匯入憑證、改設定、commit；pfSense 要裝 REST API 套件 v2</span><span class="en">Rights: FortiGate needs system and VPN write; OPNsense needs certificate management and service restart; Palo Alto needs certificate import, config change and commit; pfSense needs the REST API package v2</span><span class="ja">権限：FortiGate は system と VPN の書き込み、OPNsense は証明書管理とサービス再起動、Palo Alto は証明書インポート・設定変更・commit、pfSense は REST API パッケージ v2 が必要</span></li>
+      <li><span class="zh">NetScaler：建議另建 NITRO 帳號，指令政策只開 ssl certKey、system file、save ns config 與 show</span><span class="en">NetScaler: a dedicated NITRO user whose command policy allows only ssl certKey, system file, save ns config and show</span><span class="ja">NetScaler：コマンドポリシーで ssl certKey・system file・save ns config・show のみ許可した専用 NITRO ユーザー</span></li>
       <li><span class="zh">jt-ipam 伺服器要能以 https:// 連到設備的管理 API</span><span class="en">The jt-ipam server must reach the device's management API over https://</span><span class="ja">jt-ipam サーバーから機器の管理 API へ https:// で接続できること</span></li>
       <li><span class="zh">要確認的服務不在 API 位址上時（例如 SSL VPN），填「確認位址（主機:埠）」</span><span class="en">If the service to check is not on the API address (SSL VPN, for example), fill in the verify address (host:port)</span><span class="ja">確認するサービスが API のアドレスと異なる場合（SSL VPN など）は確認先（ホスト:ポート）を入力</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
-      <li><span class="zh">Beta：OPNsense 網頁管理介面的憑證已在真機驗證，其他廠牌尚未在真機上驗證</span><span class="en">Beta: the OPNsense web GUI certificate has been verified on a real device; other vendors have not been verified on real hardware yet</span><span class="ja">Beta：OPNsense の Web GUI 証明書は実機で検証済み、その他のメーカーはまだ実機で検証していません</span></li>
+      <li><span class="zh">Beta：OPNsense 網頁管理介面的憑證已在真機驗證；NetScaler 已在 NetScaler CPX 13.1 與 14.1（容器版，NITRO API 與地端 ADC 相同）驗證；其他廠牌尚未在真機上驗證</span><span class="en">Beta: the OPNsense web GUI certificate has been verified on a real device; NetScaler has been verified on NetScaler CPX 13.1 and 14.1 (the container edition, with the same NITRO API as an on-premises ADC); other vendors have not been verified on real hardware yet</span><span class="ja">Beta：OPNsense の Web GUI 証明書は実機で検証済み。NetScaler は NetScaler CPX 13.1・14.1（コンテナ版、オンプレミス ADC と同じ NITRO API）で検証済み。その他のメーカーはまだ実機で検証していません</span></li>
       <li><span class="zh">推之前就連不到確認位址時只標「未確認」、不會換回；只匯入不換上也算未確認</span><span class="en">If the verify address was unreachable before the push, the result is "unverified" and nothing is rolled back; import-only also counts as unverified</span><span class="ja">配布前から確認先に接続できない場合は「未確認」となり元に戻しません。インポートのみも未確認扱い</span></li>
       <li><span class="zh">不支援 Check Point；設備上舊的憑證不會自動刪除</span><span class="en">Check Point is not supported; old certificates on the device are not deleted automatically</span><span class="ja">Check Point は非対応。機器上の古い証明書は自動削除しません</span></li>
       <li><span class="zh">OPNsense 重啟網頁管理介面時，管理連線可能短暫中斷</span><span class="en">Restarting the OPNsense web GUI can briefly cut management sessions</span><span class="ja">OPNsense の Web 管理画面を再起動すると管理接続が一時的に切れることがあります</span></li>

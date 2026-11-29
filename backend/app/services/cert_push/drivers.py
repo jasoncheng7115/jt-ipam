@@ -36,11 +36,23 @@ pfSense（pfSense-pkg-RESTAPI v2；X-API-Key 的權限要能建立憑證與改 w
   2. bind_webgui 時讀 /api/v2/system/webgui/settings 的 sslcertref → PATCH 成新憑證的 refid
      改了會重啟 webConfigurator，這個請求可能被斷線（設定其實已經改了）→ 不當失敗，交給引擎連過去確認，
      確認不到照樣換回（2026-11-03 外部審查）。
+
+NetScaler ADC（含 NetScaler WAF：同一台設備、同一套 SSL 虛擬伺服器；NITRO REST，13.1 / 14.1 相同）
+  帳密是 NITRO 帳號＋密碼（X-NITRO-USER / X-NITRO-PASS），建議用指令政策只開 ssl certKey、system file、save ns config、show。
+  options: {"certkey": "<要替換的 certkey 名稱>", "save_config": true}
+  1. 讀 certkey 目前的 cert／key 檔與 CA 連結（errorcode 1540＝不存在 → 新建一個、不綁定，管理員綁一次之後就是替換）
+  2. 上傳 /nsconfig/ssl/<名稱>.crt、.key（1642＝已存在：同一版重推）；中繼憑證各建一個 CA certkey
+     （273 且訊息帶「Contents, <名稱>」＝同一張 CA 已經以別的名稱存在 → 沿用那個名稱）
+  3. 有 HA 對端時先 sync HA files ssl，備援節點才有檔案（指令會傳過去、檔案不會）
+  4. update ssl certKey（綁定的虛擬伺服器不用動；-nodomainCheck）→ 重新連結中繼（實測 update 會解掉原本的 CA 連結）
+  5. save ns config：推之前就有別人未儲存的變更就不存（會把別人的半成品一起寫進開機設定），標警示請管理員自己存
+  確認：填了確認位址就用它，否則連到綁定這張 certkey 的虛擬伺服器 IP:埠（prepare() 先查好）。
 """
 from __future__ import annotations
 
 import asyncio
 import base64
+import itertools
 import re
 import secrets
 from typing import Any
@@ -513,5 +525,203 @@ class PfSenseDriver:
         return rollback
 
 
+_NITRO = "/nitro/v1/config"
+#: 會出示伺服器憑證的虛擬伺服器種類（綁定只給名稱，要逐一問才知道是哪一種、IP 與埠是多少）
+_NS_VSERVER_TYPES = ("lbvserver", "csvserver", "vpnvserver", "authenticationvserver")
+
+
+def _ns_time(v: Any) -> str | None:
+    """NetScaler 的日期（"Dec 31 00:00:00 2026 GMT"，日小於 10 時前面補空白）→ ISO 8601。"""
+    from datetime import UTC, datetime
+    raw = " ".join(str(v or "").split())
+    if not raw:
+        return None
+    try:
+        return datetime.strptime(raw, "%b %d %H:%M:%S %Y GMT").replace(tzinfo=UTC).isoformat()
+    except ValueError:
+        return None
+
+
+def _ns_addressable(ip: str) -> bool:
+    """虛擬伺服器的位址連得過去才拿來確認：空的、0.0.0.0／::（不定址的虛擬伺服器）都不算。"""
+    import ipaddress
+    try:
+        return not ipaddress.ip_address(ip).is_unspecified
+    except ValueError:
+        return False
+
+
+class NetScalerDriver:
+    kind = "netscaler"
+
+    def __init__(self, http: Http, options: dict[str, Any]) -> None:
+        self.http, self.opt = http, options or {}
+        self.endpoints: list[tuple[str, str, int]] = []
+
+    async def _call(self, step: str, method: str, path: str, *, body: Any = None, action: str = "",
+                    ok_codes: tuple[int, ...] = (), params: dict[str, Any] | None = None) -> dict[str, Any]:
+        q = dict(params or {})
+        if action:
+            q["action"] = action
+        resp = await self.http(method, f"{_NITRO}/{path}", json=body, params=q or None)
+        data = _body(resp)
+        code = data.get("errorcode")
+        if (resp.status_code >= 400 or (code not in (None, 0))) and code not in ok_codes:
+            raise PushError(step, "certpush_device_error", str(data.get("message") or resp.text))
+        return data
+
+    async def _get_certkey(self, name: str) -> dict[str, Any] | None:
+        data = await self._call("read", "GET", f"sslcertkey/{name}", ok_codes=(1540,))
+        if data.get("errorcode") == 1540:
+            return None
+        rows = data.get("sslcertkey") or []
+        return rows[0] if rows else None
+
+    async def prepare(self) -> None:
+        """推之前先查好：這張 certkey 綁在哪些虛擬伺服器、IP 與埠（確認要連的地方）。"""
+        name = str(self.opt.get("certkey") or "").strip()
+        if not name or await self._get_certkey(name) is None:
+            return
+        data = await self._call("read", "GET", f"sslcertkey_binding/{name}")
+        servers: list[str] = []
+        for b in data.get("sslcertkey_binding") or []:
+            servers += [r.get("servername") for r in b.get("sslcertkey_sslvserver_binding") or [] if r.get("servername")]
+        for srv in dict.fromkeys(servers):
+            for vtype in _NS_VSERVER_TYPES:
+                d = await self._call("read", "GET", f"{vtype}/{srv}", ok_codes=(258, 478),
+                                     params={"attrs": "name,ipv46,port"})
+                rows = d.get(vtype) or []
+                if d.get("errorcode") in (258, 478) or not rows:
+                    continue
+                ip, port = str(rows[0].get("ipv46") or ""), int(rows[0].get("port") or 0)
+                if port and _ns_addressable(ip):
+                    self.endpoints.append((srv, ip, port))
+                break
+
+    def verify_endpoints(self, api: tuple[str, int], custom: tuple[str, int] | None) -> list[tuple[str, str, int]]:
+        return [("service", custom[0], custom[1])] if custom else list(self.endpoints)
+
+    def unverifiable(self, custom: tuple[str, int] | None) -> list[str]:
+        return [] if custom or self.endpoints else ["vserver"]
+
+    async def list_device_certs(self) -> list[dict[str, Any]]:
+        """設備上可以替換的 certkey（有私鑰的）：CN、簽發者、有效期間、有沒有綁在虛擬伺服器上。"""
+        data = await self._call("list", "GET", "sslcertkey", params={
+            "attrs": "certkey,cert,key,subject,issuer,clientcertnotbefore,clientcertnotafter,status"})
+        bound = await self._call("list", "GET", "sslcertkey_sslvserver_binding", params={"bulkbindings": "yes"})
+        used = {r.get("certkey") for r in bound.get("sslcertkey_sslvserver_binding") or []}
+        out = []
+        for r in data.get("sslcertkey") or []:
+            if not r.get("key"):
+                continue                              # CA（沒有私鑰）不能拿來替換
+            name = str(r.get("certkey") or "")
+            out.append({"id": name, "name": name, "subject": str(r.get("subject") or "").strip(),
+                        "issuer": str(r.get("issuer") or "").strip() or None,
+                        "valid_from": _ns_time(r.get("clientcertnotbefore")),
+                        "valid_to": _ns_time(r.get("clientcertnotafter")),
+                        "in_use": name in used, "is_user": not name.startswith("ns-")})
+        return out
+
+    async def _upload(self, step: str, filename: str, pem: str) -> None:
+        await self._call(step, "POST", "systemfile", ok_codes=(1642,), body={"systemfile": {
+            "filename": filename, "filelocation": "/nsconfig/ssl/", "filecontent": b64(pem.strip() + "\n"),
+            "fileencoding": "BASE64"}})
+
+    async def _ensure_ca(self, pem: str, steps: Steps) -> str:
+        import hashlib
+        name = "jtipam-ca-" + hashlib.sha256(pem.strip().encode()).hexdigest()[:12]
+        await self._upload("import_chain", f"{name}.crt", pem)
+        data = await self._call("import_chain", "POST", "sslcertkey", ok_codes=(273,),
+                                body={"sslcertkey": {"certkey": name, "cert": f"{name}.crt"}})
+        if data.get("errorcode") == 273:
+            m = re.search(r"Contents,\s*([^\]]+)\]", str(data.get("message") or ""))
+            if m:
+                name = m.group(1).strip()             # 同一張 CA 已經以別的名稱存在
+        steps.ok("import_chain", name)
+        return name
+
+    async def _link(self, step: str, certkey: str, ca: str) -> None:
+        await self._call(step, "POST", "sslcertkey", action="link", ok_codes=(273,),
+                         body={"sslcertkey": {"certkey": certkey, "linkcertkeyname": ca}})
+
+    async def push(self, bundle: Bundle, steps: Steps) -> Rollback | None:
+        certkey = str(self.opt.get("certkey") or "").strip()
+        if not certkey:
+            raise PushError("read", "certpush_netscaler_no_certkey")
+        old = await self._get_certkey(certkey)
+        unsaved = bool(((await self._call("read", "GET", "nsconfig", params={"attrs": "configchanged"}))
+                        .get("nsconfig") or {}).get("configchanged"))
+        nodes = (await self._call("read", "GET", "hanode")).get("hanode") or []
+        peer = any(str(n.get("id")) not in ("0", "") for n in nodes)
+        steps.ok("read", f"{certkey}={old.get('cert') if old else '(new)'}"
+                         + (f", link={old.get('linkcertkeyname')}" if old and old.get("linkcertkeyname") else "")
+                         + (", HA pair" if peer else ""))
+
+        base = bundle.device_name(31)
+        await self._upload("import", f"{base}.crt", bundle.cert_pem)
+        await self._upload("import", f"{base}.key", bundle.key_pem)
+        steps.ok("import", base)
+        cas = [await self._ensure_ca(ca, steps) for ca in _split_pems(bundle.chain_pem)]
+        if peer:
+            # 指令會傳到備援節點，但 /nsconfig/ssl 的檔案不會：先同步檔案，update 在對端才找得到
+            await self._call("ha_sync", "POST", "hafiles", action="sync", body={"hafiles": {"mode": ["ssl"]}})
+            steps.ok("ha_sync")
+
+        want_save = self.opt.get("save_config", True) is not False
+
+        async def save_config(step: str, s: Steps) -> None:
+            if not want_save:
+                return
+            if unsaved:
+                s.warn(step, "certpush_netscaler_unsaved_changes", "the appliance already had unsaved changes; not saved")
+                return
+            await self._call(step, "POST", "nsconfig", action="save", body={"nsconfig": {}})
+            s.ok(step)
+
+        async def link_chain(step: str, names: list[str]) -> None:
+            chain = [certkey, *names]
+            for child, parent in itertools.pairwise(chain):
+                await self._link(step, child, parent)
+
+        if old is None:
+            await self._call("create", "POST", "sslcertkey", body={"sslcertkey": {
+                "certkey": certkey, "cert": f"{base}.crt", "key": f"{base}.key"}})
+            steps.ok("create", certkey)
+
+            async def remove() -> None:
+                await self._call("rollback", "DELETE", f"sslcertkey/{certkey}")
+                await save_config("rollback", Steps())
+            if cas:
+                await link_chain("link_chain", cas)
+                steps.ok("link_chain", " -> ".join(cas))
+            await save_config("save_config", steps)
+            return remove
+
+        old_cert, old_key = str(old.get("cert") or ""), str(old.get("key") or "")
+        old_link = str(old.get("linkcertkeyname") or "")
+        await self._call("replace", "POST", "sslcertkey", action="update", body={"sslcertkey": {
+            "certkey": certkey, "cert": f"{base}.crt", "key": f"{base}.key", "nodomaincheck": True}})
+        steps.ok("replace", certkey)
+
+        async def rollback() -> None:
+            if not old_cert or not old_key:
+                raise PushError("rollback", "certpush_no_rollback_data")
+            await self._call("rollback", "POST", "sslcertkey", action="update", body={"sslcertkey": {
+                "certkey": certkey, "cert": old_cert, "key": old_key, "nodomaincheck": True}})
+            if old_link:
+                await self._link("rollback", certkey, old_link)
+            await save_config("rollback", Steps())
+
+        try:
+            if cas:
+                await link_chain("link_chain", cas)
+                steps.ok("link_chain", " -> ".join(cas))
+            await save_config("save_config", steps)
+        except PushError:
+            await rollback()
+            raise
+        return rollback
+
+
 DRIVERS: dict[str, type] = {"fortigate": FortiGateDriver, "opnsense": OPNsenseDriver,
-                            "paloalto": PaloAltoDriver, "pfsense": PfSenseDriver}
+                            "paloalto": PaloAltoDriver, "pfsense": PfSenseDriver, "netscaler": NetScalerDriver}

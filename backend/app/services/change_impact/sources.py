@@ -78,6 +78,14 @@ _SPECS: tuple[tuple[str, str, str, tuple[str, ...], str, tuple[str, ...]], ...] 
      ("rules", "address_objects", "vdom")),
     ("app.models.paloalto", "PaloAltoFirewall", "paloalto", ("firewall", "nat", "dhcp"), "sync_interval_seconds",
      ("rules", "address_objects", "vsys")),
+    # Sophos Firewall：防火牆規則、主機物件、NAT（DHCP 租約 XML API 讀不到）
+    ("app.models.sophos", "SophosFirewall", "sophos", ("firewall", "nat"), "sync_interval_seconds",
+     ("rules", "address_objects")),
+    # VyOS／OpenWrt：路由器兼防火牆兼 DHCP（規則、群組或 ipset、目的地 NAT、發放範圍與固定配置）
+    ("app.models.vyos", "VyOSRouter", "vyos", ("firewall", "nat", "dhcp"), "sync_interval_seconds",
+     ("rules", "address_objects", "reservations", "leases", "pools")),
+    ("app.models.openwrt", "OpenWrtRouter", "openwrt", ("firewall", "nat", "dhcp"), "sync_interval_seconds",
+     ("rules", "address_objects", "reservations", "leases", "pools")),
     # Check Point：管理伺服器上的存取規則、位址物件、NAT（第一階段）
     ("app.models.checkpoint", "CheckPointServer", "checkpoint", ("firewall", "nat"), "sync_interval_seconds",
      ("rules", "address_objects", "domains")),
@@ -120,7 +128,7 @@ _LAST_SYNC_ATTR = {"isoinsight": "last_commit_at", "rustdesk": "last_report_at"}
 # tests/test_change_impact_coverage.py 會比對，漏了就擋（使用者 2026-10-08：新整合都要考慮評估）。
 PRESENCE_KIND = {
     "dns": "dns_server", "adguard": "adguard", "librenms": "librenms", "opnsense": "opnsense", "pfsense": "pfsense",
-    "fortigate": "fortigate", "paloalto": "paloalto", "mikrotik": "mikrotik", "windows_dhcp": "windows_dhcp",
+    "fortigate": "fortigate", "paloalto": "paloalto", "sophos": "sophos", "vyos": "vyos", "openwrt": "openwrt", "mikrotik": "mikrotik", "windows_dhcp": "windows_dhcp",
     "kea_dhcp": "kea_dhcp", "isc_dhcp": "isc_dhcp", "isoinsight": "isoinsight", "rustdesk": "rustdesk",
     "technitium": "technitium", "checkpoint": "checkpoint",
     "proxmox": "proxmox", "esxi": "esxi", "hyperv": "hyperv", "openstack": "openstack", "wazuh": "wazuh", "zabbix": "zabbix", "checkmk": "checkmk", "k8s": "k8s", "ocs": "ocs",
@@ -147,9 +155,9 @@ async def collect_sources(session: AsyncSession, *, now: datetime | None = None,
             scope = getattr(r, "scope_subnet_ids", None)
             # 防火牆的 DHCP／NAT 要另外開，沒開的那一類不算這台的能力
             eff = tuple(c for c in cats if not (
-                (c == "dhcp" and kind in ("opnsense", "pfsense", "fortigate", "paloalto", "mikrotik", "checkpoint")
+                (c == "dhcp" and kind in ("opnsense", "pfsense", "fortigate", "paloalto", "mikrotik", "checkpoint", "vyos", "openwrt")
                  and not getattr(r, "sync_dhcp", False))
-                or (c == "nat" and kind in ("opnsense", "fortigate", "paloalto", "mikrotik")
+                or (c == "nat" and kind in ("opnsense", "fortigate", "paloalto", "mikrotik", "sophos", "vyos", "openwrt")
                     and not getattr(r, "sync_nat", False))
                 # pfSense 的 NAT port forward 跟著「同步規則」一起同步，沒有獨立開關（2026-11-04）
                 or (c == "nat" and kind == "pfsense" and not getattr(r, "sync_rules", False))))

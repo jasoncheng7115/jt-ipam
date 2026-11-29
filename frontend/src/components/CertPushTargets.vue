@@ -67,7 +67,7 @@ async function load() {
 }
 onMounted(load);
 
-const KINDS: CertPushKind[] = ["fortigate", "opnsense", "paloalto", "pfsense"];
+const KINDS: CertPushKind[] = ["fortigate", "opnsense", "paloalto", "pfsense", "netscaler"];
 const kindLabel = (k: string) => t(`certpush.kind_${k}`);
 const kindOptions = computed(() => KINDS.map((k) => ({ label: kindLabel(k), value: k })));
 const errText = (code?: string | null) => (code ? (te(`errors.${code}`) ? t(`errors.${code}`) : code) : "");
@@ -87,7 +87,12 @@ const DEFAULT_OPTS: Record<CertPushKind, Record<string, any>> = {
   opnsense: { cert_uuid: "", restart_webgui: true },
   paloalto: { profile: "", commit: true },
   pfsense: { bind_webgui: true },
+  netscaler: { certkey: "", save_config: true },
 };
+// 要帳號＋密碼兩欄的設備（OPNsense：API Key／Secret；NetScaler：NITRO 帳號／密碼）
+const hasSecret = computed(() => f.value.kind === "opnsense" || f.value.kind === "netscaler");
+// 「替換設備上的哪一張」存在哪個選項：OPNsense 是 cert_uuid、NetScaler 是 certkey 名稱
+const certOptKey = computed(() => (f.value.kind === "netscaler" ? "certkey" : "cert_uuid"));
 function openNew() {
   editing.value = null;
   f.value = blank();
@@ -135,7 +140,7 @@ async function save() {
 const deviceCerts = ref<DeviceCert[]>([]);
 const loadingCerts = ref(false);
 const canLoadCerts = computed(() => /^https:\/\/./i.test(f.value.api_url.trim())
-  && ((!!f.value.api_key && (f.value.kind !== "opnsense" || !!f.value.api_secret)) || !!editing.value?.has_secret));
+  && ((!!f.value.api_key && (!hasSecret.value || !!f.value.api_secret)) || !!editing.value?.has_secret));
 async function loadDeviceCerts() {
   loadingCerts.value = true;
   try {
@@ -158,7 +163,8 @@ function certExpiry(c: DeviceCert): { text: string; color: string } | null {
   return { text: t("certpush.dc_valid_to", { d: day }), color: "" };
 }
 function certStatusTag(c: DeviceCert) {
-  if (c.in_use) return h(NTag, { size: "tiny", type: "success", bordered: false }, () => t(f.value.kind === "pfsense" ? "certpush.dc_webgui" : "certpush.dc_in_use"));
+  if (c.in_use) return h(NTag, { size: "tiny", type: "success", bordered: false }, () => t(f.value.kind === "pfsense" ? "certpush.dc_webgui"
+    : f.value.kind === "netscaler" ? "certpush.dc_bound" : "certpush.dc_in_use"));
   if (c.is_user) return h(NTag, { size: "tiny", type: "info", bordered: false }, () => t("certpush.dc_user"));
   return h(NTag, { size: "tiny", bordered: false }, () => t("certpush.dc_unused"));
 }
@@ -176,7 +182,7 @@ function renderCert(c: DeviceCert) {
 const deviceCertOptions = computed(() => {
   const opts: { label: string; value: string; cert?: DeviceCert }[] = deviceCerts.value.map((c) => ({
     label: `${c.name}${c.subject ? `（${c.subject}）` : ""}`, value: c.id, cert: c }));
-  const cur = f.value.options.cert_uuid;
+  const cur = f.value.options[certOptKey.value];
   if (cur && !opts.some((o) => o.value === cur)) opts.unshift({ label: cur, value: cur });
   return opts;
 });
@@ -315,14 +321,16 @@ const cols = computed(() =>
           <n-input v-model:value="f.api_url" :placeholder="t(`certpush.url_ph_${f.kind}`)" data-testid="certpush-url" />
         </n-form-item>
         <n-form-item :label="t('certpush.verify_tls')"><n-switch v-model:value="f.verify_tls" /></n-form-item>
-        <n-form-item :label="t(`certpush.key_${f.kind}`)" :required="!editing" :show-feedback="f.kind === 'opnsense'">
-          <n-input v-model:value="f.api_key" type="password" show-password-on="click"
+        <n-form-item :label="t(`certpush.key_${f.kind}`)" :required="!editing" :show-feedback="hasSecret">
+          <!-- NetScaler 這欄是帳號（密碼在下一欄），不遮；其他設備這欄是 API 金鑰／權杖，要遮 -->
+          <n-input v-model:value="f.api_key" :type="f.kind === 'netscaler' ? 'text' : 'password'"
+                   :show-password-on="f.kind === 'netscaler' ? undefined : 'click'"
                    :placeholder="editing?.has_secret ? t('certpush.keep_secret') : ''" data-testid="certpush-key" />
         </n-form-item>
         <!-- 後面接說明文字的輸入項不留驗證訊息的空白，說明才會貼著輸入框（使用者 2026-11-07：說明離輸入框跟下一項一樣遠） -->
-        <n-form-item v-if="f.kind === 'opnsense'" :label="t('certpush.secret_opnsense')" :required="!editing" :show-feedback="false">
+        <n-form-item v-if="hasSecret" :label="t(`certpush.secret_${f.kind}`)" :required="!editing" :show-feedback="false">
           <n-input v-model:value="f.api_secret" type="password" show-password-on="click"
-                   :placeholder="editing?.has_secret ? t('certpush.keep_secret') : ''" />
+                   :placeholder="editing?.has_secret ? t('certpush.keep_secret') : ''" data-testid="certpush-secret" />
         </n-form-item>
         <div class="cp-hint">{{ t(`certpush.perm_${f.kind}`) }}</div>
 
@@ -364,6 +372,23 @@ const cols = computed(() =>
                      data-testid="certpush-pa-commit-admin" />
           </n-form-item>
         </template>
+        <template v-else-if="f.kind === 'netscaler'">
+          <!-- NetScaler ADC / WAF：替換一張既有 certkey 的內容，綁定的虛擬伺服器不用動（11-26） -->
+          <n-form-item :label="t('certpush.ns_certkey')" required :show-feedback="false">
+            <div style="display:flex;gap:8px;width:100%;min-width:0">
+              <n-select v-model:value="f.options.certkey" :options="deviceCertOptions" filterable tag size="small"
+                        :render-option="renderCertOption" :virtual-scroll="false" :consistent-menu-width="false" style="flex:1;min-width:0" :placeholder="t('certpush.opn_pick_ph')"
+                        data-testid="certpush-ns-certkey" />
+              <n-button size="small" :disabled="!canLoadCerts" :loading="loadingCerts" class="cp-row-btn"
+                        data-testid="certpush-ns-load" @click="loadDeviceCerts">
+                <template #icon><n-icon :component="RefreshIcon" /></template>{{ t("certpush.opn_load") }}
+              </n-button>
+            </div>
+          </n-form-item>
+          <div class="cp-hint">{{ t("certpush.ns_certkey_hint") }}</div>
+          <n-form-item :label="t('certpush.ns_save')" :show-feedback="false"><n-switch v-model:value="f.options.save_config" /></n-form-item>
+          <div class="cp-hint">{{ t("certpush.ns_save_hint") }}</div>
+        </template>
         <template v-else>
           <n-form-item :label="t('certpush.pf_webgui')"><n-switch v-model:value="f.options.bind_webgui" /></n-form-item>
           <!-- pfSense 每次推送是新增一張再切過去，不用選替換哪一張；這裡唯讀列出設備上的憑證與哪張在用（10-23） -->
@@ -384,7 +409,8 @@ const cols = computed(() =>
         <n-form-item v-if="verifyOn" :label="t('certpush.verify_endpoint')"
                      :show-feedback="!(f.kind === 'paloalto' || f.kind === 'opnsense')">
           <n-input v-model:value="f.verify_endpoint"
-                   :placeholder="t(f.kind === 'paloalto' || f.kind === 'opnsense' ? 'certpush.verify_endpoint_ph_explicit' : 'certpush.verify_endpoint_ph')" />
+                   :placeholder="t(f.kind === 'netscaler' ? 'certpush.verify_endpoint_ph_netscaler'
+                     : f.kind === 'paloalto' || f.kind === 'opnsense' ? 'certpush.verify_endpoint_ph_explicit' : 'certpush.verify_endpoint_ph')" />
         </n-form-item>
         <!-- Palo Alto、OPNsense：換的憑證可能不是管理介面在用的，沒填確認位址就不確認、不換回（11-03） -->
         <div v-if="verifyOn && (f.kind === 'paloalto' || f.kind === 'opnsense')" class="cp-hint" data-testid="cp-verify-explicit-hint">

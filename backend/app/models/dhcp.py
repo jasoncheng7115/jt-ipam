@@ -23,7 +23,7 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 # 否則這份清單會跟實際寫進 source_type 的值脫節（目前沒有 CHECK 約束在讀它，
 # 但它是這張表「有哪些來源」的唯一書面依據）。
 DHCP_SOURCE_TYPES = ("opnsense", "pfsense", "windows_dhcp", "fortigate", "mikrotik", "paloalto",
-                     "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "checkpoint")
+                     "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "checkpoint", "vyos", "openwrt")
 
 
 class DHCPPoolRange(Base, UUIDPrimaryKeyMixin, TimestampMixin):

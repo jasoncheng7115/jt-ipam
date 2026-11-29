@@ -248,6 +248,8 @@ class IPAddressRead(IPAddressBase):
     rustdesk: dict[str, Any] | None = None
     # 這個 IP 沒有 RustDesk 裝置、但同一台裝置的其他 IP 有：[{address_id, ip, rustdesk_id, enabled}]（只列看得到的）
     rustdesk_elsewhere: list[dict[str, Any]] = Field(default_factory=list)
+    # 這台主機的憑證派送：{agents: [...], push_targets: [...]}（services/cert_delivery）；看不到或沒有＝None
+    cert_delivery: dict[str, Any] | None = None
     ssh_available: bool = False
     # SFTP 檔案傳輸：是否已啟用 + 目前使用者是否可用
     sftp_enabled: bool = False

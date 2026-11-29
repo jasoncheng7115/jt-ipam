@@ -39,6 +39,7 @@ import { autoSort } from "@/composables/useTableSort";
 import { useCustomers } from "@/composables/useCustomers";
 import { usePinnedSubnets } from "@/composables/usePinnedSubnets";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
+import { useCustomFieldColumns } from "@/composables/useCustomFieldColumns";
 import ColumnPicker from "@/components/ColumnPicker.vue";
 import MaintenanceQuickButton from "@/components/MaintenanceQuickButton.vue";
 import ExportButton from "@/components/ExportButton.vue";
@@ -76,13 +77,15 @@ function onSubnetSaved() {
 }
 const { isPinned, toggle: togglePinned, ensureLoaded: ensurePinsLoaded } = usePinnedSubnets();
 
+// 自訂欄位也列進「欄位」選單（GitHub issue #62），預設不顯示
+const ipCf = useCustomFieldColumns("ip");
 const { visibleKeys: ipVisibleKeys, setVisible: setIpVisible, reset: resetIpVisible,
   order: ipColOrder, setOrder: setIpColOrder, orderColumns: orderIpColumns } = useColumnPrefs(
   "subnet_detail_ips",
-  ["live", "ip", "hostname", "state", "dhcp", "mac", "mac_vendor", "os", "device_kind", "owner", "switch_port", "device", "description", "last_seen", "stale_days", "note"],
+  () => ["live", "ip", "hostname", "state", "dhcp", "mac", "mac_vendor", "os", "device_kind", "owner", "switch_port", "device", "description", "last_seen", "stale_days", "note", ...ipCf.keys.value],
   ["live", "ip", "hostname", "state", "dhcp", "mac", "mac_vendor", "switch_port", "description", "last_seen"],
 );
-const ipColumnPickerItems = [
+const ipColumnPickerItems = computed(() => [
   { key: "live", label: t("cols.live") },
   { key: "ip", label: "IP" },
   { key: "hostname", label: t("cols.hostname") },
@@ -99,7 +102,8 @@ const ipColumnPickerItems = [
   { key: "last_seen", label: t("cols.last_seen") },
   { key: "stale_days", label: t("stale.col_stale") },
   { key: "note", label: t("cols.note") },
-];
+  ...ipCf.pickerItems.value,
+]);
 import { SubnetsIcon, RefreshIcon, UsageIcon, GridIcon, ListIcon, PinIcon, PlusIcon, MissingIcon, SearchIcon, AddressesIcon, DeleteIcon, SnmpIcon, DevicesIcon, CancelIcon, BellIcon } from "@/icons";
 import { useBulkCreateDevices } from "@/composables/useBulkCreateDevices";
 import { ArrowLeft as ArrowLeftIcon } from "@iconoir/vue";
@@ -562,7 +566,7 @@ const allIpColumns = computed<DataTableColumns<IPAddress>>(() => autoSort([
 ]));
 
 const ipColumns = computed<DataTableColumns<IPAddress>>(() =>
-  orderIpColumns(allIpColumns.value.filter((c: any) => c.type === "selection" || ipVisibleKeys.value.includes(c.key))),
+  orderIpColumns(ipCf.withColumns(allIpColumns.value).filter((c: any) => c.type === "selection" || ipVisibleKeys.value.includes(c.key))),
 );
 
 // IP 清單複選 + 批次刪除（閒置區間列不可選）

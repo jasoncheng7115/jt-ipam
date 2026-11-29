@@ -212,8 +212,11 @@ const INTEGRATION_ITEMS: [string, string, Component][] = [
   ["pfsense", "nav.pfsense", FirewallIcon],
   ["fortigate", "nav.fortigate", FirewallIcon],
   ["paloalto", "nav.paloalto", FirewallIcon],
+  ["sophos", "nav.sophos", FirewallIcon],
   ["checkpoint", "nav.checkpoint", FirewallIcon],
   ["mikrotik", "nav.mikrotik", FirewallIcon],
+  ["vyos", "nav.vyos", FirewallIcon],
+  ["openwrt", "nav.openwrt", FirewallIcon],
   ["snmp", "nav.snmp", SnmpIcon],
   ["windows_dhcp", "nav.windows_dhcp", WindowsDhcpIcon],
   ["kea_dhcp", "nav.kea_dhcp", KeaDhcpIcon],
@@ -235,7 +238,7 @@ const INTEGRATION_ITEMS: [string, string, Component][] = [
 // 後端 tests/test_integration_presence.py 會檢查這張表涵蓋每個整合
 const INTEGRATION_PRESENCE_KEY: Record<string, string> = {
   dns: "dns", adguard: "adguard", librenms: "librenms", firewall_admin: "opnsense", pfsense: "pfsense",
-  fortigate: "fortigate", paloalto: "paloalto", checkpoint: "checkpoint", mikrotik: "mikrotik", snmp: "snmp",
+  fortigate: "fortigate", paloalto: "paloalto", sophos: "sophos", vyos: "vyos", openwrt: "openwrt", checkpoint: "checkpoint", mikrotik: "mikrotik", snmp: "snmp",
   windows_dhcp: "windows_dhcp",
   kea_dhcp: "kea_dhcp", isc_dhcp: "isc_dhcp", technitium_dhcp: "technitium", isoinsight: "isoinsight", rustdesk: "rustdesk", virt_admin: "proxmox", esxi_admin: "esxi", hyperv_admin: "hyperv", openstack_admin: "openstack", k8s_admin: "k8s",
   wazuh: "wazuh", zabbix: "zabbix", checkmk: "checkmk", ocs: "ocs", graylog_dsv: "graylog",
@@ -277,7 +280,8 @@ const menuOptions = computed<MenuOption[]>(() => {
     { label: () => t("nav.devices"),     key: "devices",    icon: renderIcon(DevicesIcon) },
     { label: () => t("nav.racks"),       key: "racks",      icon: renderIcon(RacksIcon) },
     { label: () => t("nav.locations"),   key: "locations",  icon: renderIcon(LocationsIcon) },
-    ...(me.value?.is_admin
+    // 單位：管理員，或被授權過任何一個單位（GitHub issue #61：以前只看 is_admin，物件層級授權的人看不到）
+    ...(auth.canSee("customer")
       ? [{ label: () => t("nav.customers"), key: "customers", icon: renderIcon(CustomersIcon) }]
       : []),
     { label: () => t("nav.requests"),    key: "requests",   icon: renderIcon(RequestsIcon) },
@@ -821,6 +825,13 @@ function startDrag(e: MouseEvent) {
   background: rgba(127, 127, 127, 0.25);
   margin: 0 4px;
   flex: none;
+}
+/* 手機：右側控制鈕不能縮（搜尋框才縮），按鈕一多（例如出現「維護中」）就會把帳號鈕推出畫面。
+   收內距、拿掉分隔線，讓出空間 */
+@media (max-width: 640px) {
+  .topbar { padding: 0 8px; }
+  .topbar-ctl { padding: 0 6px; }
+  .topbar-divider { display: none; }
 }
 /* 頂列整列與搜尋框垂直置中（避免控制項偏上） */
 .topbar :deep(.n-space) { align-items: center; }

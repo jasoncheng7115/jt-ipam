@@ -61,6 +61,21 @@ def _parse_origin(
             return "paloalto", None, "Palo Alto (unknown)"
         name = fw_names.get(fw_id) or "unknown"
         return "paloalto", fw_id, f"Palo Alto: {name}"
+    if origin.startswith("sophos:"):
+        try:
+            fw_id = uuid.UUID(origin.split(":", 1)[1])
+        except ValueError:
+            return "sophos", None, "Sophos (unknown)"
+        name = fw_names.get(fw_id) or "unknown"
+        return "sophos", fw_id, f"Sophos: {name}"
+    if origin.startswith("vyos:") or origin.startswith("openwrt:"):
+        kind = origin.split(":", 1)[0]
+        label = "VyOS" if kind == "vyos" else "OpenWrt"
+        try:
+            fw_id = uuid.UUID(origin.split(":", 1)[1])
+        except ValueError:
+            return kind, None, f"{label} (unknown)"
+        return kind, fw_id, f"{label}: {fw_names.get(fw_id) or 'unknown'}"
     if origin.startswith("checkpoint:"):
         try:
             fw_id = uuid.UUID(origin.split(":", 1)[1])
@@ -85,7 +100,7 @@ async def list_nat(
     type: str | None = Query(None),
     device_id: uuid.UUID | None = Query(None),
     ip_id: uuid.UUID | None = Query(None, description="篩選 src 或 dst 指向此 IP 的規則"),
-    source_kind: list[str] | None = Query(None, description="可複選：opnsense | pfsense | fortigate | paloalto | checkpoint | mikrotik | phpipam | manual"),
+    source_kind: list[str] | None = Query(None, description="可複選：opnsense | pfsense | fortigate | paloalto | sophos | vyos | openwrt | checkpoint | mikrotik | phpipam | manual"),
     source_firewall_id: uuid.UUID | None = Query(None),
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
@@ -106,7 +121,7 @@ async def list_nat(
     # 來源可複選：phpipam / manual / opnsense / pfsense（OR）
     kinds = {k for k in (source_kind or [])
              if k in ("phpipam", "manual", "opnsense", "pfsense", "fortigate", "paloalto",
-                      "checkpoint", "mikrotik")}
+                      "sophos", "vyos", "openwrt", "checkpoint", "mikrotik")}
     if kinds:
         from sqlalchemy import or_
         conds = []
@@ -129,6 +144,17 @@ async def list_nat(
                 conds.append(NATTranslation.source_origin == f"paloalto:{source_firewall_id}")
             else:
                 conds.append(NATTranslation.source_origin.like("paloalto:%"))
+        if "sophos" in kinds:
+            if source_firewall_id is not None and kinds == {"sophos"}:
+                conds.append(NATTranslation.source_origin == f"sophos:{source_firewall_id}")
+            else:
+                conds.append(NATTranslation.source_origin.like("sophos:%"))
+        for _k in ("vyos", "openwrt"):
+            if _k in kinds:
+                if source_firewall_id is not None and kinds == {_k}:
+                    conds.append(NATTranslation.source_origin == f"{_k}:{source_firewall_id}")
+                else:
+                    conds.append(NATTranslation.source_origin.like(f"{_k}:%"))
         if "checkpoint" in kinds:
             if source_firewall_id is not None and kinds == {"checkpoint"}:
                 conds.append(NATTranslation.source_origin == f"checkpoint:{source_firewall_id}")
@@ -162,6 +188,13 @@ async def list_nat(
     from app.models.paloalto import PaloAltoFirewall
     pa_rows = (await session.execute(select(PaloAltoFirewall.id, PaloAltoFirewall.name))).all()
     fw_names.update({r[0]: r[1] for r in pa_rows})
+    from app.models.sophos import SophosFirewall
+    sp_rows = (await session.execute(select(SophosFirewall.id, SophosFirewall.name))).all()
+    fw_names.update({r[0]: r[1] for r in sp_rows})
+    from app.models.openwrt import OpenWrtRouter
+    from app.models.vyos import VyOSRouter
+    for _m in (VyOSRouter, OpenWrtRouter):
+        fw_names.update({r[0]: r[1] for r in (await session.execute(select(_m.id, _m.name))).all()})
     from app.models.checkpoint import CheckPointServer
     cp_rows = (await session.execute(select(CheckPointServer.id, CheckPointServer.name))).all()
     fw_names.update({r[0]: r[1] for r in cp_rows})

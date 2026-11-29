@@ -90,6 +90,8 @@ _DHCP_SOURCE_MODELS: dict[str, tuple[str, str]] = {
     "pfsense": ("app.models.pfsense", "PfSenseFirewall"),
     "fortigate": ("app.models.fortigate", "FortiGateFirewall"),
     "paloalto": ("app.models.paloalto", "PaloAltoFirewall"),
+    "vyos": ("app.models.vyos", "VyOSRouter"),
+    "openwrt": ("app.models.openwrt", "OpenWrtRouter"),
     "mikrotik": ("app.models.mikrotik", "MikroTikRouter"),
     "windows_dhcp": ("app.models.windows_dhcp", "WindowsDhcpServer"),
     "kea_dhcp": ("app.models.dhcp_standalone", "KeaDhcpServer"),

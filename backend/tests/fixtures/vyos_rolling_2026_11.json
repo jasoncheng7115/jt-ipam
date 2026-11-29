@@ -1,0 +1,188 @@
+{
+ "retrieve": {
+  "firewall": {
+   "success": true,
+   "data": {
+    "group": {
+     "address-group": {
+      "servers": {
+       "address": [
+        "192.0.2.10",
+        "192.0.2.11"
+       ]
+      }
+     },
+     "network-group": {
+      "mgmt": {
+       "network": "198.51.100.0/24"
+      }
+     }
+    },
+    "ipv4": {
+     "forward": {
+      "filter": {
+       "default-action": "drop",
+       "rule": {
+        "10": {
+         "action": "accept",
+         "description": "Allow web",
+         "destination": {
+          "group": {
+           "address-group": "servers"
+          },
+          "port": "443"
+         },
+         "protocol": "tcp"
+        },
+        "20": {
+         "action": "accept",
+         "description": "SSH from mgmt",
+         "destination": {
+          "port": "22"
+         },
+         "protocol": "tcp",
+         "source": {
+          "group": {
+           "network-group": "mgmt"
+          }
+         }
+        },
+        "30": {
+         "action": "drop",
+         "description": "Old rule",
+         "disable": {}
+        }
+       }
+      }
+     },
+     "name": {
+      "LAN-IN": {
+       "rule": {
+        "5": {
+         "action": "accept",
+         "source": {
+          "address": "192.0.2.0/24"
+         }
+        }
+       }
+      }
+     }
+    }
+   },
+   "error": null
+  },
+  "nat destination": {
+   "success": true,
+   "data": {
+    "rule": {
+     "100": {
+      "description": "Publish web",
+      "destination": {
+       "address": "198.51.100.20",
+       "port": "8443"
+      },
+      "inbound-interface": {
+       "name": "eth0"
+      },
+      "protocol": "tcp",
+      "translation": {
+       "address": "192.0.2.10",
+       "port": "443"
+      }
+     }
+    }
+   },
+   "error": null
+  },
+  "service dhcp-server": {
+   "success": true,
+   "data": {
+    "shared-network-name": {
+     "LAN": {
+      "subnet": {
+       "192.0.2.0/24": {
+        "option": {
+         "default-router": "192.0.2.1"
+        },
+        "range": {
+         "0": {
+          "start": "192.0.2.100",
+          "stop": "192.0.2.150"
+         }
+        },
+        "static-mapping": {
+         "printer": {
+          "ip-address": "192.0.2.50",
+          "mac": "00:1b:44:11:3a:c1"
+         }
+        },
+        "subnet-id": "1"
+       }
+      }
+     }
+    }
+   },
+   "error": null
+  },
+  "vpn ipsec site-to-site": {
+   "success": true,
+   "data": {
+    "peer": {
+     "branch": {
+      "authentication": {
+       "mode": "pre-shared-secret"
+      },
+      "default-esp-group": "ESP",
+      "ike-group": "IKE",
+      "local-address": "198.51.100.2",
+      "remote-address": "203.0.113.9",
+      "tunnel": {
+       "1": {
+        "local": {
+         "prefix": "192.0.2.0/24"
+        },
+        "remote": {
+         "prefix": "203.0.113.0/24"
+        }
+       }
+      }
+     }
+    }
+   },
+   "error": null
+  },
+  "system host-name": {
+   "success": true,
+   "data": {
+    "host-name": "vyos"
+   },
+   "error": null
+  }
+ },
+ "show": {
+  "arp": {
+   "success": true,
+   "data": "Address         Interface    Link layer address    State\n--------------  -----------  --------------------  ---------\n198.51.100.254  eth0         42:e4:e9:19:86:0a     REACHABLE\n",
+   "error": null
+  },
+  "dhcp server leases": {
+   "success": true,
+   "data": "IP Address    MAC address    State    Lease start    Lease expiration    Remaining    Pool    Hostname    Origin\n------------  -------------  -------  -------------  ------------------  -----------  ------  ----------  --------\n",
+   "error": null
+  },
+  "vpn ipsec connections": {
+   "success": true,
+   "data": "PPK Codes: none - Not Configured, opt - PPK is Optional, req - PPK is required, no - PPK not negotiated, yes - PPK negotiated\nConnection       State    Type     Remote address    Local TS      Remote TS       Local id    Remote id    Proposal    PPK\n---------------  -------  -------  ----------------  ------------  --------------  ----------  -----------  ----------  -------\nbranch           down     IKEv1/2  203.0.113.9       -             -                           %any         -           none/no\nbranch-tunnel-1  down     IPsec    203.0.113.9       192.0.2.0/24  203.0.113.0/24              %any         -           -\n",
+   "error": null
+  }
+ },
+ "info": {
+  "success": true,
+  "data": {
+   "banner": "Welcome to VyOS",
+   "hostname": "3e62da986475",
+   "version": "2026.11.26-0016-rolling"
+  },
+  "error": null
+ }
+}

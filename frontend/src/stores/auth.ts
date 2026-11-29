@@ -120,6 +120,13 @@ export const useAuthStore = defineStore("auth", () => {
     clearTracked();
   }
 
+  /** 這個帳號看不看得到某一類物件（管理員、全域授權，或至少一筆物件層級授權；GitHub issue #61） */
+  function canSee(type: string): boolean {
+    if (!me.value) return false;
+    if (me.value.is_admin) return true;
+    return (me.value.visible_types ?? []).includes(type);
+  }
+
   /** 這個帳號能不能新增某一類物件（照角色授權，不是只看「管理員」開關；真正的判斷在後端） */
   function canCreate(type: "customer" | "section" | "subnet" | "ip" | "device" | "rack" | "location"): boolean {
     if (!me.value) return false;
@@ -131,6 +138,7 @@ export const useAuthStore = defineStore("auth", () => {
     accessToken,
     me,
     canCreate,
+    canSee,
     mfaToken,
     mfaSetup,
     pendingRecoveryCodes,

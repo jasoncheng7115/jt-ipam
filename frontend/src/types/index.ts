@@ -20,6 +20,8 @@ export interface UserMe {
   recovery_codes_remaining?: number;
   has_visibility?: boolean;
   has_global_read?: boolean;
+  /** 看得到哪些物件類型（全域或至少一筆物件授權）；選單與頁面照它決定（GitHub issue #61） */
+  visible_types?: string[];
   can_edit?: boolean;
   /** 可以新增的物件類型（照角色授權，例如「系統管理員」角色＝全部、「網路操作員」＝子網路／IP／裝置） */
   create_types?: string[];
@@ -183,6 +185,8 @@ export interface IPAddress {
                key_problem?: { at: string; scope: "relay" | "hbbs" | null; count: number } | null } | null;
   /** 這個 IP 沒有 RustDesk 裝置、同一台裝置的其他 IP 有（一台電腦多張網卡時 RustDesk 只對應得到連出去的那個） */
   rustdesk_elsewhere?: { address_id: string; ip: string; rustdesk_id: string; enabled: boolean }[];
+  /** 這台主機的憑證派送（派送代理、推送目標）；看不到或沒有＝null */
+  cert_delivery?: import("@/api/certificates").CertDelivery | null;
   /** Zabbix 最後一次回報這台主機可用 */
   last_seen_zabbix?: string | null;
   last_seen_checkmk?: string | null;

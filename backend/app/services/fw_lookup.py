@@ -278,6 +278,92 @@ async def rules_touching_ip(session: AsyncSession, ip: str, *, ip_id: Any = None
                 "match": _match_payload(why_src, why_dst),
             })
 
+    # ── Sophos 防火牆規則（主機物件：IP Host／IP Host Group；FQDN Host 不是位址，不比對）──
+    from app.models.sophos import SophosFirewall, SophosHostObject, SophosRule
+    sp_names = {f.id: f.name for f in (await session.execute(select(SophosFirewall))).scalars().all()}
+    from types import SimpleNamespace as _SPNS
+    # IP 清單型（IPList）的值是逗號分隔的多個位址 → 當群組交給成員比對
+    sp_objs = _covering_objects([
+        _SPNS(firewall_id=o.firewall_id, name=o.name, kind="group", value=None, description=o.description,
+              members=[x.strip() for x in (o.value or "").split(",") if x.strip()]) if o.obj_type == "IPList" else o
+        for o in (await session.execute(select(SophosHostObject))).scalars().all() if o.kind != "fqdn"], aip)
+    for fid, names in sp_objs.items():
+        for name in sorted(names):
+            out["aliases"].append({"source_type": "sophos", "name": name, "firewall": sp_names.get(fid, "?"),
+                                   "firewall_id": str(fid), "ref": name, "descr": names[name]})
+    for r in (await session.execute(select(SophosRule))).scalars().all():
+        if r.disabled:
+            continue
+        names = alias_names | set(sp_objs.get(r.firewall_id, {}))
+        why_src = _names_match(r.source, aip, names)
+        why_dst = _names_match(r.destination, aip, names)
+        if why_src or why_dst:
+            out["rules"].append({
+                "source_type": "sophos", "firewall": sp_names.get(r.firewall_id, "?"),
+                "firewall_id": str(r.firewall_id), "ref": str(r.id), "action": r.action,
+                "interface": f"{r.source_zones or ''}->{r.dest_zones or ''}",
+                "protocol": str(r.service or ""), "src": str(r.source or ""), "dst": str(r.destination or ""),
+                "dst_port": "", "descr": (r.name or "")[:120], "match": _match_payload(why_src, why_dst),
+            })
+
+    # ── VyOS 防火牆規則（群組寫成 group:<名稱>）──
+    from types import SimpleNamespace as _NS
+
+    from app.models.vyos import VyOSGroup, VyOSRouter, VyOSRule
+    vy_names = {f.id: f.name for f in (await session.execute(select(VyOSRouter))).scalars().all()}
+    # 群組有多個成員（還可以 include 別的群組）→ 一律當群組交給成員比對；名稱跟規則裡的寫法一樣帶 group: 前綴
+    vy_rows = [_NS(firewall_id=g.router_id, name=f"group:{g.name}", kind="group", value=None,
+                   members=g.members, description=g.description)
+               for g in (await session.execute(select(VyOSGroup))).scalars().all()
+               if g.kind in ("address-group", "network-group", "ipv6-address-group", "ipv6-network-group")]
+    vy_objs = _covering_objects(vy_rows, aip)
+    for fid, names in vy_objs.items():
+        for name in sorted(names):
+            out["aliases"].append({"source_type": "vyos", "name": name.removeprefix("group:"),
+                                   "firewall": vy_names.get(fid, "?"), "firewall_id": str(fid),
+                                   "ref": name.removeprefix("group:"), "descr": names[name]})
+    for r in (await session.execute(select(VyOSRule))).scalars().all():
+        if r.disabled:
+            continue
+        names = alias_names | set(vy_objs.get(r.router_id, {}))
+        why_src = _names_match(r.source, aip, names)
+        why_dst = _names_match(r.destination, aip, names)
+        if why_src or why_dst:
+            out["rules"].append({
+                "source_type": "vyos", "firewall": vy_names.get(r.router_id, "?"),
+                "firewall_id": str(r.router_id), "ref": str(r.id), "action": r.action,
+                "interface": r.ruleset, "protocol": str(r.protocol or ""), "src": str(r.source or ""),
+                "dst": str(r.destination or ""), "dst_port": str(r.dst_port or ""),
+                "descr": (r.description or f"{r.ruleset} {r.number}")[:120], "match": _match_payload(why_src, why_dst),
+            })
+
+    # ── OpenWrt 防火牆規則（ipset 寫成 ipset:<名稱>）──
+    from app.models.openwrt import OpenWrtIPSet, OpenWrtRouter, OpenWrtRule
+    ow_names = {f.id: f.name for f in (await session.execute(select(OpenWrtRouter))).scalars().all()}
+    ow_rows = [_NS(firewall_id=x.router_id, name=f"ipset:{x.name}", kind="group", value=None,
+                   members=x.members, description=None)
+               for x in (await session.execute(select(OpenWrtIPSet))).scalars().all()]
+    ow_objs = _covering_objects(ow_rows, aip)
+    for fid, names in ow_objs.items():
+        for name in sorted(names):
+            out["aliases"].append({"source_type": "openwrt", "name": name.removeprefix("ipset:"),
+                                   "firewall": ow_names.get(fid, "?"), "firewall_id": str(fid),
+                                   "ref": name.removeprefix("ipset:"), "descr": names[name]})
+    for r in (await session.execute(select(OpenWrtRule))).scalars().all():
+        if r.disabled:
+            continue
+        names = alias_names | set(ow_objs.get(r.router_id, {}))
+        why_src = _names_match(r.source, aip, names)
+        why_dst = _names_match(r.destination, aip, names)
+        if why_src or why_dst:
+            out["rules"].append({
+                "source_type": "openwrt", "firewall": ow_names.get(r.router_id, "?"),
+                "firewall_id": str(r.router_id), "ref": str(r.id), "action": r.target,
+                "interface": f"{r.src_zone or ''}->{r.dest_zone or ''}", "protocol": str(r.proto or ""),
+                "src": str(r.source or ""), "dst": str(r.destination or ""), "dst_port": str(r.dest_port or ""),
+                "descr": (r.name or r.section)[:120], "match": _match_payload(why_src, why_dst),
+            })
+
     # ── Check Point 存取規則（物件以網域為範圍；帶排除的群組無法單以位址判定，不算命中）──
     from types import SimpleNamespace
 
@@ -428,9 +514,12 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     from app.models.checkpoint import CheckPointServer as _CP
     from app.models.fortigate import FortiGateFirewall
     from app.models.mikrotik import MikroTikRouter as _MT
+    from app.models.openwrt import OpenWrtRouter as _OW
     from app.models.paloalto import PaloAltoFirewall as _PA
+    from app.models.sophos import SophosFirewall as _SP
+    from app.models.vyos import VyOSRouter as _VY
     inst_names: dict[str, str] = {}
-    for model in (OPNsenseFirewall, PfSenseFirewall, FortiGateFirewall, _PA, _MT, _CP):
+    for model in (OPNsenseFirewall, PfSenseFirewall, FortiGateFirewall, _PA, _MT, _CP, _SP, _VY, _OW):
         for f in (await session.execute(select(model))).scalars().all():
             inst_names[str(f.id)] = f.name
     nat_stmt = select(NATTranslation).where(

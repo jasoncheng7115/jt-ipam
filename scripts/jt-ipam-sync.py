@@ -84,6 +84,9 @@ async def _run() -> int:
     from app.models.mikrotik import MikroTikRouter
     from app.models.ocs import OcsServer
     from app.models.paloalto import PaloAltoFirewall
+    from app.models.sophos import SophosFirewall
+    from app.models.vyos import VyOSRouter
+    from app.models.openwrt import OpenWrtRouter
     from app.models.checkpoint import CheckPointServer
     from app.models.checkpoint_gaia import CheckPointGaiaTarget
     from app.models.librenms import LibreNMSInstance
@@ -103,6 +106,9 @@ async def _run() -> int:
     from app.services import mikrotik as mikrotik_svc
     from app.services import ocs as ocs_svc
     from app.services import paloalto as paloalto_svc
+    from app.services import sophos as sophos_svc
+    from app.services import vyos as vyos_svc
+    from app.services import openwrt as openwrt_svc
     from app.services import checkpoint as checkpoint_svc
     from app.services import checkpoint_gaia as checkpoint_gaia_svc
     from app.services import librenms as librenms_svc
@@ -449,7 +455,7 @@ async def _run() -> int:
                 ("proxmox", ProxmoxInstance), ("esxi", ESXiInstance), ("hyperv", HyperVInstance),
                 ("openstack", OpenStackInstance),
                 ("opnsense", OPNsenseFirewall), ("pfsense", PfSenseFirewall),
-                ("fortigate", FortiGateFirewall), ("paloalto", PaloAltoFirewall),
+                ("fortigate", FortiGateFirewall), ("paloalto", PaloAltoFirewall), ("sophos", SophosFirewall), ("vyos", VyOSRouter), ("openwrt", OpenWrtRouter),
                 ("checkpoint", CheckPointServer), ("checkpoint_gaia", CheckPointGaiaTarget),
                 ("mikrotik", MikroTikRouter), ("windows_dhcp", WindowsDhcpServer),
                 ("kea_dhcp", KeaDhcpServer), ("isc_dhcp", IscDhcpServer),
@@ -629,6 +635,77 @@ async def _run() -> int:
                 log.error("paloalto %s sync failed: %s", name, exc)
                 failed += 1
                 await _hb(session, kind="paloalto.sync", target_type="paloalto_firewall",
+                          target_id=inst.id, target_label=name, ok=False, error=str(exc))
+
+        # ── Sophos Firewall（Beta；SFOS XML API 唯讀）──
+        sfs = (
+            await session.execute(
+                select(SophosFirewall).where(SophosFirewall.enabled.is_(True))
+            )
+        ).scalars().all()
+        for inst in sfs:
+            interval = timedelta(seconds=inst.sync_interval_seconds)
+            if inst.last_sync_at and not _sync_due(inst.last_sync_at, interval):
+                continue
+            name = inst.name
+            try:
+                summary = await _commit_with_retry(session, inst, f"sophos {name}", sophos_svc.sync_instance, session, inst)
+                log.info("sophos %s: %s", name, summary)
+                await _hb(session, kind="sophos.sync", target_type="sophos_firewall",
+                          target_id=inst.id, target_label=name, ok=True,
+                          summary=summary if isinstance(summary, dict) else None)
+            except Exception as exc:
+                # 先 rollback 再寫 last_error —— 不 rollback 會二次爆並中斷整輪
+                await session.rollback()
+                inst.last_error = str(exc)
+                await session.commit()
+                log.error("sophos %s sync failed: %s", name, exc)
+                failed += 1
+                await _hb(session, kind="sophos.sync", target_type="sophos_firewall",
+                          target_id=inst.id, target_label=name, ok=False, error=str(exc))
+
+        # ── VyOS（REST API 唯讀） ──
+        for inst in (await session.execute(select(VyOSRouter).where(VyOSRouter.enabled.is_(True)))).scalars().all():
+            interval = timedelta(seconds=inst.sync_interval_seconds)
+            if inst.last_sync_at and not _sync_due(inst.last_sync_at, interval):
+                continue
+            name = inst.name
+            try:
+                summary = await _commit_with_retry(session, inst, f"vyos {name}", vyos_svc.sync_instance, session, inst)
+                log.info("vyos %s: %s", name, summary)
+                await _hb(session, kind="vyos.sync", target_type="vyos_router",
+                          target_id=inst.id, target_label=name, ok=True,
+                          summary=summary if isinstance(summary, dict) else None)
+            except Exception as exc:
+                # 先 rollback 再寫 last_error —— 不 rollback 會二次爆並中斷整輪
+                await session.rollback()
+                inst.last_error = str(exc)
+                await session.commit()
+                log.error("vyos %s sync failed: %s", name, exc)
+                failed += 1
+                await _hb(session, kind="vyos.sync", target_type="vyos_router",
+                          target_id=inst.id, target_label=name, ok=False, error=str(exc))
+
+        # ── OpenWrt（LuCI ubus 唯讀） ──
+        for inst in (await session.execute(select(OpenWrtRouter).where(OpenWrtRouter.enabled.is_(True)))).scalars().all():
+            interval = timedelta(seconds=inst.sync_interval_seconds)
+            if inst.last_sync_at and not _sync_due(inst.last_sync_at, interval):
+                continue
+            name = inst.name
+            try:
+                summary = await _commit_with_retry(session, inst, f"openwrt {name}", openwrt_svc.sync_instance, session, inst)
+                log.info("openwrt %s: %s", name, summary)
+                await _hb(session, kind="openwrt.sync", target_type="openwrt_router",
+                          target_id=inst.id, target_label=name, ok=True,
+                          summary=summary if isinstance(summary, dict) else None)
+            except Exception as exc:
+                # 先 rollback 再寫 last_error —— 不 rollback 會二次爆並中斷整輪
+                await session.rollback()
+                inst.last_error = str(exc)
+                await session.commit()
+                log.error("openwrt %s sync failed: %s", name, exc)
+                failed += 1
+                await _hb(session, kind="openwrt.sync", target_type="openwrt_router",
                           target_id=inst.id, target_label=name, ok=False, error=str(exc))
 
         # ── Check Point（Beta；管理伺服器的 Management API 唯讀，一台管多個閘道）──

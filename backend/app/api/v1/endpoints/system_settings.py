@@ -856,6 +856,9 @@ async def _liveness_candidates(
     from app.models.mikrotik import MikroTikRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
+    from app.models.openwrt import OpenWrtRouter
+    from app.models.sophos import SophosFirewall
+    from app.models.vyos import VyOSRouter
     from app.models.wazuh import WazuhInstance
     from app.models.zabbix import ZabbixInstance
     from app.services.evidence import LIVENESS_SOURCES, is_aging
@@ -876,6 +879,9 @@ async def _liveness_candidates(
         "pfsense": await _has(PfSenseFirewall),
         "fortigate": await _has(FortiGateFirewall),
         "paloalto": await _has(PaloAltoFirewall),
+        "sophos": await _has(SophosFirewall),
+        "vyos": await _has(VyOSRouter),
+        "openwrt": await _has(OpenWrtRouter),
         "mikrotik": await _has(MikroTikRouter),
         # Check Point 的 ARP／租約來自閘道的 Gaia API（第二階段），有設定閘道才算
         "checkpoint": await _has(CheckPointGaiaTarget),
@@ -2291,6 +2297,9 @@ async def integration_presence(
     from app.models.pfsense import PfSenseFirewall
     from app.models.rustdesk import RustDeskServer
     from app.models.snmp import SnmpTarget
+    from app.models.openwrt import OpenWrtRouter
+    from app.models.sophos import SophosFirewall
+    from app.models.vyos import VyOSRouter
     from app.models.technitium import TechnitiumDhcpServer
     from app.models.virt import ProxmoxInstance
     from app.models.wazuh import WazuhInstance
@@ -2303,6 +2312,9 @@ async def integration_presence(
         ("pfsense", PfSenseFirewall),
         ("fortigate", FortiGateFirewall),
         ("paloalto", PaloAltoFirewall),
+        ("sophos", SophosFirewall),
+        ("vyos", VyOSRouter),
+        ("openwrt", OpenWrtRouter),
         ("checkpoint", CheckPointServer),
         ("mikrotik", MikroTikRouter),
         ("dns", DNSServer),

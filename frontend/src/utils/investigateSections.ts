@@ -34,7 +34,7 @@ const SEP = " · ";
 
 /** 防火牆／整合廠牌的顯示名稱（IP 詳細資料「各來源最後出現」與調查共用） */
 export const VENDOR_LABEL: Record<string, string> = {
-  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", checkpoint: "Check Point",
+  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", sophos: "Sophos", vyos: "VyOS", openwrt: "OpenWrt", checkpoint: "Check Point",
   mikrotik: "MikroTik", librenms: "LibreNMS", windows_dhcp: "Windows DHCP", kea_dhcp: "Kea DHCP",
   technitium: "Technitium DHCP",
   isc_dhcp: "ISC DHCP", isoinsight: "ISOinsight", proxmox: "Proxmox", vmware: "VMware", wazuh: "Wazuh", rustdesk: "RustDesk",
@@ -50,7 +50,7 @@ export function vendorLabel(v: string | null | undefined): string {
 
 /**
  * 證據來源鍵裡的「廠牌」部分：產品名照 VENDOR_LABEL；`snmp_live` 不是產品名，要翻譯
- * （「SNMP，reachable」：IP-MIB 裡設備標成 reachable 的 ARP 項目，會過期、可以宣稱上線）。
+ * （「SNMP，可達」：IP-MIB 裡設備標成 reachable 的 ARP 項目，會過期、可以宣稱上線）。
  */
 export function evidenceVendorLabel(v: string | null | undefined, t: Translate): string {
   if (v === "snmp_live") return t("snmp.vendor_live");

@@ -34,6 +34,7 @@ import ExportButton from "@/components/ExportButton.vue";
 import DeviceImportModal from "@/components/DeviceImportModal.vue";
 import { withExportValue } from "@/utils/tableExport";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
+import { useCustomFieldColumns } from "@/composables/useCustomFieldColumns";
 import { useCustomers } from "@/composables/useCustomers";
 import { useEntityLinks } from "@/composables/useEntityLinks";
 
@@ -420,16 +421,18 @@ async function loadSubnetOptions() {
   } catch { /* 沒權限就不顯示選項，篩選仍可留空 */ }
 }
 
+// 自訂欄位也列進「欄位」選單（GitHub issue #62），預設不顯示
+const cf = useCustomFieldColumns("device");
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
   "devices",
   // 全部可選欄位 / 預設顯示的欄位。**新增欄位要兩份都加** —— 只加到 catCols 的話，
   // 欄位存在卻不在預設清單裡，使用者得自己去「欄位」勾才看得到（真實瀏覽器巡檢抓到）。
-  ["name", "ip", "fqdn", "type", "is_virtual", "vendor", "model", "location_id", "rack_id",
-   "group", "customer_id", "actions"],
+  () => ["name", "ip", "fqdn", "type", "is_virtual", "vendor", "model", "location_id", "rack_id",
+   "group", "customer_id", "actions", ...cf.keys.value],
   ["name", "ip", "type", "is_virtual", "vendor", "model", "location_id", "rack_id",
    "group", "customer_id", "actions"],
 );
-const columnPickerItems = computed(() => [
+const columnPickerItems = computed(() => cf.withPickerItems([
   { key: "name", label: t("cols.name") },
   { key: "ip", label: "IP" },
   { key: "fqdn", label: "FQDN" },
@@ -442,7 +445,7 @@ const columnPickerItems = computed(() => [
   { key: "group", label: t("device_groups.group") },
   { key: "customer_id", label: t("cols.unit") },
   { key: "actions", label: t("cols.actions") },
-]);
+]));
 async function linkMatchingIp(r: Device) {
   if (!r.ip_match_id) return;
   try {
@@ -583,7 +586,7 @@ const allCols = computed<DataTableColumns<Device>>(() => [
 ]);
 
 const cols = computed<DataTableColumns<Device>>(() =>
-  orderColumns(allCols.value.filter((c: any) => c.type === "selection" || visibleKeys.value.includes(c.key))),
+  orderColumns(cf.withColumns(allCols.value).filter((c: any) => c.type === "selection" || visibleKeys.value.includes(c.key))),
 );
 
 import { useRoute } from "vue-router";

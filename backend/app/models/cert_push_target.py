@@ -23,7 +23,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 #: 支援的設備種類（drivers 在 services/cert_push/）
-PUSH_KINDS = ("fortigate", "opnsense", "paloalto", "pfsense")
+PUSH_KINDS = ("fortigate", "opnsense", "paloalto", "pfsense", "netscaler")
 
 
 class CertPushTarget(Base, UUIDPrimaryKeyMixin, TimestampMixin):

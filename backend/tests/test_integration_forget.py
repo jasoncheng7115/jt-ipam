@@ -164,7 +164,7 @@ def test_every_hostname_source_is_covered_by_a_delete_handler() -> None:
     assert "forget_origin" in src
     covered = {"opnsense", "pfsense", "fortigate", "paloalto", "mikrotik", "windows_dhcp", "dns",
                "adguard", "librenms", "zabbix", "checkmk", "k8s", "wazuh", "ocs", "proxmox", "scanner", "netbios", "mdns",
-               "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "rustdesk", "checkpoint", "hyperv", "openstack"}
+               "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "rustdesk", "checkpoint", "hyperv", "openstack", "vyos", "openwrt"}
     missing = set(HOSTNAME_SOURCES) - covered - {"manual"}
     assert not missing, f"這些主機名稱來源沒有刪除時的收回：{sorted(missing)}"
 

@@ -127,3 +127,23 @@ describe("useColumnPrefs 欄位順序", () => {
     expect(b.order.value).toEqual(["hostname", "ip", "mac", "state"]);
   });
 });
+
+describe("useColumnPrefs 動態欄位（GitHub issue #62：自訂欄位要等定義載入才知道有哪些）", () => {
+  beforeEach(() => { localStorage.clear(); get.mockReset(); patch.mockReset(); get.mockResolvedValue({ data: {} }); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("allKeys 可以是會變的清單：定義載入後新增的欄位勾得起來、排得了順序", async () => {
+    const { ref } = await import("vue");
+    const useColumnPrefs = await fresh();
+    const keys = ref(["ip", "hostname"]);
+    const p = useColumnPrefs("cf-dyn", () => keys.value, ["ip", "hostname"]);
+    await flush();
+    p.setVisible(["ip", "cf_owner"]);
+    expect(p.visibleKeys.value).toEqual(["ip"]);          // 還沒載入的欄位先擋掉（防 stale）
+    keys.value = ["ip", "hostname", "cf_owner"];
+    p.setVisible(["ip", "cf_owner"]);
+    expect(p.visibleKeys.value).toEqual(["ip", "cf_owner"]);
+    p.setOrder(["cf_owner", "ip", "hostname"]);
+    expect(p.order.value).toEqual(["cf_owner", "ip", "hostname"]);
+  });
+});

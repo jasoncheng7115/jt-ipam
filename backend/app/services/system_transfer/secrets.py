@@ -73,6 +73,16 @@ COLUMN_SECRETS: dict[str, list[tuple[str, str, str, Callable[[dict[str, Any]], b
         ("api_key", "api_key_enc", "api_key_nonce",
          _aad_id("paloalto_firewall:{id}:api_key")),
     ],
+    "sophos_firewalls": [
+        ("password", "password_enc", "password_nonce",
+         _aad_id("sophos_firewall:{id}:password")),
+    ],
+    "vyos_routers": [
+        ("api_key", "api_key_enc", "api_key_nonce", _aad_id("vyos_router:{id}:api_key")),
+    ],
+    "openwrt_routers": [
+        ("password", "password_enc", "password_nonce", _aad_id("openwrt_router:{id}:password")),
+    ],
     "checkpoint_servers": [
         ("secret", "secret_enc", "secret_nonce",
          _aad_id("checkpoint_server:{id}:secret")),

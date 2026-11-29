@@ -1,4 +1,4 @@
-# jt-ipam v1.0.24
+# jt-ipam v1.0.25
 
 [![License](https://img.shields.io/github/license/jasoncheng7115/jt-ipam?color=blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/jasoncheng7115/jt-ipam)](https://github.com/jasoncheng7115/jt-ipam/commits/main)
@@ -11,7 +11,7 @@
 
 **🌐 [專案介紹網站 / Project site →](https://jasoncheng7115.github.io/jt-ipam/?lang=zh-TW)**
 
-> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Check Point、MikroTik RouterOS、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
+> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
 >
 > 作者：Jason Tools Co., Ltd.（節省工具箱）｜授權：AGPL-3.0｜English: [README.md](README.md)｜日本語: [README_ja.md](README_ja.md)
 
@@ -33,7 +33,7 @@ phpIPAM 老使用者幾乎零學習成本；以現代技術全新打造（非基
 - **OCS Inventory NG**：電腦資產依網卡 MAC 對到既有 IP（不會新建記錄），裝置頁顯示硬體資訊，並列出 OCS 從未盤點過的 IP
 - **RustDesk Server（開源版）**：RustDesk 主機上的專用 RustDesk 代理（一行指令安裝）唯讀讀取已註冊的裝置 ID 與線上狀態（私鑰檔絕不讀取；jt-ipam 與主機管理員兩邊都允許時，也可以刪除舊註冊）；登記 IP 明確且最近上線才對應到 IP 記錄，IP 頁可在網頁裡直接連線操作（相容 RustDesk 的網頁連線，加密在瀏覽器裡完成），或叫出電腦上的 RustDesk 客戶端並帶入伺服器與公鑰（網址不含密碼）；另收客戶端自己的回報，得到連線稽核、主機名稱 / OS / 使用者與暴力破解告警，不用改任何客戶端設定
 - **Graylog**：提供 IP→主機名稱/FQDN 的 DSV 對照表端點，供 Graylog「DSV File from HTTP」資料配接器抓取
-- **本地 AI**：LLM Server 自然語言查詢 + 語意搜尋（預設自架、資料不外送；也可明確改接 OpenAI 相容端點），並提供 MCP server（stdio / Streamable HTTP）；實測搭配 `gemma4:26b` 效果良好。資安面：**防火牆規則異動偵測**（OPNsense、pfSense、FortiGate、Palo Alto、Check Point、MikroTik 的規則每輪同步做快照 diff，半夜多出一條放行規則會通知管理員）、**IP 鑑識問答**（在 AI 對話問「這個 IP 上週是誰」，回欄位級異動＋ARP/MAC＋各來源主機名稱的證據時間軸）、**未授權 IP 的 AI 鑑識卡**（把 OUI/主機名稱/交換器埠彙整成「這最可能是什麼設備＋下一步查哪」的判讀，證據定界防 prompt-injection）
+- **本地 AI**：LLM Server 自然語言查詢 + 語意搜尋（預設自架、資料不外送；也可明確改接 OpenAI 相容端點），並提供 MCP server（stdio / Streamable HTTP）；實測搭配 `gemma4:26b` 效果良好。資安面：**防火牆規則異動偵測**（OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik、VyOS、OpenWrt 的規則每輪同步做快照 diff，半夜多出一條放行規則會通知管理員）、**IP 鑑識問答**（在 AI 對話問「這個 IP 上週是誰」，回欄位級異動＋ARP/MAC＋各來源主機名稱的證據時間軸）、**未授權 IP 的 AI 鑑識卡**（把 OUI/主機名稱/交換器埠彙整成「這最可能是什麼設備＋下一步查哪」的判讀，證據定界防 prompt-injection）
 
 **IP 變更評估**：改 IP、除役、交換器維護、節點停機之前，把所有整合裡引用到這個位址或裝置的地方（DNS、DHCP、防火牆規則與 NAT、監控、虛擬化、整合連線位址、憑證…）與受影響的服務列出來，分成阻擋、需覆核、需變更與資料不足；附依影響分層的關係圖、覆核流程、待辦與復原步驟，報告可匯出 PDF、Word、OpenDocument，清單匯出 Excel。只讀，不會改任何設備。
 
@@ -99,7 +99,7 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 | **Hyper-V / SCVMM** | 可自動建立 | 「信任虛擬化取得的 IP」 | **預設關閉** | 放進「包含它的最小網段」；分不出來就不建 |
 | **CubeCOS / OpenStack** | 可自動建立（只在已對應的 Neutron 子網路內） | 「信任虛擬化取得的 IP」 | **預設關閉** | 只放進該 Neutron 子網路對應的 jt-ipam 子網路；還在「待對應」時不建 |
 | **OPNsense / pfSense** | 可自動建立（DHCP 租約） | 「自動建立 IPAM 沒有的位址」 | **預設關閉** | 放進「包含它的最小網段」；分不出來就不建 |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Check Point / MikroTik | **只比對既有，不建** | 無 | 無 | 無 |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **只比對既有，不建** | 無 | 無 | 無 |
 | CSV 匯入 / phpIPAM 遷移 | 由匯入內容建立（使用者明示的動作） | 無 | 無 | 依匯入資料 |
 
 **共通規則**：自動建立一律走同一套判斷（`services/ip_autocreate.py`），
@@ -120,7 +120,7 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 
 ## 核心物件
 
-`區段 → 子網路 → IP 位址`，外加 `裝置` / `機櫃` / `地點`、`客戶`（管理單位）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Check Point / MikroTik 防火牆，以及 IEEE OUI 廠商對照表（每月更新）。
+`區段 → 子網路 → IP 位址`，外加 `裝置` / `機櫃` / `地點`、`客戶`（管理單位）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt 防火牆，以及 IEEE OUI 廠商對照表（每月更新）。
 
 ## 權限（RBAC）
 

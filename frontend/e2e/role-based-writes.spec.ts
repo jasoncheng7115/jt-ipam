@@ -68,8 +68,11 @@ test("掛「系統管理員」角色的非管理員帳號可以新增機櫃；�
     await expect(add2).toBeDisabled({ timeout: 20_000 });
     await expect(add2).toHaveAttribute("title", /沒有新增權限/);
   } finally {
-    const list = await request.get(`/api/v1/racks?q=${rackName}&page_size=5`, { headers: h });
-    for (const r of (await list.json()).items ?? []) await request.delete(`/api/v1/racks/${r.id}`, { headers: h });
+    // /racks 沒有名稱搜尋參數（q 會被忽略）：一定要照名稱比對，不然會刪到種子資料的機櫃
+    const list = await request.get("/api/v1/racks?page_size=500", { headers: h });
+    for (const r of ((await list.json()).items ?? []).filter((x: { name: string }) => x.name === rackName)) {
+      await request.delete(`/api/v1/racks/${r.id}`, { headers: h });
+    }
     await request.delete(`/api/v1/users/${userId}`, { headers: h });
   }
 });

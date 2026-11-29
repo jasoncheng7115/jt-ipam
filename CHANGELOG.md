@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.25] - 2026-11-30
+
+### Added
+- **Certificate push to NetScaler ADC / WAF** (Beta). NetScaler WAF runs on the ADC appliance, so one target covers both. It uses the NITRO API (13.1 and 14.1) with a NITRO user and password:
+  - It replaces the content of a certkey, so the virtual servers bound to it stay bound; a new certkey name creates one. "Read certificates on the device" lists the certkeys with their CN, issuer, expiry and whether a virtual server uses them.
+  - Intermediates are uploaded and linked (NetScaler drops the old CA link on update, so it is linked again every time). An HA peer gets the certificate files before the update.
+  - The configuration is saved after the push, unless the appliance already had someone else's unsaved changes (those would be written to the startup configuration too); then it warns and leaves saving to the administrator.
+  - It verifies on the virtual servers bound to the certkey (or the verify address you enter, for a VIP behind NAT), and rolls back when they do not present the new certificate. A chain that was not issued for the certificate is refused by the NetScaler and rolled back.
+  - Verified on NetScaler CPX 13.1 and 14.1 (`scripts/netscaler-test-target`).
+- **List column menus include custom fields** (GitHub issue #62): the subnet, IP and device lists (and the IP table on the subnet page) list the defined custom fields in the "Columns" menu. Ticked ones show as table columns that can be reordered and reset like built-in ones (hidden by default). Values read as text (✓ / ✗ for yes / no, multiple choices joined). Sorting by a custom field works in the subnet and device lists; the IP list is sorted on the server, so it is not offered there.
+- **Sophos Firewall integration** (Beta, read-only). Sophos Firewall (SFOS v20 and later, formerly XG) over its XML API, under Admin > External integrations > Sophos Firewall:
+  - Reads firewall rules (in match order), host objects (IP Host, IP Host Group, FQDN Host), NAT rules with a translated destination, the dynamic ARP table and site-to-site IPsec connections. Only `<Get>` requests are sent.
+  - ARP: only REACHABLE neighbours count as liveness evidence (`arp:sophos`, trusted automatically after upgrading); STALE entries only fill in the MAC, static entries are ignored.
+  - NAT rules name host objects, so the sync resolves them to addresses before linking the external and internal IP records. Source-only NAT (SNAT, MASQ) is not treated as exposure.
+  - The rules feed the IP page's firewall lookup, rule-change detection and IP change assessment; tunnels appear on the IP topology map.
+  - "Test" logs in and then reports each item with its row count. The two most common setup mistakes say what to do: the API is off (532) or jt-ipam's address is not on the firewall's allowed list (534).
+  - The XML API has no keys, so the administrator's password goes with every request (XML escaped); jt-ipam stores it encrypted and includes it in system export.
+  - Built from the official API reference and Sophos' own SDK and tested against a mock; not yet verified on an appliance. DHCP is not read (the XML API does not expose leases), and certificate push to Sophos is not supported yet.
+- **VyOS and OpenWrt integrations** (Beta, read-only), under Admin > External integrations. Both are router, firewall and DHCP server in one, so besides firewall data they feed the shared DHCP tables:
+  - **VyOS** over its HTTPS REST API (1.3 to rolling): firewall rules in every rule set and their groups, destination NAT, DHCP ranges, static mappings and current leases, the ARP table and site-to-site IPsec with its connection state. VyOS API keys have no permission levels, so jt-ipam only ever calls `/retrieve`, `/show` and `/info` (a test fails if anything else is called).
+  - **OpenWrt** over LuCI's ubus JSON-RPC: firewall rules and ipsets, port forwards, DHCP ranges (computed from the interface network), static leases and leases, and the neighbour table. Use a read-only account instead of root: `deploy/openwrt/jt-ipam.json` is the rpcd ACL to install, and "Test" names any permission the account lacks.
+  - ARP only counts REACHABLE neighbours as liveness evidence (`arp:vyos`, `arp:openwrt`, trusted automatically after upgrading); other states only fill in the MAC.
+  - Port forwards feed "Exposed services", the rules feed the IP page's firewall lookup, rule-change detection and IP change assessment, and rogue DHCP detection recognises both as known servers.
+  - Verified against real VyOS 2026.11 rolling and OpenWrt 25.12.6 (with the read-only account); `scripts/router-test-targets/run.sh` rebuilds both test targets as containers.
+- **IP and device pages show the host's certificate delivery.** A new "Certificate delivery" section on the IP page and card on the device page list:
+  - **Delivery agents installed on the host**: an agent linked to the device, or one whose last report came from this address. It shows the version, how it verifies jt-ipam, the last check-in, and each deployed certificate with whether it is current and the days left. An address that only matches because the agent reports through NAT (the agent is linked to another device) is not claimed.
+  - **Push targets that send certificates to it**: targets whose API or verify address is this IP or its host name, with the last push result.
+  - The agent's last check-in is also a row in "Last seen by source" (not used for the online verdict), and its time jumps to the device card.
+  - Agents follow the certificate status page (administrators and read-all viewers); push targets are administrator only, like their list.
+  - IP change assessment now lists a delivery agent reporting from the address (agents follow the new address on their own; firewall rules limiting where they connect from must be updated).
+
+### Fixed
+- On a phone, an active maintenance window's "Under maintenance N" button in the top bar pushed the account button off the screen. Below 640 px it now shows only the icon and the count (like the other top bar buttons), and the top bar uses less padding.
+- The SNMP ARP evidence source marked by the device as reachable is labelled "ARP table (SNMP, reachable)" in English as before; the Chinese and Japanese labels no longer show the English word (「可達」/「到達可能」).
+- **A user granted an object-level permission on a customer could not open the Customers page** (GitHub issue #61): the API already filtered by object permissions, but the menu and the page only allowed administrators. `GET /auth/me` now returns `visible_types` (object types the account can see, globally or through at least one object-level grant), and the menu and the page follow it. The account sees only the customers it was granted, can edit them with a write grant, and the Create button follows its create permission.
+
 ## [1.0.24] - 2026-11-25
 
 ### Security

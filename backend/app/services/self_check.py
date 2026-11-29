@@ -636,7 +636,10 @@ async def _integration_errors(session: AsyncSession) -> Check:
     from app.models.mikrotik import MikroTikRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
+    from app.models.openwrt import OpenWrtRouter
+    from app.models.sophos import SophosFirewall
     from app.models.virt import ProxmoxInstance
+    from app.models.vyos import VyOSRouter
     from app.models.wazuh import WazuhInstance
     from app.models.zabbix import ZabbixInstance
 
@@ -644,7 +647,7 @@ async def _integration_errors(session: AsyncSession) -> Check:
     total = 0
     for model, label in (
         (OPNsenseFirewall, "OPNsense"), (PfSenseFirewall, "pfSense"),
-        (FortiGateFirewall, "FortiGate"), (PaloAltoFirewall, "Palo Alto"),
+        (FortiGateFirewall, "FortiGate"), (PaloAltoFirewall, "Palo Alto"), (SophosFirewall, "Sophos"), (VyOSRouter, "VyOS"), (OpenWrtRouter, "OpenWrt"),
         (CheckPointServer, "Check Point"), (CheckPointGaiaTarget, "Check Point Gaia"),
         (MikroTikRouter, "MikroTik"), (LibreNMSInstance, "LibreNMS"),
         (ZabbixInstance, "Zabbix"), (CheckmkInstance, "Checkmk"), (K8sCluster, "Kubernetes"), (WazuhInstance, "Wazuh"),

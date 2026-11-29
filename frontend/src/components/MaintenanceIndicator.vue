@@ -26,11 +26,19 @@ defineExpose({ load });
 <template>
   <n-tooltip v-if="data.active" trigger="hover">
     <template #trigger>
-      <n-button size="small" quaternary type="warning" data-testid="maint-indicator" @click="router.push({ name: 'maintenance' })">
+      <!-- 窄螢幕（640px 以下）跟其他頂列鈕一樣藏文字（全域 .topbar-ctl__label），只留圖示＋件數，否則會把右邊整排推出畫面 -->
+      <n-button size="small" quaternary type="warning" data-testid="maint-indicator"
+                :aria-label="t('maint.indicator', { n: data.active })" @click="router.push({ name: 'maintenance' })">
         <template #icon><n-icon><MaintenanceIcon /></n-icon></template>
-        {{ t("maint.indicator", { n: data.active }) }}
+        <span class="topbar-ctl__label">{{ t("maint.indicator", { n: data.active }) }}</span>
+        <span class="maint-count">{{ data.active }}</span>
       </n-button>
     </template>
     <div v-for="w in data.items" :key="w.id">{{ w.title }}<span v-if="w.until">（{{ t("maint.until_short", { at: fmtDateTime(w.until) }) }}）</span></div>
   </n-tooltip>
 </template>
+
+<style scoped>
+.maint-count { display: none; }
+@media (max-width: 640px) { .maint-count { display: inline; } }
+</style>

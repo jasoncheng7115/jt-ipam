@@ -454,7 +454,7 @@ function renderLocation(o: Record<string, any>) {
   ]);
 }
 const SEEN_VENDOR: Record<string, string> = {
-  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", checkpoint: "Check Point",
+  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", sophos: "Sophos", vyos: "VyOS", openwrt: "OpenWrt", checkpoint: "Check Point",
   mikrotik: "MikroTik", librenms: "LibreNMS", adguard: "AdGuard", proxmox: "Proxmox",
   windows_dhcp: "Windows DHCP", kea_dhcp: "Kea DHCP", isc_dhcp: "ISC DHCP", technitium: "Technitium DHCP",
 };

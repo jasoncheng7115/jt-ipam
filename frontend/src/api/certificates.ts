@@ -245,6 +245,38 @@ export interface CertStatusDeployment {
   not_after: string | null;
   days_remaining: number | null;
 }
+/** 某個 IP／裝置的憑證派送資訊（IP 詳細資料與裝置整合資料的 cert_delivery；後端 services/cert_delivery） */
+export interface CertDeliveryAgent {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** device＝代理對應到這台裝置；source_ip＝代理最後從這個位址回報 */
+  match: "device" | "source_ip";
+  device_id: string | null;
+  last_seen_at: string | null;
+  last_source_ip: string | null;
+  agent_version: string | null;
+  tls_mode: string | null;
+  deployments: CertStatusDeployment[];
+}
+export interface CertDeliveryPushTarget {
+  id: string;
+  name: string;
+  kind: string;
+  enabled: boolean;
+  auto_push: boolean;
+  /** 比對到的欄位：api_url／verify_endpoint */
+  match: string[];
+  certificate_name: string | null;
+  last_push_at: string | null;
+  last_status: string | null;
+  up_to_date: boolean;
+  not_after: string | null;
+}
+export interface CertDelivery {
+  agents: CertDeliveryAgent[];
+  push_targets: CertDeliveryPushTarget[];
+}
 export interface CertAgentStatus {
   agent: string;
   enabled: boolean;
@@ -267,7 +299,7 @@ export async function getCertAgentStatus(): Promise<{ agents: CertAgentStatus[] 
 }
 
 // ── 憑證推送目標（0227）：伺服器主動把憑證推到防火牆 ──
-export type CertPushKind = "fortigate" | "opnsense" | "paloalto" | "pfsense";
+export type CertPushKind = "fortigate" | "opnsense" | "paloalto" | "pfsense" | "netscaler";
 export interface CertPushStep { step: string; ok: boolean; warn?: boolean; code?: string; detail?: string }
 export interface CertPushTarget {
   id: string; name: string; enabled: boolean; kind: CertPushKind;

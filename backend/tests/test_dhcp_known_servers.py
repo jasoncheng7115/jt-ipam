@@ -55,6 +55,12 @@ async def _integration(db, kind: str, host: str) -> None:  # type: ignore[no-unt
         from app.models.mikrotik import MikroTikRouter
         db.add(MikroTikRouter(name=_n("mt"), api_url=url, api_username="u", api_password_enc=B,
                               api_password_nonce=B))
+    elif kind == "vyos":
+        from app.models.vyos import VyOSRouter
+        db.add(VyOSRouter(name=_n("vyos"), api_url=url, api_key_enc=B, api_key_nonce=B))
+    elif kind == "openwrt":
+        from app.models.openwrt import OpenWrtRouter
+        db.add(OpenWrtRouter(name=_n("owrt"), api_url=url, username="u", password_enc=B, password_nonce=B))
     elif kind == "kea_dhcp":
         from app.models.dhcp_standalone import KeaDhcpServer
         db.add(KeaDhcpServer(name=_n("kea"), api_url=f"http://{host}:8000"))

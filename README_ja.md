@@ -1,4 +1,4 @@
-# jt-ipam v1.0.24
+# jt-ipam v1.0.25
 
 [![License](https://img.shields.io/github/license/jasoncheng7115/jt-ipam?color=blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/jasoncheng7115/jt-ipam)](https://github.com/jasoncheng7115/jt-ipam/commits/main)
@@ -11,7 +11,7 @@
 
 **🌐 [プロジェクトサイト →](https://jasoncheng7115.github.io/jt-ipam/?lang=ja)**
 
-> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Check Point、MikroTik RouterOS、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
+> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
 >
 > Jason Tools Co., Ltd. 提供 · ライセンス：AGPL-3.0 · English: [README.md](README.md) · 繁體中文: [README_zh-TW.md](README_zh-TW.md)
 
@@ -33,7 +33,7 @@ phpIPAM の利用者がその日から使えるよう操作の流れを揃えつ
 - **OCS Inventory NG**：NIC の MAC で PC を既存の IP に対応付け（レコードは作成しません）、装置ページにハードウェア情報を表示し、一度も棚卸しされていない IP を一覧表示します
 - **RustDesk Server（オープンソース版）**：RustDesk ホストに入れた専用の RustDesk エージェント（1 行でインストール）が登録済みデバイスの ID とオンライン状態を読み取り専用で読みます（秘密鍵ファイルは決して開きません。jt-ipam とホスト管理者の両方が許可した場合は古い登録の削除もできます）。登録 IP が明確で最近オンラインのときだけ IP レコードに対応付け、IP ページから Web ブラウザー内で直接接続でき（RustDesk 互換の Web 接続。暗号化はブラウザー内で行います）、サーバーと公開鍵を渡してローカルの RustDesk クライアントを起動することもできます（リンクにパスワードは含みません）。クライアント自身の報告から、接続監査、ホスト名 / OS / ユーザー、総当たり警告も得られます（クライアント設定の変更は不要）
 - **Graylog**：Graylog の「DSV File from HTTP」データアダプタ向けに、IP→ホスト名 / FQDN のルックアップ用エンドポイントを提供します
-- **ローカル AI**：LLM サーバーによる自然言語での問い合わせとセマンティック検索（既定は自社運用なのでデータは外部に出ません。OpenAI 互換エンドポイントを明示的に選ぶこともできます）。加えて MCP サーバー（stdio と Streamable HTTP）を備え、外部の LLM クライアントから IPAM を操作できます。検証では `gemma4:26b` が良好でした。セキュリティ面の AI としては、**ファイアウォールのルール変更監視**（OPNsense・pfSense・FortiGate・Palo Alto・Check Point・MikroTik のファイアウォールについて同期のたびにスナップショットを比較し、夜のうちに許可ルールが増えれば管理者へ通知）、**チャットでの IP フォレンジック**（「この IP は先週誰のものだったか」と尋ねると、項目単位の変更履歴・ARP / MAC の対応・ソース別のホスト名を根拠つきの時系列で返します）、**未許可 IP の AI 判読カード**（OUI ベンダー・ホスト名・スイッチポートをまとめ、「これはおそらく何の機器で、次にどこを見るべきか」を提示。根拠はプロンプトインジェクション対策として区切ります）があります。
+- **ローカル AI**：LLM サーバーによる自然言語での問い合わせとセマンティック検索（既定は自社運用なのでデータは外部に出ません。OpenAI 互換エンドポイントを明示的に選ぶこともできます）。加えて MCP サーバー（stdio と Streamable HTTP）を備え、外部の LLM クライアントから IPAM を操作できます。検証では `gemma4:26b` が良好でした。セキュリティ面の AI としては、**ファイアウォールのルール変更監視**（OPNsense・pfSense・FortiGate・Palo Alto・Sophos・Check Point・MikroTik・VyOS・OpenWrt のファイアウォールについて同期のたびにスナップショットを比較し、夜のうちに許可ルールが増えれば管理者へ通知）、**チャットでの IP フォレンジック**（「この IP は先週誰のものだったか」と尋ねると、項目単位の変更履歴・ARP / MAC の対応・ソース別のホスト名を根拠つきの時系列で返します）、**未許可 IP の AI 判読カード**（OUI ベンダー・ホスト名・スイッチポートをまとめ、「これはおそらく何の機器で、次にどこを見るべきか」を提示。根拠はプロンプトインジェクション対策として区切ります）があります。
 
 **IP 変更の影響評価**：IP の変更、廃止、スイッチの保守、ノードの停止の前に、各連携でそのアドレスやデバイスを参照している箇所（DNS、DHCP、ファイアウォールルールと NAT、監視、仮想化、連携の接続先、証明書…）と影響を受けるサービスを一覧化し、ブロック・要レビュー・要変更・データ不足に分類します。影響別の関係図、レビューの流れ、作業と切り戻し手順付きで、レポートは PDF、Word、OpenDocument（一覧は Excel）でエクスポートできます。読み取りのみで、機器は一切変更しません。
 
@@ -98,7 +98,7 @@ SOL が中継するのはホストの**シリアルポート**だけなので、
 | **Hyper-V / SCVMM** | 作成することがあります | 「仮想化から得た IP を信頼する」 | **既定で無効** | それを含む最小のサブネットに入れます。判別できなければ何も作りません |
 | **CubeCOS / OpenStack** | 作成することがあります（対応付け済みの Neutron サブネット内のみ） | 「仮想化から得た IP を信頼する」 | **既定で無効** | その Neutron サブネットに対応付けた jt-ipam サブネットだけに入れます。「未対応」の間は作りません |
 | **OPNsense / pfSense** | 作成することがあります（DHCP リース） | 「IPAM に無いアドレスを作成する」 | **既定で無効** | それを含む最小のサブネットに入れます。判別できなければ何も作りません |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Check Point / MikroTik | **照合のみ。作成しません** | なし | なし | なし |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **照合のみ。作成しません** | なし | なし | なし |
 | CSV 取り込み/phpIPAM 移行 | 取り込んだ内容から作成（利用者の明示的な操作） | なし | なし | 取り込んだとおり |
 
 **共通ルール**：自動作成はすべて同じ判断（`services/ip_autocreate.py`）を通ります。**そのアドレスを含む最小のサブネットに入れる。どれに入れるべきか判別できなければ、何も作らない**。
@@ -114,7 +114,7 @@ SOL が中継するのはホストの**シリアルポート**だけなので、
 
 ## 主要なエンティティ
 
-`セクション → サブネット → IP アドレス` に加えて、`機器` / `ラック` / `拠点`、`顧客`（管理組織）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Check Point / MikroTik のファイアウォール、そして IEEE の OUI ベンダーテーブル（毎月更新）です。
+`セクション → サブネット → IP アドレス` に加えて、`機器` / `ラック` / `拠点`、`顧客`（管理組織）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt のファイアウォール、そして IEEE の OUI ベンダーテーブル（毎月更新）です。
 
 ## アクセス制御（RBAC）
 

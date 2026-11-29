@@ -31,6 +31,7 @@ _OPTION_KEYS: dict[str, set[str]] = {
     "opnsense": {"cert_uuid", "restart_webgui", "verify"},
     "paloalto": {"profile", "commit", "commit_admin", "verify"},
     "pfsense": {"bind_webgui", "verify"},
+    "netscaler": {"certkey", "save_config", "verify"},
 }
 
 
@@ -233,8 +234,13 @@ def _pf() -> Any:
     return PfSenseDriver
 
 
-#: 能讀設備上憑證清單的設備（OPNsense：選要替換哪一張；pfSense：唯讀看哪張在用、何時到期）
-_LISTABLE = {"opnsense": _opn, "pfsense": _pf}
+def _ns() -> Any:
+    from app.services.cert_push.drivers import NetScalerDriver
+    return NetScalerDriver
+
+
+#: 能讀設備上憑證清單的設備（OPNsense、NetScaler：選要替換哪一張；pfSense：唯讀看哪張在用、何時到期）
+_LISTABLE = {"opnsense": _opn, "pfsense": _pf, "netscaler": _ns}
 
 
 class DeviceCertsPreviewIn(StrictModel):
@@ -252,7 +258,7 @@ async def device_certs_preview(body: DeviceCertsPreviewIn,
     """還沒存檔就讀設備上的憑證（使用者 10-22：「替換設備上的哪一張不能選，正常嗎？」——這欄必填，
     以前卻要先存檔才讀得到）。用表單上的帳密連一次、只讀不寫，不保存任何東西，所以不留稽核。"""
     if body.kind not in _LISTABLE:
-        raise HTTPException(400, detail=ui_detail("certpush_list_unsupported", "listing is only for OPNsense and pfSense"))
+        raise HTTPException(400, detail=ui_detail("certpush_list_unsupported", "listing is only for OPNsense, pfSense and NetScaler"))
     _check(body.kind, body.api_url.strip(), {})
     secret = body.secret.model_dump() if body.secret and body.secret.api_key else None
     if secret is None and body.target_id is not None:
@@ -274,7 +280,7 @@ async def device_certs(target_id: uuid.UUID, session: Annotated[AsyncSession, De
     """OPNsense：列出設備上的憑證，讓管理員選要替換哪一張（唯讀）。"""
     t = await _get(session, target_id)
     if t.kind not in _LISTABLE:
-        raise HTTPException(400, detail=ui_detail("certpush_list_unsupported", "listing is only for OPNsense and pfSense"))
+        raise HTTPException(400, detail=ui_detail("certpush_list_unsupported", "listing is only for OPNsense, pfSense and NetScaler"))
     try:
         rows = await _LISTABLE[t.kind]()(engine.make_http(t, await engine.load_secret(session, t.id)), {}).list_device_certs()
     except PushError as exc:

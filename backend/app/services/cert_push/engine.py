@@ -86,6 +86,8 @@ def _auth_headers(kind: str, secret: dict[str, str]) -> dict[str, str]:
         return {"X-PAN-KEY": secret.get("api_key", "")}
     if kind == "pfsense":
         return {"X-API-Key": secret.get("api_key", "")}
+    if kind == "netscaler":
+        return {"X-NITRO-USER": secret.get("api_key", ""), "X-NITRO-PASS": secret.get("api_secret", "")}
     return {}
 
 
@@ -226,6 +228,9 @@ async def push_target(session: AsyncSession, target: CertPushTarget, *, actor_us
         api = urlsplit(target.api_url)
         api_ep = ((api.hostname or ""), (api.port or 443))
         custom = _custom_endpoint(target)
+        if hasattr(driver, "prepare"):
+            # 確認位址要先問設備才知道（NetScaler：這張 certkey 綁在哪些虛擬伺服器、IP 與埠）
+            await driver.prepare()
         if hasattr(driver, "verify_endpoints"):
             eps = driver.verify_endpoints(api_ep, custom)
             skipped = driver.unverifiable(custom)

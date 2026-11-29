@@ -24,7 +24,7 @@
  * 後端 table_columns 是 dict[str, Any] 的 JSONB，原樣存取、不排序不去重，不需要 migration。
  */
 
-import { computed, ref, watch } from "vue";
+import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { apiClient } from "@/api/client";
 import { applyOrder, cleanOrder, columnOrderKey } from "@/utils/columnOrder";
 
@@ -96,20 +96,22 @@ async function persist(): Promise<void> {
 
 export function useColumnPrefs(
   tableKey: string,
-  allKeys: string[],
+  // 可以是會變的清單（自訂欄位要等定義載入才知道有哪些；GitHub issue #62）
+  allKeysIn: MaybeRefOrGetter<string[]>,
   defaultVisible: string[],
 ) {
+  const keysNow = (): string[] => toValue(allKeysIn);
   void loadCache();
   const saved0 = cache.value[tableKey];
   const initial = saved0
-    ? withNewDefaults(saved0, allKeys, defaultVisible, tableKey)
+    ? withNewDefaults(saved0, keysNow(), defaultVisible, tableKey)
     : [...defaultVisible];
   const visibleKeys = ref<string[]>([...initial]);
 
   // 同步 cache → local（後端載入 / 其他 view 改了）；同樣補上未曾提供過的新預設欄位
   watch(
     () => cache.value[tableKey],
-    (v) => { if (v) visibleKeys.value = withNewDefaults(v, allKeys, defaultVisible, tableKey); },
+    (v) => { if (v) visibleKeys.value = withNewDefaults(v, keysNow(), defaultVisible, tableKey); },
   );
 
   function isVisible(key: string): boolean {
@@ -118,10 +120,10 @@ export function useColumnPrefs(
 
   function setVisible(keys: string[]) {
     // 過濾掉不在 allKeys 裡的 (防 stale)
-    const filtered = keys.filter((k) => allKeys.includes(k));
+    const filtered = keys.filter((k) => keysNow().includes(k));
     visibleKeys.value = filtered;
     cache.value[tableKey] = filtered;
-    markSeen(tableKey, allKeys);   // 使用者已做過明確選擇 → 之後尊重其隱藏、不再自動補
+    markSeen(tableKey, keysNow());   // 使用者已做過明確選擇 → 之後尊重其隱藏、不再自動補
     void persist();
   }
 
@@ -131,12 +133,12 @@ export function useColumnPrefs(
   // 順序裡沒有的欄位（之後版本新增的、不在選單裡的常駐欄）留在畫面定義的位置不動。
   const order = computed<string[] | null>(() => {
     const s: unknown = cache.value[orderKey];
-    const o = Array.isArray(s) ? cleanOrder(s, allKeys) : [];
+    const o = Array.isArray(s) ? cleanOrder(s, keysNow()) : [];
     return o.length ? o : null;
   });
 
   function setOrder(keys: string[]) {
-    cache.value[orderKey] = cleanOrder(keys, allKeys);
+    cache.value[orderKey] = cleanOrder(keys, keysNow());
     void persist();
   }
 
@@ -148,13 +150,13 @@ export function useColumnPrefs(
   function orderColumns<T>(cols: T[]): T[] {
     return applyOrder(cols, order.value, (c) => {
       const k = columnOrderKey(c);
-      return k !== null && allKeys.includes(k) ? k : null;
+      return k !== null && keysNow().includes(k) ? k : null;
     });
   }
 
   /** 同 orderColumns，對象是 key 清單（view 自己由 key 逐一組欄位時用，例如異常偵測各類別的表） */
   function orderKeys(keys: string[]): string[] {
-    return applyOrder(keys, order.value, (k) => (allKeys.includes(k) ? k : null));
+    return applyOrder(keys, order.value, (k) => (keysNow().includes(k) ? k : null));
   }
 
   function reset() {
@@ -163,5 +165,5 @@ export function useColumnPrefs(
     setVisible([...defaultVisible]);
   }
 
-  return { visibleKeys, isVisible, setVisible, reset, allKeys, order, setOrder, orderColumns, orderKeys };
+  return { visibleKeys, isVisible, setVisible, reset, allKeys: keysNow(), order, setOrder, orderColumns, orderKeys };
 }

@@ -63,7 +63,7 @@ COVERED: set[tuple[str, str]] = {
     ("hyperv_instances", "host"), ("hyperv_instances", "extra_hosts"),
     ("openstack_instances", "auth_url"), ("openstack_instances", "cubecos_url"),
     ("proxmox_instances", "api_url"), ("proxmox_instances", "extra_api_urls"),
-    ("fortigate_firewalls", "api_url"), ("opnsense_firewalls", "api_url"), ("paloalto_firewalls", "api_url"),
+    ("fortigate_firewalls", "api_url"), ("opnsense_firewalls", "api_url"), ("paloalto_firewalls", "api_url"), ("sophos_firewalls", "api_url"), ("vyos_routers", "api_url"), ("openwrt_routers", "api_url"),
     ("pfsense_firewalls", "api_url"), ("mikrotik_routers", "api_url"),
     ("isoinsight_sources", "base_url"), ("kea_dhcp_servers", "api_url"), ("windows_dhcp_servers", "host"),
     ("technitium_dhcp_servers", "api_url"),

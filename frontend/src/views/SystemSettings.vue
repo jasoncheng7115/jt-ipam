@@ -286,7 +286,7 @@ const livenessAvail = ref<LivenessSource[]>([]);
 
 const VENDOR_LABEL: Record<string, string> = {
   opnsense: "OPNsense", pfsense: "pfSense",
-  fortigate: "FortiGate", paloalto: "Palo Alto", checkpoint: "Check Point", mikrotik: "MikroTik",
+  fortigate: "FortiGate", paloalto: "Palo Alto", sophos: "Sophos", vyos: "VyOS", openwrt: "OpenWrt", checkpoint: "Check Point", mikrotik: "MikroTik",
   librenms: "LibreNMS",
 };
 

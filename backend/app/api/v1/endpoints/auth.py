@@ -494,17 +494,22 @@ async def me(
         out.has_global_read = True
         out.can_edit = True
         out.create_types = ["customer", "section", "subnet", "ip", "device", "rack", "location"]
+        out.visible_types = ["subnet", "device", "customer", "section", "rack", "location"]
     else:
         from app.services.permission import has_any_write, visible_ids
         has_vis = False
         has_global = False
+        visible: list[str] = []
         for ot in ("subnet", "device", "customer", "section", "rack", "location"):
             v = await visible_ids(session, user=user, object_type=ot)
             if v is None:
                 has_global = True
                 has_vis = True
+                visible.append(ot)
             elif v:
                 has_vis = True
+                visible.append(ot)
+        out.visible_types = visible
         out.has_visibility = has_vis
         out.has_global_read = has_global
         out.can_edit = await has_any_write(session, user=user)

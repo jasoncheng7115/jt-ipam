@@ -93,6 +93,7 @@ from app.models.mikrotik import MikroTikAddressList, MikroTikNeighbor, MikroTikR
 from app.models.nat import NATTranslation
 from app.models.notification import Notification, WebhookSubscription
 from app.models.openstack import OpenStackInstance, OpenStackPort, OpenStackSubnet
+from app.models.openwrt import OpenWrtIPSet, OpenWrtRouter, OpenWrtRule
 from app.models.oui import OUIVendor
 from app.models.paloalto import (
     PaloAltoAddressObject,
@@ -125,6 +126,7 @@ from app.models.scan_agent import ScanAgent
 from app.models.scan_agent_cycle import ScanAgentCycle
 from app.models.section import Section
 from app.models.snmp import SnmpCredential, SnmpNeighbor, SnmpRun, SnmpTarget
+from app.models.sophos import SophosFirewall, SophosHostObject, SophosRule
 from app.models.ssh_credential import SSHCredential
 from app.models.subnet import Subnet
 from app.models.system_setting import SystemSetting
@@ -140,6 +142,7 @@ from app.models.virt import (
 )
 from app.models.vlan import VLAN, DeviceVLAN, VLANDomain
 from app.models.vrf import VRF
+from app.models.vyos import VyOSGroup, VyOSRouter, VyOSRule
 from app.models.warroom_intel import WarroomIntelBatch, WarroomIntelStream
 from app.models.wazuh import WazuhAgent, WazuhInstance
 from app.models.windows_dhcp import WindowsDhcpServer
@@ -245,6 +248,9 @@ __all__ = [
     "OpenStackInstance",
     "OpenStackPort",
     "OpenStackSubnet",
+    "OpenWrtIPSet",
+    "OpenWrtRouter",
+    "OpenWrtRule",
     "PVEFirewallGroup",
     "PVEFirewallIPSet",
     "PVEFirewallRule",
@@ -267,6 +273,9 @@ __all__ = [
     "SnmpNeighbor",
     "SnmpRun",
     "SnmpTarget",
+    "SophosFirewall",
+    "SophosHostObject",
+    "SophosRule",
     "Subnet",
     "Tenant",
     "TenantGroup",
@@ -281,6 +290,9 @@ __all__ = [
     "VPNTunnel",
     "VirtCluster",
     "VirtualMachine",
+    "VyOSGroup",
+    "VyOSRouter",
+    "VyOSRule",
     "WarroomIntelBatch",
     "WarroomIntelStream",
     "WazuhAgent",

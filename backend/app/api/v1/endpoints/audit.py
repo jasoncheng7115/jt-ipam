@@ -93,6 +93,9 @@ _LABEL_REGISTRY: dict[str, tuple[str, str, str]] = {
     # 是哪一台在同步（客戶實測 FortiGate 時發現）。
     "fortigate_firewall": ("app.models.fortigate", "FortiGateFirewall", "name"),
     "paloalto_firewall": ("app.models.paloalto", "PaloAltoFirewall", "name"),
+    "sophos_firewall": ("app.models.sophos", "SophosFirewall", "name"),
+    "vyos_router": ("app.models.vyos", "VyOSRouter", "name"),
+    "openwrt_router": ("app.models.openwrt", "OpenWrtRouter", "name"),
     "checkpoint_server": ("app.models.checkpoint", "CheckPointServer", "name"),
     "checkpoint_gaia_target": ("app.models.checkpoint_gaia", "CheckPointGaiaTarget", "name"),
     "mikrotik_router": ("app.models.mikrotik", "MikroTikRouter", "name"),

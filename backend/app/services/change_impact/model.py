@@ -105,6 +105,8 @@ RULES: dict[str, Rule] = {
     "monitoring.wazuh_register_ip": _r("monitoring", "potential_disruption", "high", "review", "explicit",
                                        "WAZUH_REGISTER_IP"),
     "monitoring.rustdesk_peer": _r("monitoring", "reference_only", "info", "informational", "explicit", "RUSTDESK_PEER"),
+    # 憑證派送代理從這個位址回報：代理改址後自己會從新位址回報，限制代理來源的防火牆規則要一起改
+    "monitoring.cert_agent": _r("monitoring", "reference_only", "info", "informational", "explicit", "CERT_AGENT"),
     "virt.vm_interface": _r("virt", "reference_only", "info", "informational", "inferred", "VM_INTERFACE"),
     # 位址寫在虛擬化平台的設定裡（Proxmox LXC 的 net0 ip=…）：改址就是改這裡
     "virt.config_static_ip": _r("virt", "change_required", "medium", "review", "explicit", "VM_CONFIG_STATIC_IP"),

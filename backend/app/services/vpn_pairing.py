@@ -100,9 +100,11 @@ async def _known_addresses(session: AsyncSession) -> dict[str, uuid.UUID]:
     from app.models.mikrotik import MikroTikRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.physical import VPNTunnel
+    from app.models.sophos import SophosFirewall
+    from app.models.vyos import VyOSRouter
 
     out: dict[str, uuid.UUID] = {}
-    for model in (OPNsenseFirewall, FortiGateFirewall, PaloAltoFirewall):
+    for model in (OPNsenseFirewall, FortiGateFirewall, PaloAltoFirewall, SophosFirewall, VyOSRouter):
         for fw in (await session.execute(select(model))).scalars().all():
             host = url_host(fw.api_url)
             dev = await resolve_device_for(session, api_url=fw.api_url, name=fw.name)

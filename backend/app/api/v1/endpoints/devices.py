@@ -101,7 +101,7 @@ async def get_device_librenms(
 )
 async def get_device_integrations(
     device_id: uuid.UUID,
-    _user: CurrentUser,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     """此裝置在其他整合系統的資料：Wazuh agent / Proxmox VM（依裝置的 IP 比對）。"""
@@ -113,17 +113,26 @@ async def get_device_integrations(
         raise HTTPException(404, detail="Device not found")
     ip_ids: list[Any] = []
     ip_strs: list[str] = []
-    for ipid, ipv in (await session.execute(
-        select(IPAddress.id, IPAddress.ip).where(IPAddress.device_id == device_id)
+    hostnames: list[str] = []
+    for ipid, ipv, hn in (await session.execute(
+        select(IPAddress.id, IPAddress.ip, IPAddress.hostname).where(IPAddress.device_id == device_id)
     )).all():
         ip_ids.append(ipid)
         ip_strs.append(str(ipv).split("/")[0])
+        if hn:
+            hostnames.append(hn)
     if dev.primary_ip_id and dev.primary_ip_id not in ip_ids:
         pr = await session.get(IPAddress, dev.primary_ip_id)
         if pr:
             ip_ids.append(pr.id)
             ip_strs.append(str(pr.ip).split("/")[0])
-    out: dict[str, Any] = {"wazuh": None, "vm": None, "ocs": None, "rustdesk": None}
+            if pr.hostname:
+                hostnames.append(pr.hostname)
+    # 憑證派送：代理可以直接對應到裝置（沒有 IP 記錄也算），所以在「沒有 IP 就結束」之前
+    from app.services.cert_delivery import for_host as _cert_delivery_for_host
+    out: dict[str, Any] = {"wazuh": None, "vm": None, "ocs": None, "rustdesk": None,
+                           "cert_delivery": await _cert_delivery_for_host(
+                               session, user, ip_texts=ip_strs, device_id=device_id, hostnames=hostnames)}
     if not ip_ids:
         return out
     # RustDesk：這台裝置的某個 IP 對應到 RustDesk 裝置（客戶端裝在這台機器上，跟 Wazuh／OCS 代理同一類）。

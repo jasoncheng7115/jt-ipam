@@ -138,6 +138,9 @@ const sourceKindOpts = computed(() => [
   { label: "pfSense",  value: "pfsense" },
   { label: "FortiGate", value: "fortigate" },
   { label: "Palo Alto", value: "paloalto" },
+  { label: "Sophos", value: "sophos" },
+  { label: "VyOS", value: "vyos" },
+  { label: "OpenWrt", value: "openwrt" },
   { label: "Check Point", value: "checkpoint" },
   { label: "MikroTik", value: "mikrotik" },
   { label: "phpIPAM",  value: "phpipam" },
@@ -405,6 +408,8 @@ const allCols = computed<DataTableColumns<NAT>>(() => autoSort([
                  : r.source_kind === "pfsense"  ? "success"
                  : r.source_kind === "fortigate" ? "error"
                  : r.source_kind === "paloalto" ? "primary"
+                 : r.source_kind === "sophos" ? "info"
+                 : r.source_kind === "vyos" || r.source_kind === "openwrt" ? "success"
                  : r.source_kind === "checkpoint" ? "error"
                  : r.source_kind === "mikrotik" ? "info"
                  : r.source_kind === "phpipam"  ? "warning"

@@ -95,7 +95,7 @@ phpIPAM 的招牌 NAT，擴充對齊 OPNsense port-forward 規則。
 - `type`（`one_to_one`/`many_to_one`/`port_forward`）、`src_ip_id`/`dst_ip_id`（外鍵 ip_addresses）、`src_port`/`dst_port`（加 `_to` 表埠範圍）、`protocol`、`src_interface`、`device_id`。
 - OPNsense 對齊：`disabled`、`no_rdr`、`ip_version`、`src_not`/`dst_not`、`log`、`category`、`nat_reflection`、`pool_options`、`filter_rule`，以及 alias 參考（`src_alias`/`dst_alias`/`src_port_alias`/`dst_port_alias`/`redirect_alias`）。
 - `disabled` 由各防火牆整合照規則在防火牆上的狀態同步（OPNsense 的 `disabled` 或 `enabled`、pfSense、FortiGate VIP 的 `status`、Palo Alto 的 `disabled: yes`、Check Point、MikroTik）；停用的規則照樣列出，但不算對外開放。
-- 來源追蹤：`source_origin`（`manual` / `phpipam` / `opnsense:<fw_uuid>` / `pfsense:<fw_uuid>` / `fortigate:<uuid>` / `paloalto:<uuid>` / `checkpoint:<uuid>` / `mikrotik:<uuid>`）+ `external_id`（兩者合起來唯一 = upsert 鍵）。
+- 來源追蹤：`source_origin`（`manual` / `phpipam` / `opnsense:<fw_uuid>` / `pfsense:<fw_uuid>` / `fortigate:<uuid>` / `paloalto:<uuid>` / `sophos:<uuid>` / `vyos:<uuid>` / `openwrt:<uuid>` / `checkpoint:<uuid>` / `mikrotik:<uuid>`）+ `external_id`（兩者合起來唯一 = upsert 鍵）。
 
 ### 2.8 `ip_requests` / `ip_request_events`
 IP 申請工作流，狀態機清楚（`pending → approved → fulfilled` / `rejected` / `cancelled`）。`ip_request_events` 是 timeline（每次狀態變化一筆）。核准時原子配發一個 IP（`allocated_ip_id`）。
@@ -203,6 +203,20 @@ NetBox 風但精簡（一張多型 termination 表，不拆多表）。
 - **CheckPointRule**（`checkpoint_rules`）：依 `domain` / `package` / `layer`（內嵌層標成「上層 › 內嵌層」）存的存取規則，含 `section`、`rule_number`、`action`、`enabled`、來源/目的/服務名稱、`source_negate`/`destination_negate`、`install_on`、`hits` 與 `last_hit_at`。
 - 目的地 NAT 以 `port_forward` 寫進共用的 `nat_translations` 表，`source_origin = checkpoint:<server_uuid>`。
 - 第二階段（`checkpoint_gaia.py`，migration 0195）：**CheckPointGaiaTarget**（`checkpoint_gaia_targets`）是一台閘道的 Gaia API 連線，掛在管理伺服器底下（`server_id`、對照鏡像閘道用的 `gateway_uid`/`domain`（選用）、`gaia_url`、`username`、加密的密碼 `secret_enc`/`secret_nonce`（AAD `checkpoint_gateway:<id>:gaia_secret`）、`verify_tls`、`sync_dhcp`（唯讀，預設開）、`allow_scripts`（migration 0196 起預設開；用 `run-script` 跑寫死的讀取指令，要能執行指令的帳號；沒有權限時同步記在 `last_summary.skipped`，不算失敗）、`sync_arp`、`sync_leases`、`scope_subnet_ids`（選用，空＝沿用管理伺服器的範圍）、`sync_interval_seconds`、`api_version`、上次同步狀態）。**CheckPointDhcpSubnet**（`checkpoint_dhcp_subnets`）是閘道 DHCP 伺服器的子網路鏡像（`subnet_cidr`、`enabled`、`default_gateway`、`dns_servers`、`domain_name`、租期、原始 `pools`），給 IP 變更評估用。發放範圍、租約旗標、主機名稱寫進共用表，`source_type`/`source = checkpoint`、`source_id` 是那筆 Gaia 連線；ARP 與租約在 `ip_addresses.arp_seen` 記成 `arp:checkpoint`（會過期，用鄰居的確認時間推回）與 `lease:checkpoint`（不會過期）。VPN 狀態沒有同步。
+
+### 6.3d Sophos Firewall：`sophos.py`（Beta，migration 0252）
+
+- **SophosFirewall**（`sophos_firewalls`，migration 0252，Beta）：`api_url`（WebAdmin 網址含埠號，XML API 路徑自動加上）、`username`、加密的密碼 `password_enc`/`password_nonce`（AAD `sophos_firewall:{id}:password`；XML API 沒有金鑰，每次請求都帶帳密）、`verify_tls`、`api_version`（從回應讀，僅顯示用）、`sync_arp` / `sync_rules` / `sync_hosts` / `sync_nat` / `sync_vpn`、`scope_subnet_ids`。
+- **SophosRule**（`sophos_rules`）：以 `name` 為識別的防火牆規則，含 `position`（比對順序）、`policy_type`、`action`、`disabled`、來源/目的區域、網路與服務、`raw`。
+- **SophosHostObject**（`sophos_host_objects`）：IP Host（`kind=address`，`obj_type` 為 IP / Network / IPRange / IPList）、IP Host Group（`group`、`members`）與 FQDN Host（`fqdn`）；NAT 規則寫的是這些物件名稱，同步時先換成位址再連到 IP 記錄。
+
+### 6.3e VyOS 與 OpenWrt：`vyos.py`、`openwrt.py`（Beta，migration 0253）
+
+- **VyOSRouter**（`vyos_routers`）：`api_url`、加密的 API 金鑰 `api_key_enc`/`api_key_nonce`（AAD `vyos_router:{id}:api_key`）、`verify_tls`（預設 false：出廠是自簽憑證）、`version`（從 `/info` 讀）、`sync_arp` / `sync_dhcp` / `sync_rules` / `sync_nat` / `sync_vpn`、`scope_subnet_ids`。只呼叫 `/retrieve`、`/show`、`/info`。
+- **VyOSRule**（`vyos_rules`）：以 `ruleset`（`ipv4 forward filter`、`ipv4 name LAN-IN`；1.3 是 `name LAN-IN`）＋`number` 為識別的防火牆規則，含 `action`、`disabled`、`source`/`destination`（位址或 `group:<名稱>`）、`protocol`、`dst_port`、`raw`。**VyOSGroup**（`vyos_groups`）：address / network / port / domain 群組與 `members`。
+- **OpenWrtRouter**（`openwrt_routers`）：`api_url`（LuCI；`/ubus` 自動加上）、`username`、加密的密碼 `password_enc`/`password_nonce`（AAD `openwrt_router:{id}:password`）、`verify_tls`（預設 false）、`version`（從 `system board` 讀）、`sync_arp` / `sync_dhcp` / `sync_rules` / `sync_nat`。
+- **OpenWrtRule**（`openwrt_rules`）：fw4 的 `rule` 區段，以 uci 的 `section` 為識別，含 `position`、`name`、`target`、區域、`source`/`destination`（位址或 `ipset:<名稱>`）、`proto`、`dest_port`。**OpenWrtIPSet**（`openwrt_ipsets`）：ipset 的 `match` 與 `members`。
+- 兩家的目的地 NAT / 埠轉發寫進 `nat_translations`（`vyos:<id>` / `openwrt:<id>`），DHCP 範圍、固定配置與租約寫進共用的 DHCP 表（`source_type` 為 `vyos` / `openwrt`）。
 
 ### 6.4 Proxmox 虛擬化：`virt.py`
 - **ProxmoxInstance**：PVE API 連線（`api_url` + `extra_api_urls` 供節點換手、`auth_username`/`auth_token_id`、secret 走 `encrypted_secrets`、`verify_tls`）。

@@ -418,3 +418,32 @@ async def test_unscoped_dhcp_in_an_overlap_is_inferred_not_certain(db_session, a
     f = _by_rule(res, "dhcp.new_ip_reserved")
     assert len(f) == 1 and f[0].strength == "inferred", ([x.rule_id for x in res.findings], sorted({g.reason_code for g in res.gaps}))
     assert "scope_unset_overlap" in {g.reason_code for g in res.gaps}
+
+
+# ─────────────────── 憑證派送代理（2026-11-27）───────────────────
+
+async def test_cert_agent_on_the_host(db_session, admin_user) -> None:
+    """主機裝了憑證派送代理：代理會從新位址回報（不用改代理），但「近期來源 IP」會暫時出現兩個，
+    限制代理來源位址的防火牆規則要一起改 → 列成參考。只看來源位址的、另一個位址的不列。"""
+    from app.models.certificate import CertAgent
+    _sub, root = await _root(db_session)
+    db_session.add_all([
+        CertAgent(name="erp-cert", last_source_ip=OLD, last_seen_at=datetime.now(UTC) - timedelta(minutes=5)),
+        CertAgent(name="elsewhere", last_source_ip="198.51.100.99"),
+    ])
+    res = await _run(db_session, admin_user, root)
+    hits = _by_rule(res, "monitoring.cert_agent")
+    assert [f.subject_label for f in hits] == ["erp-cert"]
+    assert hits[0].rule.severity == "info"
+
+
+async def test_cert_agent_is_admin_only(db_session) -> None:
+    from app.models.certificate import CertAgent
+    from app.models.permission import Permission
+    sub, root = await _root(db_session)
+    db_session.add(CertAgent(name="erp-cert", last_source_ip=OLD))
+    u = await _user(db_session)
+    db_session.add(Permission(object_type="subnet", object_id=sub.id, principal_type="user", principal_id=u.id,
+                              level="write"))
+    res = await _run(db_session, u, root)
+    assert not _by_rule(res, "monitoring.cert_agent")

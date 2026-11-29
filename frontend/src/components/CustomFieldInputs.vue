@@ -22,21 +22,8 @@
 </template>
 
 <script lang="ts">
-import { apiClient } from "@/api/client";
-import type { CustomField } from "@/api/phase3";
-
-// 同一頁可能開好幾次表單：定義每種物件只讀一次（讀失敗就刪掉，下次再試）
-const cache = new Map<string, Promise<CustomField[]>>();
-function loadDefs(kind: string): Promise<CustomField[]> {
-  if (!cache.has(kind)) {
-    cache.set(kind, apiClient.get("/api/v1/custom-fields", { params: { object_type: kind, page_size: 500 } })
-      .then((r) => (r.data.items as CustomField[]).slice().sort((a, b) => a.display_order - b.display_order
-        || a.name.localeCompare(b.name))));
-  }
-  return cache.get(kind)!;
-}
-/** 定義改了（自訂欄位頁存檔）時清掉快取 */
-export function forgetCustomFieldDefs(): void { cache.clear(); }
+// 定義的讀取與快取搬到 utils/customFieldDefs（清單的自訂欄位欄也要用；GitHub issue #62）
+export { forgetCustomFieldDefs } from "@/utils/customFieldDefs";
 </script>
 
 <script setup lang="ts">
@@ -50,6 +37,8 @@ import { onMounted, ref, watch } from "vue";
 import { NDivider, NFormItem, NInput, NInputNumber, NSelect, NSwitch } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import JtDatePicker from "@/components/JtDatePicker.vue";
+import type { CustomField } from "@/api/phase3";
+import { customFieldLabel, loadCustomFieldDefs } from "@/utils/customFieldDefs";
 
 const props = defineProps<{
   objectType: "subnet" | "ip" | "device";
@@ -63,15 +52,14 @@ const model = ref<Record<string, unknown>>({});
 
 onMounted(async () => {
   try {
-    defs.value = await loadDefs(props.objectType);
+    defs.value = await loadCustomFieldDefs(props.objectType);
     loaded.value = true;
-  } catch { cache.delete(props.objectType); /* 讀不到：payload() 回 undefined，不動既有的值 */ }
+  } catch { /* 讀不到：payload() 回 undefined，不動既有的值 */ }
 });
 watch(() => props.initial, (v) => { model.value = { ...(v ?? {}) }; }, { immediate: true });
 
 function labelOf(d: CustomField): string {
-  const zh = String(locale.value).startsWith("zh");
-  return (zh ? d.label_zh_tw : d.label_en_us) || d.label_en_us || d.label_zh_tw || d.name;
+  return customFieldLabel(d, String(locale.value));
 }
 function choicesOf(d: CustomField) {
   const c = (d.options as { choices?: unknown } | null)?.choices;

@@ -237,6 +237,8 @@ ORIGIN_MODELS: dict[str, tuple[str, str]] = {
     "paloalto": ("app.models.paloalto", "PaloAltoFirewall"),
     "checkpoint": ("app.models.checkpoint_gaia", "CheckPointGaiaTarget"),
     "mikrotik": ("app.models.mikrotik", "MikroTikRouter"),
+    "vyos": ("app.models.vyos", "VyOSRouter"),
+    "openwrt": ("app.models.openwrt", "OpenWrtRouter"),
     "windows_dhcp": ("app.models.windows_dhcp", "WindowsDhcpServer"),
     "kea_dhcp": ("app.models.dhcp_standalone", "KeaDhcpServer"),
     "isc_dhcp": ("app.models.dhcp_standalone", "IscDhcpServer"),

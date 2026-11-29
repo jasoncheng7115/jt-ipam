@@ -69,6 +69,9 @@ function renderObjectLink(objectType: string | null, objectId: string | null, la
     // 整合實例 → 點進對應的設定頁（標籤已由後端解析成實例名稱）
     case "fortigate_firewall":  return go("fortigate");
     case "paloalto_firewall":   return go("paloalto");
+    case "sophos_firewall":     return go("sophos");
+    case "vyos_router":         return go("vyos");
+    case "openwrt_router":      return go("openwrt");
     case "checkpoint_server":   return go("checkpoint");
     case "checkpoint_gaia_target": return go("checkpoint", undefined, { tab: "gateways" });
     case "pfsense_firewall":    return go("pfsense");

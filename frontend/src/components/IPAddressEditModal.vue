@@ -5,6 +5,7 @@
  *
  * 預設 read-only 顯示完整欄位；按「編輯」進 edit 模式才能改。
  */
+import CertDeliveryPanel from "@/components/CertDeliveryPanel.vue";
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
@@ -18,6 +19,7 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { apiClient, apiErrMsg } from "@/api/client";
 import type { IPAddress } from "@/types";
+import type { CertDeliveryAgent } from "@/api/certificates";
 import {
   getAddress, updateAddress, deleteAddress, createAddress, getDeviceSuggestion, applyDeviceSuggestion,
   getSameMacAddresses, type IPAddressUpdate, type DeviceSuggestion,
@@ -227,6 +229,9 @@ const FW_PAGES: Record<string, { route: string; rules?: string; aliases?: string
   pfsense: { route: "pfsense_fw", rules: "rules", aliases: "aliases" },
   fortigate: { route: "fortigate_fw" },
   paloalto: { route: "paloalto_fw" },
+  sophos: { route: "sophos", rules: "rules", aliases: "hosts" },
+  vyos: { route: "vyos", rules: "rules", aliases: "groups" },
+  openwrt: { route: "openwrt", rules: "rules", aliases: "ipsets" },
   checkpoint: { route: "checkpoint", rules: "rules", aliases: "objects" },
   mikrotik: { route: "mikrotik_fw", rules: "rules", aliases: "lists" },
 };
@@ -722,6 +727,13 @@ const seenRows = computed<SeenRow[]>(() => {
   const rd = a.rustdesk;
   if (rd && (rd.last_heartbeat_at || rd.last_online_at)) rows.push({ key: "rustdesk", label: t("addresses.seen_src_rustdesk"),
     at: rd.last_heartbeat_at || rd.last_online_at, live: ["rustdesk"], why: t("addresses.seen_why_rustdesk") });
+  // 憑證派送代理：最後從這個位址回來檢查憑證的代理（對應到裝置、但從別的位址回報的不算這個 IP 被看到）。不列入上線判定
+  const ipText = String(a.ip ?? "").split("/")[0];
+  const cdAgents = ((a.cert_delivery?.agents ?? []) as CertDeliveryAgent[])
+    .filter((x) => x.last_seen_at && x.last_source_ip === ipText);
+  for (const ag of cdAgents) rows.push({ key: `certagent:${ag.id}`,
+    label: cdAgents.length > 1 ? `${t("cert_delivery.seen_src")}（${ag.name}）` : t("cert_delivery.seen_src"),
+    at: ag.last_seen_at, jump: "certdelivery", live: ["cert_agent"], why: t("cert_delivery.seen_why") });
   for (const [k, v] of fwSeen.value) {
     const kind = k.split(":", 1)[0];
     const why = ["arp", "vpn", "lease"].includes(kind) ? t(`addresses.seen_why_fw_${kind}`) : "";
@@ -1544,6 +1556,12 @@ async function remove() {
               <template v-else>—</template>
             </n-descriptions-item>
           </n-descriptions>
+        </div>
+
+        <!-- 憑證派送：裝在這台主機上的派送代理、jt-ipam 推憑證到這個位址的推送目標（裝置頁同一份元件） -->
+        <div v-if="!editMode && props.address?.cert_delivery" class="rdx-sec" data-testid="ip-cert-delivery-section">
+          <div class="detail-sec-title">{{ t("cert_delivery.title") }}</div>
+          <CertDeliveryPanel :data="props.address.cert_delivery" :narrow="seenNarrow" />
         </div>
 
         <n-alert v-if="!editMode && sameMacHint && sameMacMoved" type="warning" :bordered="false"

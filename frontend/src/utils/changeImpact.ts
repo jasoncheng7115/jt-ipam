@@ -34,7 +34,7 @@ const TIME_PARAMS = new Set(["last_sync_at", "last_seen", "until"]);
 
 // 「看到這個位址的來源」：`scanner`、`librenms`…，防火牆的是 `arp:opnsense`、`vpn:fortigate` 這種逐來源鍵
 const VENDOR_NAME: Record<string, string> = {
-  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", checkpoint: "Check Point",
+  opnsense: "OPNsense", pfsense: "pfSense", fortigate: "FortiGate", paloalto: "Palo Alto", sophos: "Sophos", vyos: "VyOS", openwrt: "OpenWrt", checkpoint: "Check Point",
   mikrotik: "MikroTik", librenms: "LibreNMS",
 };
 export function sourceText(t: T, te: Te, token: string): string {

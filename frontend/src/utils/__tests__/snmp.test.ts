@@ -186,7 +186,7 @@ describe("狀態與結果的文字", () => {
 describe("SNMP 證據來源與安裝指令", () => {
   it("arp:snmp／arp:snmp_live／iface:snmp 都有人看得懂的名稱", () => {
     expect(fwSeenLabel("arp:snmp", t)).toBe("ARP 表（SNMP）");
-    expect(fwSeenLabel("arp:snmp_live", t)).toBe("ARP 表（SNMP，reachable）");
+    expect(fwSeenLabel("arp:snmp_live", t)).toBe("ARP 表（SNMP，可達）");
     expect(fwSeenLabel("iface:snmp", t)).toBe("設備介面位址（SNMP）");
     expect(evidenceVendorLabel("snmp", t)).toBe("SNMP");
   });

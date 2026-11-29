@@ -125,6 +125,9 @@ const routes: RouteRecordRaw[] = [
       { path: "rustdesk", name: "rustdesk", component: () => import("@/views/RustDeskAdmin.vue"), meta: { admin: true } },
       { path: "fortigate", name: "fortigate", component: () => import("@/views/FortiGateAdmin.vue"), meta: { admin: true } },
       { path: "paloalto", name: "paloalto", component: () => import("@/views/PaloAltoAdmin.vue"), meta: { admin: true } },
+      { path: "sophos", name: "sophos", component: () => import("@/views/SophosAdmin.vue"), meta: { admin: true } },
+      { path: "vyos", name: "vyos", component: () => import("@/views/VyOSAdmin.vue"), meta: { admin: true } },
+      { path: "openwrt", name: "openwrt", component: () => import("@/views/OpenWrtAdmin.vue"), meta: { admin: true } },
       { path: "checkpoint", name: "checkpoint", component: () => import("@/views/CheckPointAdmin.vue"), meta: { admin: true } },
       { path: "doctor", name: "doctor", component: () => import("@/views/SystemDoctor.vue"), meta: { admin: true } },
       // 跳板移到掃描代理頁的頁籤（2026-10-04）；舊網址與書籤照樣到得了
@@ -146,8 +149,9 @@ const routes: RouteRecordRaw[] = [
       { path: "oui", name: "oui_admin", component: () => import("@/views/OUIAdmin.vue"), meta: { admin: true } },
       { path: "recog", name: "recog_admin", component: () => import("@/views/RecogAdmin.vue"), meta: { admin: true } },
       { path: "custom-fields", name: "custom_fields", component: () => import("@/views/CustomFields.vue"), meta: { admin: true } },
-      { path: "customers", name: "customers", component: () => import("@/views/Customers.vue"), meta: { admin: true } },
-      { path: "customers/:id", name: "customer-detail", component: () => import("@/views/CustomerDetail.vue"), meta: { admin: true } },
+      // 物件層級授權的人也進得來（GitHub issue #61）；看得到哪幾個、能不能改由後端逐筆把關
+      { path: "customers", name: "customers", component: () => import("@/views/Customers.vue"), meta: { visibleType: "customer" } },
+      { path: "customers/:id", name: "customer-detail", component: () => import("@/views/CustomerDetail.vue"), meta: { visibleType: "customer" } },
       { path: "llm", name: "llm_settings", component: () => import("@/views/LLMSettings.vue"), meta: { admin: true } },
       { path: "system-settings", name: "system_settings", component: () => import("@/views/SystemSettings.vue"), meta: { admin: true } },
       { path: "notification-channels", name: "notification_channels", component: () => import("@/views/NotificationChannels.vue"), meta: { admin: true } },
@@ -271,6 +275,10 @@ router.beforeEach(async (to, _from) => {
 
   // admin-only routes — non-admin 退回 dashboard(實際權限由 backend 401/403 把關)
   if (to.meta.admin && !auth.me?.is_admin) {
+    return { name: "dashboard" };
+  }
+  // 需要看得到某一類物件的頁面（管理員、全域授權或物件層級授權都算）
+  if (typeof to.meta.visibleType === "string" && !auth.canSee(to.meta.visibleType)) {
     return { name: "dashboard" };
   }
   return true;

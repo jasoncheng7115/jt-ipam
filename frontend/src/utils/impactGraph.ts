@@ -196,7 +196,7 @@ export function ringLayout(
 
 /** 整合類型 → 設定頁的路由名稱（關係圖明細的「開啟原始物件」） */
 export const INTEGRATION_PAGE: Record<string, string> = {
-  librenms: "librenms", opnsense: "firewall_admin", pfsense: "pfsense", fortigate: "fortigate", paloalto: "paloalto",
+  librenms: "librenms", opnsense: "firewall_admin", pfsense: "pfsense", fortigate: "fortigate", paloalto: "paloalto", sophos: "sophos", vyos: "vyos", openwrt: "openwrt",
   checkpoint: "checkpoint", mikrotik: "mikrotik", proxmox: "virt_admin", esxi: "esxi_admin", hyperv: "hyperv_admin", openstack: "openstack_admin", k8s: "k8s_admin", zabbix: "zabbix", checkmk: "checkmk",
   wazuh: "wazuh", dns_server: "dns", kea_dhcp: "kea_dhcp", isc_dhcp: "isc_dhcp", technitium: "technitium_dhcp",
   windows_dhcp: "windows_dhcp", ocs: "ocs", adguard: "adguard", isoinsight: "isoinsight", rustdesk: "rustdesk",

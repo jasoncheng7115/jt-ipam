@@ -1,4 +1,4 @@
-# jt-ipam v1.0.24
+# jt-ipam v1.0.25
 
 [![License](https://img.shields.io/github/license/jasoncheng7115/jt-ipam?color=blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/jasoncheng7115/jt-ipam)](https://github.com/jasoncheng7115/jt-ipam/commits/main)
@@ -11,7 +11,7 @@
 
 **🌐 [Project site / 專案介紹網站 →](https://jasoncheng7115.github.io/jt-ipam/?lang=en)**
 
-> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Check Point, MikroTik RouterOS, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
+> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
 >
 > By Jason Tools Co., Ltd. · License: AGPL-3.0 · 繁體中文: [README_zh-TW.md](README_zh-TW.md) · 日本語: [README_ja.md](README_ja.md)
 
@@ -33,7 +33,7 @@ Familiar to phpIPAM users so they are productive from day one, but built from sc
 - **OCS Inventory NG**: computers matched to existing IPs by NIC MAC (never creates records), hardware on the device page, plus the IPs OCS has never inventoried
 - **RustDesk Server (open source)**: a dedicated RustDesk agent on the RustDesk host (one-line install) reads the registered device IDs and their online state (read-only; the private key is never opened; when both jt-ipam and the host admin allow it, it can also delete old registrations); IDs are mapped to IPs only when the registered IP is unambiguous and recently online, the IP page connects right in the browser (RustDesk-compatible web connection, encrypted end to end in the browser) or launches the local RustDesk client with the server and key filled in (no password in the link), and the clients' own reports give connection audit, host name / OS / user and brute-force alarms without reconfiguring any client
 - **Graylog**: exposes an IP→hostname/FQDN DSV lookup endpoint for Graylog's "DSV File from HTTP" data adapter
-- **Local AI**: natural-language queries and semantic search over LLM Server (self-hosted by default, so data never leaves the host; an OpenAI-compatible endpoint can be selected explicitly instead), plus an MCP server (stdio and Streamable HTTP transports) so external LLM clients can drive the IPAM; `gemma4:26b` works well in our testing Security-side AI: a **firewall rule-change sentinel** (per-sync snapshot diffs of every firewall integration: OPNsense, pfSense, FortiGate, Palo Alto, Check Point, MikroTik; a permit rule appearing overnight notifies admins), **IP forensics in chat** (ask "who was this IP last week" and get the field-level change log, ARP/MAC bindings and per-source hostnames as an evidence timeline), and an **AI triage card for unauthorised IPs** (OUI vendor, hostnames and switch port assembled into "what this likely is and where to look next", with evidence fencing against prompt injection).
+- **Local AI**: natural-language queries and semantic search over LLM Server (self-hosted by default, so data never leaves the host; an OpenAI-compatible endpoint can be selected explicitly instead), plus an MCP server (stdio and Streamable HTTP transports) so external LLM clients can drive the IPAM; `gemma4:26b` works well in our testing Security-side AI: a **firewall rule-change sentinel** (per-sync snapshot diffs of every firewall integration: OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik, VyOS, OpenWrt; a permit rule appearing overnight notifies admins), **IP forensics in chat** (ask "who was this IP last week" and get the field-level change log, ARP/MAC bindings and per-source hostnames as an evidence timeline), and an **AI triage card for unauthorised IPs** (OUI vendor, hostnames and switch port assembled into "what this likely is and where to look next", with evidence fencing against prompt injection).
 
 **IP change assessment**: before renumbering, retiring, switch maintenance or node downtime, list every place across the integrations that references the address or device (DNS, DHCP, firewall rules and NAT, monitoring, virtualization, integration endpoints, certificates…) and the services affected, sorted into blockers, review, change required and data gaps; with a by-impact relation graph, review workflow, tasks and rollback steps, and reports as PDF, Word or OpenDocument (tables as Excel). Read-only; it never changes a device.
 
@@ -100,7 +100,7 @@ source, and it matters, because the "unauthorised IPs" anomaly check is defined 
 | **Hyper-V / SCVMM** | May create | "Trust addresses from virtualization" | **off by default** | puts it in the smallest subnet containing it; creates nothing if that is unclear |
 | **CubeCOS / OpenStack** | May create (only inside a mapped Neutron subnet) | "Trust addresses from virtualization" | **off by default** | only the jt-ipam subnet that Neutron subnet is mapped to; creates nothing while the subnet is pending mapping |
 | **OPNsense / pfSense** | May create (DHCP leases) | "Create addresses IPAM does not have" | **off by default** | puts it in the smallest subnet containing it; creates nothing if that is unclear |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Check Point / MikroTik | **Match only, never create** | None | None | None |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **Match only, never create** | None | None | None |
 | CSV import / phpIPAM migration | Created from the imported data (an explicit user action) | None | None | as imported |
 
 **Shared rule**: every auto-creation path uses the same decision
@@ -127,7 +127,7 @@ normally.
 
 ## Core entities
 
-`Section → Subnet → IPAddress`, plus `Device` / `Rack` / `Location`, `Customer` (managing unit), `VLAN` / `VRF`, `NAT`, OPNsense / pfSense / FortiGate / Palo Alto / Check Point / MikroTik firewalls, and an IEEE OUI vendor table (monthly refresh).
+`Section → Subnet → IPAddress`, plus `Device` / `Rack` / `Location`, `Customer` (managing unit), `VLAN` / `VRF`, `NAT`, OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt firewalls, and an IEEE OUI vendor table (monthly refresh).
 
 ## Access control (RBAC)
 
