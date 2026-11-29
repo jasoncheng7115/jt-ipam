@@ -2599,9 +2599,9 @@ async def _firewall_names(session: AsyncSession) -> dict[str, str]:
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.mikrotik import MikroTikRouter
+    from app.models.openwrt import OpenWrtRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
-    from app.models.openwrt import OpenWrtRouter
     from app.models.sophos import SophosFirewall
     from app.models.vyos import VyOSRouter
 

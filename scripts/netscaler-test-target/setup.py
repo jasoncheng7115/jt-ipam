@@ -1,3 +1,4 @@
+# ruff: noqa: S310, S603, S607 -- 單機測試靶（不隨產品安裝）：只連參數給的 NITRO 位址（限 http/https）、openssl 產生自簽憑證
 """NetScaler 測試靶的初始設定：自簽憑證做成 certkey「site」，綁到 SSL 虛擬伺服器 lb-ssl（容器 IP:443）。
 
 虛擬伺服器要是 UP 才會回 TLS：掛一個關掉健康檢查的服務（位址是文件保留範圍，不需要真的連得到）。
@@ -12,6 +13,8 @@ import time
 import urllib.request
 
 base, pwfile, ip = sys.argv[1], sys.argv[2], sys.argv[3]
+if not base.startswith(("http://", "https://")):
+    raise SystemExit("NITRO 位址要是 http:// 或 https://")
 pw = open(pwfile).read().strip()
 
 

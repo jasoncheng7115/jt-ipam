@@ -854,9 +854,9 @@ async def _liveness_candidates(
     from app.models.k8s import K8sCluster
     from app.models.librenms import LibreNMSInstance
     from app.models.mikrotik import MikroTikRouter
+    from app.models.openwrt import OpenWrtRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
-    from app.models.openwrt import OpenWrtRouter
     from app.models.sophos import SophosFirewall
     from app.models.vyos import VyOSRouter
     from app.models.wazuh import WazuhInstance
@@ -2293,15 +2293,15 @@ async def integration_presence(
     from app.models.mikrotik import MikroTikRouter
     from app.models.ocs import OcsServer
     from app.models.openstack import OpenStackInstance
+    from app.models.openwrt import OpenWrtRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
     from app.models.rustdesk import RustDeskServer
     from app.models.snmp import SnmpTarget
-    from app.models.openwrt import OpenWrtRouter
     from app.models.sophos import SophosFirewall
-    from app.models.vyos import VyOSRouter
     from app.models.technitium import TechnitiumDhcpServer
     from app.models.virt import ProxmoxInstance
+    from app.models.vyos import VyOSRouter
     from app.models.wazuh import WazuhInstance
     from app.models.windows_dhcp import WindowsDhcpServer
     from app.models.zabbix import ZabbixInstance

@@ -634,9 +634,9 @@ async def _integration_errors(session: AsyncSession) -> Check:
     from app.models.k8s import K8sCluster
     from app.models.librenms import LibreNMSInstance
     from app.models.mikrotik import MikroTikRouter
+    from app.models.openwrt import OpenWrtRouter
     from app.models.paloalto import PaloAltoFirewall
     from app.models.pfsense import PfSenseFirewall
-    from app.models.openwrt import OpenWrtRouter
     from app.models.sophos import SophosFirewall
     from app.models.virt import ProxmoxInstance
     from app.models.vyos import VyOSRouter
