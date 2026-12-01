@@ -522,6 +522,8 @@ instruction (2026-09-25): check online at every release and build for any new ve
   runtime packages in a clean container **and connects to an RDP target for real**; the
   plugins loading is not enough (1.6.0 on 26.04 loaded fine and crashed on the first frame).
   Look at the screenshots it writes next to the builds
+- [ ] When one target fails to build, `build.sh`'s output (the GitHub Actions page) shows the last 30 lines of that
+  target's log; apt runs with `Acquire::Retries 5`, so a slow archive does not fail a target on the first try
 - [ ] configure must detect FreeRDP 3 correctly: the build fails on purpose if it reports
   "freerdp structs have a context... no" for a FreeRDP 3 target (the `-Wno-error` in
   CPPFLAGS is what prevents that; see the comment in `in-container-build.sh`)

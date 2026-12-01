@@ -22,7 +22,9 @@ for img in "${TARGETS[@]}"; do
     # shellcheck disable=SC2086
     docker run --rm --network host $plat -e APT_MIRROR="${APT_MIRROR:-}" -e UBUNTU_MIRROR="${UBUNTU_MIRROR:-}" \
       -v "$HERE":/src:ro -v "$OUT":/out "$img" bash /src/in-container-build.sh > "$OUT/.build-$tag.log" 2>&1 \
-      && grep -h '^BUILT' "$OUT/.build-$tag.log" || { echo "FAILED $img（見 $OUT/.build-$tag.log）"; exit 1; }
+      && grep -h '^BUILT' "$OUT/.build-$tag.log" || {
+        # 記錄只在建置機上：GitHub Actions 的畫面只看得到這裡印的，所以把最後幾行一起印出來
+        echo "FAILED $img（見 $OUT/.build-$tag.log），最後 30 行："; tail -30 "$OUT/.build-$tag.log" | sed "s/^/  [$img] /"; exit 1; }
   ) &
 done
 for job in $(jobs -p); do wait "$job" || fail=1; done

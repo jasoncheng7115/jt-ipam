@@ -35,6 +35,8 @@ if [ "$FAMILY" = el ]; then
   if pkg-config --exists freerdp3; then FRDP=freerdp3-devel; else FRDP=freerdp2-devel; fi
   command -v curl >/dev/null || dnf -q -y install curl >/dev/null
 else
+  # 套件庫一時慢或斷線（2026-12-01 GitHub 上四個 Ubuntu 目標同時失敗、Debian 照常）時多試幾次，不要一次就失敗
+  echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-jt-retries
   apt-get update -qq
   # FreeRDP 2 還是 3 看發行版有哪個（Debian 12／Ubuntu 22.04 只有 2）
   if apt-cache show freerdp3-dev >/dev/null 2>&1; then FRDP=freerdp3-dev; else FRDP=freerdp2-dev; fi

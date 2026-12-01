@@ -17,6 +17,9 @@
   - RHEL 系無法使用的：選用的 FreeRDP 主控台引擎（需要 ffmpeg，這些系統沒有提供）；RDP 用預設引擎 guacd。
   - 提示裡的套件名稱（版本資訊頁的選用工具、PDF 缺字型）在這些系統上顯示 dnf 的套件名稱。
 
+### 安全性
+- 前端建置工具：`cross-spawn` 升到 7.1（GHSA-ghv9-86vm-4v8m，只影響 Windows 上執行批次檔）、`glob` 升到 14.0.6 以上（GHSA-qxr8-q827-836c），用 pnpm overrides。兩者都不在提供給瀏覽器的網頁裡。
+
 ### 修正
 - **RHEL 系主機上的掃描代理裝得到全部探測工具**：那邊的 `nmblookup` 在 `samba-client`（安裝程式原本要的 `samba-common-tools` 沒有它），mDNS 也跟 Debian 一樣裝 `avahi-tools`（`JT_IPAM_NO_MDNS=1` 可略過）。
 

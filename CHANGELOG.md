@@ -17,6 +17,9 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - Not available on the RHEL family: the optional FreeRDP console engine (it needs ffmpeg, which these systems do not ship); RDP uses guacd, the default engine.
   - Hints that name a package (optional tools on the version page, a missing PDF font) give the dnf package name on these systems.
 
+### Security
+- Frontend build tools: `cross-spawn` 7.1 (GHSA-ghv9-86vm-4v8m, affects batch files on Windows only) and `glob` 14.0.6 or later (GHSA-qxr8-q827-836c) through pnpm overrides. Neither is part of the web UI that is served.
+
 ### Fixed
 - **Scan agents on RHEL-family hosts get all probe tools**: `nmblookup` comes from `samba-client` there (the installer asked for `samba-common-tools`, which does not have it), and `avahi-tools` is installed for mDNS as on Debian (`JT_IPAM_NO_MDNS=1` leaves it out).
 

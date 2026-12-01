@@ -416,6 +416,7 @@ guacd 由我們自己編、每個作業系統版本一份：Debian 已經移除�
 - [ ] 有任何變動：`scripts/guacd/build.sh` 再 `scripts/guacd/verify.sh`（都要 docker；鏡像站用
   `APT_MIRROR`/`UBUNTU_MIRROR`，同其他關卡）。verify 會在乾淨容器只裝執行期套件，**並且真的連一次 RDP 靶**；
   外掛載得到不算數（1.6.0 在 26.04 上外掛載得到，一畫第一個畫面就當掉）。它存在預編檔旁邊的截圖要看過
+- [ ] 某個目標編譯失敗時，`build.sh` 的輸出（GitHub Actions 畫面）要印出那個目標記錄的最後 30 行；apt 有 `Acquire::Retries 5`，套件庫一時慢不會一次就失敗
 - [ ] configure 要正確偵測 FreeRDP 3：FreeRDP 3 的目標若印出「freerdp structs have a context... no」，
   編譯腳本會刻意失敗（靠 CPPFLAGS 裡的 `-Wno-error` 防止，原因見 `in-container-build.sh` 的註解）
 - [ ] 每個壓縮檔都要有 `LICENSE`、`NOTICE`、`SOURCE`（前兩個是 Apache-2.0 的要求；`SOURCE` 指向確切的原始碼與編譯腳本）。

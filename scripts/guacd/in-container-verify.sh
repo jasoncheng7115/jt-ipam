@@ -24,6 +24,7 @@ if [ "$(jt_os_family)" = el ]; then
   dnf -q -y install $(cat /dist/"$PKG".deps) $EXTRA tar gzip util-linux >/dev/null
   if [ -n "${RDP_TARGET:-}" ]; then python3 -m pip install -q pillow >/dev/null; fi
 else
+  echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80-jt-retries     # 同 in-container-build.sh
   apt-get update -qq
   # 實際連線要用的工具：測試客戶端（python3＋PIL）、SSH 靶（openssh-server，只在這個拋棄式容器裡）
   EXTRA=""; [ -n "${RDP_TARGET:-}" ] && EXTRA="python3 python3-pil openssh-server"

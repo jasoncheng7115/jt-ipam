@@ -35,11 +35,17 @@ jobs:
       - name: Every supported OS version has a target
         run: scripts/guacd/check-new-os.sh
 
+      # Ubuntu 容器的主套件庫改走 Azure 的鏡像站（GitHub 的執行機就在 Azure）：2026-12-01 archive.ubuntu.com
+      # 又慢又會出錯，四個 Ubuntu 目標同時失敗、Debian 與 RHEL 系照常。security 來源維持官方。
       - name: Build
+        env:
+          UBUNTU_MIRROR: azure.archive.ubuntu.com
         run: scripts/guacd/build.sh
 
       # 乾淨容器只裝執行期套件，並且真的連 RDP／VNC／SSH 測試靶各一次（外掛載得到不算數）
       - name: Verify
+        env:
+          UBUNTU_MIRROR: azure.archive.ubuntu.com
         run: scripts/guacd/verify.sh
 
       - uses: actions/attest-build-provenance@v4
