@@ -356,7 +356,7 @@ async def resolve_many(session: AsyncSession, wants: list[_Want]) -> dict[Any, R
             r.fail("snmp_agent_disabled", "負責的掃描代理已停用", agent=agent.name)
         elif not r.capable:
             r.fail("snmp_agent_no_snmp",
-                   "負責的掃描代理還不能做 SNMP 收集：請更新代理到 1.19.0 以上並安裝 net-snmp 用戶端工具（apt install snmp）",
+                   "負責的掃描代理還不能做 SNMP 收集：請更新代理到 1.19.0 以上並安裝 net-snmp 用戶端工具（apt install snmp，RHEL 系 dnf install net-snmp-utils）",
                    agent=agent.name)
     return out
 

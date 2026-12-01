@@ -4,6 +4,22 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [Unreleased]
+
+### 新增
+- **可以安裝在 RHEL / Rocky Linux / AlmaLinux 9、10**（x86_64）。`jt-ipam.sh install` 與 `upgrade` 的指令與 Debian / Ubuntu 相同：
+  - **套件**：用 dnf，並開啟 EPEL 取得 guacd 的兩個函式庫（`libvncserver`、`libssh2`），不需要 CRB。PostgreSQL 16 用發行版自己的（EL9 是 `postgresql:16` 模組串流）與它的 `pgvector`，Redis 改用 Valkey 8（RHEL 10 已經沒有 Redis），Python 3.12 與 Node.js 22 也用發行版的（NodeSource 的 RPM 套件庫只當備援）。
+  - **PostgreSQL**：會建立資料庫叢集，並把 `pg_hba.conf` 裡 127.0.0.1 / ::1 的兩行 `ident` 改成 `scram-sha-256`，後端用密碼登入才連得上（原檔留一份 `pg_hba.conf.pre-jt-ipam`）。
+  - **SELinux 維持 enforcing**：安裝腳本打開 `httpd_can_network_connect`、把建置好的網頁標成 `httpd_sys_content_t`（每次建置前端後重標），並把 8088 埠加進 `http_port_t`。少了布林值或標籤時 `doctor` 會說，並給修正指令。
+  - **firewalld**：有在跑時開放 HTTPS 與 HTTP（direct TLS 模式開後端的埠）。
+  - **nginx**：建立 `sites-available` / `sites-enabled` 目錄並由 `conf.d` 引入，站台設定檔在各系統的路徑都一樣，升級時的 nginx 修補照常適用。
+  - **guacd** 有 `el9`、`el10` 兩份預編檔（同一個主版號的 RHEL、Rocky Linux、AlmaLinux 共用），實際連 RDP、VNC、SSH 驗證過。EL10 那份在 x86-64-v2 的 CPU 上也能跑（AlmaLinux 的 v2 版）。
+  - RHEL 系無法使用的：選用的 FreeRDP 主控台引擎（需要 ffmpeg，這些系統沒有提供）；RDP 用預設引擎 guacd。
+  - 提示裡的套件名稱（版本資訊頁的選用工具、PDF 缺字型）在這些系統上顯示 dnf 的套件名稱。
+
+### 修正
+- **RHEL 系主機上的掃描代理裝得到全部探測工具**：那邊的 `nmblookup` 在 `samba-client`（安裝程式原本要的 `samba-common-tools` 沒有它），mDNS 也跟 Debian 一樣裝 `avahi-tools`（`JT_IPAM_NO_MDNS=1` 可略過）。
+
 ## [1.0.25] - 2026-11-30
 
 ### 新增

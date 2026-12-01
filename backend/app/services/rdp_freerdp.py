@@ -125,7 +125,11 @@ _SECCOMP_HINT = (
 )
 
 def freerdp_apt_hint() -> str:
-    """缺套件時印給人照著貼的指令。這串由後端算，前端不要自己維護一份 —— 兩份會不一致。"""
+    """缺套件時印給人照著貼的指令。這串由後端算，前端不要自己維護一份 —— 兩份會不一致。
+    RHEL 系沒有這個引擎可裝（要 ffmpeg，系統沒有提供；安裝腳本也不裝）：改成指回預設引擎 guacd。"""
+    from app.services.host_os import os_family
+    if os_family() == "el":
+        return "not available on RHEL / Rocky / AlmaLinux (needs ffmpeg); use the guacd engine"
     return f"sudo apt-get install -y {freerdp_package()} xvfb xclip ffmpeg"
 
 _CONNECT_TIMEOUT = 25.0        # 秒；與 aardwolf 那條路一致

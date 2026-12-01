@@ -4,7 +4,7 @@
 A4 直式（`landscape` 時橫式，欄位多的表格用）、內嵌字型子集（中文／日文在任何閱讀器都顯示得出來）、表頭跨頁重複、頁尾頁碼。
 DOCX／ODT 由前端產生，三種格式的版面規則刻意一致（顏色、欄寬算法、表格樣式）。
 
-字型：Noto Sans CJK（apt 的 fonts-noto-cjk；install／upgrade 都會補）優先，依語系挑 TC／JP 字面；
+字型：Noto Sans CJK（apt 的 fonts-noto-cjk、RHEL 系的 google-noto-sans-cjk-*；install／upgrade 都會補）優先，依語系挑 TC／JP 字面；
 沒有就退回文泉驛等其他 CJK 字型；一個都沒有時回明確的錯誤代碼，不產生一份中文全變方塊的檔案。
 """
 from __future__ import annotations
@@ -310,7 +310,9 @@ _SEM = asyncio.Semaphore(2)
 async def render_pdf(doc: ReportIn) -> bytes:
     font = find_font(doc.lang)
     if font is None:
-        raise ReportPdfError("no CJK font installed (apt install fonts-noto-cjk)", code="report_pdf_no_font")
+        from app.services.host_os import install_cmd
+        cmd = install_cmd(["fonts-noto-cjk"])
+        raise ReportPdfError(f"no CJK font installed ({cmd})", code="report_pdf_no_font", cmd=cmd)
     try:
         await asyncio.wait_for(_SEM.acquire(), timeout=30)
     except TimeoutError as exc:

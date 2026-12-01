@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Added
+- **Install on RHEL / Rocky Linux / AlmaLinux 9 and 10** (x86_64). `jt-ipam.sh install` and `upgrade` are the same commands as on Debian / Ubuntu:
+  - **Packages**: dnf, with EPEL enabled for two guacd libraries (`libvncserver`, `libssh2`); no CRB. PostgreSQL 16 from the distribution (the `postgresql:16` module stream on EL9) with its `pgvector`, Valkey 8 in place of Redis (RHEL 10 ships no Redis), Python 3.12 and Node.js 22 from the distribution (NodeSource's RPM repository only as a fallback).
+  - **PostgreSQL**: the cluster is initialised, and the two `ident` lines for 127.0.0.1 / ::1 in `pg_hba.conf` become `scram-sha-256`, which the backend's password login needs (a copy is kept as `pg_hba.conf.pre-jt-ipam`).
+  - **SELinux stays enforcing**: the installer sets `httpd_can_network_connect`, labels the built UI `httpd_sys_content_t` (again after every frontend build) and adds port 8088 to `http_port_t`. `doctor` reports a missing boolean or label with the command to fix it.
+  - **firewalld**: when it is running, HTTPS and HTTP are allowed (or the backend port in the direct TLS modes).
+  - **nginx**: the `sites-available` / `sites-enabled` layout is created and included from `conf.d`, so the site file is at the same path on every OS and the upgrade's nginx patches apply unchanged.
+  - **guacd** has prebuilt packages for `el9` and `el10` (RHEL, Rocky Linux and AlmaLinux of the same major version share one), verified with real RDP, VNC and SSH sessions. The EL10 build runs on x86-64-v2 CPUs too (AlmaLinux's v2 edition).
+  - Not available on the RHEL family: the optional FreeRDP console engine (it needs ffmpeg, which these systems do not ship); RDP uses guacd, the default engine.
+  - Hints that name a package (optional tools on the version page, a missing PDF font) give the dnf package name on these systems.
+
+### Fixed
+- **Scan agents on RHEL-family hosts get all probe tools**: `nmblookup` comes from `samba-client` there (the installer asked for `samba-common-tools`, which does not have it), and `avahi-tools` is installed for mDNS as on Debian (`JT_IPAM_NO_MDNS=1` leaves it out).
+
 ## [1.0.25] - 2026-11-30
 
 ### Added

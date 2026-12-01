@@ -10,7 +10,7 @@
 #   jt-ipam.sh help | -h | --help
 #
 # Subcommands:
-#   install    — fresh install (Debian/Ubuntu; Proxmox LXC or bare metal)
+#   install    — fresh install (Debian/Ubuntu, or RHEL/Rocky/AlmaLinux 9 and 10; Proxmox LXC or bare metal)
 #   upgrade    — upgrade existing install (git pull -> backup -> migrate -> build -> restart)
 #   uninstall  — stop and remove systemd units/timers + nginx site;
 #                by default keeps DB / config / uploads / jtipam user / source.
@@ -23,6 +23,28 @@ set -euo pipefail
 log()  { echo -e "\033[1;32m[jt-ipam]\033[0m $*"; }
 warn() { echo -e "\033[1;33m[warn]\033[0m $*" >&2; }
 die()  { echo -e "\033[1;31mFATAL:\033[0m $*" >&2; exit 1; }
+
+# -- operating system family: debian (apt) or el (RHEL / Rocky / AlmaLinux, dnf) --
+# The same file decides the guacd build tag for the prebuilt packages and their verification,
+# so all three agree on what this OS is (a mismatch means no guacd for the customer).
+# shellcheck source=guacd/os-tag.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guacd/os-tag.sh"
+OS_FAMILY="$(jt_os_family)"
+
+# Install packages with the OS's package manager. Quiet, non-interactive; the caller decides what a
+# failure means. On RHEL-family systems names differ from Debian's: callers pick the right ones.
+pkg_install() {
+    if [[ "$OS_FAMILY" == el ]]; then
+        dnf install -y -q "$@"
+    else
+        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@"
+    fi
+}
+
+# The command to show a person who has to install something by hand.
+pkg_hint() {
+    if [[ "$OS_FAMILY" == el ]]; then echo "sudo dnf install -y $*"; else echo "sudo apt-get install -y $*"; fi
+}
 
 # -- where to send an operator when something fails --
 #
@@ -119,9 +141,11 @@ ensure_kerberos_support() {
     local u; u="$(stat -c '%U' "$bd/.venv" 2>/dev/null || echo jtipam)"
     [ -x "$bd/.venv/bin/pip" ] || return 0
     if ! command -v kinit >/dev/null 2>&1 || ! command -v krb5-config >/dev/null 2>&1; then
-        log "Installing Kerberos client tools for WinRM (krb5-user, libkrb5-dev)…"
-        if ! DEBIAN_FRONTEND=noninteractive apt-get install -y -qq krb5-user libkrb5-dev >/dev/null 2>&1; then
-            warn "could not install krb5-user / libkrb5-dev: Hyper-V can still use NTLM; Kerberos stays unavailable"
+        local krb_pkgs=(krb5-user libkrb5-dev)
+        [[ "$OS_FAMILY" == el ]] && krb_pkgs=(krb5-workstation krb5-devel)
+        log "Installing Kerberos client tools for WinRM (${krb_pkgs[*]})…"
+        if ! pkg_install "${krb_pkgs[@]}" >/dev/null 2>&1; then
+            warn "could not install ${krb_pkgs[*]}: Hyper-V can still use NTLM; Kerberos stays unavailable"
             return 0
         fi
     fi
@@ -150,7 +174,9 @@ ensure_kerberos_support() {
 # Ubuntu 25.10 / 26.04 only have freerdp3-x11 (GitHub issue #39). The engine accepts either and
 # passes the same command-line options (checked against an xrdp target).
 freerdp_client_pkg() {
-    if apt-cache policy freerdp2-x11 2>/dev/null | grep -q 'Candidate: [0-9]'; then
+    if [[ "$OS_FAMILY" == el ]]; then
+        echo freerdp      # not installed on RHEL-family systems (see install_freerdp_apt); for messages only
+    elif apt-cache policy freerdp2-x11 2>/dev/null | grep -q 'Candidate: [0-9]'; then
         echo freerdp2-x11
     else
         echo freerdp3-x11
@@ -212,7 +238,16 @@ DROPIN
     log "Installed systemd drop-in for the FreeRDP engine ($FREERDP_DROPIN)."
 }
 
+# Not on RHEL-family systems: the engine needs ffmpeg for screen capture, and RHEL / Rocky / AlmaLinux
+# do not ship it (it lives in RPM Fusion, a third-party repository we do not add to a server).
+# guacd, the default engine, handles RDP there -- including xrdp targets.
+FREERDP_EL_UNAVAILABLE="The FreeRDP console engine is not available on RHEL / Rocky / AlmaLinux (it needs ffmpeg, which these systems do not ship). RDP consoles use guacd, the default engine."
+
 install_freerdp_apt() {
+    if [[ "$OS_FAMILY" == el ]]; then
+        warn "$FREERDP_EL_UNAVAILABLE"
+        return 1
+    fi
     log "Installing FreeRDP engine packages (${FREERDP_APT_PACKAGES[*]})…"
     if ! DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${FREERDP_APT_PACKAGES[@]}"; then
         warn "Could not install FreeRDP engine packages; that engine stays unavailable."
@@ -283,23 +318,36 @@ GUACD_RELEASE_BASE="https://github.com/jasoncheng7115/jt-ipam/releases/download"
 guacd_published_rev() {
     local ver os_tag arch rev
     ver="$(grep -oP '^GUACD_VERSION=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
-    # shellcheck disable=SC1091
-    os_tag="$(. /etc/os-release && echo "${ID}${VERSION_ID}")"
-    arch="$(dpkg --print-architecture)"
+    os_tag="$(jt_os_tag)"
+    arch="$(jt_os_arch)"
     rev="$(grep -oP "jt-ipam-guacd-\Q${ver}\E-\K[0-9]+(?=-\Q${os_tag}-${arch}\E\.tar\.gz$)" \
              "$REPO_ROOT/scripts/guacd/SHA256SUMS" 2>/dev/null | sort -n | tail -1 || true)"
     [[ -n "$rev" ]] || rev="$(grep -oP '^GUACD_BUILD_REV=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
     echo "$rev"
 }
 
-# jt-ipam-guacd-<version>-<rev>-<os><ver>-<arch>, e.g. ...-ubuntu24.04-amd64
+# jt-ipam-guacd-<version>-<rev>-<os tag>-<arch>, e.g. ...-ubuntu24.04-amd64, ...-el9-amd64
+# (one build per RHEL major version: RHEL, Rocky and AlmaLinux of the same major are binary compatible)
 guacd_package_name() {
     local ver rev
     ver="$(grep -oP '^GUACD_VERSION=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
     rev="$(guacd_published_rev)"
-    # shellcheck disable=SC1091
-    local os_tag; os_tag="$(. /etc/os-release && echo "${ID}${VERSION_ID}")"
-    echo "jt-ipam-guacd-${ver}-${rev}-${os_tag}-$(dpkg --print-architecture)"
+    echo "jt-ipam-guacd-${ver}-${rev}-$(jt_os_tag)-$(jt_os_arch)"
+}
+
+# guacd's libvncserver and libssh2 are only in EPEL (Extra Packages for Enterprise Linux) on RHEL-family
+# systems. Only EPEL itself is enabled, not CRB: every runtime dependency of those two is in BaseOS /
+# AppStream (checked on Rocky 9 and AlmaLinux 10, 2026-12).
+ensure_epel() {
+    dnf -q repolist --enabled 2>/dev/null | grep -qi '^epel' && return 0
+    local id major
+    id="$(_jt_os_field ID)"; major="$(_jt_os_field VERSION_ID)"; major="${major%%.*}"
+    log "Enabling EPEL (guacd needs libvncserver and libssh2 from it)…"
+    case "$id" in
+        rhel) dnf install -y -q "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${major}.noarch.rpm" ;;
+        ol)   dnf install -y -q "oracle-epel-release-el${major}" ;;
+        *)    dnf install -y -q epel-release ;;
+    esac
 }
 
 guacd_installed_version() {
@@ -308,7 +356,8 @@ guacd_installed_version() {
 
 # install_guacd [tarball]
 install_guacd() {
-    command -v apt-get >/dev/null 2>&1 || { warn "guacd needs apt (Debian / Ubuntu); skipped."; return 1; }
+    [[ "$OS_FAMILY" == debian || "$OS_FAMILY" == el ]] \
+        || { warn "guacd: no prebuilt package for this OS ($(jt_os_tag)); skipped."; return 1; }
     local name tmp tarball deps sums want got
     name="$(guacd_package_name)"
     tmp="$(mktemp -d)"
@@ -344,9 +393,17 @@ install_guacd() {
         warn "guacd: $(basename "$tarball") is not a published build (not in SHA256SUMS); installing the local file as given."
     fi
     log "Installing guacd runtime packages ($(tr '\n' ' ' < "$deps"))…"
-    # shellcheck disable=SC2046
-    if ! DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $(cat "$deps"); then
-        warn "guacd: could not install its runtime packages."; rm -rf "$tmp"; return 1
+    if [[ "$OS_FAMILY" == el ]]; then
+        ensure_epel || { warn "guacd: could not enable EPEL, which has two of its runtime packages."; rm -rf "$tmp"; return 1; }
+        # shellcheck disable=SC2046
+        if ! dnf install -y -q $(cat "$deps"); then
+            warn "guacd: could not install its runtime packages."; rm -rf "$tmp"; return 1
+        fi
+    else
+        # shellcheck disable=SC2046
+        if ! DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $(cat "$deps"); then
+            warn "guacd: could not install its runtime packages."; rm -rf "$tmp"; return 1
+        fi
     fi
     systemctl stop "$GUACD_UNIT" 2>/dev/null || true
     rm -rf "$GUACD_PREFIX"
@@ -372,7 +429,7 @@ install_guacd() {
 # On upgrade: install guacd (required) when missing, or keep it on the build for this version.
 ensure_guacd_current() {
     local tarball="${1:-}"
-    command -v apt-get >/dev/null 2>&1 || return 0
+    [[ "$OS_FAMILY" == debian || "$OS_FAMILY" == el ]] || return 0
     local installed=0
     [[ -x "$GUACD_PREFIX/sbin/guacd" ]] && installed=1
     [[ "$installed" == "0" ]] && log "Installing guacd (required: the RDP / VNC console engine)…"
@@ -411,6 +468,37 @@ node_major() {
     v="$("${1:-node}" -v 2>/dev/null || true)"
     v="${v#v}"; v="${v%%.*}"
     if [[ "$v" =~ ^[0-9]+$ ]]; then echo "$v"; else echo 0; fi
+}
+
+# How to install Node.js by hand on this OS (shown when the automatic install did not work).
+node_install_hint() {
+    if [[ "$OS_FAMILY" == el ]]; then
+        echo "sudo dnf module enable -y nodejs:${NODE_REQUIRED_MAJOR} (RHEL 9 family only) && sudo dnf install -y nodejs npm"
+    else
+        echo "curl -fsSL https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x | sudo bash - && sudo apt-get install -y nodejs"
+    fi
+}
+
+# RHEL-family systems carry Node.js ${NODE_REQUIRED_MAJOR} themselves: EL9 as the nodejs:22 module stream,
+# EL10 in AppStream. No third-party repository needed. Only if that does not give a new enough node
+# (a mirror without the module, an older minor release) fall back to NodeSource's RPM repository.
+# A node from the default EL9 stream (16) is switched over: reset + enable the stream, then distro-sync.
+install_node_el() {
+    log "Installing Node.js ${NODE_REQUIRED_MAJOR} (distribution packages)…"
+    if dnf -q module list nodejs >/dev/null 2>&1; then
+        dnf module reset -y -q nodejs >/dev/null 2>&1 || true
+        dnf module enable -y -q "nodejs:${NODE_REQUIRED_MAJOR}" || warn "could not enable the nodejs:${NODE_REQUIRED_MAJOR} module stream"
+    fi
+    dnf install -y -q nodejs npm || warn "dnf could not install nodejs / npm (see output above)"
+    dnf distro-sync -y -q nodejs npm >/dev/null 2>&1 || true
+    hash -r
+    if (( $(node_major "$NODE_SYSTEM_BIN") < NODE_REQUIRED_MAJOR )); then
+        warn "the distribution's Node.js is older than ${NODE_REQUIRED_MAJOR}; trying NodeSource…"
+        curl -fsSL "https://rpm.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x" | bash - \
+            || warn "NodeSource setup script returned non-zero (see output above)"
+        dnf install -y nodejs || warn "nodejs ${NODE_REQUIRED_MAJOR} did not install from NodeSource either"
+        hash -r
+    fi
 }
 
 # Ensure Node.js >= $NODE_REQUIRED_MAJOR is available to root for the frontend build.
@@ -466,27 +554,31 @@ ensure_node() {
     fi
 
     if (( $(node_major "$(command -v node 2>/dev/null || true)") < NODE_REQUIRED_MAJOR )); then
-        log "Installing Node.js ${NODE_REQUIRED_MAJOR} (NodeSource)…"
-        # NOTE: errors are NOT silenced here — a failed Node install must be visible, not
-        # swallowed (a silent failure leaves the frontend unbuilt yet the install "looks" OK).
-        curl -fsSL "https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x" | bash - \
-            || warn "NodeSource setup script returned non-zero (see output above)"
-        if ! apt-get install -y nodejs; then
-            if [[ -n "$fallback" ]]; then
-                # No purge-and-retry here: it would remove the very node this upgrade falls back
-                # on, and when the retry failed too (offline, proxy) the site would have none.
-                warn "nodejs ${NODE_REQUIRED_MAJOR} did not install; keeping the existing Node.js $("$fallback" -v) ($fallback)."
-            else
-                # Likely the distro libnode-dev/headers (e.g. Ubuntu 22.04 v12) conflict with the
-                # NodeSource package files → purge the distro node stack and retry once.
-                warn "nodejs install hit a conflict; purging distro node packages and retrying…"
-                apt-get purge -y nodejs npm libnode-dev 2>/dev/null || true
-                apt-get autoremove -y 2>/dev/null || true
-                apt-get install -y nodejs || true
+        if [[ "$OS_FAMILY" == el ]]; then
+            install_node_el
+        else
+            log "Installing Node.js ${NODE_REQUIRED_MAJOR} (NodeSource)…"
+            # NOTE: errors are NOT silenced here — a failed Node install must be visible, not
+            # swallowed (a silent failure leaves the frontend unbuilt yet the install "looks" OK).
+            curl -fsSL "https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x" | bash - \
+                || warn "NodeSource setup script returned non-zero (see output above)"
+            if ! apt-get install -y nodejs; then
+                if [[ -n "$fallback" ]]; then
+                    # No purge-and-retry here: it would remove the very node this upgrade falls back
+                    # on, and when the retry failed too (offline, proxy) the site would have none.
+                    warn "nodejs ${NODE_REQUIRED_MAJOR} did not install; keeping the existing Node.js $("$fallback" -v) ($fallback)."
+                else
+                    # Likely the distro libnode-dev/headers (e.g. Ubuntu 22.04 v12) conflict with the
+                    # NodeSource package files → purge the distro node stack and retry once.
+                    warn "nodejs install hit a conflict; purging distro node packages and retrying…"
+                    apt-get purge -y nodejs npm libnode-dev 2>/dev/null || true
+                    apt-get autoremove -y 2>/dev/null || true
+                    apt-get install -y nodejs || true
+                fi
             fi
         fi
         hash -r
-        # NodeSource puts node in /usr/bin, but an older node earlier on PATH still wins --
+        # NodeSource (or the RHEL-family package) puts node in /usr/bin, but an older node earlier on PATH still wins --
         # typically a /usr/local/bin/node link an earlier run made to a sudo user's nvm node --
         # and the build would quietly go on using it.
         cur_bin="$(command -v node 2>/dev/null || true)"
@@ -518,11 +610,11 @@ ensure_node() {
         warn "Node.js ${NODE_REQUIRED_MAJOR} could not be installed -- see above. The upgrade continues and builds the"
         warn "frontend with the existing Node.js $("$cur_bin" -v) ($cur_bin), which still works for now;"
         warn "a later version will need ${NODE_REQUIRED_MAJOR}. Fix it, then re-run the upgrade:"
-        warn "  curl -fsSL https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x | sudo bash - && sudo apt-get install -y nodejs"
+        warn "  $(node_install_hint)"
         warn "  sudo $0 upgrade"
         warn "================================================================================"
     else
-        die "Node.js install failed or too old (need >= ${NODE_REQUIRED_MAJOR}; got '$([[ -n "$cur_bin" ]] && "$cur_bin" -v 2>/dev/null || echo none)').\n  Install Node ${NODE_REQUIRED_MAJOR} manually, then re-run ${mode}:\n  curl -fsSL https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x | sudo bash - && sudo apt-get install -y nodejs"
+        die "Node.js install failed or too old (need >= ${NODE_REQUIRED_MAJOR}; got '$([[ -n "$cur_bin" ]] && "$cur_bin" -v 2>/dev/null || echo none)').\n  Install Node ${NODE_REQUIRED_MAJOR} manually, then re-run ${mode}:\n  $(node_install_hint)"
     fi
     NODE_READY=1
 }
@@ -613,6 +705,8 @@ build_frontend() {
         die "Frontend build failed (see the output above). If it was killed for lack of memory, add swap and re-run."
     fi
     chown -R "$owner" node_modules dist 2>/dev/null || true
+    # The build recreates dist/, and new files take their parent's SELinux type, not the web-content one
+    selinux_label_dist
 }
 
 # Direct-TLS mode on a privileged port: the service does not run as root, so binding
@@ -819,6 +913,84 @@ apply_nginx_config() {
     fi
     warn "nginx did not start. jt-ipam is unreachable until it does -- check: systemctl status nginx"
     return 1
+}
+
+# RHEL-family nginx has no sites-available / sites-enabled / snippets: it reads /etc/nginx/conf.d/*.conf.
+# Create the Debian layout and include it from conf.d, so the site file sits at the same path on every
+# OS and the upgrade patches (patch_nginx_*), doctor and uninstall work unchanged. No-op on Debian /
+# Ubuntu, whose nginx.conf already includes sites-enabled.
+NGINX_SITES_INCLUDE=/etc/nginx/conf.d/jt-ipam-sites.conf
+ensure_nginx_layout() {
+    install -d -m 0755 /etc/nginx/sites-available /etc/nginx/sites-enabled /etc/nginx/snippets
+    grep -qs 'sites-enabled' /etc/nginx/nginx.conf && return 0
+    [[ -f "$NGINX_SITES_INCLUDE" ]] && return 0
+    printf '%s\n' '# jt-ipam: this nginx has no sites-enabled include of its own; the jt-ipam site lives there.' \
+        'include /etc/nginx/sites-enabled/*;' > "$NGINX_SITES_INCLUDE"
+    log "nginx: included /etc/nginx/sites-enabled from $NGINX_SITES_INCLUDE"
+}
+
+# SELinux is enforcing by default on the RHEL family. Off (or absent) elsewhere, and in containers.
+selinux_active() {
+    command -v getenforce >/dev/null 2>&1 && [[ "$(getenforce 2>/dev/null)" =~ ^(Enforcing|Permissive)$ ]]
+}
+
+# nginx under SELinux: the default policy refuses three things jt-ipam needs, and each refusal looks
+# like something else -- a 502 Bad Gateway, a 403 Forbidden, nginx failing to start:
+#   - proxying to the backend on 127.0.0.1:8000 (and its WebSockets)  -> httpd_can_network_connect
+#   - reading the built UI under /opt/jt-ipam/frontend/dist            -> httpd_sys_content_t label
+#   - listening on 8088, the plain-HTTP Graylog DSV lookup port        -> add 8088 to http_port_t
+# Narrow on purpose: no permissive domain, no blanket relabel of /opt/jt-ipam. Install and upgrade both
+# call it (idempotent); the label is re-applied after every frontend build (selinux_label_dist).
+selinux_setup_nginx() {
+    selinux_active || return 0
+    command -v semanage >/dev/null 2>&1 || pkg_install policycoreutils-python-utils >/dev/null 2>&1 || true
+    if [[ "$(getsebool httpd_can_network_connect 2>/dev/null)" != *"--> on" ]]; then
+        log "SELinux: allowing nginx to connect to the backend (httpd_can_network_connect)…"
+        setsebool -P httpd_can_network_connect 1 \
+            || warn "SELinux: could not set httpd_can_network_connect; nginx will answer 502 until it is set (setsebool -P httpd_can_network_connect 1)"
+    fi
+    if command -v semanage >/dev/null 2>&1; then
+        if ! semanage fcontext -l -C 2>/dev/null | grep -qF "${REPO_ROOT}/frontend/dist(/.*)?"; then
+            log "SELinux: labelling ${REPO_ROOT}/frontend/dist as web content (httpd_sys_content_t)…"
+            semanage fcontext -a -t httpd_sys_content_t "${REPO_ROOT}/frontend/dist(/.*)?" \
+                || warn "SELinux: could not add the file context for ${REPO_ROOT}/frontend/dist; nginx will answer 403"
+        fi
+        if ! semanage port -l 2>/dev/null | awk '$1 == "http_port_t" && $2 == "tcp"' | grep -qw 8088; then
+            log "SELinux: allowing nginx to listen on 8088 (Graylog DSV lookups over plain HTTP)…"
+            semanage port -a -t http_port_t -p tcp 8088 2>/dev/null || semanage port -m -t http_port_t -p tcp 8088 \
+                || warn "SELinux: could not add port 8088 to http_port_t; nginx will not start until it is (or remove the 8088 server block)"
+        fi
+    else
+        warn "SELinux is on but semanage is missing (dnf install policycoreutils-python-utils); nginx may answer 403 for the UI"
+    fi
+    selinux_label_dist
+}
+
+selinux_label_dist() {
+    selinux_active || return 0
+    [[ -d "$REPO_ROOT/frontend/dist" ]] || return 0
+    restorecon -R "$REPO_ROOT/frontend/dist" >/dev/null 2>&1 \
+        || warn "SELinux: restorecon on ${REPO_ROOT}/frontend/dist failed; nginx may answer 403 for the UI"
+}
+
+# firewalld (on by default on RHEL-family servers) drops incoming HTTPS until it is allowed, and the browser
+# just times out -- nothing in jt-ipam's or nginx's logs. Debian / Ubuntu have no firewall by default.
+# Only the ports users open in a browser; 8088 (plain-HTTP DSV lookups, off by default) stays closed.
+open_firewall() {   # <tls mode> <direct-mode port>
+    command -v firewall-cmd >/dev/null 2>&1 || return 0
+    systemctl is-active --quiet firewalld 2>/dev/null || return 0
+    local args=()
+    if [[ "$1" == nginx ]]; then
+        args=(--add-service=https --add-service=http)     # http only redirects to https
+    else
+        args=(--add-port="$2/tcp")
+    fi
+    log "firewalld: allowing ${args[*]//--add-/}…"
+    if firewall-cmd --quiet --permanent "${args[@]}" && firewall-cmd --quiet --reload; then
+        log "firewalld: allowed (permanent)"
+    else
+        warn "firewalld: could not open the port; allow it yourself: firewall-cmd --permanent ${args[*]} && firewall-cmd --reload"
+    fi
 }
 
 # Idempotently add WebSocket upgrade support (consoles) to an EXISTING nginx
@@ -1035,12 +1207,14 @@ Usage:
   jt-ipam.sh <command> [options]
 
 Commands:
-  install      fresh install (apt / postgres / redis / venv / alembic / pnpm / systemd / nginx / tls)
+  install      fresh install (apt or dnf / postgres / redis or valkey / venv / alembic / pnpm / systemd / nginx / tls)
+               on Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04, RHEL / Rocky Linux / AlmaLinux 9 and 10
                  --tls-mode {nginx|direct|self-signed}   (default nginx)
                  --public-fqdn <fqdn>                     (default ipam.example.com)
                  --bind-port <port>                       (for direct/self-signed, default 8443)
                  --with-freerdp                           also install the FreeRDP console engine
-                                                          (freerdp2-x11 xvfb xclip, ~150 MB of X libraries).
+                                                          (freerdp2-x11 xvfb xclip, ~150 MB of X libraries;
+                                                          Debian / Ubuntu only).
                                                           Needed only for RDP targets that reject the default
                                                           engine -- xrdp and GNOME Remote Login do.
                  --guacd-tarball <file>                   install guacd (required: the RDP / VNC console engine,
@@ -1109,8 +1283,11 @@ security_headers_notice() {
 # Never fatal -- the app detects what is missing at runtime and disables just that tool.
 ensure_runtime_deps() {
     local missing=()
-    command -v ping >/dev/null 2>&1 || missing+=("iputils-ping")
-    command -v tracepath >/dev/null 2>&1 || missing+=("iputils-tracepath")
+    # Package names: Debian / Ubuntu first, RHEL family in the [[ el ]] line (ping and tracepath are both iputils there)
+    local p_ping=iputils-ping p_tracepath=iputils-tracepath p_snmp=snmp
+    [[ "$OS_FAMILY" == el ]] && { p_ping=iputils; p_tracepath=iputils; p_snmp=net-snmp-utils; }
+    command -v ping >/dev/null 2>&1 || missing+=("$p_ping")
+    command -v tracepath >/dev/null 2>&1 || missing+=("$p_tracepath")
     # traceroute: preferred over tracepath for path tracing. tracepath probes with
     # high UDP ports which are commonly filtered late in the path (a trace to
     # 8.8.8.8 went silent after hop 7 and never "reached" it); traceroute -I uses
@@ -1120,17 +1297,19 @@ ensure_runtime_deps() {
     # net-snmp client tools (snmpget / snmpbulkwalk) for the LOCAL scan agent's SNMP collection
     # (Integrations -> SNMP, collector "server"). Remote agents get them from their own installer.
     { command -v snmpbulkwalk >/dev/null 2>&1 && command -v snmpget >/dev/null 2>&1; } \
-        || missing+=("snmp")
+        || missing+=("$p_snmp")
     ensure_report_font
     if [ "${#missing[@]}" -eq 0 ]; then
         log "Runtime dependencies present (ping, tracepath, traceroute, snmp)"
         return 0
     fi
+    # sort -u: on RHEL-family systems ping and tracepath are one package
+    mapfile -t missing < <(printf '%s\n' "${missing[@]}" | sort -u)
     log "Installing runtime dependencies: ${missing[*]}"
-    if apt-get install -y -qq "${missing[@]}" >/dev/null 2>&1; then
+    if pkg_install "${missing[@]}" >/dev/null 2>&1; then
         log "Installed ${missing[*]}"
     else
-        warn "could not install ${missing[*]} — the connectivity diagnostics in Tools will show those tools as unavailable (and without 'snmp' the local scan agent cannot do SNMP collection)"
+        warn "could not install ${missing[*]} — the connectivity diagnostics in Tools will show those tools as unavailable (and without '$p_snmp' the local scan agent cannot do SNMP collection)"
     fi
 }
 
@@ -1142,6 +1321,18 @@ ensure_runtime_deps() {
 ensure_report_font() {
     if find /usr/share/fonts /usr/local/share/fonts -name 'NotoSansCJK*' -print -quit 2>/dev/null | grep -q .; then
         log "CJK font for PDF reports present (Noto Sans CJK)"
+        return 0
+    fi
+    if [[ "$OS_FAMILY" == el ]]; then
+        # The same Noto Sans CJK .ttc files from AppStream; EL9 calls the package -ttc-fonts, EL10 renamed it
+        local font_pkg=google-noto-sans-cjk-fonts
+        dnf -q list google-noto-sans-cjk-ttc-fonts >/dev/null 2>&1 && font_pkg=google-noto-sans-cjk-ttc-fonts
+        log "Installing the CJK font for PDF reports ($font_pkg, ~60 MB download)…"
+        if dnf install -y -q "$font_pkg" >/dev/null 2>&1; then
+            log "Installed $font_pkg"
+        else
+            warn "could not install $font_pkg — PDF reports will fall back to another CJK font if one is installed, otherwise PDF export reports that a font is missing (DOCX/ODT still work). Install later with: sudo dnf install $font_pkg"
+        fi
         return 0
     fi
     log "Installing the CJK font for PDF reports (fonts-noto-cjk, ~60 MB download)…"
@@ -1343,56 +1534,28 @@ cmd_harden_audit() {
 }
 
 
-cmd_install() {
-    # -- default parameters --
-    local TLS_MODE="nginx"
-    local PUBLIC_FQDN="ipam.example.com"
-    local BIND_PORT_DIRECT=8443
-    local WITH_FREERDP=0
-    local GUACD_TARBALL=""      # guacd 是必要元件，一定會裝（GitHub issue #42）
-    local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
+# This host may ALREADY run PostgreSQL for something else (a customer hit this with
+# SonarQube's cluster). We connect to 127.0.0.1:5432, i.e. THAT cluster — so pgvector
+# has to be installed for ITS major version. Installing postgresql-16-pgvector next to
+# a running 18 cluster leaves `CREATE EXTENSION vector` failing with
+# 'extension "vector" is not available', which is impossible to read as a version mismatch.
+_running_pg_major() {
+    command -v psql >/dev/null 2>&1 || return 1
+    id -u postgres >/dev/null 2>&1 || return 1
+    local n
+    n="$(sudo -u postgres psql -tAc 'SHOW server_version_num' 2>/dev/null | tr -dc '0-9')"
+    [[ -n "$n" ]] || return 1
+    echo $(( n / 10000 ))
+}
 
-    while [[ $# -gt 0 ]]; do
-        case "$1" in
-            --tls-mode) TLS_MODE="$2"; shift 2 ;;
-            --recog-zip) RECOG_ZIP="$(readlink -f "$2")"; shift 2 ;;
-            --with-freerdp) WITH_FREERDP=1; shift ;;
-            --with-guacd) shift ;;                     # 舊參數，保留相容（guacd 一定會裝）
-            --guacd-tarball) GUACD_TARBALL="$(readlink -f "$2")"; shift 2 ;;
-            --public-fqdn) PUBLIC_FQDN="$2"; shift 2 ;;
-            --bind-port) BIND_PORT_DIRECT="$2"; shift 2 ;;
-            -h|--help) usage; exit 0 ;;
-            *) echo "Unknown arg: $1" >&2; exit 2 ;;
-        esac
-    done
-
-    case "$TLS_MODE" in
-        nginx|direct|self-signed) ;;
-        *) echo "[error] --tls-mode must be one of: nginx | direct | self-signed (got: $TLS_MODE)" >&2; exit 2 ;;
-    esac
-
-    # -- required checks --
-    require_root
-
+# Install step 1 on Debian / Ubuntu: base tools, Python, PostgreSQL + pgvector, Redis, build tools.
+# Sets cmd_install's PYTHON_BIN and PG_VER (bash locals are visible to the functions a function calls).
+install_packages_debian() {
     if ! command -v lsb_release >/dev/null 2>&1; then
         apt-get update -qq
         apt-get install -y -qq lsb-release
     fi
 
-    local DISTRO
-    DISTRO=$(lsb_release -si)
-    if [[ "$DISTRO" != "Debian" && "$DISTRO" != "Ubuntu" ]]; then
-        echo "[warn] this script targets Debian/Ubuntu; install manually on other distros" >&2
-    fi
-
-    local ETC_DIR="/etc/jt-ipam"
-    local TLS_DIR="$ETC_DIR/tls"
-    local BACKEND_DIR="${REPO_ROOT}/backend"
-    local FRONTEND_DIR="${REPO_ROOT}/frontend"
-    local JTIPAM_USER="jtipam"
-    local JTIPAM_GROUP="jtipam"
-
-    # -- 1. apt packages --
     log "Installing apt packages…"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
@@ -1424,7 +1587,6 @@ cmd_install() {
     # Detect available Python (newest to oldest, needs >= 3.11).
     # madison only reports what is genuinely installable (apt-cache show also matches
     # Provides, which is not reliable here).
-    local PYTHON_BIN=""
     local PYTHON_PKGS=()
     local ver
     for ver in python3.14 python3.13 python3.12 python3.11; do
@@ -1478,19 +1640,7 @@ cmd_install() {
     # server+pgvector pair in the default repos first (16 -> 17 -> 18; the app supports
     # all three), and only add PGDG and look again if none is found (PGDG/trixie
     # provides 17 with pgvector).
-    # This host may ALREADY run PostgreSQL for something else (a customer hit this with
-    # SonarQube's cluster). We connect to 127.0.0.1:5432, i.e. THAT cluster — so pgvector
-    # has to be installed for ITS major version. Installing postgresql-16-pgvector next to
-    # a running 18 cluster leaves `CREATE EXTENSION vector` failing with
-    # 'extension "vector" is not available', which is impossible to read as a version mismatch.
-    _running_pg_major() {
-        command -v psql >/dev/null 2>&1 || return 1
-        id -u postgres >/dev/null 2>&1 || return 1
-        local n
-        n="$(sudo -u postgres psql -tAc 'SHOW server_version_num' 2>/dev/null | tr -dc '0-9')"
-        [[ -n "$n" ]] || return 1
-        echo $(( n / 10000 ))
-    }
+    # (_running_pg_major: see its definition above install_packages_debian)
 
     _pick_pg() {   # echo the first major where server AND pgvector are both installable
         local v     # (via _pkg_installable, which avoids the grep -q SIGPIPE trap above)
@@ -1513,7 +1663,6 @@ cmd_install() {
         done
         return 1
     }
-    local PG_VER
     PG_VER="$(_pick_pg || true)"
     if [[ -z "$PG_VER" ]]; then
         # No pair in the default repos: refresh the index and try once more. This covers
@@ -1557,7 +1706,140 @@ cmd_install() {
     fi
 
     apt-get install -y "${PKGS[@]}"
+}
 
+# Install step 1 on the RHEL family (RHEL / Rocky Linux / AlmaLinux 9 and 10): everything comes from the
+# distribution's own BaseOS / AppStream, plus EPEL for guacd (ensure_epel). What differs from Debian:
+#   - Python: EL9 has python3.12 next to its 3.9; on EL10 the system python3 is 3.12.
+#   - PostgreSQL: EL9 carries 16 as a module stream (the default stream is 13), EL10 ships 16; both
+#     have pgvector built for it in AppStream. The cluster has to be initialised (postgresql-setup), and
+#     its pg_hba.conf uses `ident` for 127.0.0.1, which the password login of the backend cannot pass:
+#     cmd_install switches those two lines to scram-sha-256 (what Debian has out of the box).
+#   - Redis: EL10 replaced it with Valkey (protocol compatible); EL9 has both, Valkey is the newer one.
+#     The backend unit's dependency is rewritten to valkey.service at install time.
+# Sets cmd_install's PYTHON_BIN, PG_VER, REDIS_SVC and REDIS_CONF.
+install_packages_el() {
+    local major; major="$(_jt_os_field VERSION_ID)"; major="${major%%.*}"
+    [[ "$(jt_os_arch)" == amd64 ]] || die "jt-ipam supports RHEL-family systems on x86_64 only (this is $(uname -m))."
+    log "Installing packages with dnf ($(_jt_os_field PRETTY_NAME))…"
+    # Minimal images (containers, "Minimal Install") lack sudo (every PostgreSQL step uses sudo -u postgres),
+    # tar and git (upgrades pull the source with git). Only what is missing: EL9 images carry curl-minimal,
+    # which conflicts with the full curl package, so asking for "curl" fails the whole transaction.
+    local base=() pair
+    for pair in curl:curl gpg:gnupg2 sudo:sudo openssl:openssl tar:tar git:git find:findutils ps:procps-ng; do
+        command -v "${pair%%:*}" >/dev/null 2>&1 || base+=("${pair#*:}")
+    done
+    rpm -q ca-certificates >/dev/null 2>&1 || base+=(ca-certificates)
+    (( ${#base[@]} == 0 )) || dnf install -y -q "${base[@]}"
+
+    ensure_runtime_deps
+    ensure_icmp_capability
+
+    local py_pkgs
+    if [[ "$major" == 9 ]]; then
+        PYTHON_BIN=python3.12; py_pkgs=(python3.12 python3.12-devel)
+    else
+        PYTHON_BIN=python3; py_pkgs=(python3 python3-devel)
+    fi
+
+    local pg_pkgs=(postgresql-server postgresql-contrib pgvector) running
+    running="$(_running_pg_major || true)"
+    if [[ -n "$running" ]]; then
+        (( running >= 16 )) || die "This host already runs PostgreSQL $running on 127.0.0.1:5432, but jt-ipam needs >= 16.\n  Upgrade that cluster, or point jt-ipam at another one (POSTGRES_HOST / POSTGRES_PORT in /etc/jt-ipam/backend.env) and re-run install."
+        # A cluster is already running: add pgvector only (it has to match that cluster's version; checked
+        # when the extension is created below)
+        log "PostgreSQL $running is already running here; only adding pgvector for it."
+        pg_pkgs=(pgvector)
+        PG_VER="$running"
+    elif [[ "$major" == 9 ]]; then
+        dnf module reset -y -q postgresql >/dev/null 2>&1 || true
+        dnf module enable -y -q postgresql:16 || die "could not enable the postgresql:16 module stream (dnf module enable postgresql:16)"
+    fi
+
+    # Valkey where the distribution has it (EL10 has nothing else; EL9 since 9.6), otherwise Redis
+    local kv_pkg=valkey
+    if dnf -q list valkey >/dev/null 2>&1; then
+        REDIS_SVC=valkey; REDIS_CONF=/etc/valkey/valkey.conf
+    else
+        kv_pkg=redis; REDIS_SVC=redis; REDIS_CONF=/etc/redis/redis.conf
+    fi
+
+    local pkgs=(
+        "${pg_pkgs[@]}" "$kv_pkg" "${py_pkgs[@]}"
+        gcc gcc-c++ make pkgconf-pkg-config libpq-devel
+        ipmitool freeipmi
+    )
+    [[ "$TLS_MODE" == "nginx" ]] && pkgs+=(nginx)
+    # semanage / restorecon for the SELinux labels nginx needs (selinux_setup_nginx)
+    selinux_active && pkgs+=(policycoreutils-python-utils)
+    dnf install -y "${pkgs[@]}"
+
+    if [[ -z "$running" ]]; then
+        PG_VER="$(rpm -q --qf '%{VERSION}' postgresql-server 2>/dev/null | cut -d. -f1)"
+        # Unlike Debian, the package does not create a cluster
+        if [[ ! -s /var/lib/pgsql/data/PG_VERSION ]]; then
+            log "Initialising the PostgreSQL $PG_VER cluster…"
+            postgresql-setup --initdb
+        fi
+    fi
+    log "Using PostgreSQL $PG_VER (with pgvector), $REDIS_SVC, $PYTHON_BIN"
+
+    "$PYTHON_BIN" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' \
+        || die "need Python >= 3.11 for the backend; $PYTHON_BIN is $("$PYTHON_BIN" -V 2>&1)"
+}
+
+cmd_install() {
+    # -- default parameters --
+    local TLS_MODE="nginx"
+    local PUBLIC_FQDN="ipam.example.com"
+    local BIND_PORT_DIRECT=8443
+    local WITH_FREERDP=0
+    local GUACD_TARBALL=""      # guacd 是必要元件，一定會裝（GitHub issue #42）
+    local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --tls-mode) TLS_MODE="$2"; shift 2 ;;
+            --recog-zip) RECOG_ZIP="$(readlink -f "$2")"; shift 2 ;;
+            --with-freerdp) WITH_FREERDP=1; shift ;;
+            --with-guacd) shift ;;                     # 舊參數，保留相容（guacd 一定會裝）
+            --guacd-tarball) GUACD_TARBALL="$(readlink -f "$2")"; shift 2 ;;
+            --public-fqdn) PUBLIC_FQDN="$2"; shift 2 ;;
+            --bind-port) BIND_PORT_DIRECT="$2"; shift 2 ;;
+            -h|--help) usage; exit 0 ;;
+            *) echo "Unknown arg: $1" >&2; exit 2 ;;
+        esac
+    done
+
+    case "$TLS_MODE" in
+        nginx|direct|self-signed) ;;
+        *) echo "[error] --tls-mode must be one of: nginx | direct | self-signed (got: $TLS_MODE)" >&2; exit 2 ;;
+    esac
+
+    # -- required checks --
+    require_root
+
+    case "$OS_FAMILY" in
+        debian|el) ;;
+        *) die "This OS ($(_jt_os_field PRETTY_NAME)) is not supported. jt-ipam installs on Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04
+  and RHEL / Rocky Linux / AlmaLinux 9 and 10 (x86_64). See docs/INSTALL.md#supported-distributions" ;;
+    esac
+
+    local ETC_DIR="/etc/jt-ipam"
+    local TLS_DIR="$ETC_DIR/tls"
+    local BACKEND_DIR="${REPO_ROOT}/backend"
+    local FRONTEND_DIR="${REPO_ROOT}/frontend"
+    local JTIPAM_USER="jtipam"
+    local JTIPAM_GROUP="jtipam"
+
+    # -- 1. packages: apt on Debian / Ubuntu, dnf on the RHEL family --
+    local PYTHON_BIN="" PG_VER=""
+    local REDIS_SVC=redis-server REDIS_CONF=/etc/redis/redis.conf     # Debian / Ubuntu; the RHEL family uses valkey
+    if [[ "$OS_FAMILY" == el ]]; then
+        install_packages_el
+    else
+        install_packages_debian
+    fi
 
     # -- 2. system user --
     if ! id -u "$JTIPAM_USER" >/dev/null 2>&1; then
@@ -1590,6 +1872,13 @@ cmd_install() {
     PG_CONF="$(sudo -u postgres psql -tAc 'SHOW config_file;')"
     if ! grep -q "^password_encryption" "$PG_CONF"; then
         echo "password_encryption = scram-sha-256" >> "$PG_CONF"
+    fi
+    # RHEL family: a new cluster trusts `ident` on 127.0.0.1 / ::1, which the backend's password login cannot
+    # pass ("Ident authentication failed"). Switch just those two lines to scram-sha-256, as Debian has them.
+    if [[ "$OS_FAMILY" == el ]] && grep -qE '^host[[:space:]]+all[[:space:]]+all[[:space:]]+(127\.0\.0\.1/32|::1/128)[[:space:]]+ident' "$PG_HBA"; then
+        log "PostgreSQL: password (scram-sha-256) instead of ident for local TCP connections ($PG_HBA)"
+        cp -p "$PG_HBA" "${PG_HBA}.pre-jt-ipam"
+        sed -i -E 's/^(host[[:space:]]+all[[:space:]]+all[[:space:]]+(127\.0\.0\.1\/32|::1\/128)[[:space:]]+)ident/\1scram-sha-256/' "$PG_HBA"
     fi
 
     # Create role + DB (if they don't exist)
@@ -1635,19 +1924,23 @@ SQL
         echo -n "$REDIS_PASSWORD" > "$ETC_DIR/.redis-password"
     fi
 
-    # Set requirepass + bind 127.0.0.1
+    # Set requirepass + bind 127.0.0.1 ($REDIS_CONF / $REDIS_SVC: Redis on Debian / Ubuntu, Valkey on the RHEL family)
+    # Valkey understands "-::1" (skip ::1 when the host has no IPv6) -- a container without IPv6 would
+    # otherwise refuse to start it. Redis 6.2 (EL9 without Valkey) does not, so it keeps the Debian line.
+    local bind_line="bind 127.0.0.1 ::1"
+    [[ "$REDIS_SVC" == valkey ]] && bind_line="bind 127.0.0.1 -::1"
     sed -i \
         -e "s/^# *requirepass .*/requirepass ${REDIS_PASSWORD}/" \
         -e "s/^requirepass .*/requirepass ${REDIS_PASSWORD}/" \
-        -e "s/^bind .*/bind 127.0.0.1 ::1/" \
-        /etc/redis/redis.conf
+        -e "s/^bind .*/${bind_line}/" \
+        "$REDIS_CONF"
 
-    if ! grep -q "^requirepass" /etc/redis/redis.conf; then
-        echo "requirepass ${REDIS_PASSWORD}" >> /etc/redis/redis.conf
+    if ! grep -q "^requirepass" "$REDIS_CONF"; then
+        echo "requirepass ${REDIS_PASSWORD}" >> "$REDIS_CONF"
     fi
 
-    systemctl enable --now redis-server
-    systemctl restart redis-server
+    systemctl enable --now "$REDIS_SVC"
+    systemctl restart "$REDIS_SVC"
 
     # -- 5. backend venv --
     log "Setting up backend venv…"
@@ -1661,7 +1954,7 @@ SQL
     ensure_kerberos_support
     if [[ "$WITH_FREERDP" == "1" ]]; then
         install_freerdp_apt || true
-    else
+    elif [[ "$OS_FAMILY" != el ]]; then
         log "FreeRDP console engine not installed (use --with-freerdp, or install later:"
         log "  sudo apt-get install -y ${FREERDP_APT_PACKAGES[*]} )"
     fi
@@ -1820,6 +2113,11 @@ EOF
     log "Installing systemd units…"
     install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-backend.service" \
         /etc/systemd/system/jt-ipam-backend.service
+    # The unit requires redis-server.service; on the RHEL family the service is valkey (or redis).
+    # Upgrades never reinstall this unit, so rewriting it here once is enough.
+    if [[ "$REDIS_SVC" != redis-server ]]; then
+        sed -i "s/redis-server\.service/${REDIS_SVC}.service/g" /etc/systemd/system/jt-ipam-backend.service
+    fi
     ensure_backend_syscall_dropin
     install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-sync.service" \
         /etc/systemd/system/jt-ipam-sync.service
@@ -1847,7 +2145,7 @@ EOF
     # -- 11. nginx site (nginx mode only) --
     if [[ "$TLS_MODE" == "nginx" ]]; then
         log "Installing nginx site (mode: nginx terminates TLS)…"
-        install -d -m 0755 /etc/nginx/snippets
+        ensure_nginx_layout
         install -m 0644 "$REPO_ROOT/deploy/nginx/jt-ipam-proxy.conf" \
             /etc/nginx/snippets/jt-ipam-proxy.conf
 
@@ -1865,6 +2163,8 @@ EOF
             log "Removed default nginx site (Welcome to nginx page)"
         fi
 
+        selinux_setup_nginx
+
         # Uses /etc/jt-ipam/tls/server.{crt,key} by default (#9 already generated a self-signed bootstrap cert).
         # To swap in a real cert: cp your cert + key to the paths above, then sudo systemctl reload nginx
         # Let's Encrypt route: edit /etc/nginx/sites-available/jt-ipam to point ssl_certificate at
@@ -1877,6 +2177,8 @@ EOF
     else
         log "Skipping nginx (mode: ${TLS_MODE} — uvicorn terminates TLS directly)"
     fi
+
+    open_firewall "$TLS_MODE" "$BIND_PORT_DIRECT"
 
     # Direct TLS on a privileged port needs an extra capability (see the function)
     if [[ "$TLS_MODE" != "nginx" ]]; then
@@ -2095,6 +2397,20 @@ cmd_doctor() {
             _bad "nginx WebSocket location is missing or out of date" \
                  "sudo $0 upgrade   (rewrites it; consoles cannot connect without it)"
         fi
+        if selinux_active; then
+            if [[ "$(getsebool httpd_can_network_connect 2>/dev/null)" == *"--> on" ]]; then
+                _ok "SELinux lets nginx reach the backend (httpd_can_network_connect)"
+            else
+                _bad "SELinux blocks nginx from reaching the backend (httpd_can_network_connect is off): every page is a 502" \
+                     "sudo setsebool -P httpd_can_network_connect 1   (or: sudo $0 upgrade)"
+            fi
+            if [[ -d "$ROOT/frontend/dist" ]] && ls -Zd "$ROOT/frontend/dist" 2>/dev/null | grep -q httpd_sys_content_t; then
+                _ok "SELinux label on the UI files (httpd_sys_content_t)"
+            else
+                _bad "the UI files are not labelled for nginx under SELinux: the UI answers 403" \
+                     "sudo $0 upgrade   (labels $ROOT/frontend/dist)"
+            fi
+        fi
     else
         # direct mode: uvicorn must serve the SPA itself (no nginx to do it).
         # /healthz alone is not end-to-end -- a customer had every check green
@@ -2141,8 +2457,10 @@ cmd_doctor() {
                     "SELECT 1 FROM pg_extension WHERE extname='vector'" 2>/dev/null | grep -q 1; then
                 _ok "pgvector extension present"
             else
+                local pgv_pkg="postgresql-${pgmaj}-pgvector"
+                [[ "$OS_FAMILY" == el ]] && pgv_pkg=pgvector
                 _bad "pgvector is not enabled in database '$dbname'" \
-                     "sudo apt install -y postgresql-${pgmaj}-pgvector && sudo -u postgres psql -d $dbname -c 'CREATE EXTENSION IF NOT EXISTS vector;'"
+                     "$(pkg_hint "$pgv_pkg") && sudo -u postgres psql -d $dbname -c 'CREATE EXTENSION IF NOT EXISTS vector;'"
             fi
             local aowner
             aowner="$(sudo -u postgres psql -d "$dbname" -tAc "SELECT tableowner FROM pg_tables WHERE tablename='audit_logs'" 2>/dev/null | tr -d ' ')"
@@ -2196,7 +2514,7 @@ cmd_doctor() {
         _ok "Node.js $("$nbin" -v) for building the frontend"
     elif (( nmaj > 0 )); then
         _warn "Node.js $("$nbin" -v) is older than ${NODE_REQUIRED_MAJOR}, which building the frontend needs" \
-              "curl -fsSL https://deb.nodesource.com/setup_${NODE_REQUIRED_MAJOR}.x | sudo bash - && sudo apt-get install -y nodejs   (or: sudo $0 upgrade)"
+              "$(node_install_hint)   (or: sudo $0 upgrade)"
     else
         _warn "Node.js not found (only needed to rebuild the frontend)" "sudo $0 upgrade   (installs it)"
     fi
@@ -2295,7 +2613,10 @@ cmd_doctor() {
     [[ -n "$vnc_engine" ]] || vnc_engine="guacd"
     echo
     echo "Remote console"
-    if [[ "$rdp_engine" == "freerdp" ]]; then
+    if [[ "$rdp_engine" == "freerdp" && "$OS_FAMILY" == el ]]; then
+        _bad "RDP engine is set to FreeRDP, which is not available on this OS — RDP consoles will not connect" \
+             "switch the RDP engine back to guacd in Admin -> System settings"
+    elif [[ "$rdp_engine" == "freerdp" ]]; then
         if freerdp_ready; then
             _ok "RDP engine: FreeRDP (packages and syscall drop-in present)"
         elif ! freerdp_apt_present; then
@@ -2536,9 +2857,11 @@ cmd_upgrade() {
     ensure_freerdp_if_selected
     ensure_guacd_current "$GUACD_TARBALL"
     # IPMI tools for the BMC console (install on upgrade of existing setups; best-effort)
-    if command -v apt-get >/dev/null 2>&1 && ! command -v ipmitool >/dev/null 2>&1; then
-        log "Installing IPMI tools (ipmitool freeipmi-tools) for the BMC console…"
-        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ipmitool freeipmi-tools || \
+    if ! command -v ipmitool >/dev/null 2>&1; then
+        local ipmi_pkgs=(ipmitool freeipmi-tools)
+        [[ "$OS_FAMILY" == el ]] && ipmi_pkgs=(ipmitool freeipmi)
+        log "Installing IPMI tools (${ipmi_pkgs[*]}) for the BMC console…"
+        pkg_install "${ipmi_pkgs[@]}" || \
             warn "ipmitool install failed; BMC console unavailable until installed."
     fi
 
@@ -2602,6 +2925,8 @@ cmd_upgrade() {
     patch_nginx_readyz_phpipam
     patch_nginx_agent_relay
     patch_nginx_token_logging
+    # SELinux labels / booleans nginx needs (RHEL family; no-op without SELinux or without the nginx site)
+    [[ -f /etc/nginx/sites-available/jt-ipam ]] && selinux_setup_nginx
 
     # -- 6c. directories the sandboxed units require --
     # Installs from older versions never created /var/backups/jt-ipam, while
@@ -2744,6 +3069,12 @@ cmd_uninstall() {
     if [[ -e /etc/nginx/snippets/jt-ipam-proxy.conf ]]; then
         rm -f /etc/nginx/snippets/jt-ipam-proxy.conf
         log "Removed nginx snippet jt-ipam-proxy.conf"
+        NGINX_RELOAD=1
+    fi
+    # RHEL family: the conf.d include install added (only if nothing else uses sites-enabled)
+    if [[ -e "$NGINX_SITES_INCLUDE" ]] && [[ -z "$(ls -A /etc/nginx/sites-enabled 2>/dev/null)" ]]; then
+        rm -f "$NGINX_SITES_INCLUDE"
+        log "Removed $NGINX_SITES_INCLUDE"
         NGINX_RELOAD=1
     fi
     if [[ $NGINX_RELOAD -eq 1 ]] && command -v nginx >/dev/null 2>&1; then

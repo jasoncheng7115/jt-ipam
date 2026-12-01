@@ -797,6 +797,22 @@ sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
 grep -n proxy_pass /etc/nginx/sites-available/jt-ipam</code></pre>
       </article>
 
+      <article class="qa" id="qa-selinux">
+        <h3>
+          <span class="zh">RHEL / Rocky / AlmaLinux：後端在跑，網頁卻是 502 或 403</span>
+          <span class="en">RHEL / Rocky / AlmaLinux: the backend runs, yet the site answers 502 or 403</span>
+          <span class="ja">RHEL / Rocky / AlmaLinux：バックエンドは動いているのに、サイトが 502 や 403 を返す</span>
+        </h3>
+        <p>
+          <span class="zh">多半是 SELinux 擋了 nginx：502 是不准連後端（<code>httpd_can_network_connect</code> 沒開），403 是網頁檔案的標籤不對。安裝與升級都會設好；手動搬過檔案、或關掉 SELinux 裝完再打開時會發生。<code>doctor</code> 會檢查這兩項，照它給的指令做，或直接跑一次升級。</span>
+          <span class="en">Usually SELinux blocking nginx: 502 means it may not connect to the backend (<code>httpd_can_network_connect</code> is off), 403 means the UI files have the wrong label. Install and upgrade set both; it happens after files were copied by hand, or when SELinux was off during the install and turned on later. <code>doctor</code> checks both and prints the fix; running an upgrade also sets them.</span>
+          <span class="ja">たいていは SELinux が nginx を止めています。502 はバックエンドへの接続が許可されていない（<code>httpd_can_network_connect</code> がオフ）、403 は UI ファイルのラベルが違うことを示します。インストールとアップグレードで両方とも設定されますが、ファイルを手で移した場合や、SELinux をオフにしてインストールしたあとでオンにした場合に起こります。<code>doctor</code> が両方を確認して修正コマンドを出します。アップグレードを一度実行しても設定されます。</span>
+        </p>
+        <pre><code>sudo ausearch -m avc -ts recent | grep nginx
+sudo setsebool -P httpd_can_network_connect 1
+sudo restorecon -R /opt/jt-ipam/frontend/dist</code></pre>
+      </article>
+
       <article class="qa" id="qa-stapling">
         <h3>
           <span class="zh">nginx 警告 ssl_stapling ignored, issuer certificate not found</span>

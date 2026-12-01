@@ -11,6 +11,8 @@ import subprocess
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "jt-ipam.sh"
+#: 作業系統標籤與架構的判斷（jt-ipam.sh、guacd 預編與驗證共用）
+OS_TAG_LIB = SCRIPT.parent / "guacd" / "os-tag.sh"
 
 
 def _fn(name: str) -> str:
@@ -21,17 +23,20 @@ def _fn(name: str) -> str:
 
 
 def _os_tag() -> str:
-    out = subprocess.run(["bash", "-c", ". /etc/os-release && echo ${ID}${VERSION_ID}"], capture_output=True, text=True)
+    out = subprocess.run(["bash", "-c", f". '{OS_TAG_LIB}' && jt_os_tag"], capture_output=True, text=True)
     return out.stdout.strip()
 
 
-def _name(tmp: Path, sums: str, rev: int = 4) -> str:
+def _name(tmp: Path, sums: str, rev: int = 4, os_release: Path | None = None) -> str:
     g = tmp / "scripts" / "guacd"
     g.mkdir(parents=True, exist_ok=True)
     (g / "source.env").write_text(f"GUACD_VERSION=1.6.1-pre.abc\nGUACD_BUILD_REV={rev}\n")
     (g / "SHA256SUMS").write_text(sums)
-    body = _fn("guacd_published_rev") + _fn("guacd_package_name") + 'guacd_package_name\n'
-    out = subprocess.run(["bash", "-c", body], capture_output=True, text=True, env={"REPO_ROOT": str(tmp), "PATH": "/usr/bin:/bin"})
+    body = f". '{OS_TAG_LIB}'\n" + _fn("guacd_published_rev") + _fn("guacd_package_name") + 'guacd_package_name\n'
+    env = {"REPO_ROOT": str(tmp), "PATH": "/usr/bin:/bin"}
+    if os_release:
+        env["JT_IPAM_OS_RELEASE"] = str(os_release)
+    out = subprocess.run(["bash", "-c", body], capture_output=True, text=True, env=env)
     assert out.returncode == 0, out.stderr
     return out.stdout.strip()
 
@@ -49,6 +54,15 @@ def test_falls_back_to_source_env_when_not_listed(tmp_path: Path) -> None:
     tag = _os_tag()
     arch = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True).stdout.strip()
     assert _name(tmp_path, "", rev=4) == f"jt-ipam-guacd-1.6.1-pre.abc-4-{tag}-{arch}"
+
+
+def test_rhel_family_uses_one_build_per_major_version(tmp_path: Path) -> None:
+    """Rocky 9.9、AlmaLinux 9.x、RHEL 9.x 共用 el9：VERSION_ID 的小版號不可以進檔名（每個小版號一份會找不到）。"""
+    osr = tmp_path / "os-release"
+    osr.write_text('ID="rocky"\nID_LIKE="rhel centos fedora"\nVERSION_ID="9.9"\n')
+    arch = subprocess.run(["bash", "-c", f". '{OS_TAG_LIB}' && jt_os_arch"], capture_output=True, text=True).stdout.strip()
+    sums = f"aaa  jt-ipam-guacd-1.6.1-pre.abc-5-el9-{arch}.tar.gz\n"
+    assert _name(tmp_path, sums, rev=5, os_release=osr) == f"jt-ipam-guacd-1.6.1-pre.abc-5-el9-{arch}"
 
 
 def test_upgrade_compares_against_the_published_build() -> None:

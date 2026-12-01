@@ -34,10 +34,16 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-# install git first if missing (Debian/Ubuntu)
+# install git first if missing (apt on Debian / Ubuntu, dnf on RHEL / Rocky / AlmaLinux)
 if ! command -v git >/dev/null 2>&1; then
   echo "[*] Installing git..."
-  apt-get update -qq && apt-get install -y -qq git
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq && apt-get install -y -qq git
+  elif command -v dnf >/dev/null 2>&1; then
+    dnf install -y -q git
+  else
+    echo "[error] git is required; install it, then re-run" >&2; exit 1
+  fi
 fi
 
 if [[ -d "$DIR/.git" ]]; then

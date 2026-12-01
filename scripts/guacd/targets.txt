@@ -1,8 +1,13 @@
-# guacd 預編目標：每行一個容器映像（＝一個作業系統版本）。
+# guacd 預編目標：每行一個容器映像（＝一個作業系統版本），後面可以接 docker 的平台。
 #
 # 預編檔動態連結發行版自己的函式庫（FreeRDP、libvncclient、cairo…），換一個 OS 版本就要重編一份。
-# 每次發版都要跑 scripts/guacd/check-new-os.sh 上網查 Debian／Ubuntu 有沒有新版，
+# 每次發版都要跑 scripts/guacd/check-new-os.sh 上網查 Debian／Ubuntu／RHEL 系有沒有新版，
 # 有就加在這裡、編好驗好隨版提供；已經停止支援的版本移掉（TEST_CHECKLIST 5h）。
+#
+# RHEL 系同一個主版號一份（el9、el10），RHEL、Rocky、AlmaLinux 共用：
+#   el9  在 Rocky 9 上編。
+#   el10 在 AlmaLinux 10 的 x86-64-v2 版上編：RHEL／Rocky 10 要求 x86-64-v3 的 CPU，v2 編的在 v3 上也能跑，
+#        反過來不行（AlmaLinux 有提供 v2 版給舊 CPU）。開發機的 CPU 只有 v2，也只有這樣才驗得了。
 #
 # 目前只編 amd64。
 debian:12
@@ -11,3 +16,5 @@ ubuntu:22.04
 ubuntu:24.04
 ubuntu:26.04
 ubuntu:26.10
+rockylinux/rockylinux:9
+quay.io/almalinuxorg/almalinux:10 linux/amd64/v2

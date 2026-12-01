@@ -2,8 +2,8 @@
 
 > English: [INSTALL.md](INSTALL.md) · 日本語：[INSTALL_ja.md](INSTALL_ja.md)
 
-針對 **Proxmox LXC、裸機、虛擬機**，作業系統為 Debian 12/13 或 Ubuntu 22.04/24.04/26.04（x86_64，見[支援的發行版本](#支援的發行版本)）。**主力且建議**的安裝方式是
-**systemd + apt** 直裝（不使用 Docker）。另有 Docker Compose 路徑，但**屬選用 / 次要、並非優先模式**，見下方 §2.8。
+針對 **Proxmox LXC、裸機、虛擬機**，作業系統為 Debian 12/13、Ubuntu 22.04/24.04/26.04 或 RHEL / Rocky Linux / AlmaLinux 9、10（x86_64，見[支援的發行版本](#支援的發行版本)）。**主力且建議**的安裝方式是
+**systemd + apt**（RHEL 系是 **dnf**）直裝（不使用 Docker）。另有 Docker Compose 路徑，但**屬選用 / 次要、並非優先模式**，見下方 §2.8。
 
 > 安全為 day-one 需求：所有環境強制 HTTPS；憑證可走 nginx 反代或
 > uvicorn 直接吃自簽。SSL 沒設好 backend **不會啟動**（A02）。
@@ -14,18 +14,18 @@
 
 | 項目 | 最低 | 建議 | 備註 |
 |---|---|---|---|
-| OS | Debian 12/13、Ubuntu 22.04/24.04/26.04（x86_64） | **Ubuntu 24.04 LTS** | 只支援這些，見下方；24.04 內建 Python 3.12 + PG 16，省事 |
+| OS | Debian 12/13、Ubuntu 22.04/24.04/26.04、RHEL / Rocky Linux / AlmaLinux 9、10（x86_64） | **Ubuntu 24.04 LTS** | 只支援這些，見下方；24.04 內建 Python 3.12 + PG 16，省事 |
 | CPU | 2 vCPU | 4 vCPU | 升級時要 build 前端（約 1 分鐘）；RDP 主控台（guacd）與本機掃描代理（nmap）吃 CPU。embedding 是 LLM 伺服器算的，不在這台 |
 | RAM | 4 GB | 8 GB | 4 個 worker 時平常約用 1.8 GB；升級時 build 前端峰值約 1.6 GB。4 GB 或 2 核的機器後端只開 2 個 worker，記憶體不夠時 build 期間會暫停後端（加 2 GB swap 就不會）。每條 RDP 主控台約佔數百 MB。LLM 伺服器裝在同一台要再加 8 GB 以上 |
 | Disk | 20 GB | 50 GB | 安裝本身約 2 GB（Python 套件、node_modules、快取）加作業系統；資料庫、稽核記錄、IP 異動記錄與備份會隨網路規模成長；journald 的日誌有上限 |
-| Python | 3.11 | 3.12 | 24.04 預設就是 3.12  |
-| PostgreSQL | 16 + pgvector | 無 | 22.04 需 PGDG repo（腳本會自動加）|
-| Redis | 7 | 無 | 24.04 預設 7.0.15  |
-| Node | 22 LTS | 無 | 只用來建置前端；`jt-ipam.sh` 安裝時會裝 NodeSource 22（只有 Ubuntu 26.04 內建 22），升級時會把較舊的 Node 換成 22 |
+| Python | 3.11 | 3.12 | 24.04 預設就是 3.12；RHEL 系用 `python3.12`（EL9）或系統的 `python3`（EL10） |
+| PostgreSQL | 16 + pgvector | 無 | 22.04 需 PGDG repo（腳本會自動加）；RHEL 系用發行版自己的 16（EL9 是 `postgresql:16` 模組串流）與 AppStream 的 pgvector |
+| Redis | 7 | 無 | 24.04 預設 7.0.15；RHEL 系用 Valkey 8（與 Redis 相容；RHEL 10 已經沒有 Redis） |
+| Node | 22 LTS | 無 | 只用來建置前端；`jt-ipam.sh` 安裝時會裝 NodeSource 22（只有 Ubuntu 26.04 內建 22），升級時會把較舊的 Node 換成 22。RHEL 系用發行版自己的 Node 22（EL9 是 `nodejs:22` 模組串流） |
 | guacd | jt-ipam 為該 OS 編的版本 | 無 | **必要**：RDP/VNC 主控台的連線引擎，`jt-ipam.sh` 會裝（見下方 guacd 一節）；舊引擎 aardwolf 改為選用 |
 | Recog | 最新發佈版 | 無 | **選用**：IP 探測用來認出設備與 OS 版本的指紋庫；`jt-ipam.sh` 會下載、每週檢查新版（見下方 Recog 一節） |
-| 中文字型 | `fonts-noto-cjk` | 無 | **PDF 報告需要**：後端產生 PDF 時內嵌的中文/日文字型（下載約 60 MB）。`jt-ipam.sh` 安裝與升級時都會裝；升級時連不到 apt 鏡像只會警告，PDF 匯出會說明缺字型（DOCX/ODT 照常可用），之後用 `sudo apt install fonts-noto-cjk` 補上 |
-| SNMP 用戶端工具 | `snmp`（net-snmp） | 無 | **選用**：本機掃描代理做 SNMP 收集（收集者「伺服器」）要用的 `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` 安裝與升級時都會裝（升級裝不起來只會警告）；遠端掃描代理由它的安裝腳本安裝（apt 是 `snmp`、dnf 是 `net-snmp-utils`、apk 是 `net-snmp-tools`）。沒裝時那台代理就只是沒有 SNMP 能力 |
+| 中文字型 | `fonts-noto-cjk`（RHEL 系：`google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`） | 無 | **PDF 報告需要**：後端產生 PDF 時內嵌的中文/日文字型（下載約 60 MB）。`jt-ipam.sh` 安裝與升級時都會裝；升級時連不到 apt 鏡像只會警告，PDF 匯出會說明缺字型（DOCX/ODT 照常可用），之後用 `sudo apt install fonts-noto-cjk` 補上 |
+| SNMP 用戶端工具 | `snmp`（net-snmp；RHEL 系：`net-snmp-utils`） | 無 | **選用**：本機掃描代理做 SNMP 收集（收集者「伺服器」）要用的 `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` 安裝與升級時都會裝（升級裝不起來只會警告）；遠端掃描代理由它的安裝腳本安裝（apt 是 `snmp`、dnf 是 `net-snmp-utils`、apk 是 `net-snmp-tools`）。沒裝時那台代理就只是沒有 SNMP 能力 |
 
 ### 支援的發行版本
 
@@ -33,18 +33,37 @@
 |---|---|---|
 | Debian | 12（bookworm）、13（trixie） | x86_64（amd64） |
 | Ubuntu | 22.04 LTS、24.04 LTS、26.04 LTS | x86_64（amd64） |
+| RHEL、Rocky Linux、AlmaLinux | 9、10 | x86_64（amd64） |
 
 為什麼剛好是這些：RDP 與 VNC 主控台的引擎 guacd 是**必要元件**，而各發行版都沒有可用的 guacd（Debian 已移除，
-Ubuntu 只有帶著可遠端執行程式碼漏洞的 1.3.0）。jt-ipam 替上面每個版本各編一份；其他版本 `install` 會停下來，
-`upgrade` 會警告。安裝腳本依 `/etc/os-release` 的 `ID` ＋ `VERSION_ID` 找對應的預編檔，所以：
+Ubuntu 只有帶著可遠端執行程式碼漏洞的 1.3.0，RHEL 系根本沒有）。jt-ipam 替上面每個版本各編一份；其他版本 `install` 會停下來，
+`upgrade` 會警告。安裝腳本依 `/etc/os-release` 找對應的預編檔：Debian / Ubuntu 看 `ID` ＋ `VERSION_ID`，RHEL 系只看主版號
+（`el9`、`el10`：同一個主版號的 RHEL、Rocky Linux、AlmaLinux 彼此二進位相容，共用一份）。所以：
 
 - 上列版本的 **Proxmox LXC 範本、虛擬機、裸機**都可以，Proxmox VE 主機本身也可以（它就是 Debian）。
-- **衍生發行版**（Linux Mint、Pop!_OS、Zorin…）、**其他版本**（例如 Debian 11、Ubuntu 20.04、沒有預編檔的非 LTS 版）
-  與 **ARM 機器**（樹莓派、Ampere）不支援。
+- **衍生發行版**（Linux Mint、Pop!_OS、Zorin…）、**其他版本**（例如 Debian 11、Ubuntu 20.04、RHEL 8、沒有預編檔的非 LTS 版）、
+  **Fedora** 與 **ARM 機器**（樹莓派、Ampere）不支援。Oracle Linux 與 CentOS Stream 9 / 10 會用 RHEL 的預編檔，但我們沒有測試。
 - **作業系統出新版時**，每次發版都會檢查（`scripts/guacd/check-new-os.sh`），編好、驗證過才加入。
   jt-ipam 主機在新版出現在這張表之前，**不要**升級作業系統的大版本。
 - 進階：其他 Debian/Ubuntu 版本可以用 `scripts/guacd/build.sh`（需要 Docker）自己編，再用
   `jt-ipam.sh install --guacd-tarball <檔案>` 安裝；這種組合我們沒有測試。
+
+### RHEL / Rocky Linux / AlmaLinux
+
+安裝與升級的指令都一樣（`jt-ipam.sh install`、`jt-ipam.sh upgrade`）。腳本在 RHEL 系上做的不一樣的地方：
+
+| 項目 | Debian / Ubuntu | RHEL 系（EL9、EL10） |
+|---|---|---|
+| 套件 | apt | dnf；會開啟 **EPEL**（`epel-release`），因為 guacd 需要其中的 `libvncserver` 與 `libssh2`。不需要 CRB |
+| PostgreSQL | `postgresql-N` ＋ `postgresql-N-pgvector` | `postgresql-server` 16（EL9 用 `postgresql:16` 模組串流）＋ `pgvector`；用 `postgresql-setup --initdb` 建立資料庫叢集，並把 `pg_hba.conf` 裡 127.0.0.1 / ::1 的兩行 `ident` 改成 `scram-sha-256`（原檔留一份 `pg_hba.conf.pre-jt-ipam`） |
+| Redis | `redis-server` | `valkey`（與 Redis 相容；`/etc/valkey/valkey.conf`、`valkey.service`） |
+| nginx 目錄 | `sites-available` / `sites-enabled` | 建立同樣的目錄，由 `/etc/nginx/conf.d/jt-ipam-sites.conf` 引入，站台設定檔在各系統的路徑都一樣 |
+| SELinux | 無 | 維持 enforcing。腳本會打開 `httpd_can_network_connect`（nginx 要轉給後端）、把 `/opt/jt-ipam/frontend/dist` 標成 `httpd_sys_content_t`（每次建置前端後重標），並把 8088 埠加進 `http_port_t`（Graylog DSV 走純 HTTP）。前兩項 `jt-ipam.sh doctor` 會檢查 |
+| 防火牆 | 預設沒有 | firewalld 有在跑時，開放 HTTPS 與 HTTP（`--tls-mode nginx`）或後端埠（direct 模式）。8088 埠不會打開：有用 Graylog DSV 純 HTTP 的話要自己開 |
+| FreeRDP 主控台引擎 | 選用（`--with-freerdp`） | **無法使用**（需要 ffmpeg，這些系統沒有提供）；RDP 用預設引擎 guacd |
+
+RHEL 本身需要有效的訂閱（BaseOS / AppStream）。RHEL 10、Rocky Linux 10、AlmaLinux 10 需要支援 x86-64-v3 的 CPU
+（AlmaLinux 另有給舊 CPU 用的 x86-64-v2 版；jt-ipam 的 EL10 guacd 兩種都能跑）。
 
 **虛擬化備註**：在 Proxmox VM / LXC 上跑時，剛開機 / 重開後 1-2 分鐘內 load avg 可能飆高（hypervisor 上其他 VM 在搶 CPU，看 `mpstat` 的 `%steal`）；這不是 VM 本身忙，可以直接跑 install。
 
@@ -62,13 +81,20 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq upgrade
 sudo systemctl reboot
 ```
 
+RHEL / Rocky Linux / AlmaLinux：
+
+```bash
+sudo dnf -y upgrade
+sudo systemctl reboot
+```
+
 ### 2.2 一鍵安裝
 
 最快：一鍵 bootstrap（自動 clone 到 /opt/jt-ipam 後執行統一部署腳本，可附帶安裝參數）：
 
 ```bash
 # 前置：最小化系統可能沒有 curl（一行式安裝需要它）
-sudo apt-get update && sudo apt-get install -y curl
+sudo apt-get update && sudo apt-get install -y curl      # RHEL 系已經有 curl
 curl -fsSL https://raw.githubusercontent.com/jasoncheng7115/jt-ipam/main/scripts/bootstrap.sh \
   | sudo bash -s -- --tls-mode nginx --public-fqdn ipam.example.com
 ```

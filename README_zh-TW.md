@@ -161,8 +161,9 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 
 ## 安裝（單機 / 虛擬機 / 容器）
 
-> **支援版本：** Debian 12/13、Ubuntu 22.04/24.04/26.04，x86_64（amd64）；建議 Ubuntu 24.04 LTS 或 Debian 12/13。強制 HTTPS。
+> **支援版本：** Debian 12/13、Ubuntu 22.04/24.04/26.04、RHEL / Rocky Linux / AlmaLinux 9、10，x86_64（amd64）；建議 Ubuntu 24.04 LTS 或 Debian 12/13。強制 HTTPS。
 > 這正是 jt-ipam 替 guacd（必要的 RDP/VNC 主控台引擎）預編的版本；其他版本、衍生發行版（如 Linux Mint）或 ARM 機器，安裝會停下來。
+> RHEL 系由安裝腳本改用 dnf、開啟 EPEL，SELinux 維持 enforcing。
 > 作業系統出新版時會跟著加入，見 [docs/INSTALL_zh-TW.md](docs/INSTALL_zh-TW.md#支援的發行版本)。
 >
 > **最低需求：** 2 核心 CPU · 4 GB 記憶體 · 20 GB 磁碟。**建議：** 4 核心 · 8 GB 記憶體 · 50 GB 磁碟（保留空間給資料庫、稽核記錄、IP 異動記錄與備份成長）。4 GB 的機器後端只開 2 個 worker，升級時記憶體不夠會在前端 build 期間暫停後端；加 2 GB swap 就不會。每條 RDP 主控台約佔數百 MB 記憶體與一些 CPU。LLM 伺服器裝在同一台的話，記憶體要另外算。

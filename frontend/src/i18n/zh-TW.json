@@ -517,7 +517,7 @@
     "delete_confirm_with_subnets": "確定刪除掃描代理「{name}」？目前有 {n} 個子網路指派給它，刪除後那些子網路就沒有代理可掃 —— 記得改指派給其他代理。",
     "snmp_capable_hint": "可做 SNMP 收集，負責 {n} 個收集目標；點一下到 SNMP 頁",
     "snmp_old_agent": "代理版本比 {v} 舊，還不能做 SNMP 收集；點一下到 SNMP 頁",
-    "snmp_no_tool": "代理主機沒有 net-snmp 用戶端工具（apt install snmp），還不能做 SNMP 收集；點一下到 SNMP 頁",
+    "snmp_no_tool": "代理主機沒有 net-snmp 用戶端工具（apt install snmp，RHEL 系 dnf install net-snmp-utils），還不能做 SNMP 收集；點一下到 SNMP 頁",
     "snmp_unavailable": "不可用"
   },
   "os_precedence": {
@@ -4184,7 +4184,7 @@
     "cpg_no_secret": "還沒有設定這台閘道的 Gaia 密碼",
     "cpg_script_failed": "閘道上的讀取指令（{script}）執行失敗：{reason}",
     "cpg_script_timeout": "閘道上的讀取指令（{script}）跑了 {seconds} 秒還沒結束，這一輪先略過",
-    "report_pdf_no_font": "伺服器上沒有中文字型，無法產生 PDF：請管理員執行 sudo apt install fonts-noto-cjk（或執行 jt-ipam 升級，會自動補上）",
+    "report_pdf_no_font": "伺服器上沒有中文字型，無法產生 PDF：請管理員執行 {cmd}（或執行 jt-ipam 升級，會自動補上）",
     "report_pdf_busy": "目前有太多份報告正在產生，請稍後再試",
     "report_pdf_failed": "PDF 產生失敗：{reason}",
     "mfa_required_by_policy": "管理員要求這個帳號一定要使用雙因素驗證，不能停用",

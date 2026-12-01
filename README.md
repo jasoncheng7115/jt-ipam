@@ -169,10 +169,11 @@ Security is a day-one requirement; every module and PR is checked against **OWAS
 
 ## Install (single host / VM / container)
 
-> **Supported:** Debian 12 / 13 and Ubuntu 22.04 / 24.04 / 26.04, x86_64 (amd64); Ubuntu 24.04 LTS or Debian 12 / 13
-> recommended. TLS is mandatory. These are exactly the versions jt-ipam prebuilds guacd for (the required RDP / VNC
-> console engine); on other versions, derivatives (e.g. Linux Mint) or ARM the installer stops. New OS releases are added
-> as they ship; see [docs/INSTALL.md](docs/INSTALL.md#supported-distributions).
+> **Supported:** Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04 and RHEL / Rocky Linux / AlmaLinux 9 and 10, x86_64 (amd64);
+> Ubuntu 24.04 LTS or Debian 12 / 13 recommended. TLS is mandatory. These are exactly the versions jt-ipam prebuilds guacd
+> for (the required RDP / VNC console engine); on other versions, derivatives (e.g. Linux Mint) or ARM the installer stops.
+> On the RHEL family the installer uses dnf, enables EPEL and keeps SELinux enforcing. New OS releases are added as they
+> ship; see [docs/INSTALL.md](docs/INSTALL.md#supported-distributions).
 >
 > **Minimum:** 2 vCPU · 4 GB RAM · 20 GB disk. **Recommended:** 4 vCPU · 8 GB RAM · 50 GB disk (room for the database, audit log, IP history and backups to grow). On a 4 GB machine the backend runs 2 workers, and an upgrade pauses it while the frontend builds if memory is short; 2 GB of swap avoids that. Each RDP console session takes a few hundred MB and some CPU. An LLM server on the same machine needs its own memory on top.
 >

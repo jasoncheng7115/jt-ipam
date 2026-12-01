@@ -2,8 +2,8 @@
 
 > English: [INSTALL.md](INSTALL.md) · 繁體中文版：[INSTALL_zh-TW.md](INSTALL_zh-TW.md)
 
-対象は **Proxmox LXC、ベアメタル、仮想マシン**で、OS は Debian 12/13 または Ubuntu 22.04/24.04/26.04（x86_64、[対応ディストリビューション](#対応ディストリビューション)を参照）です。
-**主たる推奨の導入方法**は、**systemd + apt** を直接使う方式です（Docker は使いません）。
+対象は **Proxmox LXC、ベアメタル、仮想マシン**で、OS は Debian 12/13、Ubuntu 22.04/24.04/26.04 または RHEL / Rocky Linux / AlmaLinux 9、10（x86_64、[対応ディストリビューション](#対応ディストリビューション)を参照）です。
+**主たる推奨の導入方法**は、**systemd + apt**（RHEL 系は **dnf**）を直接使う方式です（Docker は使いません）。
 Docker Compose の経路もありますが、**任意かつ副次的で、優先される方式ではありません**。
 [§2.8](#28-任意docker-composeこれは優先される方式ではありません) を参照してください。
 
@@ -19,18 +19,18 @@ Docker Compose の経路もありますが、**任意かつ副次的で、優先
 
 | 項目 | 最低 | 推奨 | 備考 |
 |---|---|---|---|
-| OS | Debian 12/13、Ubuntu 22.04/24.04/26.04（x86_64） | **Ubuntu 24.04 LTS** | 対応はこれらのみ（下記参照）。24.04 は Python 3.12 + PG 16 を同梱しており手間が省けます |
+| OS | Debian 12/13、Ubuntu 22.04/24.04/26.04、RHEL / Rocky Linux / AlmaLinux 9、10（x86_64） | **Ubuntu 24.04 LTS** | 対応はこれらのみ（下記参照）。24.04 は Python 3.12 + PG 16 を同梱しており手間が省けます |
 | CPU | 2 vCPU | 4 vCPU | アップグレード時にフロントエンドをビルドします（約 1 分）。RDP コンソール（guacd）とローカルのスキャンエージェント（nmap）が CPU を使います。埋め込みは LLM サーバー側で計算され、このマシンではありません |
 | メモリ | 4 GB | 8 GB | ワーカー 4 つで通常約 1.8 GB を使用し、アップグレード時のフロントエンドのビルドは最大約 1.6 GB。4 GB または 2 コアのマシンではワーカーは 2 つになり、メモリが足りなければビルド中はバックエンドを一時停止します（2 GB のスワップがあれば停止しません）。RDP コンソールは 1 セッションあたり数百 MB。LLM サーバーを同居させるならさらに 8 GB 以上 |
 | ディスク | 20 GB | 50 GB | インストール自体は約 2 GB（Python パッケージ、node_modules、キャッシュ）と OS。データベース、監査ログ、IP 変更履歴、バックアップはネットワークの規模に応じて増えます。journald のログには上限があります |
-| Python | 3.11 | 3.12 | 24.04 の既定は 3.12 |
-| PostgreSQL | 16 + pgvector | なし | 22.04 では PGDG リポジトリが必要です（スクリプトが自動で追加します） |
-| Redis | 7 | なし | 24.04 の既定は 7.0.15 |
-| Node | 22 LTS | なし | フロントエンドのビルドにだけ使います。`jt-ipam.sh` がインストール時に NodeSource 22 を入れ（22 を同梱しているのは Ubuntu 26.04 だけ）、アップグレード時に古い Node を 22 に上げます |
+| Python | 3.11 | 3.12 | 24.04 の既定は 3.12。RHEL 系は `python3.12`（EL9）またはシステムの `python3`（EL10） |
+| PostgreSQL | 16 + pgvector | なし | 22.04 では PGDG リポジトリが必要です（スクリプトが自動で追加します）。RHEL 系はディストリビューション自身の 16（EL9 は `postgresql:16` モジュールストリーム）と AppStream の pgvector |
+| Redis | 7 | なし | 24.04 の既定は 7.0.15。RHEL 系は Valkey 8（Redis 互換。RHEL 10 には Redis がありません） |
+| Node | 22 LTS | なし | フロントエンドのビルドにだけ使います。`jt-ipam.sh` がインストール時に NodeSource 22 を入れ（22 を同梱しているのは Ubuntu 26.04 だけ）、アップグレード時に古い Node を 22 に上げます。RHEL 系はディストリビューション自身の Node 22（EL9 は `nodejs:22` モジュールストリーム） |
 | guacd | jt-ipam がこの OS 向けにビルドしたもの | なし | **必須**：RDP/VNC コンソールの接続エンジン。`jt-ipam.sh` が入れます（下の guacd の節）。旧エンジンの aardwolf は任意 |
 | Recog | 最新リリース | なし | **任意**：IP 探索が機器や OS バージョンを識別するためのフィンガープリント DB。`jt-ipam.sh` がダウンロードし、毎週新版を確認（下の Recog の節） |
-| CJK フォント | `fonts-noto-cjk` | なし | **PDF レポートに必要**：バックエンドが PDF に埋め込む中国語・日本語フォント（ダウンロード約 60 MB）。`jt-ipam.sh` がインストール時とアップグレード時に入れます。アップグレード時に apt のミラーへ接続できない場合は警告だけで、PDF のエクスポートはフォント不足を表示します（DOCX/ODT は使えます）。あとから `sudo apt install fonts-noto-cjk` で追加できます |
-| SNMP クライアントツール | `snmp`（net-snmp） | なし | **任意**：ローカルのスキャンエージェントによる SNMP 収集（収集者「サーバー」）で使う `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` がインストール時とアップグレード時に入れます（アップグレードで入れられない場合は警告のみ）。リモートのスキャンエージェントはそのインストーラーが入れます（apt は `snmp`、dnf は `net-snmp-utils`、apk は `net-snmp-tools`）。入っていないエージェントは SNMP 機能がないだけです |
+| CJK フォント | `fonts-noto-cjk`（RHEL 系：`google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`） | なし | **PDF レポートに必要**：バックエンドが PDF に埋め込む中国語・日本語フォント（ダウンロード約 60 MB）。`jt-ipam.sh` がインストール時とアップグレード時に入れます。アップグレード時に apt のミラーへ接続できない場合は警告だけで、PDF のエクスポートはフォント不足を表示します（DOCX/ODT は使えます）。あとから `sudo apt install fonts-noto-cjk` で追加できます |
+| SNMP クライアントツール | `snmp`（net-snmp。RHEL 系：`net-snmp-utils`） | なし | **任意**：ローカルのスキャンエージェントによる SNMP 収集（収集者「サーバー」）で使う `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` がインストール時とアップグレード時に入れます（アップグレードで入れられない場合は警告のみ）。リモートのスキャンエージェントはそのインストーラーが入れます（apt は `snmp`、dnf は `net-snmp-utils`、apk は `net-snmp-tools`）。入っていないエージェントは SNMP 機能がないだけです |
 
 ### 対応ディストリビューション
 
@@ -38,19 +38,39 @@ Docker Compose の経路もありますが、**任意かつ副次的で、優先
 |---|---|---|
 | Debian | 12（bookworm）、13（trixie） | x86_64（amd64） |
 | Ubuntu | 22.04 LTS、24.04 LTS、26.04 LTS | x86_64（amd64） |
+| RHEL、Rocky Linux、AlmaLinux | 9、10 | x86_64（amd64） |
 
 これらに限られる理由：RDP と VNC コンソールのエンジンである guacd は**必須コンポーネント**ですが、使える guacd を
-提供しているディストリビューションはありません（Debian は削除、Ubuntu にはリモートコード実行の脆弱性がある 1.3.0 のみ）。
+提供しているディストリビューションはありません（Debian は削除、Ubuntu にはリモートコード実行の脆弱性がある 1.3.0 のみ、RHEL 系にはなし）。
 jt-ipam は上記の各バージョン向けにビルドしており、それ以外では `install` が止まり、`upgrade` は警告します。
-インストーラは `/etc/os-release` の `ID` ＋ `VERSION_ID` で対応するビルドを選ぶため：
+インストーラは `/etc/os-release` で対応するビルドを選びます。Debian / Ubuntu は `ID` ＋ `VERSION_ID`、RHEL 系はメジャーバージョンだけ
+（`el9`、`el10`。同じメジャーバージョンの RHEL、Rocky Linux、AlmaLinux はバイナリ互換で、1 つのビルドを共用）。そのため：
 
 - 上記バージョンの **Proxmox LXC テンプレート、仮想マシン、ベアメタル**で動きます。Proxmox VE ホスト自体（Debian）も可。
-- **派生ディストリビューション**（Linux Mint、Pop!_OS、Zorin など）、**その他のバージョン**（Debian 11、Ubuntu 20.04、
-  ビルドのない非 LTS など）、**ARM**（Raspberry Pi、Ampere）は対象外です。
+- **派生ディストリビューション**（Linux Mint、Pop!_OS、Zorin など）、**その他のバージョン**（Debian 11、Ubuntu 20.04、RHEL 8、
+  ビルドのない非 LTS など）、**Fedora**、**ARM**（Raspberry Pi、Ampere）は対象外です。Oracle Linux と CentOS Stream 9 / 10 は
+  RHEL のビルドを使いますが、当方では未検証です。
 - **OS の新バージョン**はリリースごとに確認し（`scripts/guacd/check-new-os.sh`）、ビルドと検証が済んでから追加します。
   この表に載るまで、jt-ipam ホストの OS をメジャーアップグレードしないでください。
 - 上級者向け：他の Debian/Ubuntu バージョン用は `scripts/guacd/build.sh`（Docker が必要）でビルドし、
   `jt-ipam.sh install --guacd-tarball <ファイル>` で入れられます（当方では未検証）。
+
+### RHEL / Rocky Linux / AlmaLinux
+
+インストールとアップグレードのコマンドは同じです（`jt-ipam.sh install`、`jt-ipam.sh upgrade`）。RHEL 系でスクリプトが行うことの違い：
+
+| 項目 | Debian / Ubuntu | RHEL 系（EL9、EL10） |
+|---|---|---|
+| パッケージ | apt | dnf。guacd が `libvncserver` と `libssh2` を必要とするため **EPEL**（`epel-release`）を有効にします。CRB は不要 |
+| PostgreSQL | `postgresql-N` ＋ `postgresql-N-pgvector` | `postgresql-server` 16（EL9 は `postgresql:16` モジュールストリーム）＋ `pgvector`。`postgresql-setup --initdb` でクラスタを作成し、`pg_hba.conf` の 127.0.0.1 / ::1 の `ident` 2 行を `scram-sha-256` に変更します（元のファイルは `pg_hba.conf.pre-jt-ipam` として保存） |
+| Redis | `redis-server` | `valkey`（Redis 互換。`/etc/valkey/valkey.conf`、`valkey.service`） |
+| nginx の構成 | `sites-available` / `sites-enabled` | 同じディレクトリを作り、`/etc/nginx/conf.d/jt-ipam-sites.conf` から読み込みます。サイト設定ファイルはどの OS でも同じパスです |
+| SELinux | なし | enforcing のまま使います。スクリプトは `httpd_can_network_connect` を有効にし（nginx がバックエンドへ転送するため）、`/opt/jt-ipam/frontend/dist` に `httpd_sys_content_t` を付け（フロントエンドのビルドのたびに付け直し）、8088 番ポートを `http_port_t` に追加します（Graylog DSV の平文 HTTP 用）。最初の 2 つは `jt-ipam.sh doctor` が確認します |
+| ファイアウォール | 既定ではなし | firewalld が動いていれば、HTTPS と HTTP（`--tls-mode nginx`）またはバックエンドのポート（direct モード）を許可します。8088 番は開けません。Graylog DSV を平文 HTTP で使う場合は自分で開けてください |
+| FreeRDP コンソールエンジン | 任意（`--with-freerdp`） | **使えません**（ffmpeg が必要で、これらのシステムには含まれていません）。RDP は既定のエンジン guacd を使います |
+
+RHEL 本体には有効なサブスクリプション（BaseOS / AppStream）が必要です。RHEL 10、Rocky Linux 10、AlmaLinux 10 は x86-64-v3 対応の CPU が
+必要です（AlmaLinux には古い CPU 向けの x86-64-v2 版もあり、jt-ipam の EL10 用 guacd はどちらでも動きます）。
 
 **仮想環境での注意**：Proxmox の VM / LXC では、起動や再起動の直後 1〜2 分ほど load average が
 跳ね上がることがあります（ハイパーバイザ上の他の VM が CPU を取り合っているためで、`mpstat` の
@@ -70,6 +90,13 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq upgrade
 sudo systemctl reboot
 ```
 
+RHEL / Rocky Linux / AlmaLinux：
+
+```bash
+sudo dnf -y upgrade
+sudo systemctl reboot
+```
+
 ### 2.2 一発インストール
 
 最も手早いのはブートストラップです（/opt/jt-ipam へ自動的に clone し、統合された導入スクリプトを
@@ -77,7 +104,7 @@ sudo systemctl reboot
 
 ```bash
 # 前提：最小構成のシステムには curl が無いことがあります（一行インストールに必要です）
-sudo apt-get update && sudo apt-get install -y curl
+sudo apt-get update && sudo apt-get install -y curl      # RHEL 系には curl があります
 curl -fsSL https://raw.githubusercontent.com/jasoncheng7115/jt-ipam/main/scripts/bootstrap.sh \
   | sudo bash -s -- --tls-mode nginx --public-fqdn ipam.example.com
 ```

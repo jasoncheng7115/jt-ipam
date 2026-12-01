@@ -1770,9 +1770,11 @@ async def get_version_info() -> dict[str, Any]:
         }
     # SNMP 收集（0217）：本機掃描代理（收集者「伺服器」）要 net-snmp 用戶端工具；install／upgrade 的
     # ensure_runtime_deps 會裝，裝不起來時這裡看得到。遠端代理的工具盤點在掃描代理頁
+    # 套件名照這台主機的 OS（RHEL 系的名稱不同）
+    from app.services.host_os import package_name as _host_pkg
     info["host"]["optional_tools"]["snmpbulkwalk"] = {
         "present": _shutil.which("snmpbulkwalk") is not None and _shutil.which("snmpget") is not None,
-        "package": "snmp",
+        "package": _host_pkg("snmp"),
         "used_by": "SNMP collection by the local scan agent (ARP / MAC table / LLDP / CDP / interfaces)",
     }
     # PDF 報告的中文字型（fonts-noto-cjk）：沒有的話 PDF 匯出會回 report_pdf_no_font
@@ -1780,7 +1782,7 @@ async def get_version_info() -> dict[str, Any]:
     _font = font_status()
     info["host"]["optional_tools"]["cjk_font"] = {
         "present": _font["present"],
-        "package": "fonts-noto-cjk",
+        "package": _host_pkg("fonts-noto-cjk"),
         "used_by": "PDF reports (IP change assessment): Chinese / Japanese text",
         "version": _font["name"],
     }

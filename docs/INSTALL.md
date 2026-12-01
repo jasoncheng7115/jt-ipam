@@ -2,9 +2,9 @@
 
 > 繁體中文版：[INSTALL_zh-TW.md](INSTALL_zh-TW.md) · 日本語：[INSTALL_ja.md](INSTALL_ja.md)
 
-For **Proxmox LXC, bare metal, and VMs** on Debian 12 / 13 or Ubuntu 22.04 / 24.04 / 26.04, x86_64 (see
-[Supported distributions](#supported-distributions)). The **primary, recommended** install
-uses **systemd + apt** directly (no Docker). A Docker Compose path exists but is **optional / secondary, not
+For **Proxmox LXC, bare metal, and VMs** on Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04 or RHEL / Rocky Linux /
+AlmaLinux 9 and 10, x86_64 (see [Supported distributions](#supported-distributions)). The **primary, recommended**
+install uses **systemd + apt** (or **dnf** on the RHEL family) directly (no Docker). A Docker Compose path exists but is **optional / secondary, not
 the preferred mode**; see [§2.7](#27-optional-docker-compose-not-the-preferred-mode).
 
 > Security is a day-one requirement: HTTPS is enforced in all environments; the cert can be
@@ -17,18 +17,18 @@ the preferred mode**; see [§2.7](#27-optional-docker-compose-not-the-preferred-
 
 | Item | Minimum | Recommended | Notes |
 |---|---|---|---|
-| OS | Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04 (x86_64) | **Ubuntu 24.04 LTS** | only these (see below); 24.04 ships Python 3.12 + PG 16, saving effort |
+| OS | Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04, RHEL / Rocky Linux / AlmaLinux 9 and 10 (x86_64) | **Ubuntu 24.04 LTS** | only these (see below); 24.04 ships Python 3.12 + PG 16, saving effort |
 | CPU | 2 vCPU | 4 vCPU | upgrades build the frontend (about a minute); RDP consoles (guacd) and the local scan agent (nmap) use CPU. Embeddings run on the LLM server, not here |
 | RAM | 4 GB | 8 GB | about 1.8 GB in use with 4 workers; the frontend build during an upgrade peaks at about 1.6 GB. With 4 GB or 2 cores the backend runs 2 workers and is paused during the build if memory is short (2 GB of swap avoids that). Each RDP console takes a few hundred MB. An LLM server on the same machine needs 8 GB+ on top |
 | Disk | 20 GB | 50 GB | the install takes about 2 GB (Python packages, node_modules, caches) plus the OS; the database, audit log, IP history and backups grow with the network; journald caps its logs |
-| Python | 3.11 | 3.12 | 24.04 defaults to 3.12 |
-| PostgreSQL | 16 + pgvector | None | 22.04 needs the PGDG repo (the script adds it automatically) |
-| Redis | 7 | None | 24.04 defaults to 7.0.15 |
-| Node | 22 LTS | None | only for building the frontend; `jt-ipam.sh` installs NodeSource 22 on install (only Ubuntu 26.04 ships 22 itself) and moves an older Node to 22 on upgrade |
+| Python | 3.11 | 3.12 | 24.04 defaults to 3.12; the RHEL family uses `python3.12` (EL9) or the system `python3` (EL10) |
+| PostgreSQL | 16 + pgvector | None | 22.04 needs the PGDG repo (the script adds it automatically); the RHEL family uses its own 16 (the `postgresql:16` module stream on EL9) and pgvector from AppStream |
+| Redis | 7 | None | 24.04 defaults to 7.0.15; the RHEL family uses Valkey 8 (Redis-compatible; RHEL 10 ships no Redis) |
+| Node | 22 LTS | None | only for building the frontend; `jt-ipam.sh` installs NodeSource 22 on install (only Ubuntu 26.04 ships 22 itself) and moves an older Node to 22 on upgrade. The RHEL family uses its own Node 22 (the `nodejs:22` module stream on EL9) |
 | guacd | jt-ipam build for this OS | None | **Required**: the RDP / VNC console engine. `jt-ipam.sh` installs it (see [guacd](#guacd-console-engine-default-for-rdp--vnc)); aardwolf, the old engine, is optional |
 | Recog | latest release | None | **Optional**: fingerprint database the IP probe uses to recognise devices and OS versions; downloaded by `jt-ipam.sh`, checked weekly (see [Recog](#recog-fingerprint-database-optional)) |
-| CJK font | `fonts-noto-cjk` | None | **Needed for PDF reports**: the Chinese / Japanese font the backend embeds into PDF exports (about 60 MB download). `jt-ipam.sh` installs it on install and upgrade; if apt cannot reach a mirror the upgrade only warns, PDF export then says the font is missing (DOCX / ODT still work). Fix later with `sudo apt install fonts-noto-cjk` |
-| SNMP client tools | `snmp` (net-snmp) | None | **Optional**: `snmpget` / `snmpbulkwalk` for SNMP collection by the local scan agent (collector "server"). `jt-ipam.sh` installs it on install and upgrade (the upgrade only warns if it cannot); remote scan agents get it from their installer (`snmp` on apt, `net-snmp-utils` on dnf, `net-snmp-tools` on apk). Without it that agent simply has no SNMP capability |
+| CJK font | `fonts-noto-cjk` (RHEL family: `google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`) | None | **Needed for PDF reports**: the Chinese / Japanese font the backend embeds into PDF exports (about 60 MB download). `jt-ipam.sh` installs it on install and upgrade; if apt cannot reach a mirror the upgrade only warns, PDF export then says the font is missing (DOCX / ODT still work). Fix later with `sudo apt install fonts-noto-cjk` |
+| SNMP client tools | `snmp` (net-snmp; RHEL family: `net-snmp-utils`) | None | **Optional**: `snmpget` / `snmpbulkwalk` for SNMP collection by the local scan agent (collector "server"). `jt-ipam.sh` installs it on install and upgrade (the upgrade only warns if it cannot); remote scan agents get it from their installer (`snmp` on apt, `net-snmp-utils` on dnf, `net-snmp-tools` on apk). Without it that agent simply has no SNMP capability |
 
 ### Supported distributions
 
@@ -36,20 +36,42 @@ the preferred mode**; see [§2.7](#27-optional-docker-compose-not-the-preferred-
 |---|---|---|
 | Debian | 12 (bookworm), 13 (trixie) | x86_64 (amd64) |
 | Ubuntu | 22.04 LTS, 24.04 LTS, 26.04 LTS | x86_64 (amd64) |
+| RHEL, Rocky Linux, AlmaLinux | 9, 10 | x86_64 (amd64) |
 
 Why exactly these: guacd, the engine behind the RDP and VNC consoles, is a **required component**, and no
 distribution ships a usable one (Debian dropped it; Ubuntu only has 1.3.0 with known remote-code-execution
-bugs). jt-ipam builds guacd for each version above; `install` stops on anything else, and `upgrade` warns.
-The installer picks the build from `/etc/os-release` (`ID` + `VERSION_ID`), so:
+bugs; the RHEL family has none). jt-ipam builds guacd for each version above; `install` stops on anything
+else, and `upgrade` warns. The installer picks the build from `/etc/os-release`: `ID` + `VERSION_ID` on
+Debian / Ubuntu, the major version on the RHEL family (`el9`, `el10`: RHEL, Rocky Linux and AlmaLinux of the
+same major version are binary compatible and share one build). So:
 
 - **Proxmox LXC templates, VMs and bare metal** of the versions above all work, including a Proxmox VE host
   itself (it is Debian).
-- **Derivatives** (Linux Mint, Pop!_OS, Zorin, …), **other versions** (e.g. Debian 11, Ubuntu 20.04 or a
-  non-LTS release without a build) and **ARM** (Raspberry Pi, Ampere) are not supported.
+- **Derivatives** (Linux Mint, Pop!_OS, Zorin, …), **other versions** (e.g. Debian 11, Ubuntu 20.04, RHEL 8,
+  or a non-LTS release without a build), **Fedora** and **ARM** (Raspberry Pi, Ampere) are not supported.
+  Oracle Linux and CentOS Stream 9 / 10 get the RHEL build but are not tested by us.
 - **New OS releases** are checked every release (`scripts/guacd/check-new-os.sh`) and added once built and
   verified. Do not upgrade a jt-ipam host to a new OS release until it appears in this table.
 - Advanced: a build for another Debian / Ubuntu version can be made with `scripts/guacd/build.sh` (Docker)
   and installed with `jt-ipam.sh install --guacd-tarball <file>`; it is not tested by us.
+
+### RHEL / Rocky Linux / AlmaLinux
+
+Install and upgrade are the same commands (`jt-ipam.sh install`, `jt-ipam.sh upgrade`). What the script does
+differently on the RHEL family:
+
+| What | Debian / Ubuntu | RHEL family (EL9, EL10) |
+|---|---|---|
+| Packages | apt | dnf; **EPEL** is enabled (`epel-release`) because guacd needs `libvncserver` and `libssh2` from it. CRB is not needed |
+| PostgreSQL | `postgresql-N` + `postgresql-N-pgvector` | `postgresql-server` 16 (EL9: the `postgresql:16` module stream) + `pgvector`; the cluster is initialised with `postgresql-setup --initdb`, and the two `ident` lines for 127.0.0.1 / ::1 in `pg_hba.conf` become `scram-sha-256` (a copy is kept as `pg_hba.conf.pre-jt-ipam`) |
+| Redis | `redis-server` | `valkey` (Redis-compatible; `/etc/valkey/valkey.conf`, `valkey.service`) |
+| nginx layout | `sites-available` / `sites-enabled` | the same directories are created and included from `/etc/nginx/conf.d/jt-ipam-sites.conf`, so the site file is at the same path everywhere |
+| SELinux | none | enforcing is kept on. The script sets `httpd_can_network_connect` (nginx proxies to the backend), labels `/opt/jt-ipam/frontend/dist` as `httpd_sys_content_t` (again after every frontend build) and adds port 8088 to `http_port_t` (Graylog DSV over plain HTTP). `jt-ipam.sh doctor` checks the first two |
+| Firewall | none by default | if firewalld is running, HTTPS and HTTP are allowed (`--tls-mode nginx`), or the backend port (direct modes). Port 8088 stays closed: open it yourself if you use Graylog DSV over plain HTTP |
+| FreeRDP console engine | optional (`--with-freerdp`) | **not available** (it needs ffmpeg, which these systems do not ship); RDP uses guacd, the default engine |
+
+RHEL itself needs an active subscription (BaseOS / AppStream). RHEL 10, Rocky Linux 10 and AlmaLinux 10 need
+an x86-64-v3 CPU (AlmaLinux also publishes an x86-64-v2 edition for older CPUs; jt-ipam's EL10 guacd runs on both).
 
 **Virtualization note**: on Proxmox VM / LXC, load avg may spike for 1-2 minutes right after boot/reboot (other VMs on the hypervisor contending for CPU; see `%steal` in `mpstat`); this isn't the VM itself being busy, you can just run the install.
 
@@ -67,13 +89,20 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq upgrade
 sudo systemctl reboot
 ```
 
+RHEL / Rocky Linux / AlmaLinux:
+
+```bash
+sudo dnf -y upgrade
+sudo systemctl reboot
+```
+
 ### 2.2 One-shot install
 
 Fastest: one-shot bootstrap (auto-clones to /opt/jt-ipam, then runs the unified deploy script; install flags can be passed through):
 
 ```bash
 # prerequisite: a minimal system may not ship curl (the one-liner needs it)
-sudo apt-get update && sudo apt-get install -y curl
+sudo apt-get update && sudo apt-get install -y curl      # RHEL family: curl is already there
 curl -fsSL https://raw.githubusercontent.com/jasoncheng7115/jt-ipam/main/scripts/bootstrap.sh \
   | sudo bash -s -- --tls-mode nginx --public-fqdn ipam.example.com
 ```

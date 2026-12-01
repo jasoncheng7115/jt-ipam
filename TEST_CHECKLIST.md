@@ -188,6 +188,19 @@ to see what a customer sees.**
   deleted, and `doctor` agrees with reality
 - [ ] Run it for **the oldest supported distro and the newest** (`debian:12`,
   `ubuntu:24.04`); PG-major and Node-version differences live there
+- [ ] **RHEL-family fresh install (required, one EL9 and one EL10)**: `THEN_UPGRADE=1 scripts/test-fresh-install.sh
+  rockylinux/rockylinux:9` and `THEN_UPGRADE=1 PLATFORM=linux/amd64/v2 scripts/test-fresh-install.sh quay.io/almalinuxorg/almalinux:10`
+  (AlmaLinux's v2 edition when the dev machine's CPU lacks x86-64-v3; add `GUACD_TARBALL=dist/guacd/<ver>/…-el9-amd64.tar.gz` while
+  guacd is unpublished) exit 0: every check PASS, `doctor` clean, and still clean after the extra `upgrade --no-pull`. The log shows EPEL,
+  `postgresql:16` (EL9), valkey and `pg_hba.conf` switched to scram-sha-256
+- [ ] **RHEL family on a VM (SELinux enforcing + firewalld)**: containers have neither, so walk those paths on a Rocky or AlmaLinux VM:
+  on a clean host where `getenforce` says Enforcing and `firewall-cmd --state` says running, run `jt-ipam.sh install`, then open
+  `https://<host>/` in a browser **on another machine**: log in, the IP page, RDP / SSH consoles all work; `ausearch -m avc -ts recent`
+  shows nothing blocked for nginx; `getsebool httpd_can_network_connect` is on and `ls -Zd /opt/jt-ipam/frontend/dist` shows
+  httpd_sys_content_t; after `jt-ipam.sh upgrade` (frontend rebuilt) the label is still there and `doctor` is clean
+- [ ] **OS detection**: `scripts/tests/test_os_tag.sh` passes (Debian / Ubuntu tags unchanged; RHEL, Rocky, AlmaLinux, CentOS Stream and
+  Oracle Linux are all el<major>); package names in the backend's hints (optional tools on the version page, the missing PDF font) are
+  the dnf names on the RHEL family (`tests/test_host_os.py`)
 - [ ] **Upgrade (required, and separate from the above)**: `scripts/test-upgrade.sh` exits 0.
   Fresh install and upgrade share almost no code, so passing the fresh-install gate says
   nothing about existing sites. Point it at the tree you are about to publish
@@ -214,7 +227,8 @@ to see what a customer sees.**
   admin --password-stdin --force-update` resets an existing admin; both READMEs
   document it
 - [ ] **(B) Agent probe tools**: after `agent/jt-ipam-agent-installer.sh`, the host has
-  `nmap` / `nmblookup` (samba-common-bin) / `avahi-resolve` (avahi-utils); the agent's
+  `nmap` / `nmblookup` (samba-common-bin; RHEL family: samba-client) / `avahi-resolve` (avahi-utils; RHEL family:
+  avahi-tools); the agent's
   reported `available_probes` includes os/netbios/mdns
 - [ ] **(B) Install-help UI**: on the scan-agent page and the subnet edit dialog,
   unavailable probes show an "install help" popover with the matching install command
@@ -488,10 +502,11 @@ The builds link against each distribution's own libraries, so **a new OS release
 new build**; a customer who upgrades to it otherwise loses the guacd engine. The owner's
 instruction (2026-09-25): check online at every release and build for any new version.
 
-- [ ] `scripts/guacd/check-new-os.sh`: asks endoflife.date which Debian (≥12) and Ubuntu
-  (≥22.04, interim releases included while supported) versions are in support and compares
+- [ ] `scripts/guacd/check-new-os.sh`: asks endoflife.date which Debian (≥12), Ubuntu
+  (≥22.04, interim releases included while supported) and RHEL (≥9, by major version) versions are in support and compares
   them with `scripts/guacd/targets.txt`. Exit 1 lists what is missing: add it to
-  `targets.txt`. Versions past end of support are listed as retirable
+  `targets.txt` (Rocky or AlmaLinux images for the RHEL family; EL10 uses AlmaLinux's x86-64-v2 edition, with the platform in
+  the second column). Versions past end of support are listed as retirable
 - [ ] guacamole-server upstream: new release or CVE since the pinned source in
   `scripts/guacd/source.env`? It is pinned to a `staging/1.6.1` commit because 1.6.0
   segfaults on Ubuntu 26.04 at the first frame; **once 1.6.1 is released, switch to the

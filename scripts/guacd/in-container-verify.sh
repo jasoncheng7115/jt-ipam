@@ -1,11 +1,13 @@
 #!/bin/bash
 # 在「乾淨」的目標作業系統容器裡驗一份預編檔：只裝 .deps 列的執行期套件（不裝編譯工具），
 # 解開、跑 guacd、確認 rdp／vnc 外掛載得起來；有給 RDP_TARGET 就再真的連一次 RDP、打一行字。
+# RHEL 系跟客戶主機一樣只多開 EPEL（不開 CRB），驗的就是安裝腳本實際會裝的那一組。
 # 由 scripts/guacd/verify.sh 呼叫。
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 . /src/source.env
 . /etc/os-release
+. /src/os-tag.sh
 PKG="$1"          # 不含副檔名的檔名
 if [ -n "${APT_MIRROR:-}" ] && [ "$ID" = debian ]; then
   sed -i -e "s#//deb.debian.org/debian\$#//$APT_MIRROR/debian#" -e "s#//deb.debian.org/debian #//$APT_MIRROR/debian #" \
@@ -14,11 +16,20 @@ fi
 if [ -n "${UBUNTU_MIRROR:-}" ] && [ "$ID" = ubuntu ]; then
   sed -i "s#//archive.ubuntu.com#//$UBUNTU_MIRROR#g" /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
 fi
-apt-get update -qq
-# 實際連線要用的工具：測試客戶端（python3＋PIL）、SSH 靶（openssh-server，只在這個拋棄式容器裡）
-EXTRA=""; [ -n "${RDP_TARGET:-}" ] && EXTRA="python3 python3-pil openssh-server"
-# shellcheck disable=SC2046
-apt-get install -y -qq --no-install-recommends $(cat /dist/"$PKG".deps) $EXTRA >/dev/null
+if [ "$(jt_os_family)" = el ]; then
+  dnf -q -y install epel-release >/dev/null
+  # 測試客戶端要的 PIL 在 RHEL 系不在預設套件庫：用 pip 裝在這個拋棄式容器裡；useradd／chpasswd、sshd 一起補
+  EXTRA=""; [ -n "${RDP_TARGET:-}" ] && EXTRA="python3 python3-pip openssh-server shadow-utils procps-ng"
+  # shellcheck disable=SC2046
+  dnf -q -y install $(cat /dist/"$PKG".deps) $EXTRA tar gzip util-linux >/dev/null
+  if [ -n "${RDP_TARGET:-}" ]; then python3 -m pip install -q pillow >/dev/null; fi
+else
+  apt-get update -qq
+  # 實際連線要用的工具：測試客戶端（python3＋PIL）、SSH 靶（openssh-server，只在這個拋棄式容器裡）
+  EXTRA=""; [ -n "${RDP_TARGET:-}" ] && EXTRA="python3 python3-pil openssh-server"
+  # shellcheck disable=SC2046
+  apt-get install -y -qq --no-install-recommends $(cat /dist/"$PKG".deps) $EXTRA >/dev/null
+fi
 tar -C / -xzf /dist/"$PKG".tar.gz
 G="$GUACD_PREFIX/sbin/guacd"
 "$G" -v

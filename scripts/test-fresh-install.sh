@@ -10,7 +10,10 @@
 #
 # This is a release gate, not an optional extra. See TEST_CHECKLIST.md section 5b.
 #
-# Usage:  scripts/test-fresh-install.sh [debian:12|ubuntu:24.04|...]
+# Usage:  scripts/test-fresh-install.sh [debian:12|ubuntu:24.04|rockylinux/rockylinux:9|...]
+#         RHEL family: rockylinux/rockylinux:9, almalinux:9, quay.io/almalinuxorg/almalinux:10 (with
+#         PLATFORM=linux/amd64/v2 on a CPU without x86-64-v3, which RHEL / Rocky 10 require). Containers have
+#         no SELinux and no firewalld: those two paths are verified on a VM (TEST_CHECKLIST 5b).
 # Mirror: APT_MIRROR=ftp.tw.debian.org 讓容器裡的 apt 改走指定的 Debian 鏡像站。deb.debian.org
 #         慢的時候（2026-09-24 實測 59 KB/s），PID 1 裝 systemd 就會超過等待時間而回報
 #         「systemd never came up」—— 看起來像 systemd 壞了，其實是 apt 還在下載。
@@ -20,6 +23,9 @@
 #         實際的路：從 GitHub release 下載、以 scripts/guacd/SHA256SUMS 核對後安裝，並驗它在跑、只綁 127.0.0.1。
 #         GUACD_TARBALL=dist/guacd/<ver>/jt-ipam-guacd-…-debian12-amd64.tar.gz 改用本機的檔案
 #         （.deps 要在同目錄；要選跟 IMAGE 同一個 OS 版本的那份）。
+# THEN_UPGRADE=1: after the checks, run `jt-ipam.sh upgrade --no-pull` on the same container and check again.
+#         For an OS family that has no earlier release to upgrade from (the RHEL family in 1.0.26), this is the
+#         only way to walk the upgrade code there; scripts/test-upgrade.sh covers it once a previous release exists.
 # Needs:  docker, and a source tree at the repo root. Nothing else.
 #
 # The container runs systemd (privileged + host cgroups) because the whole point
@@ -42,13 +48,23 @@ command -v docker >/dev/null || { echo "docker is required"; exit 1; }
 say "Starting a clean $IMAGE with systemd"
 docker rm -f -v "$NAME" >/dev/null 2>&1 || true
 # The base images ship no init, so PID 1 installs systemd and then becomes it.
-docker run -d --name "$NAME" --privileged --cgroupns=host \
+PLATFORM_ARGS=()
+[[ -n "${PLATFORM:-}" ]] && PLATFORM_ARGS=(--platform "$PLATFORM")
+docker run -d --name "$NAME" --privileged --cgroupns=host "${PLATFORM_ARGS[@]}" \
     -v /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock \
     -e DEBIAN_FRONTEND=noninteractive -e APT_MIRROR="${APT_MIRROR:-}" \
     -e PIP_MIRROR="${PIP_MIRROR:-}" "$IMAGE" \
     sh -c 'if [ -n "$PIP_MIRROR" ]; then
              # 寫全域設定：安裝腳本用 sudo -u jtipam 跑 pip，環境變數會被 sudo 清掉
              printf "[global]\nindex-url = %s\n" "$PIP_MIRROR" > /etc/pip.conf; fi
+           if command -v dnf >/dev/null; then
+             # RHEL 系：映像沒有 systemd；hostname 給下面「guacd 只綁 127.0.0.1」的檢查用。
+             # chmod 0400 /etc/shadow：只為了這台建置機。Ubuntu 主機的 AppArmor 有 unix-chkpwd 規則，會套到容器裡
+             # 同路徑的 /usr/sbin/unix_chkpwd，又不准它用 dac_override；RHEL 的 shadow 是 000，於是讀不到，
+             # 連 root 的 sudo 都失敗（PAM account management error）。客戶的 RHEL 主機沒有這條規則。
+             chmod 0400 /etc/shadow
+             dnf -y -q install systemd procps-ng hostname iproute >/dev/null && exec /usr/sbin/init
+           fi
            if [ -n "$APT_MIRROR" ]; then
              # 只換主套件庫；debian-security 多數鏡像站沒有，維持官方來源
              sed -i -e "s#//deb.debian.org/debian\$#//$APT_MIRROR/debian#" \
@@ -224,6 +240,26 @@ if [[ "$nmaj" =~ ^[0-9]+$ ]] && (( nmaj >= want_node )); then
     pass "Node.js $nv for the frontend build (needs >= $want_node)"
 else
     fail "Node.js is $nv; the frontend build needs >= $want_node"
+fi
+
+# 6. 選用：同一台再跑一次升級（備份、資料比對、migration、重建前端、重啟），升級後要一樣能用、doctor 一樣乾淨
+if [[ "${THEN_UPGRADE:-0}" == 1 ]]; then
+    say "Running scripts/jt-ipam.sh upgrade --no-pull on the installed container"
+    if dex bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull >/tmp/$NAME.upgrade.log 2>&1; then
+        pass "upgrade exited 0"
+    else
+        fail "upgrade failed -- last 40 lines:"; tail -40 "/tmp/$NAME.upgrade.log"
+    fi
+    code=$(dex curl -sk -o /dev/null -w '%{http_code}' --max-time 15 "$url" 2>/dev/null || echo 000)
+    [[ "$code" =~ ^[1-4] ]] && pass "answers on $url after the upgrade (HTTP $code)" \
+                            || fail "no answer on $url after the upgrade (HTTP $code)"
+    page="$(dex curl -sk --max-time 15 "${UI_URL}/" 2>/dev/null || true)"
+    [[ "${page,,}" == *"<!doctype html"* ]] && pass "UI page served after the upgrade" || fail "UI page not served after the upgrade"
+    if dex bash /opt/jt-ipam/scripts/jt-ipam.sh doctor >/tmp/$NAME.doctor2.log 2>&1; then
+        pass "doctor reports a healthy install after the upgrade"
+    else
+        fail "doctor reports problems after the upgrade:"; grep -E '✗|→' "/tmp/$NAME.doctor2.log" || true
+    fi
 fi
 
 say "Result"

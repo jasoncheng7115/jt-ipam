@@ -517,7 +517,7 @@
     "delete_confirm_with_subnets": "Delete scan agent \"{name}\"? {n} subnet(s) are assigned to it and would be left with no agent to scan them — reassign them to another agent.",
     "snmp_capable_hint": "SNMP capable, collects {n} targets; click to open the SNMP page",
     "snmp_old_agent": "The agent is older than {v} and cannot collect SNMP yet; click to open the SNMP page",
-    "snmp_no_tool": "The agent host has no net-snmp client tools (apt install snmp), so it cannot collect SNMP yet; click to open the SNMP page",
+    "snmp_no_tool": "The agent host has no net-snmp client tools (apt install snmp; RHEL family: dnf install net-snmp-utils), so it cannot collect SNMP yet; click to open the SNMP page",
     "snmp_unavailable": "n/a"
   },
   "os_precedence": {
@@ -4184,7 +4184,7 @@
     "cpg_no_secret": "No Gaia password is configured for this gateway",
     "cpg_script_failed": "The read command on the gateway ({script}) failed: {reason}",
     "cpg_script_timeout": "The read command on the gateway ({script}) was still running after {seconds} s; skipped this round",
-    "report_pdf_no_font": "The server has no CJK font, so the PDF cannot be generated: ask an administrator to run sudo apt install fonts-noto-cjk (or run the jt-ipam upgrade, which installs it)",
+    "report_pdf_no_font": "The server has no CJK font, so the PDF cannot be generated: ask an administrator to run {cmd} (or run the jt-ipam upgrade, which installs it)",
     "report_pdf_busy": "Too many reports are being generated right now; please try again shortly",
     "report_pdf_failed": "PDF generation failed: {reason}",
     "mfa_required_by_policy": "Your administrator requires two-factor authentication for this account, so it cannot be turned off",

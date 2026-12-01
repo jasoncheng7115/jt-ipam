@@ -6,7 +6,10 @@
 
 所以這裡拿 `scripts/jt-ipam.sh` 的兩條路徑比對：
 - 安裝會呼叫的安裝類步驟（ensure_* / install_* / grant_* / apply_* / patch_* / build_*），升級也要呼叫
-- 安裝會用 apt 裝的套件，升級也要裝（或確認存在）
+- 安裝會用 apt 或 dnf 裝的套件，升級也要裝（或確認存在）
+
+安裝的第 1 步（套件）分在 install_packages_debian / install_packages_el 兩個函式裡（2026-12 加 RHEL 系），
+比對時把它們算進安裝那一邊。
 
 真的只該在安裝時做的，寫進下面的清單並附理由；沒有理由的例外跟「忘了」分不出來。
 新的執行期系統套件請放進 `ensure_runtime_deps`（安裝與升級共用），就不用動這裡。
@@ -25,6 +28,9 @@ INSTALL_ONLY_STEPS: dict[str, str] = {
     "grant_bind_privileged_port": "systemd drop-in 檔，安裝時依 TLS 模式寫一次，升級後仍在",
     "install_freerdp_apt": "升級走 ensure_freerdp_if_selected（有選 FreeRDP 才補裝）",
     "install_guacd": "升級走 ensure_guacd_current（版本落後才重裝）",
+    "install_packages_debian": "安裝第 1 步本身（套件）：內容在下面另外比對，升級需要的套件放 ensure_runtime_deps",
+    "install_packages_el": "同上，RHEL 系的版本",
+    "ensure_nginx_layout": "RHEL 系建 sites-available／sites-enabled 與 conf.d 的引入；站台設定裝好之後就在，升級沿用",
 }
 
 #: 只在安裝時用 apt 裝的套件 → 理由
@@ -44,6 +50,19 @@ INSTALL_ONLY_PACKAGES: dict[str, str] = {
     "python3": "Python 執行環境：安裝時建 venv，升級沿用同一個 venv",
     "python3-venv": "Python 執行環境：安裝時建 venv，升級沿用同一個 venv",
     "python3-dev": "Python 執行環境：安裝時建 venv，升級沿用同一個 venv",
+    # RHEL 系（install_packages_el）：資料服務、Python 執行環境、編譯工具，理由同上面 Debian 的對應項目
+    "postgresql-server": "伺服器元件：安裝時裝一次並建叢集，升級不重裝資料服務",
+    "postgresql-contrib": "伺服器元件：同上",
+    "pgvector": "資料庫擴充：安裝時裝一次並建 extension",
+    "python3.12": "Python 執行環境：安裝時建 venv，升級沿用同一個 venv",
+    "python3.12-devel": "Python 執行環境：同上",
+    "python3-devel": "Python 執行環境：同上",
+    "gcc": "編譯 Python 套件用：裝好就一直在",
+    "gcc-c++": "編譯 Python 套件用：裝好就一直在",
+    "make": "編譯 Python 套件用：裝好就一直在",
+    "pkgconf-pkg-config": "編譯 Python 套件用：裝好就一直在",
+    "libpq-devel": "編譯 Python 套件用：裝好就一直在",
+    "policycoreutils-python-utils": "semanage：SELinux 主機安裝時裝；升級的 selinux_setup_nginx 缺了會自己補",
 }
 
 
@@ -66,18 +85,24 @@ def _steps(body: str) -> set[str]:
 _PKG = re.compile(r"^[a-z0-9][a-z0-9.+-]+$")
 
 
+def _install_body() -> str:
+    """安裝那一邊：cmd_install 加上它交給的第 1 步（Debian／RHEL 系的套件安裝）。"""
+    return _body("cmd_install") + _body("install_packages_debian") + _body("install_packages_el")
+
+
 def _apt_packages(body: str) -> set[str]:
+    """apt 或 dnf 會裝的套件（名稱寫死在指令或陣列裡的；變數展開抓不到）。"""
     out: set[str] = set()
-    for m in re.finditer(r"apt-get install([^\n]*)", body):
+    for m in re.finditer(r"(?:apt-get|dnf) install([^\n]*)", body):
         out |= {t for t in m.group(1).split() if _PKG.match(t)}
-    # 陣列寫法：local PKGS=( ... ) 之後 apt-get install "${PKGS[@]}"
-    for m in re.finditer(r"\b[A-Z_]*PKGS\+?=\(([^)]*)\)", body):
+    # 陣列寫法：local PKGS=( ... ) / pkgs=( ... ) 之後 apt-get／dnf install "${PKGS[@]}"
+    for m in re.finditer(r"\b[A-Za-z_]*(?:PKGS|pkgs)\+?=\(([^)]*)\)", body):
         out |= {t for t in m.group(1).split() if _PKG.match(t)}
     return out
 
 
 def test_every_install_step_also_runs_on_upgrade() -> None:
-    inst, upg = _steps(_body("cmd_install")), _steps(_body("cmd_upgrade"))
+    inst, upg = _steps(_install_body()), _steps(_body("cmd_upgrade"))
     assert inst, "一個安裝步驟都沒抓到：腳本結構改了，守門形同虛設"
     missing = sorted(inst - upg - set(INSTALL_ONLY_STEPS))
     assert not missing, (
@@ -86,7 +111,7 @@ def test_every_install_step_also_runs_on_upgrade() -> None:
 
 
 def test_every_package_installed_on_install_is_ensured_on_upgrade() -> None:
-    inst, upg = _apt_packages(_body("cmd_install")), _apt_packages(_body("cmd_upgrade"))
+    inst, upg = _apt_packages(_install_body()), _apt_packages(_body("cmd_upgrade"))
     assert inst, "一個 apt 套件都沒抓到：腳本結構改了，守門形同虛設"
     missing = sorted(inst - upg - set(INSTALL_ONLY_PACKAGES))
     assert not missing, (
@@ -96,15 +121,16 @@ def test_every_package_installed_on_install_is_ensured_on_upgrade() -> None:
 
 def test_shared_runtime_deps_run_on_both_paths() -> None:
     for fn in ("cmd_install", "cmd_upgrade"):
-        assert "ensure_runtime_deps" in _steps(_body(fn)), f"{fn} 沒有呼叫 ensure_runtime_deps"
+        body = _install_body() if fn == "cmd_install" else _body(fn)
+        assert "ensure_runtime_deps" in _steps(body), f"{fn} 沒有呼叫 ensure_runtime_deps"
 
 
 def test_exceptions_are_not_stale() -> None:
     """例外清單裡的東西如果兩邊都已經在做、或腳本裡根本沒有，就該拿掉（過期的例外會掩護真正的漏洞）。"""
-    inst_steps, upg_steps = _steps(_body("cmd_install")), _steps(_body("cmd_upgrade"))
+    inst_steps, upg_steps = _steps(_install_body()), _steps(_body("cmd_upgrade"))
     stale = sorted(s for s in INSTALL_ONLY_STEPS if s not in inst_steps or s in upg_steps)
     assert not stale, f"INSTALL_ONLY_STEPS 有過期的項目：{stale}"
-    inst_pk = _apt_packages(_body("cmd_install"))
+    inst_pk = _apt_packages(_install_body())
     stale_pk = sorted(p for p in INSTALL_ONLY_PACKAGES if p not in inst_pk)
     assert not stale_pk, f"INSTALL_ONLY_PACKAGES 有腳本裡已經沒有的套件：{stale_pk}"
 

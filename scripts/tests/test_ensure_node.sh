@@ -55,7 +55,12 @@ new_case() {
     mkdir -p "$C/usrbin" "$C/localbin" "$C/home"
     echo ok > "$C/apt"
     : > "$C/calls"
+    # 預設 Debian；RHEL 系的情境用 el_case 改成 Rocky 9
+    printf 'ID=debian\nVERSION_ID="12"\n' > "$C/os-release"
+    echo v22.23.4 > "$C/dnf"           # 假 dnf 裝出來的 node 版本；fail = 裝不起來
+    echo ok > "$C/nodesource"           # 假 NodeSource RPM：ok | fail
 }
+el_case() { new_case "$1"; printf 'ID="rocky"\nID_LIKE="rhel centos fedora"\nVERSION_ID="9.9"\n' > "$C/os-release"; }
 
 # run_ensure <mode> [times]：在子 shell 裡 source 腳本後呼叫 ensure_node，輸出寫到 $C/out
 run_ensure() {
@@ -64,6 +69,7 @@ run_ensure() {
     (
         export PATH="$C/localbin:$C/usrbin:$SYS"
         export JT_IPAM_NODE_LINK_DIR="$C/localbin" JT_IPAM_NODE_SYSTEM_BIN="$C/usrbin/node"
+        export JT_IPAM_OS_RELEASE="$C/os-release"
         # shellcheck disable=SC1090
         source "$SCRIPT" >/dev/null 2>&1
         trap - EXIT
@@ -79,6 +85,19 @@ run_ensure() {
                     if [[ "$(cat "$C/apt")" == ok ]]; then fake_node "$C/usrbin/node" v22.23.3; return 0; fi
                     return 100 ;;
                 *purge*) rm -f "$C/usrbin/node" ;;
+            esac
+            return 0
+        }
+        dnf() {
+            echo "dnf $*" >> "$C/calls"
+            case "$*" in
+                *"module list nodejs"*) return 0 ;;
+                *"install -y -q nodejs npm"*)
+                    if [[ "$(cat "$C/dnf")" == fail ]]; then return 1; fi
+                    fake_node "$C/usrbin/node" "$(cat "$C/dnf")"; return 0 ;;
+                *"install -y nodejs"*)          # NodeSource RPM
+                    if [[ "$(cat "$C/nodesource")" == ok ]]; then fake_node "$C/usrbin/node" v22.23.3; return 0; fi
+                    return 1 ;;
             esac
             return 0
         }
@@ -190,6 +209,28 @@ if [[ -n "$l_node" && -n "$l_mig" ]] && (( l_node < l_mig )); then
 else
     bad "upgrade does not call 'ensure_node upgrade' before the migration (node line ${l_node:-none}, migration line ${l_mig:-none})"
 fi
+
+# ── 11. RHEL 系全新安裝：用發行版自己的 Node 22（EL9 的 nodejs:22 模組），不碰 apt 也不加第三方套件庫 ──
+el_case el_fresh
+run_ensure install
+if [[ $RC -eq 0 ]] && out_has "DONE node=v22.23.4 at=$C/usrbin/node" && calls_has "module enable -y -q nodejs:22" \
+        && ! calls_has apt-get && ! calls_has nodesource; then
+    ok "RHEL family: Node 22 from the distribution (module stream), no NodeSource"
+else bad "RHEL family fresh install: rc=$RC"; show; cat "$C/calls" >&2; fi
+
+# ── 12. RHEL 系：發行版只給得出舊版 → 改用 NodeSource 的 RPM 套件庫 ──
+el_case el_old; echo v16.20.2 > "$C/dnf"
+run_ensure install
+if [[ $RC -eq 0 ]] && out_has "DONE node=v22.23.3" && calls_has "rpm.nodesource.com/setup_22.x"; then
+    ok "RHEL family: falls back to NodeSource RPM when the distribution's node is too old"
+else bad "RHEL family fallback: rc=$RC"; show; cat "$C/calls" >&2; fi
+
+# ── 13. RHEL 系全新安裝：兩條路都失敗 → 停下來，指示用 dnf 手動裝 ──
+el_case el_fail; echo fail > "$C/dnf"; echo fail > "$C/nodesource"
+run_ensure install
+if [[ $RC -ne 0 ]] && out_has "die:" && out_has "dnf install -y nodejs npm" && ! out_has "apt-get"; then
+    ok "RHEL family: a failed install stops with a dnf instruction"
+else bad "RHEL family failure: rc=$RC"; show; fi
 
 echo
 echo "通過：$PASS　失敗：$FAIL"

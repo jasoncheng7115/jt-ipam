@@ -10,13 +10,17 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 OUT="$(cd "$HERE/../.." && pwd)/dist/guacd/${GUACD_VERSION}-${GUACD_BUILD_REV}"
 mkdir -p "$OUT"
 command -v docker >/dev/null || { echo "需要 docker"; exit 1; }
-if [ $# -gt 0 ]; then TARGETS=("$@"); else mapfile -t TARGETS < <(grep -v '^\s*#' "$HERE/targets.txt" | grep -v '^\s*$'); fi
+# targets.txt 每行「映像 [平台]」；命令列給的映像會去 targets.txt 找它的平台
+if [ $# -gt 0 ]; then TARGETS=("$@"); else mapfile -t TARGETS < <(awk '!/^[[:space:]]*(#|$)/ {print $1}' "$HERE/targets.txt"); fi
+platform_of() { awk -v i="$1" '$1==i && $2 != "" {print "--platform=" $2}' "$HERE/targets.txt"; }
 
 fail=0
 for img in "${TARGETS[@]}"; do
-  tag="${img//[:.]/}"
+  tag="$(printf '%s' "$img" | tr -c 'a-zA-Z0-9' '-')"
+  plat="$(platform_of "$img")"
   (
-    docker run --rm --network host -e APT_MIRROR="${APT_MIRROR:-}" -e UBUNTU_MIRROR="${UBUNTU_MIRROR:-}" \
+    # shellcheck disable=SC2086
+    docker run --rm --network host $plat -e APT_MIRROR="${APT_MIRROR:-}" -e UBUNTU_MIRROR="${UBUNTU_MIRROR:-}" \
       -v "$HERE":/src:ro -v "$OUT":/out "$img" bash /src/in-container-build.sh > "$OUT/.build-$tag.log" 2>&1 \
       && grep -h '^BUILT' "$OUT/.build-$tag.log" || { echo "FAILED $img（見 $OUT/.build-$tag.log）"; exit 1; }
   ) &

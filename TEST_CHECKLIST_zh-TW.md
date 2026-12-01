@@ -145,6 +145,17 @@ PostgreSQL 叢集早就存在（於是 `pgvector` 裝到錯的那一個）、`pn
   **真的有回應**、`jt-ipam-backup` 與 `jt-ipam-sync` 真的跑到 `Result=success`、備份單元的目錄被刪掉後仍撐得住、
   `doctor` 說的與實際情況一致
 - [ ] **最舊與最新**的支援發行版都要跑（`debian:12`、`ubuntu:24.04`）；PG 大版本與 Node 版本的差異就在這裡
+- [ ] **RHEL 系全新安裝（必跑，EL9 與 EL10 各一）**：`THEN_UPGRADE=1 scripts/test-fresh-install.sh rockylinux/rockylinux:9`、
+  `THEN_UPGRADE=1 PLATFORM=linux/amd64/v2 scripts/test-fresh-install.sh quay.io/almalinuxorg/almalinux:10`（開發機 CPU 沒有 x86-64-v3 時用
+  AlmaLinux 的 v2 版；guacd 還沒發佈時加 `GUACD_TARBALL=dist/guacd/<版本>/…-el9-amd64.tar.gz`）退出 0：全部項目 PASS、
+  `doctor` 綠、裝完再跑一次 `upgrade --no-pull` 仍然綠。記錄裡要看到 EPEL、`postgresql:16`（EL9）、valkey、`pg_hba.conf` 改成 scram-sha-256
+- [ ] **RHEL 系實機（SELinux enforcing＋firewalld）**：容器沒有 SELinux 也沒有 firewalld，這兩條路要在 Rocky 或 AlmaLinux 的虛擬機上走：
+  `getenforce` 是 Enforcing、`firewall-cmd --state` 是 running 的乾淨主機跑 `jt-ipam.sh install`，從**另一台機器**用瀏覽器開
+  `https://<主機>/`：登入、IP 頁、RDP / SSH 主控台都正常；`ausearch -m avc -ts recent` 沒有 nginx 被擋的紀錄；
+  `getsebool httpd_can_network_connect` 是 on、`ls -Zd /opt/jt-ipam/frontend/dist` 是 httpd_sys_content_t；
+  `jt-ipam.sh upgrade` 之後（前端重建）標籤仍在、`doctor` 綠
+- [ ] **作業系統識別**：`scripts/tests/test_os_tag.sh` 通過（Debian／Ubuntu 標籤不變；RHEL、Rocky、AlmaLinux、CentOS Stream、Oracle Linux 都是 el<主版號>）；
+  後端提示的套件名稱（版本資訊頁的選用工具、PDF 缺字型）在 RHEL 系顯示 dnf 的名稱（`tests/test_host_os.py`）
 - [ ] **舊版升級（必跑，而且與上面那項是兩回事）**：`scripts/test-upgrade.sh` 退出 0。
   全新安裝與升級幾乎不共用程式碼，通過全新安裝那道關卡對既有站台什麼都沒證明。要把它指向
   **即將發出去的那份**（`JT_IPAM_REPO=/path/to/candidate`），不要指向上一個已發布版本，
@@ -162,7 +173,7 @@ PostgreSQL 叢集早就存在（於是 `pgvector` 裝到錯的那一個）、`pn
 - [ ] **部署後在正式環境跑 `scripts/jt-ipam.sh doctor`**：每一行都是綠的，或那一行 `→ fix` 是客戶不用問我們就照做得來的
 - [ ] **(A) 預設管理員帳密**：全新安裝結尾有印出 `admin` 帳號＋隨機密碼，且密碼存到 `/etc/jt-ipam/.admin-initial-password`（root 0600）；用該密碼能登入
 - [ ] **(A) 重置密碼 CLI**：`python -m app.cli.bootstrap create-admin --username admin --password-stdin --force-update` 能重置既有 admin；README 中英都有此段
-- [ ] **(B) 代理探測工具**：`agent/jt-ipam-agent-installer.sh` 裝完，主機上有 `nmap` / `nmblookup`(samba-common-bin) / `avahi-resolve`(avahi-utils)；代理 `available_probes` 回報含 os/netbios/mdns
+- [ ] **(B) 代理探測工具**：`agent/jt-ipam-agent-installer.sh` 裝完，主機上有 `nmap` / `nmblookup`(samba-common-bin；RHEL 系 samba-client) / `avahi-resolve`(avahi-utils；RHEL 系 avahi-tools)；代理 `available_probes` 回報含 os/netbios/mdns
 - [ ] **(B) 安裝說明 UI**：掃描代理頁與子網路編輯對話框中，不可勾的探測旁有「安裝說明」彈出，內容顯示對應安裝指令
 - [ ] **(C) 參考資料排程**：全新安裝與升級後 `systemctl list-timers` 都有 `jt-ipam-geoip-refresh`/`jt-ipam-oui-refresh`/
   `jt-ipam-recog-refresh` 三個；全新安裝後 OUI 表不是空的（安裝時會立刻抓一次）；`doctor` 三個都列出來
@@ -392,9 +403,9 @@ guacd 由我們自己編、每個作業系統版本一份：Debian 已經移除�
 預編檔動態連結各發行版自己的函式庫，所以**出了新版 OS 就要多編一份**，否則客戶升級到新 OS 後 guacd 引擎就不能用。
 使用者交代（2026-09-25）：每次發版都要上網查，有新版就跟著編。
 
-- [ ] `scripts/guacd/check-new-os.sh`：向 endoflife.date 查 Debian（12 以上）與 Ubuntu（22.04 以上，
-  非 LTS 在支援期內也算）目前支援中的版本，跟 `scripts/guacd/targets.txt` 比對。回傳 1 會列出缺哪些：
-  加進 `targets.txt`。已經停止支援的會列成「可以退場」
+- [ ] `scripts/guacd/check-new-os.sh`：向 endoflife.date 查 Debian（12 以上）、Ubuntu（22.04 以上，
+  非 LTS 在支援期內也算）與 RHEL（9 以上，以主版號算）目前支援中的版本，跟 `scripts/guacd/targets.txt` 比對。回傳 1 會列出缺哪些：
+  加進 `targets.txt`（RHEL 系用 Rocky 或 AlmaLinux 的映像；EL10 用 AlmaLinux 的 x86-64-v2 版，`targets.txt` 第二欄寫平台）。已經停止支援的會列成「可以退場」
 - [ ] guacamole-server 上游：`scripts/guacd/source.env` 釘的版本之後有沒有新版或新 CVE？目前釘在
   `staging/1.6.1` 的 commit，因為 1.6.0 在 Ubuntu 26.04 畫第一個畫面就 segfault；
   **1.6.1 正式發版後改用 Apache 官方 tarball，並核對官方公布的檢查碼**

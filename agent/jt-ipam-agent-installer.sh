@@ -76,11 +76,13 @@ if command -v apt-get >/dev/null; then
       echo "    (some probe tools failed to install; NetBIOS/OS/mDNS/SNMP may stay unavailable)"
   fi
 elif [[ -z "${JT_IPAM_SKIP_PROBE_TOOLS:-}" ]] && command -v dnf >/dev/null; then
-  # RHEL / Rocky / Alma / Fedora: same tools under their names (best-effort)
-  PROBE_PKGS=(nmap samba-common-tools net-snmp-utils)
+  # RHEL / Rocky / Alma / Fedora: same tools under their names (best-effort). nmblookup is in samba-client
+  # there (samba-common-tools does not have it; checked on Rocky 9 and AlmaLinux 10)
+  PROBE_PKGS=(nmap samba-client net-snmp-utils)
+  [[ -z "${JT_IPAM_NO_MDNS:-}" ]] && PROBE_PKGS+=(avahi-tools)   # avahi-resolve; pulls in avahi (UDP 5353), as on apt
   echo "==> Installing probe tools (${PROBE_PKGS[*]})…"
   dnf install -y -q "${PROBE_PKGS[@]}" || \
-    echo "    (some probe tools failed to install; NetBIOS/OS/SNMP may stay unavailable)"
+    echo "    (some probe tools failed to install; NetBIOS/OS/mDNS/SNMP may stay unavailable)"
 elif [[ -z "${JT_IPAM_SKIP_PROBE_TOOLS:-}" ]] && command -v apk >/dev/null; then
   # Alpine
   PROBE_PKGS=(nmap samba-common-tools net-snmp-tools)
