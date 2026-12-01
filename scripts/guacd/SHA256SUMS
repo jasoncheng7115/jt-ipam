@@ -1,6 +1,8 @@
-9cdb4dc3e13e9b695e9758c1b395d306512a43b52feac0da62947e5eece885fe  jt-ipam-guacd-1.6.1-pre.d9ec474-4-debian12-amd64.tar.gz
-f43c83a33f0907c8165a2c7ec09a99e4c33388da2d716f01c5ead296654e0697  jt-ipam-guacd-1.6.1-pre.d9ec474-4-debian13-amd64.tar.gz
-cf3ae78f6bf9ec58a19ed9404afa1d458221267c63eae73eac746492b8111217  jt-ipam-guacd-1.6.1-pre.d9ec474-4-ubuntu22.04-amd64.tar.gz
-731ca1029452002a4e6938d897e71f34f64f2640a4d842b878e8c2cf860fb429  jt-ipam-guacd-1.6.1-pre.d9ec474-4-ubuntu24.04-amd64.tar.gz
-51847434a41af9b6044b39840df018857b892f8fffe02c7c5e8497b95f910346  jt-ipam-guacd-1.6.1-pre.d9ec474-4-ubuntu26.04-amd64.tar.gz
-40c40c6908fee123830d128beabf3a7570fcca567920a35a17f8093ac4ae9726  jt-ipam-guacd-1.6.1-pre.d9ec474-4-ubuntu26.10-amd64.tar.gz
+1bdae0473decc8817f15eda5924893fd322ddcbbc5d5832f49d5ea465473a754  jt-ipam-guacd-1.6.1-pre.d9ec474-5-debian12-amd64.tar.gz
+634ef28d07bfac7f5d092b952662733bbc1c1a96fd2a743fd8e781f9e24e54c2  jt-ipam-guacd-1.6.1-pre.d9ec474-5-debian13-amd64.tar.gz
+9eb3f101a61777b55e646916c8b96d8085a71ff102d22ffbd7997e4cc9d3679e  jt-ipam-guacd-1.6.1-pre.d9ec474-5-el10-amd64.tar.gz
+bb04ea65d850fdcc6310ef79abcfdf8714b963dc0ba54473197e77f2664b80c1  jt-ipam-guacd-1.6.1-pre.d9ec474-5-el9-amd64.tar.gz
+5ad49eb434067322a3eef9f64e5cd0f66b8e346795f1173fdd274d69743df493  jt-ipam-guacd-1.6.1-pre.d9ec474-5-ubuntu22.04-amd64.tar.gz
+e7800839dd8b1d69dc90275c0199c0259dd80f875210d56e7ab68119942ce6a8  jt-ipam-guacd-1.6.1-pre.d9ec474-5-ubuntu24.04-amd64.tar.gz
+7c16d3f255bd1acdc811c4848c925c6397980ee625778d890cffb3092f6af837  jt-ipam-guacd-1.6.1-pre.d9ec474-5-ubuntu26.04-amd64.tar.gz
+d2dcce11127f811b1a40f95d2e1455707532d99010eb9045ff3acd8010c282e6  jt-ipam-guacd-1.6.1-pre.d9ec474-5-ubuntu26.10-amd64.tar.gz
