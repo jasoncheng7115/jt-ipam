@@ -239,6 +239,9 @@ filterwarnings = [
     # 若把 warning → error，CancelScope 取消傳遞失敗，整個 ASGI 測試會 hang
     "ignore::DeprecationWarning:anyio",
     "ignore::DeprecationWarning",
+    # cryptography 51（2026-12）把 DSA 標成即將移除，asyncssh 一載入就發 CryptographyDeprecationWarning（繼承 UserWarning，
+    # 上面那條擋不到）→ 用到 asyncssh 的測試全部在收集階段失敗。DSA 只是 asyncssh 仍支援的舊金鑰類型，與我們無關
+    "ignore:DSA is deprecated:cryptography.utils.CryptographyDeprecationWarning",
     # asyncpg/redis 的 connection __del__ 會在 GC 時噴 ResourceWarning，與測試無關
     "ignore::ResourceWarning",
     "ignore::pytest.PytestUnraisableExceptionWarning",
