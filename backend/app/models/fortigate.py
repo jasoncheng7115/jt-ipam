@@ -16,12 +16,14 @@ from datetime import datetime
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     LargeBinary,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -58,6 +60,8 @@ class FortiGateFirewall(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     sync_policies: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sync_nat: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sync_addresses: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    #: SD-WAN 成員、效能 SLA 與規則（0255；唯讀、預設開：升級後自動可用，裝置沒開 SD-WAN 就是零筆）
+    sync_sdwan: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default=text("true"))
 
     # 關聯子網路範圍（留空＝全域 IP 字串比對）；重疊網段時限定比對範圍
     scope_subnet_ids: Mapped[list[uuid.UUID] | None] = mapped_column(
@@ -119,3 +123,86 @@ class FortiGateAddressObject(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         UniqueConstraint("firewall_id", "vdom", "name", "kind", name="fortigate_addr_unique"),
     )
+
+
+# ─────────────────── SD-WAN（0255）───────────────────
+# 設定來自 `cmdb/system/sdwan`（6.2 是 `cmdb/system/virtual-wan-link`），即時狀態來自
+# `monitor/virtual-wan/health-check`（Fortinet 管理指南「SLA monitoring using the REST API」的格式）。
+# 依文件實作、尚未在實機上驗證（Beta）。每輪以 VDOM 為單位整份取代；讀不到的那一段保留上一次的資料。
+
+
+class FortiGateSdwanMember(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """SD-WAN 成員（一個介面加入 SD-WAN；seq-num 是 FortiOS 的成員編號）。"""
+
+    __tablename__ = "fortigate_sdwan_members"
+
+    firewall_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fortigate_firewalls.id", ondelete="CASCADE"), nullable=False, index=True)
+    vdom: Mapped[str] = mapped_column(String(64), nullable=False, default="root")
+    seq_num: Mapped[int] = mapped_column(Integer, nullable=False)
+    interface: Mapped[str | None] = mapped_column(String(64))
+    zone: Mapped[str | None] = mapped_column(String(64))
+    #: 下一跳閘道（ISP 的閘道或對端位址；0.0.0.0＝動態，存成 None）
+    gateway: Mapped[str | None] = mapped_column(String(64))
+    source: Mapped[str | None] = mapped_column(String(64))
+    priority: Mapped[int | None] = mapped_column(Integer)
+    cost: Mapped[int | None] = mapped_column(Integer)
+    weight: Mapped[int | None] = mapped_column(Integer)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (UniqueConstraint("firewall_id", "vdom", "seq_num", name="fortigate_sdwan_member_unique"),)
+
+
+class FortiGateSdwanHealth(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """效能 SLA（health-check）在某個成員介面上的狀態。ADVPN 捷徑（child_intfs）各自一列，parent 記母介面。"""
+
+    __tablename__ = "fortigate_sdwan_health"
+
+    firewall_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fortigate_firewalls.id", ondelete="CASCADE"), nullable=False, index=True)
+    vdom: Mapped[str] = mapped_column(String(64), nullable=False, default="root")
+    name: Mapped[str] = mapped_column(String(128), nullable=False)        # health-check 名稱
+    interface: Mapped[str] = mapped_column(String(64), nullable=False)
+    parent: Mapped[str | None] = mapped_column(String(64))                 # ADVPN 捷徑的母介面
+    #: 設定：探測目標（可能是多個位址或 FQDN，空白分隔）、協定、SLA 門檻 [{id, latency, jitter, packetloss}]
+    server: Mapped[str | None] = mapped_column(String(512))
+    protocol: Mapped[str | None] = mapped_column(String(32))
+    sla_targets: Mapped[list | None] = mapped_column(JSONB)   # type: ignore[type-arg]
+    #: 即時狀態：up／down；延遲與抖動（毫秒）、遺失率（%）、符合的 SLA id
+    status: Mapped[str | None] = mapped_column(String(16))
+    latency_ms: Mapped[float | None] = mapped_column(Float)
+    jitter_ms: Mapped[float | None] = mapped_column(Float)
+    packet_loss: Mapped[float | None] = mapped_column(Float)
+    sla_met: Mapped[list | None] = mapped_column(JSONB)   # type: ignore[type-arg]
+    session_count: Mapped[int | None] = mapped_column(Integer)
+    tx_bandwidth: Mapped[int | None] = mapped_column(Integer)
+    rx_bandwidth: Mapped[int | None] = mapped_column(Integer)
+    state_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (UniqueConstraint("firewall_id", "vdom", "name", "interface", name="fortigate_sdwan_health_unique"),)
+
+
+class FortiGateSdwanRule(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """SD-WAN 規則（service）：哪些流量依什麼策略走哪些成員。"""
+
+    __tablename__ = "fortigate_sdwan_rules"
+
+    firewall_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("fortigate_firewalls.id", ondelete="CASCADE"), nullable=False, index=True)
+    vdom: Mapped[str] = mapped_column(String(64), nullable=False, default="root")
+    rule_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str | None] = mapped_column(String(255))
+    mode: Mapped[str | None] = mapped_column(String(32))           # manual／priority／sla／load-balance…
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    src: Mapped[str | None] = mapped_column(Text)
+    dst: Mapped[str | None] = mapped_column(Text)
+    #: 依序的成員介面名稱（priority-members 的 seq-num 換成介面名稱）與用到的 health-check
+    members: Mapped[list | None] = mapped_column(JSONB)   # type: ignore[type-arg]
+    health_checks: Mapped[list | None] = mapped_column(JSONB)   # type: ignore[type-arg]
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (UniqueConstraint("firewall_id", "vdom", "rule_id", name="fortigate_sdwan_rule_unique"),)
+

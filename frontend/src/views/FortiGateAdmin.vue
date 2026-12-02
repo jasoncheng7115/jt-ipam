@@ -61,7 +61,7 @@ function blankForm() {
     name: "", api_url: "", api_token: "", vdomsText: "",
     enabled: true, verify_tls: true,
     sync_dhcp: false, sync_dhcp_ranges: false, sync_arp: true, sync_vpn: false,
-    sync_policies: false, sync_nat: false, sync_addresses: false,
+    sync_policies: false, sync_nat: false, sync_addresses: false, sync_sdwan: true,
     sync_interval_seconds: 300, description: "",
     scope_subnet_ids: [] as string[],
   };
@@ -98,7 +98,7 @@ function openEdit(r: FortiGateFirewall) {
     enabled: r.enabled, verify_tls: r.verify_tls,
     sync_dhcp: r.sync_dhcp, sync_dhcp_ranges: r.sync_dhcp_ranges, sync_arp: r.sync_arp,
     sync_vpn: r.sync_vpn, sync_policies: r.sync_policies, sync_nat: r.sync_nat,
-    sync_addresses: r.sync_addresses,
+    sync_addresses: r.sync_addresses, sync_sdwan: r.sync_sdwan,
     sync_interval_seconds: r.sync_interval_seconds,
     description: r.description ?? "",
     scope_subnet_ids: r.scope_subnet_ids ?? [],
@@ -115,7 +115,7 @@ async function submit() {
     sync_dhcp: form.value.sync_dhcp, sync_dhcp_ranges: form.value.sync_dhcp_ranges,
     sync_arp: form.value.sync_arp, sync_vpn: form.value.sync_vpn,
     sync_policies: form.value.sync_policies, sync_nat: form.value.sync_nat,
-    sync_addresses: form.value.sync_addresses,
+    sync_addresses: form.value.sync_addresses, sync_sdwan: form.value.sync_sdwan,
     sync_interval_seconds: form.value.sync_interval_seconds,
     description: form.value.description ?? "",
     scope_subnet_ids: form.value.scope_subnet_ids,
@@ -166,7 +166,7 @@ function iconAction(icon: any, label: string, onClick: () => void, type?: any) {
 const SYNC_TAGS: [keyof FortiGateFirewall, string][] = [
   ["sync_dhcp", "DHCP"], ["sync_dhcp_ranges", "range"], ["sync_arp", "ARP"],
   ["sync_vpn", "VPN"], ["sync_policies", "policy"], ["sync_nat", "NAT"],
-  ["sync_addresses", "addr"],
+  ["sync_addresses", "addr"], ["sync_sdwan", "SD-WAN"],
 ];
 
 const allCols = computed<DataTableColumns<FortiGateFirewall>>(() => autoSort([
@@ -270,6 +270,7 @@ onMounted(() => { void refresh(); void loadSubnetOptions(); });
             <n-checkbox v-model:checked="form.sync_policies">{{ t("fortigate.policies") }}</n-checkbox>
             <n-checkbox v-model:checked="form.sync_nat">NAT</n-checkbox>
             <n-checkbox v-model:checked="form.sync_addresses">{{ t("fortigate.addresses") }}</n-checkbox>
+            <n-checkbox v-model:checked="form.sync_sdwan">SD-WAN <n-tag size="tiny" type="warning" :bordered="false">Beta</n-tag></n-checkbox>
           </n-space>
         </n-form-item>
         <n-form-item :label="t('adguard_admin.sync_interval')">

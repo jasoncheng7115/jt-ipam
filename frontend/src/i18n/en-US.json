@@ -379,7 +379,8 @@
     "warroom": "War room",
     "warroom_settings": "War room settings",
     "opens_new_window": "Opens in a new window",
-    "maintenance": "Maintenance"
+    "maintenance": "Maintenance",
+    "draytek": "DrayTek Vigor"
   },
   "topbar": {
     "search": "Search…",
@@ -1361,7 +1362,8 @@
       "technitium": "Technitium DHCP",
       "checkpoint": "Check Point",
       "hyperv": "Hyper-V / SCVMM",
-      "openstack": "OpenStack"
+      "openstack": "OpenStack",
+      "draytek": "DrayTek"
     },
     "model_title": "Device model source order",
     "model_subtitle": "When several sources supply a model for the same device, the one higher up wins; manual is highest and cannot be disabled. Drag to reorder.",
@@ -1558,7 +1560,8 @@
     "bulk_devices_failed": "; {n} failed",
     "in_reserved_range": "This address is in the reserved range \"{name}\": automatic allocation skips it. Save only if you mean to use it by hand.",
     "in_dhcp_range": "This address is in the DHCP range \"{name}\": a fixed IP here may clash with DHCP leases, and automatic allocation skips it. Save only if you mean to use it by hand.",
-    "nat_mapping": "Mapping (external → internal)"
+    "nat_mapping": "Mapping (external → internal)",
+    "source_draytek": "DrayTek"
   },
   "subnets": {
     "title": "Subnets",
@@ -1817,7 +1820,9 @@
       "cert_push": "Push certificate to device",
       "openstack_sync": "OpenStack sync",
       "domain_rdap": "Domain RDAP lookup",
-      "cable_inference_run": "Cable inference"
+      "cable_inference_run": "Cable inference",
+      "draytek_sync": "DrayTek sync",
+      "draytek_acs_sync": "VigorACS sync"
     },
     "tracker": {
       "title": "Background jobs",
@@ -4385,7 +4390,28 @@
     "smtp_ca_invalid": "The CA certificate is not valid PEM: {reason}",
     "smtp_cert_name_mismatch": "The SMTP server's certificate is issued to {names}, which does not match the configured host '{host}'. Change SMTP Host to a name on the certificate (the DNS name that points to this server).",
     "certpush_netscaler_unsaved_changes": "The NetScaler already had unsaved changes, so the configuration was not saved (that would write someone else's unfinished work to the startup configuration). The certificate is in place; review those changes and save the configuration on the NetScaler.",
-    "certpush_netscaler_no_certkey": "No certkey to replace was specified"
+    "certpush_netscaler_no_certkey": "No certkey to replace was specified",
+    "draytek_error": "DrayTek reported an error: {reason}",
+    "draytek_auth_failed": "Wrong username or password (scheduled sync stops retrying; fix the credentials or sync manually)",
+    "draytek_command_not_allowed": "Command is not on the allowed list and was not sent",
+    "draytek_host_key_changed": "The host key differs from the verified one: collection stopped, check whether the device was replaced",
+    "draytek_host_key_unverified": "Host key not verified yet: fetch it in the settings and confirm the fingerprint",
+    "draytek_host_key_invalid": "Invalid host key format",
+    "draytek_target_blocked": "Connection target blocked: {reason}",
+    "draytek_timeout": "{host}:{port} did not finish logging in within the time limit",
+    "draytek_transport": "SSH connection failed: {reason}",
+    "draytek_warning_not_acknowledged": "Confirm the SSH account notice first (the account may not be read only)",
+    "draytek_warning_ack_required": "Confirm the SSH account notice first (the account may not be read only)",
+    "draytek_acs_error": "VigorACS reported an error: {reason}",
+    "draytek_acs_unauthorized": "401: wrong username or password, or the API service is not enabled for the account",
+    "draytek_acs_forbidden": "403: this account has no permission for {path}",
+    "draytek_acs_not_found": "404: {path} not found (REST API not enabled, or wrong group name)",
+    "draytek_acs_http": "HTTP {status}: {snippet}",
+    "draytek_acs_not_json": "Response is not JSON: {snippet}",
+    "draytek_acs_ssrf": "SSRF guard rejected the URL: {reason}",
+    "draytek_acs_transport": "Connection failed: {reason}",
+    "fgt_sdwan_read": "Could not read the SD-WAN settings; existing data kept: {reason}",
+    "fgt_sdwan_format": "The SD-WAN settings response was not recognised; existing data kept"
   },
   "adguard_admin": {
     "scope_subnets": "Limit to subnets",
@@ -5486,7 +5512,26 @@
     "col_value": "Value / members",
     "kind_group": "Address group",
     "no_vdom": "not split (queries carry no VDOM scope)",
-    "diag_without_vdom": "⚠️ readable only without a VDOM — clear the VDOM field"
+    "diag_without_vdom": "⚠️ readable only without a VDOM — clear the VDOM field",
+    "sdwan_intro": "SD-WAN members, performance SLAs and rules from the last sync (built from Fortinet documentation, not yet verified on real hardware). States are as of the sync, not live; a blank SLA state means FortiOS did not report one, not that the link is down.",
+    "sdwan_none": "No SD-WAN members on this firewall (SD-WAN off, or not synced yet)",
+    "sdwan_members": "Members",
+    "sdwan_sla": "Performance SLA",
+    "sdwan_rules": "SD-WAN rules",
+    "sdwan_interface": "Interface",
+    "sdwan_zone": "Zone",
+    "sdwan_gateway": "Gateway",
+    "sdwan_dynamic": "Dynamic",
+    "sdwan_priority_cost": "Priority / cost",
+    "sdwan_health_check": "Performance SLA",
+    "sdwan_server": "Probe target",
+    "sdwan_latency": "Latency",
+    "sdwan_jitter": "Jitter",
+    "sdwan_loss": "Loss",
+    "sdwan_mode": "Strategy",
+    "sdwan_state_unknown": "Not reported",
+    "sdwan_shortcut": "ADVPN shortcut (parent {parent})",
+    "sdwan_sla_target": "Thresholds: latency {latency} ms, jitter {jitter} ms, loss {loss}%"
   },
   "api_tokens": {
     "title": "API tokens",
@@ -8136,7 +8181,9 @@
         "checkpoint": "Check Point",
         "snmp": "SNMP collection target",
         "hyperv": "Hyper-V",
-        "openstack": "OpenStack"
+        "openstack": "OpenStack",
+        "draytek": "DrayTek",
+        "draytek_acs": "VigorACS"
       },
       "endpoint": {
         "any": "port not specified"
@@ -8273,7 +8320,10 @@
       "DEVICE_LEASE_RETURN": "Leased from {provider}: return it after decommissioning (due {due})",
       "DEVICE_PATH_HOP": "This device is drawn on the path to {address} ({hop_kind}); update the path after removing it",
       "K8S_HOSTNAME": "{count} name(s) in Kubernetes cluster {cluster} point to {address} ({hosts}); change their DNS records along with the address",
-      "K8S_APISERVER": "{address} is the API address of Kubernetes cluster {cluster}: every kubeconfig and the API server certificate carry it, so renumbering means reissuing the certificate and updating every kubeconfig (including the jt-ipam connection)"
+      "K8S_APISERVER": "{address} is the API address of Kubernetes cluster {cluster}: every kubeconfig and the API server certificate carry it, so renumbering means reissuing the certificate and updating every kubeconfig (including the jt-ipam connection)",
+      "SDWAN_HEALTH_SERVER": "{firewall} SD-WAN performance SLA \"{health_check}\" probes {address}: changing it makes the probe fail, so SD-WAN marks the link dead and moves traffic away",
+      "SDWAN_GATEWAY": "{firewall} SD-WAN member #{seq} ({interface}) uses {address} as its next-hop gateway: changing it breaks that link",
+      "SDWAN_SOURCE": "{firewall} SD-WAN member #{seq} ({interface}) uses {address} as its source address: update the SD-WAN settings with it"
     },
     "gap": {
       "permission_limited": "Results cover only your current access",
@@ -8499,7 +8549,9 @@
       "system_setting": "System setting",
       "ip_request": "IP request",
       "hostname": "Host name",
-      "k8s_hostname": "Kubernetes domain name"
+      "k8s_hostname": "Kubernetes domain name",
+      "sdwan_member": "SD-WAN member",
+      "sdwan_health_check": "SD-WAN performance SLA"
     },
     "graph_rel": {
       "references": "has this address in its settings",
@@ -8616,7 +8668,9 @@
       "subnet": "Subnet settings use",
       "hostname": "Hostname maps to",
       "cert_agent": "Certificate agent connects to",
-      "k8s_hostname": "Domain names"
+      "k8s_hostname": "Domain names",
+      "sdwan_member": "SD-WAN member gateway / source",
+      "sdwan_health_check": "SD-WAN SLA probe target"
     },
     "graph_source": {
       "activity": "Activity",
@@ -10848,5 +10902,113 @@
     "applied_at": "Agent reported applying it at {at}",
     "seen_src": "Certificate agent",
     "seen_why": "Last time the certificate agent checked in for certificates; it only shows the agent is running and is not used for the online verdict"
+  },
+  "draytek": {
+    "title": "DrayTek Vigor",
+    "intro": "Reads DrayTek Vigor over SSH with a fixed set of query commands (read only, nothing on the router is changed): model and firmware, ports, VLANs, LAN subnets and DHCP, ARP, NAT (Port Redirection / Open Ports / DMZ), WAN and LAN-to-LAN VPN profiles. VigorACS 3 can be added to read its device inventory.",
+    "beta_note": "Built from the vendor's CLI manual and VigorACS REST documentation and not yet verified on real hardware; no model is certified. A dataset whose output layout is not recognised is marked \"format unknown\" and not written; a dataset that fails keeps its last good data.",
+    "tab_acs": "VigorACS",
+    "tab_vlans": "VLANs",
+    "tab_ports": "Ports",
+    "tab_acs_devices": "ACS devices",
+    "host": "Management address",
+    "host_hint": "The router's LAN management address or hostname (WAN-side SSH is not needed).",
+    "port": "SSH port",
+    "username": "Username",
+    "password": "Password",
+    "password_keep": "Password (leave blank to keep)",
+    "password_required": "Please enter the password",
+    "warning_title": "About the SSH account",
+    "warning_text": "A Vigor SSH account is not necessarily read only and may be able to change the configuration. jt-ipam only sends query commands from a fixed list (such as sys version, vlan status, srv nat showall) and never sends configuration commands; still, use the least privileged account and allow SSH only from jt-ipam.",
+    "warning_ack": "I understand and confirm using this account",
+    "warning_ack_required": "Please confirm the SSH account notice first",
+    "warning_reack_hint": "Changing the username, password or address, or re-enabling, needs a new confirmation.",
+    "warning_acked": "Confirmed by {by} at {at}",
+    "host_key": "Host key",
+    "fetch_key": "Fetch host key",
+    "key_fp": "Fingerprint",
+    "key_confirm": "I have checked this fingerprint on the router",
+    "key_hint": "Before the first collection, fetch the host key, compare its fingerprint with the one shown on the router and pin it; collection stops if the key later changes.",
+    "key_none": "Not verified",
+    "key_need_host": "Enter the management address first",
+    "key_confirm_required": "Tick that you checked the fingerprint, or clear the fetched key",
+    "status_ready": "Ready",
+    "blocked": {
+      "host_key_unverified": "Host key not verified",
+      "warning_not_acknowledged": "SSH notice not confirmed",
+      "denied": "Wrong username or password; automatic retries stopped",
+      "host_key_changed": "Host key changed; collection stopped"
+    },
+    "datasets": "Datasets",
+    "ds": {
+      "login": "Login",
+      "version": "Model / firmware",
+      "ports": "Ports",
+      "vlans": "VLANs",
+      "lan": "LAN subnets",
+      "dhcp": "DHCP",
+      "arp": "ARP",
+      "nat": "NAT",
+      "wan": "WAN",
+      "vpn": "VPN profiles",
+      "inventory": "Inventory",
+      "offline": "Offline list",
+      "parameters": "Parameters"
+    },
+    "st": {
+      "ok": "OK",
+      "partial": "Partial",
+      "not_provided": "Not provided",
+      "denied": "Denied",
+      "format_unknown": "Format unknown",
+      "incomplete": "Incomplete",
+      "error": "Error",
+      "host_key_changed": "Key changed"
+    },
+    "model_fw": "Model / firmware",
+    "vpn_note": "Site-to-site VPN tunnels are built from LAN-to-LAN profiles (VPN tunnels page and topology); the status means the profile is enabled, not a live connection state.",
+    "pull_what": "Data to read",
+    "vpn": "Site-to-site VPN",
+    "ports_hint": "The manual has no sample output for port status: data appears only when the header is recognised, otherwise the dataset is marked \"format unknown\".",
+    "vlans_hint": "Member ports only show membership; tagged / untagged and PVID cannot be told apart. When VLANs are globally off, each row's settings are still kept.",
+    "vlan_global_off": "VLANs globally off",
+    "members": "Member ports",
+    "vid": "VID",
+    "vlan_index": "Index",
+    "priority": "Priority",
+    "subnet": "LAN",
+    "link": "Link",
+    "speed": "Speed",
+    "duplex": "Duplex",
+    "port_name": "Port",
+    "acs_intro": "VigorACS 3 REST API (HTTPS Basic Auth), read only: device inventory and offline list. Enable EnableWebServices on the ACS and the API service on the account. A device reported by the ACS is not necessarily reachable from jt-ipam.",
+    "base_url": "ACS URL",
+    "base_url_hint": "For example https://acs.example.com:8443; the REST path /RestfulWebService/rest is added automatically.",
+    "group_name": "Group",
+    "group_hint": "Read only this group's devices; leave blank for the account's own scope.",
+    "tree_type": "Device scope",
+    "tree_all": "All (including disabled)",
+    "tree_enabled": "Enabled only",
+    "read_parameters": "Read model / firmware / WAN address",
+    "read_parameters_hint": "Reads each device with REST cpes/parameterValues. The ACS documentation lists it for System Administrator accounts, so it is off by default; if denied only this item stops and the inventory still updates.",
+    "verify_tls_hint": "Keep on when the ACS has a proper certificate; turn off only for self-signed certificates.",
+    "acs_state": {
+      "offline": "Offline",
+      "not_listed_offline": "Not in offline list",
+      "unknown": "Unknown",
+      "not_in_inventory": "No longer in inventory"
+    },
+    "acs_state_hint": "\"Not in offline list\" does not mean online: the ACS does not provide an online state.",
+    "reported_ip": "Address reported by ACS",
+    "serial": "Serial",
+    "device_name": "Device name",
+    "linked_device": "Linked device",
+    "uptime": "Uptime",
+    "last_seen": "Last seen",
+    "acs_device_id": "ACS ID",
+    "wan_ip": "WAN address",
+    "acs_devices_hint": "The ACS inventory from the last sync. Linked devices are matched by serial, then by a unique name; ambiguous matches are not linked.",
+    "diag_model": "Model {model}, firmware {firmware}",
+    "diag_summary": "{ok} of {total} readable"
   }
 }

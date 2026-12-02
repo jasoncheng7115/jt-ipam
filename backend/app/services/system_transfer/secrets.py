@@ -83,6 +83,12 @@ COLUMN_SECRETS: dict[str, list[tuple[str, str, str, Callable[[dict[str, Any]], b
     "openwrt_routers": [
         ("password", "password_enc", "password_nonce", _aad_id("openwrt_router:{id}:password")),
     ],
+    "draytek_routers": [
+        ("password", "password_enc", "password_nonce", _aad_id("draytek_router:{id}:password")),
+    ],
+    "draytek_acs_servers": [
+        ("password", "password_enc", "password_nonce", _aad_id("draytek_acs:{id}:password")),
+    ],
     "checkpoint_servers": [
         ("secret", "secret_enc", "secret_nonce",
          _aad_id("checkpoint_server:{id}:secret")),

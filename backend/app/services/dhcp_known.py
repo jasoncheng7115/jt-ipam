@@ -27,7 +27,7 @@ LABELS: dict[str, str] = {
     "opnsense": "OPNsense", "pfsense": "pfSense", "fortigate": "FortiGate", "paloalto": "Palo Alto",
     "mikrotik": "MikroTik", "kea_dhcp": "Kea", "isc_dhcp": "ISC DHCP", "windows_dhcp": "Windows DHCP",
     "isoinsight": "ISOinsight", "technitium": "Technitium", "checkpoint": "Check Point",
-    "vyos": "VyOS", "openwrt": "OpenWrt",
+    "vyos": "VyOS", "openwrt": "OpenWrt", "draytek": "DrayTek Vigor",
 }
 
 
@@ -108,6 +108,11 @@ async def _openwrt(s: AsyncSession) -> Rows:
     return await _url_rows(s, OpenWrtRouter, OpenWrtRouter.api_url)
 
 
+async def _draytek(s: AsyncSession) -> Rows:
+    from app.models.draytek import DrayTekRouter
+    return await _url_rows(s, DrayTekRouter, DrayTekRouter.host)
+
+
 async def _mikrotik(s: AsyncSession) -> Rows:
     from app.models.mikrotik import MikroTikRouter
     return await _url_rows(s, MikroTikRouter, MikroTikRouter.api_url)
@@ -163,7 +168,7 @@ async def _checkpoint(s: AsyncSession) -> Rows:
 #: 每一種 DHCP 來源怎麼找出它的主機。網址類的取主機部分，其餘是位址或名稱本身。
 COLLECTORS: dict[str, tuple[Callable[[AsyncSession], Awaitable[Rows]], bool]] = {
     "opnsense": (_opnsense, True), "pfsense": (_pfsense, True), "fortigate": (_fortigate, True),
-    "paloalto": (_paloalto, True), "mikrotik": (_mikrotik, True), "vyos": (_vyos, True), "openwrt": (_openwrt, True), "kea_dhcp": (_kea, True),
+    "paloalto": (_paloalto, True), "mikrotik": (_mikrotik, True), "vyos": (_vyos, True), "openwrt": (_openwrt, True), "draytek": (_draytek, True), "kea_dhcp": (_kea, True),
     "isc_dhcp": (_isc, False), "windows_dhcp": (_windows, False), "isoinsight": (_isoinsight, True),
     "technitium": (_technitium, True), "checkpoint": (_checkpoint, True),
 }

@@ -87,6 +87,7 @@ async def _run() -> int:
     from app.models.sophos import SophosFirewall
     from app.models.vyos import VyOSRouter
     from app.models.openwrt import OpenWrtRouter
+    from app.models.draytek import DrayTekACS, DrayTekRouter
     from app.models.checkpoint import CheckPointServer
     from app.models.checkpoint_gaia import CheckPointGaiaTarget
     from app.models.librenms import LibreNMSInstance
@@ -109,6 +110,8 @@ async def _run() -> int:
     from app.services import sophos as sophos_svc
     from app.services import vyos as vyos_svc
     from app.services import openwrt as openwrt_svc
+    from app.services import draytek as draytek_svc
+    from app.services import draytek_acs as draytek_acs_svc
     from app.services import checkpoint as checkpoint_svc
     from app.services import checkpoint_gaia as checkpoint_gaia_svc
     from app.services import librenms as librenms_svc
@@ -456,6 +459,7 @@ async def _run() -> int:
                 ("openstack", OpenStackInstance),
                 ("opnsense", OPNsenseFirewall), ("pfsense", PfSenseFirewall),
                 ("fortigate", FortiGateFirewall), ("paloalto", PaloAltoFirewall), ("sophos", SophosFirewall), ("vyos", VyOSRouter), ("openwrt", OpenWrtRouter),
+                ("draytek", DrayTekRouter), ("draytek_acs", DrayTekACS),
                 ("checkpoint", CheckPointServer), ("checkpoint_gaia", CheckPointGaiaTarget),
                 ("mikrotik", MikroTikRouter), ("windows_dhcp", WindowsDhcpServer),
                 ("kea_dhcp", KeaDhcpServer), ("isc_dhcp", IscDhcpServer),
@@ -706,6 +710,59 @@ async def _run() -> int:
                 log.error("openwrt %s sync failed: %s", name, exc)
                 failed += 1
                 await _hb(session, kind="openwrt.sync", target_type="openwrt_router",
+                          target_id=inst.id, target_label=name, ok=False, error=str(exc))
+
+        # ── DrayTek Vigor（Beta；SSH 常數查詢指令）──
+        # 沒核對主機金鑰、沒確認警語、上次帳密錯誤或金鑰改變 → 不自動重試（改好設定或手動同步才再連）
+        for inst in (await session.execute(select(DrayTekRouter).where(DrayTekRouter.enabled.is_(True)))).scalars().all():
+            if draytek_svc.blocked_reason(inst):
+                continue
+            interval = timedelta(seconds=inst.sync_interval_seconds)
+            if inst.last_sync_at and not _sync_due(inst.last_sync_at, interval):
+                continue
+            name = inst.name
+            try:
+                summary = await _commit_with_retry(session, inst, f"draytek {name}", draytek_svc.sync_instance, session, inst)
+                log.info("draytek %s: %s", name, summary)
+                await _hb(session, kind="draytek.sync", target_type="draytek_router",
+                          target_id=inst.id, target_label=name, ok=True,
+                          summary=summary if isinstance(summary, dict) else None)
+            except Exception as exc:
+                # 失敗狀態（帳密錯誤／金鑰改變）要在 rollback 之後留下來，下一輪才會停止重試
+                status_ = inst.dataset_status
+                await session.rollback()
+                inst.dataset_status = status_
+                inst.last_sync_at = datetime.now(UTC)
+                inst.last_error = str(exc)
+                await session.commit()
+                log.error("draytek %s sync failed: %s", name, exc)
+                failed += 1
+                await _hb(session, kind="draytek.sync", target_type="draytek_router",
+                          target_id=inst.id, target_label=name, ok=False, error=str(exc))
+
+        # ── VigorACS 3（Beta；REST 清冊唯讀）──
+        for inst in (await session.execute(select(DrayTekACS).where(DrayTekACS.enabled.is_(True)))).scalars().all():
+            interval = timedelta(seconds=inst.sync_interval_seconds)
+            if inst.last_sync_at and not _sync_due(inst.last_sync_at, interval):
+                continue
+            name = inst.name
+            try:
+                summary = await _commit_with_retry(session, inst, f"draytek_acs {name}", draytek_acs_svc.sync_instance,
+                                                   session, inst)
+                log.info("draytek_acs %s: %s", name, summary)
+                await _hb(session, kind="draytek_acs.sync", target_type="draytek_acs",
+                          target_id=inst.id, target_label=name, ok=True,
+                          summary=summary if isinstance(summary, dict) else None)
+            except Exception as exc:
+                status_ = inst.dataset_status
+                await session.rollback()
+                inst.dataset_status = status_
+                inst.last_sync_at = datetime.now(UTC)
+                inst.last_error = str(exc)
+                await session.commit()
+                log.error("draytek_acs %s sync failed: %s", name, exc)
+                failed += 1
+                await _hb(session, kind="draytek_acs.sync", target_type="draytek_acs",
                           target_id=inst.id, target_label=name, ok=False, error=str(exc))
 
         # ── Check Point（Beta；管理伺服器的 Management API 唯讀，一台管多個閘道）──

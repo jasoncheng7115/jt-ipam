@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Added
+- **DrayTek Vigor integration** (Beta, read-only), under Admin > External integrations > DrayTek Vigor. **Built from the vendor's CLI manual and VigorACS REST documentation and not yet verified on real hardware; no model is certified.**
+  - **Routers over SSH**: only a constant list of query commands is sent (`sys version`, `port status`, `vlan status`, `show lan`, `ip arp status`, `srv dhcp status`, `srv nat showall`, `wan status`, `vpn list 1-32 com / out / net`). It reads model and firmware, ports, VLANs (member ports only), LAN subnets with DHCP pools and leases, ARP, NAT (Port Redirection / Open Ports / DMZ, into the shared NAT page) and WAN.
+  - **Site-to-site VPN**: LAN-to-LAN profiles become VPN tunnels, shown on the VPN tunnels page and the IP topology map like OPNsense's, and paired when both ends are in jt-ipam. The status means the profile is enabled, not a live connection state. Passwords and pre-shared keys in the profiles are never stored.
+  - **SSH safeguards**: the account may not be read only, so adding, changing the username / password / address, or re-enabling needs the administrator to confirm a notice (who, when and which version is recorded). The host key is fetched, checked by the administrator and pinned; if it changes, collection stops. A wrong password stops scheduled retries.
+  - **Per-dataset status**: each dataset reports ok, partial, not provided, denied, format unknown, incomplete or error. Output whose layout is not recognised is not written, and a dataset that fails keeps its last good data.
+  - **VigorACS 3**: device inventory and offline list over the REST API (HTTPS Basic Auth); reading model / firmware / WAN address per device is optional and off by default (System Administrator accounts only). "Not in the offline list" is shown as such, never as online. Devices are linked to jt-ipam devices by serial, then by a unique name.
+- **FortiGate SD-WAN** (Beta, read-only; built from Fortinet documentation, not yet verified on real hardware). On by default (`sync_sdwan`), so existing FortiGates start reading it after the upgrade; a device without SD-WAN simply has no rows.
+  - **What it reads**: members (interface, zone, gateway, priority / cost), performance SLA settings and each member's state (latency, jitter, packet loss, SLA targets met, ADVPN shortcuts as their own rows), and SD-WAN rules. Per VDOM, GET only; FortiOS 6.2 falls back to `virtual-wan-link`.
+  - **Where**: a new SD-WAN tab on the FortiGate firewall view, and an SD-WAN (Beta) toggle in the FortiGate settings. The connection test now checks 12 endpoints.
+  - **IP change assessment**: an SD-WAN member's next-hop gateway (critical), its source address, and a performance SLA probe target (high) are listed.
+  - **Failure handling**: unreadable settings keep the previous data; unreadable state keeps the last SLA state while the settings still update.
+
+### Security
+- Python dependency floors: `authlib` 1.9.1, `dnspython` 2.9.2, `pyasn1` 0.6.5 (via ldap3), `joserfc` 1.7.6 (via authlib), `opentelemetry-api` 1.45.2 (via mcp), plus the development-only `filelock` 4.2.1 and `msgpack` 1.2.3. All are advisories pip-audit started reporting on 2026-12-02; the floors make existing sites pick up the fixed versions on upgrade.
+
 ## [1.0.26] - 2026-12-02
 
 ### Added

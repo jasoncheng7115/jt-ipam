@@ -217,6 +217,7 @@ const INTEGRATION_ITEMS: [string, string, Component][] = [
   ["mikrotik", "nav.mikrotik", FirewallIcon],
   ["vyos", "nav.vyos", FirewallIcon],
   ["openwrt", "nav.openwrt", FirewallIcon],
+  ["draytek", "nav.draytek", FirewallIcon],
   ["snmp", "nav.snmp", SnmpIcon],
   ["windows_dhcp", "nav.windows_dhcp", WindowsDhcpIcon],
   ["kea_dhcp", "nav.kea_dhcp", KeaDhcpIcon],
@@ -238,7 +239,7 @@ const INTEGRATION_ITEMS: [string, string, Component][] = [
 // 後端 tests/test_integration_presence.py 會檢查這張表涵蓋每個整合
 const INTEGRATION_PRESENCE_KEY: Record<string, string> = {
   dns: "dns", adguard: "adguard", librenms: "librenms", firewall_admin: "opnsense", pfsense: "pfsense",
-  fortigate: "fortigate", paloalto: "paloalto", sophos: "sophos", vyos: "vyos", openwrt: "openwrt", checkpoint: "checkpoint", mikrotik: "mikrotik", snmp: "snmp",
+  fortigate: "fortigate", paloalto: "paloalto", sophos: "sophos", vyos: "vyos", openwrt: "openwrt", draytek: "draytek", checkpoint: "checkpoint", mikrotik: "mikrotik", snmp: "snmp",
   windows_dhcp: "windows_dhcp",
   kea_dhcp: "kea_dhcp", isc_dhcp: "isc_dhcp", technitium_dhcp: "technitium", isoinsight: "isoinsight", rustdesk: "rustdesk", virt_admin: "proxmox", esxi_admin: "esxi", hyperv_admin: "hyperv", openstack_admin: "openstack", k8s_admin: "k8s",
   wazuh: "wazuh", zabbix: "zabbix", checkmk: "checkmk", ocs: "ocs", graylog_dsv: "graylog",

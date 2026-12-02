@@ -1,0 +1,10 @@
+> vpn list 1 com
+% Common Settings
+
+% Profile Name        : ???
+% Profile Status         : Disable
+% Netbios Naming Packet : Pass
+% Call Direction      : Both
+% Idle Timeout        : 300
+% PING to keep alive : off
+> 

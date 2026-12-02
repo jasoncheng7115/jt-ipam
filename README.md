@@ -11,7 +11,7 @@
 
 **🌐 [Project site / 專案介紹網站 →](https://jasoncheng7115.github.io/jt-ipam/?lang=en)**
 
-> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
+> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, DrayTek Vigor, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
 >
 > By Jason Tools Co., Ltd. · License: AGPL-3.0 · 繁體中文: [README_zh-TW.md](README_zh-TW.md) · 日本語: [README_ja.md](README_ja.md)
 
@@ -100,7 +100,7 @@ source, and it matters, because the "unauthorised IPs" anomaly check is defined 
 | **Hyper-V / SCVMM** | May create | "Trust addresses from virtualization" | **off by default** | puts it in the smallest subnet containing it; creates nothing if that is unclear |
 | **CubeCOS / OpenStack** | May create (only inside a mapped Neutron subnet) | "Trust addresses from virtualization" | **off by default** | only the jt-ipam subnet that Neutron subnet is mapped to; creates nothing while the subnet is pending mapping |
 | **OPNsense / pfSense** | May create (DHCP leases) | "Create addresses IPAM does not have" | **off by default** | puts it in the smallest subnet containing it; creates nothing if that is unclear |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **Match only, never create** | None | None | None |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek | **Match only, never create** | None | None | None |
 | CSV import / phpIPAM migration | Created from the imported data (an explicit user action) | None | None | as imported |
 
 **Shared rule**: every auto-creation path uses the same decision
@@ -127,7 +127,7 @@ normally.
 
 ## Core entities
 
-`Section → Subnet → IPAddress`, plus `Device` / `Rack` / `Location`, `Customer` (managing unit), `VLAN` / `VRF`, `NAT`, OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt firewalls, and an IEEE OUI vendor table (monthly refresh).
+`Section → Subnet → IPAddress`, plus `Device` / `Rack` / `Location`, `Customer` (managing unit), `VLAN` / `VRF`, `NAT`, OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek Vigor firewalls, and an IEEE OUI vendor table (monthly refresh).
 
 ## Access control (RBAC)
 

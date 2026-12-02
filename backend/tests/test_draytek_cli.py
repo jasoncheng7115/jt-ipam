@@ -1,0 +1,178 @@
+"""DrayTek Vigor CLI 輸出的解析（services/draytek_cli.py）。
+
+樣本全部來自原廠手冊（Vigor2927 User's Guide V1.6 的 Telnet Command 範例，見 fixtures/draytek/README.md），
+**不是實機輸出**：整合標 Beta、「依文件實作、尚未實機驗證」。
+
+守的是規格書（jt-ipam-draytek-vigor-spec v1.0）的幾條硬規則：
+- 表格依表頭的欄位位置切，不可以單純用空白切（VLAN 的成員欄是空白就代表不是成員）
+- 0.0.0.0 不推定為真實公網 IP；DMZ 不展開成 65535 筆
+- 認不出的版型、缺結尾提示符、錯誤字串 → 「格式未知／不完整」，不可以當成成功的零筆
+- 密碼、金鑰類欄位一律不留
+"""
+
+from pathlib import Path
+
+import pytest
+
+from app.services import draytek_cli as cli
+
+FX = Path(__file__).parent / "fixtures" / "draytek"
+
+
+def _fx(name: str) -> str:
+    return (FX / name).read_text()
+
+
+def test_sys_version():
+    v = cli.parse_sys_version(_fx("sys_version.txt"))
+    assert v.complete
+    assert v.data["model"] == "Vigor2927Vac"
+    assert v.data["firmware"] == "4.4.0"
+    assert v.data["router_name"] == "DrayTek"
+    assert v.data["serial"] is None                  # 「None」是沒有序號，不是一個叫 None 的序號
+    assert v.data["lan_ip"] == "10.100.10.1"
+
+
+def test_vlan_status_columns_follow_the_header():
+    r = cli.parse_vlan_status(_fx("vlan_status.txt"))
+    assert r.complete
+    assert r.data["enabled"] is False                # 「VLAN is Disable」：全域關閉，但每列設定照樣保留
+    rows = {v["index"]: v for v in r.data["vlans"]}
+    assert len(rows) == 16
+    assert rows[3]["members"] == ["p1", "s3", "s4"]  # 依表頭位置對應，不是數 V 的個數
+    assert rows[0]["members"] == []
+    assert rows[0]["subnet"] == "LAN2" and rows[1]["subnet"] == "LAN1"
+    assert rows[3]["enabled"] is False and rows[3]["vid"] == 0
+    # 成員欄只代表成員，看不出 tagged／untagged 或 PVID：不可以自己推
+    assert "pvid" not in rows[3] and "tagged" not in rows[3]
+
+
+def test_show_lan():
+    r = cli.parse_show_lan(_fx("show_lan.txt"))
+    assert r.complete
+    lans = {x["name"]: x for x in r.data}
+    assert lans["LAN1"]["enabled"] is True and lans["LAN2"]["enabled"] is False
+    assert lans["LAN1"]["cidr"] == "10.100.10.0/24"
+    assert lans["LAN1"]["gateway"] == "10.100.10.230"
+    assert lans["LAN1"]["dhcp"] is True
+    assert lans["LAN1"]["pool_start"] == "10.100.10.10" and lans["LAN1"]["pool_end"] == "10.100.10.209"
+    assert lans["Route"]["pool_start"] is None            # 0.0.0.0／0 個：沒有發放範圍
+
+
+def test_ip_arp_status_keeps_port():
+    r = cli.parse_arp(_fx("ip_arp_status.txt"))
+    assert r.complete
+    by_ip = {x["ip"]: x for x in r.data}
+    assert by_ip["10.100.10.10"] == {"ip": "10.100.10.10", "mac": "60:a4:4c:e6:5a:4f", "host": "A1000381",
+                                     "interface": "LAN1", "vlan": None, "port": "P1"}
+    assert by_ip["10.100.10.12"]["host"] is None and by_ip["10.100.10.12"]["port"] == "P3"
+
+
+def test_srv_dhcp_status():
+    r = cli.parse_dhcp_status(_fx("srv_dhcp_status.txt"))
+    assert r.complete
+    assert r.data["pools"] == [{"interface": "LAN1", "start": "10.100.10.10", "end": "10.100.10.209",
+                                "gateway": "10.100.10.1"}]
+    leases = {x["ip"]: x for x in r.data["leases"]}
+    assert leases["10.100.10.10"]["mac"] == "00:1d:aa:0f:2e:68"
+    assert leases["10.100.10.10"]["interface"] == "LAN1"
+    assert leases["10.100.10.11"]["host"] is None
+
+
+def test_srv_nat_showall_types_and_ranges():
+    r = cli.parse_nat_showall(_fx("srv_nat_showall.txt"))
+    assert r.complete
+    by = {x["index"]: x for x in r.data}
+    assert by["R01"]["kind"] == "port_redirection" and by["R01"]["number"] == 1
+    assert by["R01"]["protocol"] == "tcp" and by["R01"]["active"] is True
+    assert by["R01"]["wan_ip"] is None                    # 0.0.0.0 不是真的公網位址
+    assert (by["R01"]["wan_port"], by["R01"]["wan_port_to"]) == (100, None)
+    assert (by["R01"]["private_ip"], by["R01"]["private_port"]) == ("10.100.10.10", 200)
+    assert by["O01"]["kind"] == "open_ports"
+    assert (by["O01"]["wan_port"], by["O01"]["wan_port_to"]) == (56, 83)
+    assert (by["O01"]["private_port"], by["O01"]["private_port_to"]) == (56, 83)
+    assert by["D01"]["kind"] == "dmz" and by["D01"]["protocol"] == "any"
+    assert by["D01"]["wan_port"] is None                   # DMZ 是整台，不展開成每個埠
+    assert by["D01"]["private_ip"] == "10.100.10.96"
+
+
+def test_wan_status():
+    r = cli.parse_wan_status(_fx("wan_status.txt"))
+    assert r.complete
+    wans = {w["name"]: w for w in r.data}
+    assert set(wans) == {"WAN1", "PVC_WAN3", "PVC_WAN4", "PVC_WAN5"}
+    assert wans["WAN1"]["online"] is False and wans["WAN1"]["ip"] is None and wans["WAN1"]["gateway"] is None
+
+
+def test_vpn_list_common_settings():
+    r = cli.parse_kv(_fx("vpn_list_com.txt"))
+    assert r.complete
+    assert r.data["Profile Status"] == "Disable"
+    assert r.data["Call Direction"] == "Both"
+    assert r.data["Profile Name"] == "???"
+
+
+def test_secrets_never_survive_the_key_value_parser():
+    text = ("> vpn list 3 out\n% Dial-out Settings\n\n% Type of Server         : IPSec Tunnel\n"
+            "% Server IP/Host Name for VPN : 203.0.113.9\n% Username                : branch\n"
+            "% Password                : s3cr3t\n% Pre-Shared Key         : verysecret\n> ")
+    r = cli.parse_kv(text)
+    assert r.data["Type of Server"] == "IPSec Tunnel"
+    assert r.data["Server IP/Host Name for VPN"] == "203.0.113.9"
+    assert "Password" not in r.data and "Pre-Shared Key" not in r.data and "Username" not in r.data
+    assert "s3cr3t" not in repr(r) and "verysecret" not in repr(r)
+
+
+@pytest.mark.parametrize("name", ["vlan_status.txt", "show_lan.txt", "ip_arp_status.txt", "srv_nat_showall.txt"])
+def test_truncated_output_is_not_a_success(name):
+    """沒有讀到結尾的提示符（逾時、斷線、截斷）＝不完整：同步不可以拿它清掉上次的資料。"""
+    text = _fx(name).rstrip()
+    cut = text[: text.rfind("\n")]           # 拿掉最後的提示符那一行
+    parse = {"vlan_status.txt": cli.parse_vlan_status, "show_lan.txt": cli.parse_show_lan,
+             "ip_arp_status.txt": cli.parse_arp, "srv_nat_showall.txt": cli.parse_nat_showall}[name]
+    assert parse(cut).complete is False
+
+
+def test_error_and_unknown_layout_are_not_empty_successes():
+    assert cli.parse_arp("> ip arp status\n% Unknown command\n> ").status == "error"
+    unknown = cli.parse_vlan_status("> vlan status\nsomething completely different\n> ")
+    assert unknown.status == "format_unknown" and not unknown.complete
+    # 真的零筆（表頭在、沒有資料列、提示符在）才算成功的零筆
+    empty = cli.parse_arp("> ip arp status\n[ARP Table]\n Index IP Address     MAC Address         HOST ID"
+                          "          Interface  VLAN   Port\n> ")
+    assert empty.complete and empty.data == []
+
+
+def test_port_status_without_a_recognisable_header_is_format_unknown():
+    """手冊沒有 `port status` 的輸出範例：認不出表頭就回報格式未知，不猜欄位。"""
+    r = cli.parse_port_status("> port status\nPort1 is up and running at something\n> ")
+    assert r.status == "format_unknown"
+
+
+def test_port_status_generic_table():
+    text = ("> port status\n"
+            "Port   Link   Speed   Duplex\n"
+            "P1     Up     1000M   Full\n"
+            "P2     Down   ---     ---\n> ")
+    r = cli.parse_port_status(text)
+    assert r.status == "ok"
+    assert r.data[0] == {"port": "P1", "link": "Up", "speed": "1000M", "duplex": "Full"}
+    assert r.data[1]["speed"] is None                     # 「---」是未提供
+
+
+def test_pager_prompt_is_removed():
+    text = "line1\n --- MORE ---   ['q': Quit, 'Enter': New Lines, 'Space Bar': Next Page] ---\rline2\n"
+    assert cli.strip_pager(text) == "line1\nline2\n"
+    # 翻頁後用空白蓋掉提示：空白不能留在下一行開頭（會推移欄位位置）
+    erased = "line1\n--- MORE --- ['q': Quit] ---\r" + " " * 40 + "\rline2\n"
+    assert cli.strip_pager(erased) == "line1\nline2\n"
+
+
+def test_device_echo_line_is_not_parsed_as_content() -> None:
+    """互動 session 回來的第一行是設備回顯的指令（沒有 `>`），要拿掉；手冊格式照樣能解析。"""
+    manual = (FX / "vlan_status.txt").read_text()
+    live = manual.replace("> vlan status\n", "vlan status\r\n", 1).replace("\n", "\r\n")
+    a = cli.parse_vlan_status(cli.strip_echo(live, "vlan status"))
+    b = cli.parse_vlan_status(manual)
+    assert a.complete and a.data == b.data
+    assert cli.strip_echo("VLAN  is Disable :\n> ", "vlan status") == "VLAN  is Disable :\n> "   # 沒有回顯就不動

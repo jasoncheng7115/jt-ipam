@@ -95,6 +95,7 @@ SOURCES: dict[str, Source] = {s.name: s for s in (
     _s("sophos", TIER_LEARNED, aging=False),
     _s("vyos", TIER_LEARNED, aging=False),
     _s("openwrt", TIER_LEARNED, aging=False),
+    _s("draytek", TIER_LEARNED, aging=False),
     _s("checkpoint", TIER_LEARNED, aging=False),
     _s("mikrotik", TIER_LEARNED, aging=False),
     # OCS Inventory：agent 自報的資產盤點（hostname／OS 觀測）。學到的事實，不過期。
@@ -132,6 +133,9 @@ SOURCES: dict[str, Source] = {s.name: s for s in (
     # （services/vyos.py、openwrt.py 的 sync_arp）。⚠️ 改成 stale 也算的話這兩列要改回 aging=False。
     _s("arp:vyos", TIER_MONITORED, aging=True),
     _s("arp:openwrt", TIER_MONITORED, aging=True),
+    # DrayTek Vigor（2026-12-02，Beta）：ARP 表沒有狀態欄，但路由器會定期重新詢問、回不了就移除
+    # （手冊 `ip arp setCacheLife`），列在表上就是最近確認過 → 跟 arp:opnsense 一樣會過期
+    _s("arp:draytek", TIER_MONITORED, aging=True),
     # Check Point（第二階段，選用的 run-script）：閘道上 `ip -s neigh show` 的 `used a/b/c`，
     # 第二個數字是「幾秒前確認過」→ 推回真正被確認的時間（跟 FortiOS 的 age 同一個道理）；
     # 沒有計時資訊時只收 REACHABLE（跟 MikroTik 同一個判斷），PERMANENT／NOARP 不記（services/checkpoint_gaia.py）。
@@ -164,6 +168,7 @@ SOURCES: dict[str, Source] = {s.name: s for s in (
     _s("lease:mikrotik", TIER_LEARNED, aging=False),
     _s("lease:vyos", TIER_LEARNED, aging=False),
     _s("lease:openwrt", TIER_LEARNED, aging=False),
+    _s("lease:draytek", TIER_LEARNED, aging=False),
     _s("windows_dhcp", TIER_LEARNED, aging=False),
     _s("kea_dhcp", TIER_LEARNED, aging=False),
     _s("isc_dhcp", TIER_LEARNED, aging=False),
@@ -210,10 +215,10 @@ LIVENESS_SOURCES: tuple[str, ...] = (
     # `arp:librenms` 有登記（見上），但**不列進設定頁** —— 它就是上面那個 "arp"，
     # 兩個都列只會讓人以為是兩種不同的證據。
     "arp:opnsense", "arp:pfsense", "arp:fortigate", "arp:paloalto", "arp:mikrotik", "arp:checkpoint",
-    "arp:sophos", "arp:vyos", "arp:openwrt",
+    "arp:sophos", "arp:vyos", "arp:openwrt", "arp:draytek",
     "vpn:opnsense", "vpn:pfsense", "vpn:fortigate", "vpn:mikrotik",
     "lease:opnsense", "lease:pfsense", "lease:fortigate", "lease:paloalto",
-    "lease:mikrotik", "lease:checkpoint", "lease:vyos", "lease:openwrt",
+    "lease:mikrotik", "lease:checkpoint", "lease:vyos", "lease:openwrt", "lease:draytek",
     "iface:opnsense", "iface:pfsense", "iface:fortigate", "iface:mikrotik", "iface:librenms", "device",
     # SNMP 收集（0217）：arp:snmp 不會過期（預設不採信，跟 "arp" 一樣可以自己勾）
     "arp:snmp", "arp:snmp_live", "iface:snmp",
@@ -233,6 +238,8 @@ SOURCES_ADDED_LATER: tuple[str, ...] = (
     "arp:sophos",
     # 2026-11-29 VyOS／OpenWrt：同上
     "arp:vyos", "arp:openwrt",
+    # 2026-12-02 DrayTek Vigor：ARP 表（會老化，見上）
+    "arp:draytek",
 )
 
 #: 存在 `ip_addresses.arp_seen` JSONB 裡的那些（其餘各有自己的 last_seen_* 欄位）。

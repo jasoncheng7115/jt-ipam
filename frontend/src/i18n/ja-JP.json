@@ -379,7 +379,8 @@
     "warroom": "ウォールーム",
     "warroom_settings": "ウォールーム設定",
     "opens_new_window": "新しいウィンドウで開きます",
-    "maintenance": "メンテナンス"
+    "maintenance": "メンテナンス",
+    "draytek": "DrayTek Vigor"
   },
   "topbar": {
     "search": "検索…",
@@ -1361,7 +1362,8 @@
       "technitium": "Technitium DHCP",
       "checkpoint": "Check Point",
       "hyperv": "Hyper-V / SCVMM",
-      "openstack": "OpenStack"
+      "openstack": "OpenStack",
+      "draytek": "DrayTek"
     },
     "model_title": "機器の型番のソース順",
     "model_subtitle": "同じ機器について複数のソースが型番を提供した場合、上にあるものが優先されます。手動が最上位で、無効にはできません。ドラッグで並べ替えられます。",
@@ -1558,7 +1560,8 @@
     "bulk_devices_failed": "。{n} 件失敗",
     "in_reserved_range": "このアドレスは予約範囲「{name}」内にあります。自動割り当てではこの範囲を飛ばします。手動で使う場合のみ保存してください。",
     "in_dhcp_range": "このアドレスは DHCP 範囲「{name}」内にあります。固定 IP にすると DHCP リースと衝突するおそれがあり、自動割り当てでもこの範囲を飛ばします。手動で使う場合のみ保存してください。",
-    "nat_mapping": "対応（外部 → 内部）"
+    "nat_mapping": "対応（外部 → 内部）",
+    "source_draytek": "DrayTek"
   },
   "subnets": {
     "title": "サブネット",
@@ -1817,7 +1820,9 @@
       "cert_push": "証明書をデバイスに配信",
       "openstack_sync": "OpenStack 同期",
       "domain_rdap": "ドメインの RDAP 照会",
-      "cable_inference_run": "配線の自動推定"
+      "cable_inference_run": "配線の自動推定",
+      "draytek_sync": "DrayTek 同期",
+      "draytek_acs_sync": "VigorACS 同期"
     },
     "tracker": {
       "title": "バックグラウンドジョブ",
@@ -4385,7 +4390,28 @@
     "smtp_ca_invalid": "CA 証明書が有効な PEM ではありません：{reason}",
     "smtp_cert_name_mismatch": "SMTP サーバーの証明書は {names} 向けに発行されており、設定したホスト「{host}」と一致しません。SMTP Host を証明書上の名前（このサーバーを指す DNS 名）に変更してください。",
     "certpush_netscaler_unsaved_changes": "NetScaler に未保存の変更が既にあったため、設定を保存しませんでした（他の人の作業途中の内容を起動設定に書き込まないため）。証明書は適用済みです。それらの変更を確認して NetScaler で設定を保存してください。",
-    "certpush_netscaler_no_certkey": "置き換える certkey が指定されていません"
+    "certpush_netscaler_no_certkey": "置き換える certkey が指定されていません",
+    "draytek_error": "DrayTek がエラーを返しました：{reason}",
+    "draytek_auth_failed": "ユーザー名またはパスワードが違います（スケジュール同期は再試行しません。認証情報を直すか手動で同期してください）",
+    "draytek_command_not_allowed": "許可リストにないコマンドのため送信しませんでした",
+    "draytek_host_key_changed": "ホストキーが照合済みのものと異なります：収集を停止しました。機器が交換されていないか確認してください",
+    "draytek_host_key_unverified": "ホストキーが未照合です：設定で取得してフィンガープリントを確認してください",
+    "draytek_host_key_invalid": "ホストキーの形式が正しくありません",
+    "draytek_target_blocked": "接続先がブロックされました：{reason}",
+    "draytek_timeout": "{host}:{port} で時間内にログインが完了しませんでした",
+    "draytek_transport": "SSH 接続に失敗しました：{reason}",
+    "draytek_warning_not_acknowledged": "先に SSH アカウントの注意事項を確認してください（読み取り専用とは限りません）",
+    "draytek_warning_ack_required": "先に SSH アカウントの注意事項を確認してください（読み取り専用とは限りません）",
+    "draytek_acs_error": "VigorACS がエラーを返しました：{reason}",
+    "draytek_acs_unauthorized": "401：ユーザー名またはパスワードが違うか、アカウントの API サービスが無効です",
+    "draytek_acs_forbidden": "403：このアカウントには {path} の権限がありません",
+    "draytek_acs_not_found": "404：{path} がありません（REST API が無効か、グループ名が違います）",
+    "draytek_acs_http": "HTTP {status}：{snippet}",
+    "draytek_acs_not_json": "応答が JSON ではありません：{snippet}",
+    "draytek_acs_ssrf": "SSRF ガードが URL を拒否しました：{reason}",
+    "draytek_acs_transport": "接続に失敗しました：{reason}",
+    "fgt_sdwan_read": "SD-WAN の設定を読み取れませんでした。既存のデータは保持しています：{reason}",
+    "fgt_sdwan_format": "SD-WAN 設定の応答形式を認識できません。既存のデータは保持しています"
   },
   "adguard_admin": {
     "scope_subnets": "対象サブネットを限定",
@@ -5486,7 +5512,26 @@
     "col_value": "値 / メンバー",
     "kind_group": "アドレスグループ",
     "no_vdom": "分割されていません（問い合わせに VDOM の指定を含めません）",
-    "diag_without_vdom": "⚠️ VDOM を指定しない場合にのみ読めます。VDOM の欄を空にしてください"
+    "diag_without_vdom": "⚠️ VDOM を指定しない場合にのみ読めます。VDOM の欄を空にしてください",
+    "sdwan_intro": "前回同期した SD-WAN メンバー、パフォーマンス SLA、ルールです（Fortinet のドキュメントに基づく実装で、実機では未検証）。状態は同期時点の値でリアルタイムではありません。SLA の状態が空欄なのは FortiOS が報告しなかったためで、回線断ではありません。",
+    "sdwan_none": "このファイアウォールには SD-WAN メンバーがありません（SD-WAN が無効か、まだ同期していません）",
+    "sdwan_members": "メンバー",
+    "sdwan_sla": "パフォーマンス SLA",
+    "sdwan_rules": "SD-WAN ルール",
+    "sdwan_interface": "インターフェース",
+    "sdwan_zone": "ゾーン",
+    "sdwan_gateway": "ゲートウェイ",
+    "sdwan_dynamic": "動的",
+    "sdwan_priority_cost": "優先度 / コスト",
+    "sdwan_health_check": "パフォーマンス SLA",
+    "sdwan_server": "監視先",
+    "sdwan_latency": "遅延",
+    "sdwan_jitter": "ジッター",
+    "sdwan_loss": "損失率",
+    "sdwan_mode": "戦略",
+    "sdwan_state_unknown": "未報告",
+    "sdwan_shortcut": "ADVPN ショートカット（親 {parent}）",
+    "sdwan_sla_target": "しきい値：遅延 {latency} ms、ジッター {jitter} ms、損失 {loss}%"
   },
   "api_tokens": {
     "title": "API トークン",
@@ -8136,7 +8181,9 @@
         "checkpoint": "Check Point",
         "snmp": "SNMP 収集対象",
         "hyperv": "Hyper-V",
-        "openstack": "OpenStack"
+        "openstack": "OpenStack",
+        "draytek": "DrayTek",
+        "draytek_acs": "VigorACS"
       },
       "endpoint": {
         "any": "ポート未指定"
@@ -8273,7 +8320,10 @@
       "DEVICE_LEASE_RETURN": "{provider} からのレンタル機器です。廃棄後に返却が必要です（期限 {due}）",
       "DEVICE_PATH_HOP": "この機器は {address} への経路上に描かれています（{hop_kind}）。撤去後は経路を更新してください",
       "K8S_HOSTNAME": "Kubernetes クラスター {cluster} の {count} 個の名前が {address} を指しています（{hosts}）。アドレスを変える場合はこれらの名前の DNS レコードも変更してください",
-      "K8S_APISERVER": "{address} は Kubernetes クラスター {cluster} の API アドレスです。すべての kubeconfig と API サーバーの証明書に含まれるため、変更には証明書の再発行とすべての kubeconfig（jt-ipam の接続設定を含む）の更新が必要です"
+      "K8S_APISERVER": "{address} は Kubernetes クラスター {cluster} の API アドレスです。すべての kubeconfig と API サーバーの証明書に含まれるため、変更には証明書の再発行とすべての kubeconfig（jt-ipam の接続設定を含む）の更新が必要です",
+      "SDWAN_HEALTH_SERVER": "{firewall} の SD-WAN パフォーマンス SLA「{health_check}」が {address} を監視しています：変更すると監視が失敗し、SD-WAN が回線を障害と判断してトラフィックを切り替えます",
+      "SDWAN_GATEWAY": "{firewall} の SD-WAN メンバー #{seq}（{interface}）が {address} をネクストホップのゲートウェイにしています：変更するとこの回線が切れます",
+      "SDWAN_SOURCE": "{firewall} の SD-WAN メンバー #{seq}（{interface}）が {address} を送信元アドレスにしています：SD-WAN の設定も一緒に変更してください"
     },
     "gap": {
       "permission_limited": "結果は現在の権限の範囲に限られます",
@@ -8499,7 +8549,9 @@
       "system_setting": "システム設定",
       "ip_request": "IP 申請",
       "hostname": "ホスト名",
-      "k8s_hostname": "Kubernetes ドメイン名"
+      "k8s_hostname": "Kubernetes ドメイン名",
+      "sdwan_member": "SD-WAN メンバー",
+      "sdwan_health_check": "SD-WAN パフォーマンス SLA"
     },
     "graph_rel": {
       "references": "設定にこのアドレスが書かれている",
@@ -8616,7 +8668,9 @@
       "subnet": "サブネットの設定が使用",
       "hostname": "ホスト名の対応先",
       "cert_agent": "証明書エージェントの接続先",
-      "k8s_hostname": "ドメイン名"
+      "k8s_hostname": "ドメイン名",
+      "sdwan_member": "SD-WAN メンバーのゲートウェイ / 送信元",
+      "sdwan_health_check": "SD-WAN SLA の監視先"
     },
     "graph_source": {
       "activity": "アクティビティ",
@@ -10848,5 +10902,113 @@
     "applied_at": "エージェントが {at} に適用を報告",
     "seen_src": "証明書配布エージェント",
     "seen_why": "証明書配布エージェントが最後に証明書を確認しに来た時刻です。エージェントが動いていることを示すだけで、オンライン判定には使いません"
+  },
+  "draytek": {
+    "title": "DrayTek Vigor",
+    "intro": "SSH で固定の照会コマンドを送り DrayTek Vigor を読み取ります（読み取りのみ、ルーターは変更しません）：機種とファームウェア、ポート、VLAN、LAN サブネットと DHCP、ARP、NAT（Port Redirection / Open Ports / DMZ）、WAN、LAN-to-LAN VPN プロファイル。VigorACS 3 を追加して機器一覧も読めます。",
+    "beta_note": "メーカーの CLI マニュアルと VigorACS REST ドキュメントに基づく実装で、実機ではまだ検証していません。認定済みの機種はありません。出力形式を認識できないデータセットは「形式不明」と表示し書き込みません。失敗したデータセットは前回成功時のデータを保持します。",
+    "tab_acs": "VigorACS",
+    "tab_vlans": "VLAN",
+    "tab_ports": "ポート",
+    "tab_acs_devices": "ACS 機器",
+    "host": "管理アドレス",
+    "host_hint": "ルーターの LAN 管理アドレスまたはホスト名（WAN 側の SSH は不要）。",
+    "port": "SSH ポート",
+    "username": "ユーザー名",
+    "password": "パスワード",
+    "password_keep": "パスワード（空欄なら変更しない）",
+    "password_required": "パスワードを入力してください",
+    "warning_title": "SSH アカウントの注意事項",
+    "warning_text": "Vigor の SSH アカウントは読み取り専用とは限らず、設定を変更できる場合があります。jt-ipam は固定リストの照会コマンド（sys version、vlan status、srv nat showall など）だけを送り、設定コマンドは送りません。それでも権限が最小のアカウントを使い、SSH は jt-ipam からのみ許可してください。",
+    "warning_ack": "理解しました。このアカウントの使用を確認します",
+    "warning_ack_required": "先に SSH アカウントの注意事項を確認してください",
+    "warning_reack_hint": "ユーザー名、パスワード、アドレスの変更や再有効化の際は再確認が必要です。",
+    "warning_acked": "{by} が {at} に確認",
+    "host_key": "ホストキー",
+    "fetch_key": "ホストキーを取得",
+    "key_fp": "フィンガープリント",
+    "key_confirm": "ルーター上でこのフィンガープリントを照合しました",
+    "key_hint": "初回の収集前にホストキーを取得し、ルーターに表示されるフィンガープリントと照合して固定します。その後キーが変わると収集を停止します。",
+    "key_none": "未照合",
+    "key_need_host": "先に管理アドレスを入力してください",
+    "key_confirm_required": "フィンガープリントを照合したことにチェックするか、取得したキーをクリアしてください",
+    "status_ready": "収集可能",
+    "blocked": {
+      "host_key_unverified": "ホストキー未照合",
+      "warning_not_acknowledged": "SSH の注意事項が未確認",
+      "denied": "ユーザー名またはパスワードが違うため自動再試行を停止",
+      "host_key_changed": "ホストキーが変わったため収集を停止"
+    },
+    "datasets": "データセット",
+    "ds": {
+      "login": "ログイン",
+      "version": "機種 / ファームウェア",
+      "ports": "ポート",
+      "vlans": "VLAN",
+      "lan": "LAN サブネット",
+      "dhcp": "DHCP",
+      "arp": "ARP",
+      "nat": "NAT",
+      "wan": "WAN",
+      "vpn": "VPN プロファイル",
+      "inventory": "機器一覧",
+      "offline": "オフライン一覧",
+      "parameters": "パラメーター"
+    },
+    "st": {
+      "ok": "成功",
+      "partial": "一部",
+      "not_provided": "未提供",
+      "denied": "権限不足",
+      "format_unknown": "形式不明",
+      "incomplete": "不完全",
+      "error": "エラー",
+      "host_key_changed": "キー変更"
+    },
+    "model_fw": "機種 / ファームウェア",
+    "vpn_note": "サイト間 VPN は LAN-to-LAN プロファイルからトンネルを作成します（VPN トンネルページとトポロジー）。状態はプロファイルが有効かどうかで、リアルタイムの接続状態ではありません。",
+    "pull_what": "読み取るデータ",
+    "vpn": "サイト間 VPN",
+    "ports_hint": "マニュアルに port status の出力例がないため、ヘッダーを認識できた場合のみデータが入ります。認識できない場合は「形式不明」と表示します。",
+    "vlans_hint": "メンバーポートはメンバーであることだけを示し、tagged / untagged や PVID は区別できません。VLAN 全体が無効でも各行の設定は保持されます。",
+    "vlan_global_off": "VLAN 全体が無効",
+    "members": "メンバーポート",
+    "vid": "VID",
+    "vlan_index": "インデックス",
+    "priority": "優先度",
+    "subnet": "LAN",
+    "link": "リンク",
+    "speed": "速度",
+    "duplex": "デュプレックス",
+    "port_name": "ポート",
+    "acs_intro": "VigorACS 3 の REST API（HTTPS Basic 認証）、読み取りのみ：機器一覧とオフライン一覧。ACS で EnableWebServices を、アカウントで API サービスを有効にしてください。ACS が報告した機器に jt-ipam から直接接続できるとは限りません。",
+    "base_url": "ACS の URL",
+    "base_url_hint": "例：https://acs.example.com:8443。REST パス /RestfulWebService/rest は自動で付きます。",
+    "group_name": "グループ",
+    "group_hint": "このグループの機器だけを読みます。空欄ならアカウント自身の範囲です。",
+    "tree_type": "機器の範囲",
+    "tree_all": "すべて（無効を含む）",
+    "tree_enabled": "有効のみ",
+    "read_parameters": "機種 / ファームウェア / WAN アドレスを読む",
+    "read_parameters_hint": "REST cpes/parameterValues で 1 台ずつ読みます。ACS のドキュメントではシステム管理者アカウント向けのため既定は無効です。権限不足の場合はこの項目だけ停止し、機器一覧は通常どおり更新します。",
+    "verify_tls_hint": "ACS が正式な証明書なら有効のまま、自己署名証明書の場合のみ無効にしてください。",
+    "acs_state": {
+      "offline": "オフライン",
+      "not_listed_offline": "オフライン一覧になし",
+      "unknown": "不明",
+      "not_in_inventory": "一覧から消えた"
+    },
+    "acs_state_hint": "「オフライン一覧になし」はオンラインを意味しません。ACS はオンライン状態を提供しません。",
+    "reported_ip": "ACS が報告したアドレス",
+    "serial": "シリアル",
+    "device_name": "機器名",
+    "linked_device": "対応する機器",
+    "uptime": "稼働時間",
+    "last_seen": "最終確認",
+    "acs_device_id": "ACS ID",
+    "wan_ip": "WAN アドレス",
+    "acs_devices_hint": "前回同期した ACS の機器一覧。対応する機器はシリアル、次に一意の名前で jt-ipam の機器と照合し、曖昧な場合は自動で対応付けません。",
+    "diag_model": "機種 {model}、ファームウェア {firmware}",
+    "diag_summary": "{total} 項目中 {ok} 項目が読み取り可能"
   }
 }

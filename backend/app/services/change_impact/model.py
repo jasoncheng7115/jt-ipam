@@ -84,6 +84,12 @@ RULES: dict[str, Rule] = {
     "fw.rule_disabled": _r("firewall", "reference_only", "info", "informational", "explicit", "FW_RULE_DISABLED"),
     # 反向比對（「不是這些位址」）：不估算通行結果，列為未知（規格 §5.3）
     "fw.rule_negated": _r("firewall", "unknown", "medium", "review", "explicit", "FW_RULE_NEGATED"),
+    # FortiGate SD-WAN：成員的下一跳閘道或來源位址是這個 IP（改了那條 WAN / 覆蓋線路就斷）；
+    # 效能 SLA 的探測目標是這個 IP（改了探測失敗，SD-WAN 會把線路判成壞掉、流量被切走）
+    "fw.sdwan_gateway": _r("firewall", "potential_disruption", "critical", "review", "explicit", "SDWAN_GATEWAY"),
+    "fw.sdwan_source": _r("firewall", "potential_disruption", "high", "review", "explicit", "SDWAN_SOURCE"),
+    "fw.sdwan_health_server": _r("firewall", "potential_disruption", "high", "review", "explicit",
+                                 "SDWAN_HEALTH_SERVER"),
     "fw.object_member": _r("firewall", "change_required", "high", "review", "explicit", "FW_OBJECT_MEMBER"),
     "fw.object_shared": _r("firewall", "change_required", "high", "review", "explicit", "FW_OBJECT_SHARED"),
     "nat.translation": _r("nat", "change_required", "high", "review", "explicit", "NAT_TRANSLATION"),

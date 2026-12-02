@@ -1,0 +1,530 @@
+"""DrayTek Vigor：SSH 直連的唯讀採集（Beta，**依原廠文件實作、尚未實機驗證**）。
+
+# 只送查詢指令
+
+COMMANDS（與 VPN 設定檔的三種讀法）是**常數清單**：不接受自由輸入，也不拿資料庫裡的字串拼指令（規格第 3 節）。
+這不代表 SSH 帳號本身是唯讀 —— 帳號若有管理權限，持有人仍然改得了設定；所以新增、換帳密、啟用排程前都要
+管理員確認警語（models/draytek.py SSH_WARNING_VERSION），確認不等於通過唯讀驗證。
+
+# 連線
+
+- 主機金鑰一定要先核對（fetch_host_key → 管理員確認 → host_key）；沒核對不連、金鑰變了停止採集。
+- 同一台同時只開一個 SSH session（_LOCKS），每個指令有時限；認證失敗或金鑰改變時，排程不再自動重試，
+  等管理員改設定或手動同步（dataset_status["login"]）。
+- Vigor 的 CLI 是互動式 shell：送指令、讀到提示符（`DrayTek> `）為止；遇到 `--- MORE ---` 送空白翻頁。
+  沒讀到提示符（逾時、斷線）就把讀到的交給解析器，它會判成「不完整」，不會當成零筆。
+
+# 寫入規則（規格第 5 節）
+
+每個資料集只有完整成功（draytek_cli.ParseResult.complete）才更新；失敗的保留上一次成功的資料與時間。
+NAT 摘要（`srv nat showall`）手冊沒說會列出全部停用規則：只更新它列出的部分，完整成功時才移除消失的項目。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import re
+import uuid
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Any
+
+import asyncssh
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.security import decrypt_secret, encrypt_secret
+from app.core.ui_error import UiError
+from app.models.draytek import SSH_WARNING_VERSION, DrayTekPort, DrayTekRouter, DrayTekVLAN
+from app.services import draytek_cli as cli
+from app.services.dhcp_leases import LeaseRun
+from app.services.fw_sightings import SightingBatch
+from app.services.hostname_reports import HostnameRun, enabled_peers
+from app.services.ip_autocreate import match_existing
+
+
+class DrayTekError(UiError, RuntimeError):
+    """與這台 Vigor 溝通時的錯誤（訊息直接顯示給管理員，要講得出下一步）。"""
+
+
+#: 資料集 → 指令。**只會送這些**（加上 VPN 設定檔的 vpn list <1~32> com|out|net），守門測試看著
+COMMANDS: dict[str, str] = {
+    "version": "sys version",
+    "ports": "port status",
+    "vlans": "vlan status",
+    "lan": "show lan",
+    "arp": "ip arp status",
+    "dhcp": "srv dhcp status",
+    "nat": "srv nat showall",
+    "wan": "wan status",
+}
+_VPN_CMD = re.compile(r"vpn list ([1-9]|[12][0-9]|3[0-2]) (com|out|net)")
+VPN_PROFILES = range(1, 33)            # LAN-to-LAN 設定檔 1～32（手冊）
+
+CONNECT_TIMEOUT = 20.0
+COMMAND_TIMEOUT = 30.0
+_MAX_OUTPUT = 4 * 1024 * 1024
+_PROMPT_TAIL = re.compile(r"(?:^|\n)[\w.\-]*> ?$")
+_MORE = re.compile(r"-{2,} ?MORE ?-{2,}")
+_LOCKS: dict[uuid.UUID, asyncio.Lock] = {}
+
+Runner = Callable[[str], Awaitable[str]]
+
+
+def is_allowed(cmd: str) -> bool:
+    return cmd in COMMANDS.values() or bool(_VPN_CMD.fullmatch(cmd))
+
+
+def _aad(router_id: uuid.UUID) -> bytes:
+    return f"draytek_router:{router_id}:password".encode()
+
+
+def encrypt_password(router_id: uuid.UUID, password: str) -> tuple[bytes, bytes]:
+    return encrypt_secret(password, aad=_aad(router_id))
+
+
+def _password(r: DrayTekRouter) -> str:
+    return decrypt_secret(r.password_enc, r.password_nonce, aad=_aad(r.id)).decode("utf-8")
+
+
+def ack_current(r: DrayTekRouter) -> bool:
+    """管理員確認的是目前這一版警語嗎？"""
+    return r.ssh_ack_version == SSH_WARNING_VERSION and r.ssh_ack_at is not None
+
+
+def blocked_reason(r: DrayTekRouter) -> str | None:
+    """排程同步不跑的原因（手動同步不受「上次認證失敗」限制，其他一樣）。"""
+    if not r.host_key:
+        return "host_key_unverified"
+    if not ack_current(r):
+        return "warning_not_acknowledged"
+    login = (r.dataset_status or {}).get("login") or {}
+    if login.get("status") in ("denied", "host_key_changed"):
+        return str(login["status"])
+    return None
+
+
+# ─────────────────── SSH session ───────────────────
+class CLISession:
+    """一個互動式 CLI session。用 `async with CLISession(r) as s: text = await s.run("vlan status")`。"""
+
+    def __init__(self, r: DrayTekRouter) -> None:
+        self.r = r
+        self._conn: asyncssh.SSHClientConnection | None = None
+        self._proc: asyncssh.SSHClientProcess | None = None
+        self._lock = _LOCKS.setdefault(r.id, asyncio.Lock())
+
+    async def __aenter__(self) -> CLISession:
+        from app.services.ssh_tunnel import (
+            LEGACY_SSH_ALGS,
+            SSHHostKeyMismatch,
+            SSHTunnelError,
+            guard_ssh_target,
+            pinned_connect_options,
+        )
+        r = self.r
+        if not r.host_key:
+            raise DrayTekError("主機金鑰還沒核對：先在設定裡取得並確認指紋", code="draytek_host_key_unverified")
+        await self._lock.acquire()
+        try:
+            await guard_ssh_target(r.host, r.port)
+            async with asyncio.timeout(CONNECT_TIMEOUT):
+                self._conn = await asyncssh.connect(
+                    r.host, port=r.port, username=r.username, password=_password(r),
+                    client_keys=None, agent_path=None, **LEGACY_SSH_ALGS, **pinned_connect_options(r.host_key))
+                self._proc = await self._conn.create_process(term_type="vt100", term_size=(250, 60),
+                                                             encoding="utf-8", errors="replace")
+                await self._read_until_prompt(CONNECT_TIMEOUT)
+        except SSHHostKeyMismatch as exc:
+            await self._abort()
+            raise DrayTekError("主機金鑰和核對過的不一樣：已停止採集，請確認設備是否更換", code="draytek_host_key_changed",
+                               expected=exc.expected[:60], actual=exc.actual[:60]) from exc
+        except asyncssh.PermissionDenied as exc:
+            await self._abort()
+            raise DrayTekError("帳號或密碼錯誤（排程不再自動重試，改好帳密或手動同步）", code="draytek_auth_failed") from exc
+        except SSHTunnelError as exc:
+            await self._abort()
+            raise DrayTekError(str(exc), code="draytek_target_blocked", reason=str(exc)[:200]) from exc
+        except TimeoutError as exc:
+            await self._abort()
+            raise DrayTekError(f"{CONNECT_TIMEOUT:.0f} 秒內沒有登入完成：{r.host}:{r.port}", code="draytek_timeout",
+                               host=r.host, port=r.port) from exc
+        except (asyncssh.Error, OSError) as exc:
+            await self._abort()
+            raise DrayTekError(f"SSH 連線失敗：{exc}", code="draytek_transport", reason=str(exc)[:200]) from exc
+        except BaseException:
+            await self._abort()
+            raise
+        return self
+
+    async def __aexit__(self, *exc: object) -> None:
+        await self._abort()
+
+    async def _abort(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+        if self._lock.locked():
+            self._lock.release()
+
+    async def _read_until_prompt(self, timeout: float) -> str:
+        assert self._proc is not None
+        buf = ""
+        paged = 0                                         # 已經處理過的分頁提示位置（同一個提示只翻一次）
+        try:
+            async with asyncio.timeout(timeout):
+                while len(buf) < _MAX_OUTPUT:
+                    chunk = await self._proc.stdout.read(65536)
+                    if not chunk:
+                        break
+                    buf += chunk
+                    m = _MORE.search(buf, paged)
+                    if m:
+                        paged = m.end()
+                        self._proc.stdin.write(" ")        # 分頁：下一頁
+                        continue
+                    if _PROMPT_TAIL.search(buf.replace("\r", "")):
+                        break
+        except TimeoutError:
+            pass                                          # 交給解析器判「不完整」
+        return buf
+
+    async def run(self, cmd: str) -> str:
+        if not is_allowed(cmd):
+            raise DrayTekError(f"not an allowed query: {cmd!r}", code="draytek_command_not_allowed")
+        assert self._proc is not None
+        self._proc.stdin.write(cmd + "\r")
+        return cli.strip_echo(await self._read_until_prompt(COMMAND_TIMEOUT), cmd)
+
+
+# ─────────────────── 小工具 ───────────────────
+def _scope(r: DrayTekRouter) -> list[uuid.UUID] | None:
+    return list(r.scope_subnet_ids) if r.scope_subnet_ids else None
+
+
+def _mark(status: dict[str, Any], ds: str, res: cli.ParseResult | None, *, count: int | None = None,
+          error: str | None = None, state: str | None = None) -> None:
+    prev = status.get(ds) or {}
+    now = datetime.now(UTC).isoformat()
+    st = state or (res.status if res is not None else "error")
+    entry = {"status": st, "at": now, "parser": cli.PARSER_VERSION,
+             "error": (error or (res.error if res is not None else None) or None)}
+    if st == "ok":
+        entry["count"] = count
+        entry["ok_at"] = now
+    else:                                                  # 失敗：保留上一次成功的筆數與時間
+        entry["count"] = prev.get("count")
+        entry["ok_at"] = prev.get("ok_at")
+    status[ds] = entry
+
+
+# ─────────────────── 寫入各資料集 ───────────────────
+async def apply_ports(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str, Any]]) -> int:
+    now = datetime.now(UTC)
+    await session.execute(delete(DrayTekPort).where(DrayTekPort.router_id == r.id))
+    for d in rows:
+        session.add(DrayTekPort(router_id=r.id, port=str(d["port"])[:32], link=(d.get("link") or d.get("status")),
+                                speed=d.get("speed"), duplex=d.get("duplex"), raw=d, last_sync_at=now))
+    return len(rows)
+
+
+async def apply_vlans(session: AsyncSession, r: DrayTekRouter, data: dict[str, Any]) -> int:
+    now = datetime.now(UTC)
+    await session.execute(delete(DrayTekVLAN).where(DrayTekVLAN.router_id == r.id))
+    for v in data["vlans"]:
+        session.add(DrayTekVLAN(router_id=r.id, vlan_index=v["index"], vid=v["vid"], enabled=v["enabled"],
+                                global_enabled=data.get("enabled"), priority=v["priority"], members=v["members"],
+                                subnet=v["subnet"], last_sync_at=now))
+    return len(data["vlans"])
+
+
+async def apply_lan(session: AsyncSession, r: DrayTekRouter, lans: list[dict[str, Any]]) -> int:
+    """啟用中的 LAN：DHCP 發放範圍 → 共用 dhcp_pool_ranges；子網路的閘道只在原本空著時補（人工的值優先）。"""
+    from app.models.dhcp import DHCPPoolRange
+    from app.models.subnet import Subnet
+
+    now = datetime.now(UTC)
+    await session.execute(delete(DHCPPoolRange).where(
+        DHCPPoolRange.source_type == "draytek", DHCPPoolRange.source_id == r.id))
+    n = 0
+    for lan in lans:
+        if not lan["enabled"] or not lan["cidr"]:
+            continue
+        if lan["dhcp"] and lan["pool_start"] and lan["pool_end"]:
+            session.add(DHCPPoolRange(source_type="draytek", source_id=r.id, source_name=r.name,
+                                      subnet_cidr=lan["cidr"], start_ip=lan["pool_start"], end_ip=lan["pool_end"],
+                                      family=4, source="draytek", synced_at=now))
+            n += 1
+        if lan["gateway"]:
+            sub = (await session.execute(select(Subnet).where(Subnet.cidr == lan["cidr"]).limit(1))).scalars().first()
+            if sub is not None and not sub.gateway:
+                sub.gateway = lan["gateway"]
+    return n
+
+
+async def apply_leases(session: AsyncSession, r: DrayTekRouter, leases: list[dict[str, Any]]) -> int:
+    hn_run = HostnameRun(session, source="draytek", origin=f"draytek:{r.id}",
+                         peers=await enabled_peers(session, DrayTekRouter))
+    lease_run = LeaseRun(session, source_type="draytek", source_id=r.id)
+    batch = SightingBatch(session, source="draytek", subnet_ids=_scope(r), lease_run=lease_run, hn_run=hn_run)
+    for d in leases:
+        batch.add(d["ip"], evidence="lease:draytek", mac=d.get("mac"), hostname=d.get("host"))
+    seen = sum(1 for found, _e in await batch.flush() if found)
+    await hn_run.finish(complete=True)
+    await lease_run.finish(complete=True)
+    return seen
+
+
+async def apply_arp(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str, Any]]) -> int:
+    """ARP 表沒有狀態欄：DrayTek 會定期重新詢問、過期就移除（`ip arp setCacheLife`），列在表上就當上線證據，
+    跟其他會老化的 ARP 來源一樣算（arp:draytek）。"""
+    batch = SightingBatch(session, source="draytek", subnet_ids=_scope(r))
+    for d in rows:
+        if d.get("mac") is None:
+            continue
+        batch.add(d["ip"], evidence="arp:draytek", mac=d["mac"])
+    return sum(1 for found, _e in await batch.flush() if found)
+
+
+async def apply_nat(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str, Any]]) -> int:
+    """Port Redirection／Open Ports／DMZ → 共用 nat_translations（`source_origin = draytek:<id>`，外部 id 用原生索引）。
+
+    WAN 位址是 0.0.0.0 的（＝那個 WAN 自己的位址）不推定成真實公網 IP；DMZ 是整台主機，不展開成每個埠。"""
+    from app.models.nat import NATTranslation
+
+    origin = f"draytek:{r.id}"
+    scope_ids = _scope(r)
+    existing = {n.external_id: n for n in (await session.execute(
+        select(NATTranslation).where(NATTranslation.source_origin == origin))).scalars().all()}
+
+    async def _ip_id(ip: str | None, *, external: bool) -> uuid.UUID | None:
+        if ip is None:
+            return None
+        hit, amb = await match_existing(session, ip, scope_ids)
+        if external and hit is None and not amb and scope_ids:
+            hit, _amb = await match_existing(session, ip, None)
+        return hit.id if hit is not None else None
+
+    label = {"port_redirection": "Port Redirection", "open_ports": "Open Ports", "dmz": "DMZ"}
+    now = datetime.now(UTC)
+    seen: set[str] = set()
+    for d in rows:
+        ext_id = d["index"][:64]
+        seen.add(ext_id)
+        n = existing.get(ext_id) or NATTranslation(source_origin=origin, external_id=ext_id)
+        n.name = f"{label[d['kind']]} {d['number']}"[:255]
+        n.type = "port_forward"
+        n.disabled = not d["active"]
+        n.description = f"DrayTek {d['index']}" + (" (DMZ host: all ports)" if d["kind"] == "dmz" else "")
+        n.src_ip_id = await _ip_id(d["wan_ip"], external=True)
+        n.dst_ip_id = await _ip_id(d["private_ip"], external=False)
+        n.src_port, n.src_port_to = d["wan_port"], d["wan_port_to"]
+        n.dst_port, n.dst_port_to = d["private_port"], d["private_port_to"]
+        n.protocol = d["protocol"] if d["protocol"] in ("tcp", "udp", "tcp_udp", "icmp", "any") else "any"
+        n.category = d["kind"]
+        n.updated_at = now
+        if n.id is None:
+            session.add(n)
+    for ext_id, obj in existing.items():
+        if ext_id not in seen:
+            await session.delete(obj)
+    return len(seen)
+
+
+# ─────────────────── LAN-to-LAN VPN ───────────────────
+_VPN_TYPE = {"ipsec": "ipsec_ikev1", "ikev2": "ipsec_ikev2", "l2tp": "l2tp", "openvpn": "openvpn",
+             "wireguard": "wireguard"}
+
+
+def vpn_type(server_type: str | None) -> str:
+    s = (server_type or "").lower()
+    if "ikev2" in s:
+        return "ipsec_ikev2"
+    if "l2tp" in s:
+        return "l2tp"
+    if "ipsec" in s:
+        return "ipsec_ikev1"
+    for k, v in _VPN_TYPE.items():
+        if k in s:
+            return v
+    return "other"
+
+
+def _profile_in_use(com: dict[str, str]) -> bool:
+    name = (com.get("Profile Name") or "").strip()
+    return (bool(name) and name != "???") or (com.get("Profile Status") or "").lower() == "enable"
+
+
+def _net(kv: dict[str, str], ip_key: str, mask_key: str) -> str | None:
+    ip, mask = cli._ip(kv.get(ip_key)), (kv.get(mask_key) or "").strip()
+    if not ip:
+        return None
+    try:
+        return str(ipaddress.ip_interface(f"{ip}/{mask or 32}").network)
+    except ValueError:
+        return ip
+
+
+async def read_vpn_profiles(run: Runner) -> tuple[list[dict[str, Any]], bool]:
+    """(使用中的設定檔, 全部讀完整了沒)。只對使用中的設定檔再讀撥出與網路設定（`out` 的帳密欄在解析時就丟掉）。"""
+    out: list[dict[str, Any]] = []
+    complete = True
+    for i in VPN_PROFILES:
+        com = cli.parse_kv(await run(f"vpn list {i} com"))
+        if not com.complete:
+            complete = False
+            continue
+        if not _profile_in_use(com.data):
+            continue
+        prof: dict[str, Any] = {"index": i, "name": com.data.get("Profile Name"),
+                                "enabled": (com.data.get("Profile Status") or "").lower() == "enable",
+                                "direction": com.data.get("Call Direction")}
+        dial = cli.parse_kv(await run(f"vpn list {i} out"))
+        net = cli.parse_kv(await run(f"vpn list {i} net"))
+        if not (dial.complete and net.complete):
+            complete = False
+        d, n = (dial.data or {}) if dial.complete else {}, (net.data or {}) if net.complete else {}
+        peer = (d.get("Server IP/Host Name for VPN") or d.get("Server IP/Host Name") or "").strip() or None
+        prof.update({"server_type": d.get("Type of Server"), "peer": peer,
+                     "remote_network": _net(n, "Remote Network IP", "Remote Network Mask"),
+                     "local_network": _net(n, "Local Network IP", "Local Network Mask")})
+        out.append(prof)
+    return out, complete
+
+
+async def apply_vpn(session: AsyncSession, r: DrayTekRouter, profiles: list[dict[str, Any]], *,
+                    complete: bool) -> int:
+    """使用中的 LAN-to-LAN 設定檔 → 共用 vpn_tunnels（拓樸圖、站對站配對都看這張表）。
+
+    CLI 沒有文件化的「通道連線狀態」查詢：status 只表示設定檔啟用（active）或停用（offline），不是「已連線」；
+    說明欄寫明這點，畫面不可以把它當成即時狀態。"""
+    from app.models.physical import VPNTunnel
+    from app.services.vpn_pairing import link_peers, resolve_device_for
+
+    origin = f"draytek:{r.id}"
+    dev = await resolve_device_for(session, api_url=f"ssh://{r.host}:{r.port}", name=r.name)
+    wan_ip = next((w["ip"] for w in (r.wan_status or []) if w.get("online") and w.get("ip")), None)
+    seen: set[str] = set()
+    for p in profiles:
+        tname = f"{r.name}/l2l/{p['index']}"[:128]
+        seen.add(tname)
+        t = (await session.execute(select(VPNTunnel).where(VPNTunnel.name == tname))).scalars().first()
+        if t is None:
+            t = VPNTunnel(name=tname, type=vpn_type(p.get("server_type")))
+            session.add(t)
+        t.type = vpn_type(p.get("server_type"))
+        t.source_origin = origin
+        t.status = "active" if p["enabled"] else "offline"
+        t.a_endpoint = wan_ip or r.host
+        t.b_endpoint = (p.get("peer") or "")[:255] or None
+        t.a_device_id = dev
+        nets = " → ".join(x for x in (p.get("local_network"), p.get("remote_network")) if x)
+        t.description = (f"DrayTek LAN-to-LAN {p['index']}「{p.get('name') or ''}」"
+                         + (f"：{nets}" if nets else "") + "；設定檔狀態，非即時連線狀態")[:1000]
+    if complete:                                       # 讀不完整時不刪（可能只是那幾個設定檔沒讀到）
+        for t in (await session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == origin))).scalars().all():
+            if t.name not in seen:
+                await session.delete(t)
+    await link_peers(session)
+    return len(seen)
+
+
+# ─────────────────── 主流程 ───────────────────
+async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dict[str, Any]:
+    """用一個已登入的 runner 跑所有啟用的資料集；每個資料集各自判斷完整性、各自寫入或保留舊資料。"""
+    status: dict[str, Any] = dict(r.dataset_status or {})
+    counts: dict[str, Any] = {}
+
+    async def _dataset(ds: str, parse: Callable[[str], cli.ParseResult],
+                       apply: Callable[[Any], Awaitable[int]] | None) -> cli.ParseResult:
+        res = parse(await run(COMMANDS[ds]))
+        if res.complete and apply is not None:
+            counts[ds] = await apply(res.data)
+            _mark(status, ds, res, count=counts[ds])
+        else:
+            _mark(status, ds, res, count=len(res.data) if res.complete and isinstance(res.data, list) else None)
+        return res
+
+    ver = await _dataset("version", cli.parse_sys_version, None)
+    if ver.complete:
+        r.model, r.firmware, r.serial = ver.data["model"][:64], (ver.data["firmware"] or "")[:64] or None, \
+            (ver.data["serial"] or "")[:128] or None
+    wan = await _dataset("wan", cli.parse_wan_status, None)
+    if wan.complete:
+        r.wan_status = wan.data
+    if r.sync_ports:
+        await _dataset("ports", cli.parse_port_status, lambda rows: apply_ports(session, r, rows))
+    if r.sync_vlans:
+        await _dataset("vlans", cli.parse_vlan_status, lambda data: apply_vlans(session, r, data))
+    if r.sync_dhcp:
+        await _dataset("lan", cli.parse_show_lan, lambda lans: apply_lan(session, r, lans))
+        await _dataset("dhcp", cli.parse_dhcp_status, lambda data: apply_leases(session, r, data["leases"]))
+    if r.sync_arp:
+        await _dataset("arp", cli.parse_arp, lambda rows: apply_arp(session, r, rows))
+    if r.sync_nat:
+        await _dataset("nat", cli.parse_nat_showall, lambda rows: apply_nat(session, r, rows))
+    if r.sync_vpn:
+        profiles, complete = await read_vpn_profiles(run)
+        counts["vpn"] = await apply_vpn(session, r, profiles, complete=complete)
+        _mark(status, "vpn", None, count=counts["vpn"], state="ok" if complete else "partial",
+              error=None if complete else "some LAN-to-LAN profiles could not be read")
+
+    status["login"] = {"status": "ok", "at": datetime.now(UTC).isoformat()}
+    r.dataset_status = status
+    r.last_sync_at = datetime.now(UTC)
+    failed = {k: v for k, v in status.items() if k != "login" and v.get("status") not in ("ok",)}
+    r.last_error = ("部分資料集未完成：" + "；".join(f"{k}: {v['status']}" for k, v in failed.items())) if failed else None
+    if failed:
+        counts["errors"] = {k: v["status"] for k, v in failed.items()}
+    return counts
+
+
+def _login_failed(r: DrayTekRouter, exc: DrayTekError) -> None:
+    status = dict(r.dataset_status or {})
+    state = {"draytek_auth_failed": "denied", "draytek_host_key_changed": "host_key_changed"}.get(exc.code or "", "error")
+    status["login"] = {"status": state, "at": datetime.now(UTC).isoformat(), "error": str(exc)[:200]}
+    r.dataset_status = status
+    r.last_sync_at = datetime.now(UTC)
+    r.last_error = str(exc)[:500]
+
+
+async def sync_instance(session: AsyncSession, r: DrayTekRouter) -> dict[str, Any]:
+    if not ack_current(r):
+        raise DrayTekError("管理員還沒確認 SSH 警語", code="draytek_warning_not_acknowledged")
+    try:
+        async with CLISession(r) as s:
+            return await sync_with(session, r, s.run)
+    except DrayTekError as exc:
+        _login_failed(r, exc)
+        raise
+
+
+async def diagnose_with(r: DrayTekRouter, run: Runner) -> dict[str, Any]:
+    """測試連線：逐個資料集回報讀不讀得到、版型認不認得、幾筆（不寫資料庫）。"""
+    parsers: dict[str, Callable[[str], cli.ParseResult]] = {
+        "version": cli.parse_sys_version, "wan": cli.parse_wan_status, "ports": cli.parse_port_status,
+        "vlans": cli.parse_vlan_status, "lan": cli.parse_show_lan, "dhcp": cli.parse_dhcp_status,
+        "arp": cli.parse_arp, "nat": cli.parse_nat_showall,
+    }
+    checks = []
+    version: dict[str, Any] = {}
+    for ds, parse in parsers.items():
+        res = parse(await run(COMMANDS[ds]))
+        rows = None
+        if res.complete:
+            rows = (len(res.data["vlans"]) if ds == "vlans" else len(res.data["leases"]) if ds == "dhcp"
+                    else len(res.data) if isinstance(res.data, list) else None)
+            if ds == "version":
+                version = res.data
+        checks.append({"endpoint": ds, "ok": res.complete, "status": res.status, "rows": rows,
+                       "error": res.error})
+    vpn = cli.parse_kv(await run("vpn list 1 com"))
+    checks.append({"endpoint": "vpn", "ok": vpn.complete, "status": vpn.status, "rows": None, "error": vpn.error})
+    return {"host": r.host, "model": version.get("model"), "firmware": version.get("firmware"),
+            "serial": version.get("serial"), "checks": checks, "ok_count": sum(1 for c in checks if c["ok"])}
+
+
+async def diagnose(r: DrayTekRouter) -> dict[str, Any]:
+    async with CLISession(r) as s:
+        return await diagnose_with(r, s.run)

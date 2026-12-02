@@ -96,6 +96,8 @@ _LABEL_REGISTRY: dict[str, tuple[str, str, str]] = {
     "sophos_firewall": ("app.models.sophos", "SophosFirewall", "name"),
     "vyos_router": ("app.models.vyos", "VyOSRouter", "name"),
     "openwrt_router": ("app.models.openwrt", "OpenWrtRouter", "name"),
+    "draytek_router": ("app.models.draytek", "DrayTekRouter", "name"),
+    "draytek_acs": ("app.models.draytek", "DrayTekACS", "name"),
     "checkpoint_server": ("app.models.checkpoint", "CheckPointServer", "name"),
     "checkpoint_gaia_target": ("app.models.checkpoint_gaia", "CheckPointGaiaTarget", "name"),
     "mikrotik_router": ("app.models.mikrotik", "MikroTikRouter", "name"),

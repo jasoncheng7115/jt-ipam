@@ -95,6 +95,7 @@ async def link_wireguard_peers(session: AsyncSession) -> int:
 
 async def _known_addresses(session: AsyncSession) -> dict[str, uuid.UUID]:
     """位址 → 防火牆／路由器的裝置。來源：各整合的 API 位址，以及各通道自己記的本機端點（通常就是 WAN）。"""
+    from app.models.draytek import DrayTekRouter
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.mikrotik import MikroTikRouter
@@ -110,6 +111,10 @@ async def _known_addresses(session: AsyncSession) -> dict[str, uuid.UUID]:
             dev = await resolve_device_for(session, api_url=fw.api_url, name=fw.name)
             if dev and host:
                 out.setdefault(host, dev)
+    for dt in (await session.execute(select(DrayTekRouter))).scalars().all():   # SSH 管理位址，不是 API 網址
+        dev = await resolve_device_for(session, api_url=f"ssh://{dt.host}", name=dt.name)
+        if dev and dt.host:
+            out.setdefault(dt.host.lower(), dev)
     for r in (await session.execute(select(MikroTikRouter))).scalars().all():
         host = url_host(r.api_url)
         dev = r.device_id or await resolve_device_for(session, api_url=r.api_url, name=r.name)

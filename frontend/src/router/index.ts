@@ -128,6 +128,7 @@ const routes: RouteRecordRaw[] = [
       { path: "sophos", name: "sophos", component: () => import("@/views/SophosAdmin.vue"), meta: { admin: true } },
       { path: "vyos", name: "vyos", component: () => import("@/views/VyOSAdmin.vue"), meta: { admin: true } },
       { path: "openwrt", name: "openwrt", component: () => import("@/views/OpenWrtAdmin.vue"), meta: { admin: true } },
+      { path: "draytek", name: "draytek", component: () => import("@/views/DrayTekAdmin.vue"), meta: { admin: true } },
       { path: "checkpoint", name: "checkpoint", component: () => import("@/views/CheckPointAdmin.vue"), meta: { admin: true } },
       { path: "doctor", name: "doctor", component: () => import("@/views/SystemDoctor.vue"), meta: { admin: true } },
       // 跳板移到掃描代理頁的頁籤（2026-10-04）；舊網址與書籤照樣到得了

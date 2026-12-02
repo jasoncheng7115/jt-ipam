@@ -58,6 +58,7 @@ from app.models.dhcp_standalone import IscDhcpServer, KeaDhcpServer
 from app.models.dns import DNSRecord, DNSServer, DNSZone
 from app.models.dns_compare_group import DNSCompareGroup, DNSCompareGroupDiff
 from app.models.domain import Domain
+from app.models.draytek import DrayTekACS, DrayTekACSDevice, DrayTekPort, DrayTekRouter, DrayTekVLAN
 from app.models.encrypted_secret import EncryptedSecret
 from app.models.event_rule import EventRule
 from app.models.external_dns import ExternalDnsChange, ExternalDnsResult, IntegrationOwnAddress
@@ -72,6 +73,9 @@ from app.models.fortigate import (
     FortiGateAddressObject,
     FortiGateFirewall,
     FortiGatePolicy,
+    FortiGateSdwanHealth,
+    FortiGateSdwanMember,
+    FortiGateSdwanRule,
 )
 from app.models.fw_snapshot import FwRuleSnapshot
 from app.models.hyperv import HyperVInstance
@@ -193,6 +197,11 @@ __all__ = [
     "DevicePowerProfile",
     "DeviceVLAN",
     "Domain",
+    "DrayTekACS",
+    "DrayTekACSDevice",
+    "DrayTekPort",
+    "DrayTekRouter",
+    "DrayTekVLAN",
     "EncryptedSecret",
     "EventRule",
     "ExternalDnsChange",

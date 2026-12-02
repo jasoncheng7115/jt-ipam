@@ -218,6 +218,21 @@ NetBox 風但精簡（一張多型 termination 表，不拆多表）。
 - **OpenWrtRule**（`openwrt_rules`）：fw4 的 `rule` 區段，以 uci 的 `section` 為識別，含 `position`、`name`、`target`、區域、`source`/`destination`（位址或 `ipset:<名稱>`）、`proto`、`dest_port`。**OpenWrtIPSet**（`openwrt_ipsets`）：ipset 的 `match` 與 `members`。
 - 兩家的目的地 NAT / 埠轉發寫進 `nat_translations`（`vyos:<id>` / `openwrt:<id>`），DHCP 範圍、固定配置與租約寫進共用的 DHCP 表（`source_type` 為 `vyos` / `openwrt`）。
 
+### 6.3f DrayTek Vigor 與 VigorACS：`draytek.py`（Beta，migration 0254；依原廠文件實作、尚未實機驗證）
+
+- **DrayTekRouter**（`draytek_routers`）：`host` / `port`（LAN 端的 SSH）、`username`、加密的密碼 `password_enc`/`password_nonce`（AAD `draytek_router:{id}:password`）、釘選的 `host_key` 與 `host_key_fingerprint`（空的＝還沒核對、不採集）、SSH 警語確認 `ssh_ack_by` / `ssh_ack_at` / `ssh_ack_version`（警語改版後舊的確認作廢）、`sys version` 讀到的 `model` / `firmware` / `serial`、`dataset_status`（每個資料集：ok / partial / not_provided / denied / format_unknown / incomplete / error，含筆數、時間與錯誤；`login` 記錄帳密錯誤或主機金鑰改變，排程因此停止重試）、`wan_status`、`sync_ports` / `sync_vlans` / `sync_nat` / `sync_arp` / `sync_dhcp` / `sync_vpn`、`scope_subnet_ids`。只送常數清單裡的查詢指令。
+- **DrayTekPort**（`draytek_ports`）：`port status` 的每一列（`port`、`link`、`speed`、`duplex`、`raw`），認得出表頭才有資料。**DrayTekVLAN**（`draytek_vlans`）：`vlan_index`、`vid`、`enabled`、`global_enabled`、`priority`、`members`（只代表成員，看不出 tagged / untagged 或 PVID）、`subnet`（LAN1…）。
+- **DrayTekACS**（`draytek_acs_servers`）：`base_url`、`username`、加密的密碼（AAD `draytek_acs:{id}:password`）、`verify_tls`（預設 true）、`group_name`、`tree_type`（1 全部、2 只有啟用的）、`read_parameters`（預設 false）、`dataset_status`。**DrayTekACSDevice**（`draytek_acs_devices`）：`acs_device_id`、`device_name`、`serial`、`connection_request_url` / `reported_ip`、`acs_state`（offline / not_listed_offline / unknown / not_in_inventory）、選用的 `model` / `firmware` / `wan_ip` / `uptime_seconds`、`device_id`（先以序號、再以唯一名稱對應）。
+- NAT（Port Redirection / Open Ports / DMZ）寫進 `nat_translations`（`draytek:<id>`，外部 id 用原生索引），LAN 的 DHCP 發放範圍與租約寫進共用的 DHCP 表（`source_type` 為 `draytek`），ARP 與租約寫進 IP 證據（`arp:draytek`、`lease:draytek`），LAN-to-LAN 設定檔寫進 `vpn_tunnels`（`draytek:<id>`；狀態代表設定檔是否啟用）。`vpn list <n> out` 裡的密碼與預先共用金鑰在儲存前就丟掉。
+
+### 6.3g FortiGate SD-WAN：`fortigate.py`（Beta，migration 0255；依 Fortinet 文件實作、尚未實機驗證）
+
+- **FortiGateFirewall** 新增 `sync_sdwan`（預設開，`server_default true`：升級後既有的 FortiGate 自動開始讀；沒開 SD-WAN 的裝置就是零筆）。
+- **FortiGateSdwanMember**（`fortigate_sdwan_members`）：以 VDOM 區分，`seq_num`、`interface`、`zone`、`gateway` / `source`（0.0.0.0 表示動態，存成 null）、`priority`、`cost`、`weight`、`enabled`、`comment`。讀自 `cmdb/system/sdwan`（6.2 是 `cmdb/system/virtual-wan-link`）。
+- **FortiGateSdwanHealth**（`fortigate_sdwan_health`）：每個效能 SLA（health-check）在每個成員介面上一列；ADVPN 捷徑（`child_intfs`）各自一列，`parent` 記母介面。設定欄位 `server`、`protocol`、`sla_targets`（延遲 / 抖動 / 遺失率門檻），加上 `monitor/virtual-wan/health-check` 的狀態：`status`（up / down；null 表示 FortiOS 沒回報，不代表斷線）、`latency_ms`、`jitter_ms`、`packet_loss`、`sla_met`、`session_count`、`tx_bandwidth` / `rx_bandwidth`、`state_changed_at`。
+- **FortiGateSdwanRule**（`fortigate_sdwan_rules`）：SD-WAN 規則（`service`），`rule_id`、`name`、`mode`、`src`、`dst`、`members`（依序的成員介面名稱）、`health_checks`。
+- 每輪以 VDOM 為單位整份取代。設定讀不到時這一段失敗、不清任何資料；只有狀態讀不到時設定照樣更新，該 VDOM 保留上一次的狀態。三張表都跟著防火牆 CASCADE，系統匯出時列為同步資料。IP 變更評估會讀 `gateway`、`source` 與 `server`。
+
 ### 6.4 Proxmox 虛擬化：`virt.py`
 - **ProxmoxInstance**：PVE API 連線（`api_url` + `extra_api_urls` 供節點換手、`auth_username`/`auth_token_id`、secret 走 `encrypted_secrets`、`verify_tls`）。
 - **VirtCluster**：Proxmox 叢集（`type`、`is_standalone`、`location_id`、`tenant_id`、`customer_id`）。

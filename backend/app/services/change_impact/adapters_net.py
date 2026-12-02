@@ -892,6 +892,61 @@ async def firewall(ctx: Ctx) -> None:
                                  strength=strength))
         if sc.iface_nets:
             ctx.gap("firewall", "interface_network_not_evaluated", scope=sc.ref, firewall=sc.label)
+    await _fortigate_sdwan(ctx)
+
+
+async def _fortigate_sdwan(ctx: Ctx) -> None:
+    """FortiGate SD-WAN 設定裡寫著這個位址：成員的下一跳閘道 / 來源位址、效能 SLA 的探測目標（0255）。"""
+    fgs = {s.id: s for s in ctx.sources_of("firewall") if s.kind == "fortigate"}
+    if not fgs:
+        return
+    for root in _addresses(ctx):
+        for m in (await ctx.session.execute(text("""
+            SELECT m.id, m.firewall_id, m.vdom, m.seq_num, m.interface, m.gateway, m.source, m.last_sync_at,
+                   f.name AS fw_name
+              FROM fortigate_sdwan_members m JOIN fortigate_firewalls f ON f.id = m.firewall_id
+             WHERE f.sync_sdwan AND (m.gateway = :ip OR m.source = :ip)
+             ORDER BY f.name, m.vdom, m.seq_num
+        """), {"ip": root.ip_text})).all():
+            src = fgs.get(m.firewall_id)
+            if src is None or ctx.in_scope(src, root) is False:
+                continue
+            label = f"{m.fw_name} SD-WAN #{m.seq_num} {m.interface or ''}".strip()
+            key = ctx.add(Evidence(key=f"fortigate_sdwan_member:{m.id}", source_type="firewall",
+                                   object_type="sdwan_member", object_id=m.id, integration_ref=f"fortigate:{m.firewall_id}",
+                                   label=label[:300], payload={"firewall": m.fw_name, "vdom": m.vdom,
+                                                               "interface": m.interface, "gateway": m.gateway,
+                                                               "source": m.source},
+                                   observed_at=m.last_sync_at, freshness=src.freshness))
+            for role in ("gateway", "source"):
+                if getattr(m, role) == root.ip_text:
+                    ctx.find(Finding(f"fw.sdwan_{role}", "sdwan_member", label[:300], [key], subject_id=m.id,
+                                     subject_key=role, match_kind="exact",
+                                     params={"address": root.ip_text, "firewall": m.fw_name,
+                                             "interface": m.interface or "", "seq": m.seq_num},
+                                     strength=ctx.strength_for(src, root)))
+        for h in (await ctx.session.execute(text("""
+            SELECT DISTINCT ON (h.firewall_id, h.vdom, h.name) h.id, h.firewall_id, h.vdom, h.name, h.server,
+                   h.protocol, h.last_sync_at, f.name AS fw_name
+              FROM fortigate_sdwan_health h JOIN fortigate_firewalls f ON f.id = h.firewall_id
+             WHERE f.sync_sdwan AND h.server ILIKE :like
+             ORDER BY h.firewall_id, h.vdom, h.name, h.interface
+        """), {"like": f"%{root.ip_text}%"})).all():
+            src = fgs.get(h.firewall_id)
+            if src is None or root.ip_text not in (h.server or "").split():
+                continue
+            label = f"{h.fw_name} SD-WAN {h.name}"
+            key = ctx.add(Evidence(key=f"fortigate_sdwan_health:{h.firewall_id}:{h.vdom}:{h.name}",
+                                   source_type="firewall", object_type="sdwan_health_check", object_id=h.id,
+                                   integration_ref=f"fortigate:{h.firewall_id}", label=label[:300],
+                                   payload={"firewall": h.fw_name, "vdom": h.vdom, "health_check": h.name,
+                                            "server": h.server, "protocol": h.protocol},
+                                   observed_at=h.last_sync_at, freshness=src.freshness))
+            ctx.find(Finding("fw.sdwan_health_server", "sdwan_health_check", label[:300], [key], subject_id=h.id,
+                             subject_key=h.name, match_kind="exact",
+                             params={"address": root.ip_text, "firewall": h.fw_name, "health_check": h.name,
+                                     "protocol": h.protocol or ""},
+                             strength=ctx.strength_for(src, root)))
 
 
 def _object_rule(ctx: Ctx, kind: str, member: str, old: Any, new: Any, meta: dict[str, Any]) -> str:

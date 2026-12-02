@@ -4,6 +4,24 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [Unreleased]
+
+### 新增
+- **DrayTek Vigor 整合**（Beta，唯讀），在 管理 > 外部系統整合 > DrayTek Vigor。**依原廠 CLI 手冊與 VigorACS REST 文件實作，尚未實機驗證，不代表任何型號已通過認證。**
+  - **SSH 讀路由器**：只送常數清單裡的查詢指令（`sys version`、`port status`、`vlan status`、`show lan`、`ip arp status`、`srv dhcp status`、`srv nat showall`、`wan status`、`vpn list 1～32 com / out / net`）。讀型號韌體、連接埠、VLAN（只有成員埠）、LAN 網段與 DHCP 發放範圍、租約、ARP、NAT（Port Redirection / Open Ports / DMZ，進共用的 NAT 頁）與 WAN。
+  - **站對站 VPN**：LAN-to-LAN 設定檔建成 VPN 通道，跟 OPNsense 一樣列在 VPN 通道頁、畫在 IP 拓樸圖，兩端都在 jt-ipam 時自動配對。狀態代表設定檔是否啟用，不是即時連線狀態。設定檔裡的密碼與預先共用金鑰不會儲存。
+  - **SSH 防護**：帳號不一定唯讀，新增、換帳號 / 密碼 / 位址、重新啟用時，管理員要確認警語（記錄誰、何時、哪一版）。主機金鑰取得後由管理員核對指紋才釘選，之後金鑰改變就停止採集；帳密錯誤後排程不再自動重試。
+  - **逐資料集狀態**：每個資料集回報成功、部分、未提供、權限不足、格式未知、不完整或錯誤。版型認不出來的輸出不寫入，讀取失敗的資料集保留上一次成功的資料。
+  - **VigorACS 3**：用 REST API（HTTPS Basic Auth）讀裝置清冊與離線清單；逐台讀型號 / 韌體 / WAN 位址是選用的，預設關閉（要系統管理員帳號）。「不在離線清單」照實顯示，不會當成在線。裝置先以序號、再以唯一名稱對應到 jt-ipam 的裝置。
+- **FortiGate SD-WAN**（Beta，唯讀；依 Fortinet 文件實作、尚未實機驗證）。預設開啟（`sync_sdwan`），升級後既有的 FortiGate 自動開始讀；沒開 SD-WAN 的裝置就是零筆。
+  - **讀取內容**：成員（介面、區域、閘道、優先序 / 成本）、效能 SLA 的設定與各成員的狀態（延遲、抖動、遺失率、是否符合 SLA，ADVPN 捷徑各自一列）、SD-WAN 規則。以 VDOM 為單位、只發 GET；FortiOS 6.2 自動改讀 `virtual-wan-link`。
+  - **在哪裡看**：FortiGate 防火牆檢視頁新增 SD-WAN 頁籤；FortiGate 設定多了「SD-WAN（Beta）」選項。測試連線改為檢查 12 支端點。
+  - **IP 變更評估**：列出以這個位址為 SD-WAN 成員下一跳閘道（嚴重）、來源位址，以及效能 SLA 探測目標（高）的設定。
+  - **讀取失敗**：設定讀不到就保留上一次的資料；只有狀態讀不到時設定照樣更新、保留上一次的 SLA 狀態。
+
+### 安全性
+- Python 套件下限：`authlib` 1.9.1、`dnspython` 2.9.2、`pyasn1` 0.6.5（ldap3 帶進來的）、`joserfc` 1.7.6（authlib 帶進來的）、`opentelemetry-api` 1.45.2（mcp 帶進來的），開發用的 `filelock` 4.2.1、`msgpack` 1.2.3。都是 2026-12-02 pip-audit 新出現的公告；寫下限讓既有站台升級時換掉。
+
 ## [1.0.26] - 2026-12-02
 
 ### 新增

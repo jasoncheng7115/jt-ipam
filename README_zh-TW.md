@@ -11,7 +11,7 @@
 
 **🌐 [專案介紹網站 / Project site →](https://jasoncheng7115.github.io/jt-ipam/?lang=zh-TW)**
 
-> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
+> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
 >
 > 作者：Jason Tools Co., Ltd.（節省工具箱）｜授權：AGPL-3.0｜English: [README.md](README.md)｜日本語: [README_ja.md](README_ja.md)
 
@@ -99,7 +99,7 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 | **Hyper-V / SCVMM** | 可自動建立 | 「信任虛擬化取得的 IP」 | **預設關閉** | 放進「包含它的最小網段」；分不出來就不建 |
 | **CubeCOS / OpenStack** | 可自動建立（只在已對應的 Neutron 子網路內） | 「信任虛擬化取得的 IP」 | **預設關閉** | 只放進該 Neutron 子網路對應的 jt-ipam 子網路；還在「待對應」時不建 |
 | **OPNsense / pfSense** | 可自動建立（DHCP 租約） | 「自動建立 IPAM 沒有的位址」 | **預設關閉** | 放進「包含它的最小網段」；分不出來就不建 |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **只比對既有，不建** | 無 | 無 | 無 |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek | **只比對既有，不建** | 無 | 無 | 無 |
 | CSV 匯入 / phpIPAM 遷移 | 由匯入內容建立（使用者明示的動作） | 無 | 無 | 依匯入資料 |
 
 **共通規則**：自動建立一律走同一套判斷（`services/ip_autocreate.py`），
@@ -120,7 +120,7 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 
 ## 核心物件
 
-`區段 → 子網路 → IP 位址`，外加 `裝置` / `機櫃` / `地點`、`客戶`（管理單位）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt 防火牆，以及 IEEE OUI 廠商對照表（每月更新）。
+`區段 → 子網路 → IP 位址`，外加 `裝置` / `機櫃` / `地點`、`客戶`（管理單位）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek Vigor 防火牆，以及 IEEE OUI 廠商對照表（每月更新）。
 
 ## 權限（RBAC）
 

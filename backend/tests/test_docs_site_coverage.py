@@ -26,7 +26,7 @@ READMES = [ROOT / "README.md", ROOT / "README_zh-TW.md", ROOT / "README_ja.md"]
 PRODUCT_NAMES: dict[str, list[str]] = {
     "dns": ["PowerDNS", "BIND", "Unbound", "Windows DNS", "Univention", "Technitium"],
     "adguard": ["AdGuard"], "librenms": ["LibreNMS"], "opnsense": ["OPNsense"], "pfsense": ["pfSense"],
-    "fortigate": ["FortiGate"], "paloalto": ["Palo Alto"], "sophos": ["Sophos"], "vyos": ["VyOS"], "openwrt": ["OpenWrt"], "checkpoint": ["Check Point"], "mikrotik": ["MikroTik"],
+    "fortigate": ["FortiGate"], "paloalto": ["Palo Alto"], "sophos": ["Sophos"], "vyos": ["VyOS"], "openwrt": ["OpenWrt"], "draytek": ["DrayTek"], "checkpoint": ["Check Point"], "mikrotik": ["MikroTik"],
     "snmp": ["SNMP"],
     "windows_dhcp": ["Windows DHCP"], "kea_dhcp": ["Kea"], "isc_dhcp": ["ISC DHCP"], "isoinsight": ["ISOinsight"],
     "technitium": ["Technitium"], "rustdesk": ["RustDesk"], "proxmox": ["Proxmox VE"], "esxi": ["ESXi"], "hyperv": ["Hyper-V"], "openstack": ["OpenStack", "CubeCOS"],

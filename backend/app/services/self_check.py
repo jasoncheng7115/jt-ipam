@@ -629,6 +629,7 @@ async def _integration_errors(session: AsyncSession) -> Check:
     from app.models.checkmk import CheckmkInstance
     from app.models.checkpoint import CheckPointServer
     from app.models.checkpoint_gaia import CheckPointGaiaTarget
+    from app.models.draytek import DrayTekACS, DrayTekRouter
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.k8s import K8sCluster
@@ -647,7 +648,7 @@ async def _integration_errors(session: AsyncSession) -> Check:
     total = 0
     for model, label in (
         (OPNsenseFirewall, "OPNsense"), (PfSenseFirewall, "pfSense"),
-        (FortiGateFirewall, "FortiGate"), (PaloAltoFirewall, "Palo Alto"), (SophosFirewall, "Sophos"), (VyOSRouter, "VyOS"), (OpenWrtRouter, "OpenWrt"),
+        (FortiGateFirewall, "FortiGate"), (PaloAltoFirewall, "Palo Alto"), (SophosFirewall, "Sophos"), (VyOSRouter, "VyOS"), (OpenWrtRouter, "OpenWrt"), (DrayTekRouter, "DrayTek Vigor"), (DrayTekACS, "VigorACS"),
         (CheckPointServer, "Check Point"), (CheckPointGaiaTarget, "Check Point Gaia"),
         (MikroTikRouter, "MikroTik"), (LibreNMSInstance, "LibreNMS"),
         (ZabbixInstance, "Zabbix"), (CheckmkInstance, "Checkmk"), (K8sCluster, "Kubernetes"), (WazuhInstance, "Wazuh"),

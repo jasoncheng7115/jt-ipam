@@ -133,6 +133,7 @@ _DELETE_HANDLERS = {
     "virt.py": "delete_proxmox",
     "hyperv.py": "delete_instance",            # Hyper-V（直連主機或 SCVMM）
     "openstack.py": "delete_instance",         # Bigstack CubeCOS／OpenStack
+    "draytek.py": "delete_router",             # DrayTek Vigor（SSH）
     "scan_agents.py": "delete_agent",
 }
 # 同一個檔案裡有好幾個整合的（字典一個檔案只能對一個函式）
@@ -164,7 +165,8 @@ def test_every_hostname_source_is_covered_by_a_delete_handler() -> None:
     assert "forget_origin" in src
     covered = {"opnsense", "pfsense", "fortigate", "paloalto", "mikrotik", "windows_dhcp", "dns",
                "adguard", "librenms", "zabbix", "checkmk", "k8s", "wazuh", "ocs", "proxmox", "scanner", "netbios", "mdns",
-               "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "rustdesk", "checkpoint", "hyperv", "openstack", "vyos", "openwrt"}
+               "kea_dhcp", "isc_dhcp", "isoinsight", "technitium", "rustdesk", "checkpoint", "hyperv", "openstack", "vyos", "openwrt",
+               "draytek"}
     missing = set(HOSTNAME_SOURCES) - covered - {"manual"}
     assert not missing, f"這些主機名稱來源沒有刪除時的收回：{sorted(missing)}"
 

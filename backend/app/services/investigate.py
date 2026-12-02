@@ -92,6 +92,7 @@ _DHCP_SOURCE_MODELS: dict[str, tuple[str, str]] = {
     "paloalto": ("app.models.paloalto", "PaloAltoFirewall"),
     "vyos": ("app.models.vyos", "VyOSRouter"),
     "openwrt": ("app.models.openwrt", "OpenWrtRouter"),
+    "draytek": ("app.models.draytek", "DrayTekRouter"),
     "mikrotik": ("app.models.mikrotik", "MikroTikRouter"),
     "windows_dhcp": ("app.models.windows_dhcp", "WindowsDhcpServer"),
     "kea_dhcp": ("app.models.dhcp_standalone", "KeaDhcpServer"),

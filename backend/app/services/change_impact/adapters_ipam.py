@@ -225,6 +225,8 @@ _INTEGRATION_URLS: tuple[tuple[str, str, str, str], ...] = (
     ("app.models.sophos", "SophosFirewall", "api_url", "sophos"),
     ("app.models.vyos", "VyOSRouter", "api_url", "vyos"),
     ("app.models.openwrt", "OpenWrtRouter", "api_url", "openwrt"),
+    ("app.models.draytek", "DrayTekRouter", "host", "draytek"),
+    ("app.models.draytek", "DrayTekACS", "base_url", "draytek_acs"),
     ("app.models.mikrotik", "MikroTikRouter", "api_url", "mikrotik"),
     ("app.models.virt", "ProxmoxInstance", "api_url", "proxmox"),
     ("app.models.esxi", "ESXiInstance", "api_url", "esxi"),

@@ -1,0 +1,36 @@
+{
+  "http_method": "GET",
+  "results": {
+    "status": "enable",
+    "zone": [{"name": "virtual-wan-link"}, {"name": "overlay"}],
+    "members": [
+      {"seq-num": 1, "interface": "spoke11-p1", "zone": "overlay", "gateway": "0.0.0.0", "source": "0.0.0.0",
+       "priority": 1, "cost": 0, "weight": 1, "status": "enable", "comment": ""},
+      {"seq-num": 2, "interface": "spoke12-p1", "zone": "overlay", "gateway": "0.0.0.0", "source": "0.0.0.0",
+       "priority": 1, "cost": 10, "weight": 1, "status": "enable", "comment": ""},
+      {"seq-num": 3, "interface": "port1", "zone": "virtual-wan-link", "gateway": "203.0.113.1",
+       "source": "0.0.0.0", "priority": 1, "cost": 0, "weight": 1, "status": "enable", "comment": "ISP-A"},
+      {"seq-num": 4, "interface": "port2", "zone": "virtual-wan-link", "gateway": "198.51.100.1",
+       "source": "0.0.0.0", "priority": 1, "cost": 0, "weight": 1, "status": "disable", "comment": "ISP-B"}
+    ],
+    "health-check": [
+      {"name": "ping", "server": "10.10.10.10", "protocol": "ping",
+       "members": [{"seq-num": 1}, {"seq-num": 2}],
+       "sla": [{"id": 1, "latency-threshold": 200, "jitter-threshold": 50, "packetloss-threshold": 5}]},
+      {"name": "Default_DNS", "server": "\"192.0.2.53\" \"192.0.2.54\"", "protocol": "dns",
+       "members": [{"seq-num": 3}, {"seq-num": 4}], "sla": []}
+    ],
+    "service": [
+      {"id": 1, "name": "to-hq", "mode": "sla", "status": "enable", "dst": [{"name": "HQ-subnets"}],
+       "src": [{"name": "all"}], "health-check": [{"name": "ping"}],
+       "priority-members": [{"seq-num": 1}, {"seq-num": 2}]},
+      {"id": 2, "name": "internet", "mode": "priority", "status": "enable", "dst": [{"name": "all"}],
+       "src": [{"name": "LAN"}], "health-check": [{"name": "Default_DNS"}],
+       "priority-members": [{"seq-num": 3}, {"seq-num": 4}]}
+    ]
+  },
+  "vdom": "root",
+  "path": "system",
+  "name": "sdwan",
+  "status": "success"
+}

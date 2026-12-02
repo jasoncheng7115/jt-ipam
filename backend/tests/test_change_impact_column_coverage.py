@@ -65,6 +65,9 @@ COVERED: set[tuple[str, str]] = {
     ("proxmox_instances", "api_url"), ("proxmox_instances", "extra_api_urls"),
     ("fortigate_firewalls", "api_url"), ("opnsense_firewalls", "api_url"), ("paloalto_firewalls", "api_url"), ("sophos_firewalls", "api_url"), ("vyos_routers", "api_url"), ("openwrt_routers", "api_url"),
     ("pfsense_firewalls", "api_url"), ("mikrotik_routers", "api_url"),
+    ("draytek_routers", "host"), ("draytek_acs_servers", "base_url"),
+    # FortiGate SD-WAN（0255）：成員的閘道 / 來源位址、效能 SLA 探測目標（adapters_net._fortigate_sdwan）
+    ("fortigate_sdwan_members", "gateway"), ("fortigate_sdwan_health", "server"),
     ("isoinsight_sources", "base_url"), ("kea_dhcp_servers", "api_url"), ("windows_dhcp_servers", "host"),
     ("technitium_dhcp_servers", "api_url"),
     ("cert_push_targets", "api_url"), ("cert_push_targets", "verify_endpoint"),
@@ -120,6 +123,9 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("domains", "registrar_url"): "網域註冊商的管理網站，不在管理的網路內",
     ("maintenance_scopes", "range_start"): "維護排程的 IP 範圍：暫時性的靜音規則，到期就失效；改址不需要跟著改",
     ("maintenance_scopes", "range_end"): "同上",
+    ("draytek_acs_devices", "connection_request_url"): "觀察值：VigorACS 回報的裝置連線網址，每輪同步重抓（jt-ipam 不連它）",
+    ("draytek_acs_devices", "reported_ip"): "觀察值：同上，從 connectionRequestUrl 取出的位址",
+    ("draytek_acs_devices", "wan_ip"): "觀察值：ACS 參數讀回的 WAN 位址，每輪同步重抓",
 }
 
 

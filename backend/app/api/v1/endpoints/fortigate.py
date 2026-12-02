@@ -22,6 +22,9 @@ from app.models.fortigate import (
     FortiGateAddressObject,
     FortiGateFirewall,
     FortiGatePolicy,
+    FortiGateSdwanHealth,
+    FortiGateSdwanMember,
+    FortiGateSdwanRule,
 )
 from app.schemas.base import Paginated
 from app.schemas.fortigate import FortiGateCreate, FortiGateRead, FortiGateUpdate
@@ -226,3 +229,45 @@ async def list_addresses(
         "id": str(r.id), "vdom": r.vdom, "name": r.name, "kind": r.kind,
         "obj_type": r.obj_type, "value": r.value, "members": r.members, "comment": r.comment,
     } for r in rows]}
+
+
+@view_router.get("/{fw_id}/sdwan")
+async def list_sdwan(
+    fw_id: uuid.UUID,
+    session: Annotated[AsyncSession, Depends(get_session)],
+    vdom: str | None = Query(None),
+) -> dict[str, Any]:
+    """SD-WAN 成員、效能 SLA 狀態與規則（上一次同步存下來的；Beta，依文件實作）。"""
+    def _q(model: Any, *order: Any) -> Any:
+        stmt = select(model).where(model.firewall_id == fw_id)
+        if vdom:
+            stmt = stmt.where(model.vdom == vdom)
+        return stmt.order_by(model.vdom, *order)
+    members = (await session.execute(_q(FortiGateSdwanMember, FortiGateSdwanMember.seq_num))).scalars().all()
+    health = (await session.execute(_q(FortiGateSdwanHealth, FortiGateSdwanHealth.name,
+                                       FortiGateSdwanHealth.interface))).scalars().all()
+    rules = (await session.execute(_q(FortiGateSdwanRule, FortiGateSdwanRule.rule_id))).scalars().all()
+
+    def _iso(v: Any) -> str | None:
+        return v.isoformat() if v else None
+    return {
+        "members": [{
+            "id": str(m.id), "vdom": m.vdom, "seq_num": m.seq_num, "interface": m.interface, "zone": m.zone,
+            "gateway": m.gateway, "source": m.source, "priority": m.priority, "cost": m.cost, "weight": m.weight,
+            "enabled": m.enabled, "comment": m.comment, "last_sync_at": _iso(m.last_sync_at),
+        } for m in members],
+        "health": [{
+            "id": str(h.id), "vdom": h.vdom, "name": h.name, "interface": h.interface, "parent": h.parent,
+            "server": h.server, "protocol": h.protocol, "sla_targets": h.sla_targets or [], "status": h.status,
+            "latency_ms": h.latency_ms, "jitter_ms": h.jitter_ms, "packet_loss": h.packet_loss,
+            "sla_met": h.sla_met or [], "session_count": h.session_count, "tx_bandwidth": h.tx_bandwidth,
+            "rx_bandwidth": h.rx_bandwidth, "state_changed_at": _iso(h.state_changed_at),
+            "last_sync_at": _iso(h.last_sync_at),
+        } for h in health],
+        "rules": [{
+            "id": str(r.id), "vdom": r.vdom, "rule_id": r.rule_id, "name": r.name, "mode": r.mode,
+            "enabled": r.enabled, "src": r.src, "dst": r.dst, "members": r.members or [],
+            "health_checks": r.health_checks or [], "last_sync_at": _iso(r.last_sync_at),
+        } for r in rules],
+    }
+

@@ -2487,7 +2487,7 @@ def _public_extra_config(raw: Any) -> dict[str, Any] | None:
 
 
 async def _firewall_name_map(session: AsyncSession) -> dict[str, str]:
-    """各家防火牆（含 Check Point 管理伺服器、MikroTik／VyOS／OpenWrt 路由器）的 id（字串）→ 名稱。"""
+    """各家防火牆（含 Check Point 管理伺服器、MikroTik／VyOS／OpenWrt／DrayTek 路由器）的 id（字串）→ 名稱。"""
     out: dict[str, str] = {}
     for _vendor, model in _firewall_vendor_models():
         out.update({str(i): n for i, n in (await session.execute(select(model.id, model.name))).all()})
@@ -2503,7 +2503,7 @@ def _sync_origin(origin: str | None, fw_names: dict[str, str]) -> tuple[str, str
 
 
 async def list_firewalls(session: AsyncSession, *, user: User, limit: int = 200) -> dict[str, Any]:
-    """所有防火牆清單：OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point（管理伺服器）/ MikroTik / VyOS / OpenWrt。
+    """所有防火牆清單：OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point（管理伺服器）/ MikroTik / VyOS / OpenWrt / DrayTek。
     每筆帶 `vendor` 與編輯畫面上的設定（同步項目、間隔、驗證憑證、限定子網路、VDOM／vsys／網域…），不含密鑰。
 
     **所有廠牌一起回**：只回其中一種的話，模型會拿一份不完整的清單當成全部去回答
@@ -2558,6 +2558,11 @@ async def list_firewalls(session: AsyncSession, *, user: User, limit: int = 200)
             item["username"] = f.username
         if vendor in ("vyos", "openwrt"):
             item["version"] = f.version
+        elif vendor == "draytek":
+            # SSH 直連（Beta）：管理位址、型號韌體、各資料集的採集結果；密碼與主機金鑰不回
+            item.update({"host": f.host, "port": f.port, "username": f.username, "model": f.model,
+                         "firmware": f.firmware, "serial": f.serial, "host_key_verified": bool(f.host_key),
+                         "dataset_status": {k: (v or {}).get("status") for k, v in (f.dataset_status or {}).items()}})
         elif vendor == "checkpoint":
             item.update({"auth_mode": f.auth_mode, "username": f.username, "domains": list(f.domains or []),
                          "packages": list(f.packages or []), "last_summary": f.last_summary})
@@ -2571,8 +2576,9 @@ async def list_firewalls(session: AsyncSession, *, user: User, limit: int = 200)
 
 
 def _firewall_vendor_models() -> tuple[tuple[str, Any], ...]:
-    """各家防火牆整合的資料表（Check Point 的整合單位是管理伺服器、MikroTik／VyOS／OpenWrt 是路由器）。"""
+    """各家防火牆整合的資料表（Check Point 的整合單位是管理伺服器、MikroTik／VyOS／OpenWrt／DrayTek 是路由器）。"""
     from app.models.checkpoint import CheckPointServer
+    from app.models.draytek import DrayTekRouter
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.mikrotik import MikroTikRouter
@@ -2583,7 +2589,8 @@ def _firewall_vendor_models() -> tuple[tuple[str, Any], ...]:
     from app.models.vyos import VyOSRouter
     return (("opnsense", OPNsenseFirewall), ("pfsense", PfSenseFirewall), ("fortigate", FortiGateFirewall),
             ("paloalto", PaloAltoFirewall), ("sophos", SophosFirewall), ("checkpoint", CheckPointServer),
-            ("mikrotik", MikroTikRouter), ("vyos", VyOSRouter), ("openwrt", OpenWrtRouter))
+            ("mikrotik", MikroTikRouter), ("vyos", VyOSRouter), ("openwrt", OpenWrtRouter),
+            ("draytek", DrayTekRouter))
 
 
 async def list_mikrotik_rules(
@@ -5548,9 +5555,9 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_firewalls": {
         "fn": list_firewalls,
         "description": (
-            "All firewalls (OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik, VyOS, OpenWrt) "
+            "All firewalls (OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik, VyOS, OpenWrt, DrayTek) "
             "with their settings (no secrets): URL, enabled, TLS check, sync interval and items, subnet scope, "
-            "last sync and error, vendor extras (VDOMs, vsys, domains, RouterOS version)."),
+            "last sync and error, vendor extras (VDOMs, vsys, domains, versions)."),
         "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "list_dhcp_ranges": {

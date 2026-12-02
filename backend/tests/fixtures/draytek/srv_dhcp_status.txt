@@ -1,0 +1,11 @@
+> srv dhcp status
+LAN1       : DHCP Server On    IP Pool: 10.100.10.10 ~ 10.100.10.209
+             Default Gateway: 10.100.10.1
+IP Routed  : DHCP Server Off
+--------------------------------------------------------------------------
+Index   IP Address      MAC Address             Leased Time     HOST ID
+--------------------------------------------------------------------------
+LAN1
+1       10.100.10.10    00-1D-AA-0F-2E-68       17:24:58
+2       10.100.10.11    00-1D-AA-4F-E2-98       17:54:14
+> 

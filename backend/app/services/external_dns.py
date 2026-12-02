@@ -323,7 +323,7 @@ STATE_KEY = "dns_resolvers_state"
 MAX_NAMES = 1000
 CHANGE_KEEP_DAYS = 90
 #: 自身位址算「防火牆」的來源：比對對外開放清單的防火牆欄（LibreNMS／SNMP 只代表「是我方的」）
-FIREWALL_SOURCES = ("opnsense", "pfsense", "fortigate", "mikrotik", "paloalto", "checkpoint", "sophos", "vyos", "openwrt")
+FIREWALL_SOURCES = ("opnsense", "pfsense", "fortigate", "mikrotik", "paloalto", "checkpoint", "sophos", "vyos", "openwrt", "draytek")
 
 
 async def get_state(session: AsyncSession) -> dict[str, Any]:

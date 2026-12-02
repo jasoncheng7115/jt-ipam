@@ -849,6 +849,7 @@ async def _liveness_candidates(
 
     from app.models.checkmk import CheckmkInstance
     from app.models.checkpoint_gaia import CheckPointGaiaTarget
+    from app.models.draytek import DrayTekACS, DrayTekRouter
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.k8s import K8sCluster
@@ -882,6 +883,7 @@ async def _liveness_candidates(
         "sophos": await _has(SophosFirewall),
         "vyos": await _has(VyOSRouter),
         "openwrt": await _has(OpenWrtRouter),
+        "draytek": await _has(DrayTekRouter) or await _has(DrayTekACS),
         "mikrotik": await _has(MikroTikRouter),
         # Check Point 的 ARP／租約來自閘道的 Gaia API（第二階段），有設定閘道才算
         "checkpoint": await _has(CheckPointGaiaTarget),
@@ -1567,6 +1569,7 @@ def _gather_version_info() -> dict[str, Any]:
         "aardwolf", "websockets", "pillow", "fpdf2", "certifi",
         "structlog", "python-json-logger",
         "packaging", "pyyaml",          # SBOM（services/sbom）直接用到
+        "pyasn1", "joserfc", "opentelemetry-api",   # 傳遞相依，寫了版本下限（CVE）
     ]
     versions: dict[str, str | None] = {}
     for p in pkgs:
@@ -2285,6 +2288,7 @@ async def integration_presence(
     from app.models.checkpoint import CheckPointServer
     from app.models.dhcp_standalone import IscDhcpServer, KeaDhcpServer
     from app.models.dns import DNSServer
+    from app.models.draytek import DrayTekRouter
     from app.models.esxi import ESXiInstance
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
@@ -2317,6 +2321,7 @@ async def integration_presence(
         ("sophos", SophosFirewall),
         ("vyos", VyOSRouter),
         ("openwrt", OpenWrtRouter),
+        ("draytek", DrayTekRouter),
         ("checkpoint", CheckPointServer),
         ("mikrotik", MikroTikRouter),
         ("dns", DNSServer),

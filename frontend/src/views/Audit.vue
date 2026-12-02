@@ -72,6 +72,8 @@ function renderObjectLink(objectType: string | null, objectId: string | null, la
     case "sophos_firewall":     return go("sophos");
     case "vyos_router":         return go("vyos");
     case "openwrt_router":      return go("openwrt");
+    case "draytek_router":      return go("draytek");
+    case "draytek_acs":         return go("draytek", undefined, { tab: "acs" });
     case "checkpoint_server":   return go("checkpoint");
     case "checkpoint_gaia_target": return go("checkpoint", undefined, { tab: "gateways" });
     case "pfsense_firewall":    return go("pfsense");

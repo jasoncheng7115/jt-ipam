@@ -38,6 +38,8 @@ INTEGRATIONS: tuple[tuple[str, str, str, str], ...] = (
     ("sophos", "Sophos Firewall", "app.models.sophos", "SophosFirewall"),
     ("vyos", "VyOS", "app.models.vyos", "VyOSRouter"),
     ("openwrt", "OpenWrt", "app.models.openwrt", "OpenWrtRouter"),
+    ("draytek", "DrayTek Vigor", "app.models.draytek", "DrayTekRouter"),
+    ("draytek_acs", "VigorACS", "app.models.draytek", "DrayTekACS"),
     ("checkpoint", "Check Point", "app.models.checkpoint", "CheckPointServer"),
     ("checkpoint_gaia", "Check Point Gaia", "app.models.checkpoint_gaia", "CheckPointGaiaTarget"),
     ("mikrotik", "MikroTik", "app.models.mikrotik", "MikroTikRouter"),

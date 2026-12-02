@@ -239,6 +239,7 @@ ORIGIN_MODELS: dict[str, tuple[str, str]] = {
     "mikrotik": ("app.models.mikrotik", "MikroTikRouter"),
     "vyos": ("app.models.vyos", "VyOSRouter"),
     "openwrt": ("app.models.openwrt", "OpenWrtRouter"),
+    "draytek": ("app.models.draytek", "DrayTekRouter"),
     "windows_dhcp": ("app.models.windows_dhcp", "WindowsDhcpServer"),
     "kea_dhcp": ("app.models.dhcp_standalone", "KeaDhcpServer"),
     "isc_dhcp": ("app.models.dhcp_standalone", "IscDhcpServer"),

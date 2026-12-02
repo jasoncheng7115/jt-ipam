@@ -218,6 +218,21 @@ Management API（`POST <url>/web_api/<コマンド>`、`X-chkp-sid`）で**管�
 - **OpenWrtRule**（`openwrt_rules`）：fw4 の `rule` セクション。uci の `section` で識別し、`position`、`name`、`target`、ゾーン、`source`/`destination`（アドレスまたは `ipset:<名前>`）、`proto`、`dest_port` を持ちます。**OpenWrtIPSet**（`openwrt_ipsets`）：ipset の `match` と `members`。
 - どちらも宛先 NAT / ポート転送を `nat_translations`（`vyos:<id>` / `openwrt:<id>`）に、DHCP の範囲・固定割り当て・リースを共通の DHCP テーブル（`source_type` は `vyos` / `openwrt`）に書きます。
 
+### 6.3f DrayTek Vigor と VigorACS：`draytek.py`（Beta、migration 0254。メーカーのドキュメントに基づく実装で、実機では未検証）
+
+- **DrayTekRouter**（`draytek_routers`）：`host` / `port`（LAN 側の SSH）、`username`、暗号化されたパスワード `password_enc`/`password_nonce`（AAD `draytek_router:{id}:password`）、固定した `host_key` と `host_key_fingerprint`（空＝未照合で収集しない）、SSH 注意事項の確認 `ssh_ack_by` / `ssh_ack_at` / `ssh_ack_version`（注意事項の版が上がると古い確認は無効）、`sys version` から取得した `model` / `firmware` / `serial`、`dataset_status`（データセットごと：ok / partial / not_provided / denied / format_unknown / incomplete / error、件数・時刻・エラー付き。`login` は認証失敗やホストキーの変更を記録し、スケジュールの再試行を止めます）、`wan_status`、`sync_ports` / `sync_vlans` / `sync_nat` / `sync_arp` / `sync_dhcp` / `sync_vpn`、`scope_subnet_ids`。送るのは定数リストの照会コマンドだけです。
+- **DrayTekPort**（`draytek_ports`）：`port status` の各行（`port`、`link`、`speed`、`duplex`、`raw`）。ヘッダーを認識できた場合のみ。**DrayTekVLAN**（`draytek_vlans`）：`vlan_index`、`vid`、`enabled`、`global_enabled`、`priority`、`members`（メンバーであることのみ。tagged / untagged や PVID は区別できません）、`subnet`（LAN1…）。
+- **DrayTekACS**（`draytek_acs_servers`）：`base_url`、`username`、暗号化されたパスワード（AAD `draytek_acs:{id}:password`）、`verify_tls`（既定 true）、`group_name`、`tree_type`（1 すべて、2 有効のみ）、`read_parameters`（既定 false）、`dataset_status`。**DrayTekACSDevice**（`draytek_acs_devices`）：`acs_device_id`、`device_name`、`serial`、`connection_request_url` / `reported_ip`、`acs_state`（offline / not_listed_offline / unknown / not_in_inventory）、任意の `model` / `firmware` / `wan_ip` / `uptime_seconds`、`device_id`（シリアル、次に一意の名前で対応付け）。
+- NAT（Port Redirection / Open Ports / DMZ）は `nat_translations`（`draytek:<id>`、外部 ID はネイティブのインデックス）へ、LAN の DHCP 配布範囲とリースは共通の DHCP テーブル（`source_type` は `draytek`）へ、ARP とリースは IP の根拠（`arp:draytek`、`lease:draytek`）へ、LAN-to-LAN プロファイルは `vpn_tunnels`（`draytek:<id>`。状態はプロファイルが有効かどうか）へ書きます。`vpn list <n> out` のパスワードと事前共有鍵は保存前に破棄します。
+
+### 6.3g FortiGate SD-WAN：`fortigate.py`（Beta、migration 0255。Fortinet のドキュメントに基づく実装で、実機では未検証）
+
+- **FortiGateFirewall** に `sync_sdwan` を追加（既定で有効、`server_default true`。アップグレード後、既存の FortiGate も自動で読み始めます。SD-WAN を使っていない機器は 0 件）。
+- **FortiGateSdwanMember**（`fortigate_sdwan_members`）：VDOM ごとに `seq_num`、`interface`、`zone`、`gateway` / `source`（0.0.0.0 は動的を意味し null で保存）、`priority`、`cost`、`weight`、`enabled`、`comment`。`cmdb/system/sdwan`（6.2 は `cmdb/system/virtual-wan-link`）から読みます。
+- **FortiGateSdwanHealth**（`fortigate_sdwan_health`）：パフォーマンス SLA（health-check）とメンバーインタフェースの組ごとに 1 行。ADVPN ショートカット（`child_intfs`）は `parent` 付きで別の行になります。設定の `server`、`protocol`、`sla_targets`（遅延 / ジッター / 損失率のしきい値）に加え、`monitor/virtual-wan/health-check` の状態 `status`（up / down。null は FortiOS が報告しなかったことを意味し、回線断ではありません）、`latency_ms`、`jitter_ms`、`packet_loss`、`sla_met`、`session_count`、`tx_bandwidth` / `rx_bandwidth`、`state_changed_at`。
+- **FortiGateSdwanRule**（`fortigate_sdwan_rules`）：SD-WAN ルール（`service`）。`rule_id`、`name`、`mode`、`src`、`dst`、`members`（順序付きのメンバーインタフェース名）、`health_checks`。
+- 同期ごとに VDOM 単位で置き換えます。設定が読めなければこの区画は失敗し、データは消しません。状態だけ読めない場合は設定を更新し、その VDOM は前回の状態を保持します。3 つの表はファイアウォールと CASCADE で連動し、システムのエクスポートでは同期データとして扱います。IP 変更評価は `gateway`、`source`、`server` を読みます。
+
 ### 6.4 Proxmox の仮想化：`virt.py`
 - **ProxmoxInstance**：PVE の API 接続（ノードのフェイルオーバー用の `api_url` と `extra_api_urls`、`auth_username` / `auth_token_id`、秘密は `encrypted_secrets` 経由、`verify_tls`）。
 - **VirtCluster**：Proxmox のクラスタ（`type`、`is_standalone`、`location_id`、`tenant_id`、`customer_id`）。

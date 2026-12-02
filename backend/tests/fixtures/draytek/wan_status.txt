@@ -1,0 +1,19 @@
+> wan status
+WAN1: Offline, stall=N
+ Mode: ---, Up Time=00:00:00
+ IP=---, GW IP=---
+ TX Packets=0, TX Rate(Bps)=0, RX Packets=0, RX Rate(Bps)=0
+ Primary DNS=0.0.0.0, Secondary DNS=0.0.0.0
+PVC_WAN3: Offline, stall=N
+ Mode: ---, Up Time=00:00:00
+ IP=---, GW IP=---
+ TX Packets=0, TX Rate(Bps)=0, RX Packets=0, RX Rate(Bps)=0
+PVC_WAN4: Offline, stall=N
+ Mode: ---, Up Time=00:00:00
+ IP=---, GW IP=---
+ TX Packets=0, TX Rate(Bps)=0, RX Packets=0, RX Rate(Bps)=0
+PVC_WAN5: Offline, stall=N
+ Mode: ---, Up Time=00:00:00
+ IP=---, GW IP=---
+ TX Packets=0, TX Rate(Bps)=0, RX Packets=0, RX Rate(Bps)=0
+> 

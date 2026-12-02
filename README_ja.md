@@ -11,7 +11,7 @@
 
 **🌐 [プロジェクトサイト →](https://jasoncheng7115.github.io/jt-ipam/?lang=ja)**
 
-> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
+> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
 >
 > Jason Tools Co., Ltd. 提供 · ライセンス：AGPL-3.0 · English: [README.md](README.md) · 繁體中文: [README_zh-TW.md](README_zh-TW.md)
 
@@ -98,7 +98,7 @@ SOL が中継するのはホストの**シリアルポート**だけなので、
 | **Hyper-V / SCVMM** | 作成することがあります | 「仮想化から得た IP を信頼する」 | **既定で無効** | それを含む最小のサブネットに入れます。判別できなければ何も作りません |
 | **CubeCOS / OpenStack** | 作成することがあります（対応付け済みの Neutron サブネット内のみ） | 「仮想化から得た IP を信頼する」 | **既定で無効** | その Neutron サブネットに対応付けた jt-ipam サブネットだけに入れます。「未対応」の間は作りません |
 | **OPNsense / pfSense** | 作成することがあります（DHCP リース） | 「IPAM に無いアドレスを作成する」 | **既定で無効** | それを含む最小のサブネットに入れます。判別できなければ何も作りません |
-| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt | **照合のみ。作成しません** | なし | なし | なし |
+| AdGuard / Wazuh / Zabbix / Checkmk / Kubernetes / OCS / RustDesk / DNS / Windows DHCP / Kea / ISC DHCP / Technitium DHCP / ISOinsight / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek | **照合のみ。作成しません** | なし | なし | なし |
 | CSV 取り込み/phpIPAM 移行 | 取り込んだ内容から作成（利用者の明示的な操作） | なし | なし | 取り込んだとおり |
 
 **共通ルール**：自動作成はすべて同じ判断（`services/ip_autocreate.py`）を通ります。**そのアドレスを含む最小のサブネットに入れる。どれに入れるべきか判別できなければ、何も作らない**。
@@ -114,7 +114,7 @@ SOL が中継するのはホストの**シリアルポート**だけなので、
 
 ## 主要なエンティティ
 
-`セクション → サブネット → IP アドレス` に加えて、`機器` / `ラック` / `拠点`、`顧客`（管理組織）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt のファイアウォール、そして IEEE の OUI ベンダーテーブル（毎月更新）です。
+`セクション → サブネット → IP アドレス` に加えて、`機器` / `ラック` / `拠点`、`顧客`（管理組織）、`VLAN` / `VRF`、`NAT`、OPNsense / pfSense / FortiGate / Palo Alto / Sophos / Check Point / MikroTik / VyOS / OpenWrt / DrayTek Vigor のファイアウォール、そして IEEE の OUI ベンダーテーブル（毎月更新）です。
 
 ## アクセス制御（RBAC）
 

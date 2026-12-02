@@ -2596,6 +2596,7 @@ def _is_any(v: Any) -> bool:
 async def _firewall_names(session: AsyncSession) -> dict[str, str]:
     """各廠牌防火牆實例的 id → 名稱（NAT 的 source_origin 是「廠牌:實例 id」）。"""
     from app.models.checkpoint import CheckPointServer
+    from app.models.draytek import DrayTekRouter
     from app.models.firewall import OPNsenseFirewall
     from app.models.fortigate import FortiGateFirewall
     from app.models.mikrotik import MikroTikRouter
@@ -2607,7 +2608,7 @@ async def _firewall_names(session: AsyncSession) -> dict[str, str]:
 
     out: dict[str, str] = {}
     for model in (OPNsenseFirewall, PfSenseFirewall, FortiGateFirewall, PaloAltoFirewall,
-                  MikroTikRouter, CheckPointServer, SophosFirewall, VyOSRouter, OpenWrtRouter):
+                  MikroTikRouter, CheckPointServer, SophosFirewall, VyOSRouter, OpenWrtRouter, DrayTekRouter):
         for fid, name in (await session.execute(select(model.id, model.name))).all():
             out[str(fid)] = name
     return out

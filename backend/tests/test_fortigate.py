@@ -332,7 +332,7 @@ async def test_diagnose_probes_run_concurrently(monkeypatch) -> None:
     elapsed = time.monotonic() - started
 
     n = len(out["checks"])
-    assert n == 10, f"探測數變成 {n}，測試需同步更新"
+    assert n == 12, f"探測數變成 {n}，測試需同步更新"
     # 並行 → 約等於單支耗時；循序會是 n 倍。留寬裕倍數避免 CI 抖動誤判。
     assert elapsed < 0.3 * 4, f"耗時 {elapsed:.2f}s 接近循序（{0.3 * n:.2f}s）→ 並行沒生效"
     # 並行不能犧牲診斷資訊：每支都要各自回報錯誤
@@ -382,7 +382,7 @@ async def test_one_dead_endpoint_does_not_abort_whole_sync(db_session, monkeypat
         name=f"fg-{uuid.uuid4().hex[:6]}", api_url="https://192.0.2.20",
         api_token_enc=b"x", api_token_nonce=b"y",
         sync_dhcp=True, sync_arp=True, sync_policies=False, sync_nat=False,
-        sync_addresses=False, sync_vpn=False, sync_dhcp_ranges=False,
+        sync_addresses=False, sync_vpn=False, sync_dhcp_ranges=False, sync_sdwan=False,
     )
     db_session.add(fw)
     await db_session.flush()

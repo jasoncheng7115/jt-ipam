@@ -1,0 +1,11 @@
+>  srv nat showall
+Index   Proto   WAN IP:Port                 Private IP:Port             Act
+************************************************************************
+R01     TCP     0.0.0.0:100                10.100.10.10:200             Y
+
+O01     TCP     0.0.0.0:56~83               10.100.10.55:56~83           Y
+
+D01     All     0.0.0.0                      10.100.10.96                 Y
+
+R:Port Redirection, O:Open Ports, D:DMZ
+> 

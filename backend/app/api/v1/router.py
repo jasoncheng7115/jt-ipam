@@ -34,6 +34,7 @@ from app.api.v1.endpoints import (
     dhcp_standalone,
     dns,
     domains,
+    draytek,
     esxi,
     event_rules,
     export_events,
@@ -219,6 +220,8 @@ api_v1_router.include_router(paloalto.view_router)
 api_v1_router.include_router(sophos.view_router)
 api_v1_router.include_router(vyos.view_router)
 api_v1_router.include_router(openwrt.view_router)
+api_v1_router.include_router(draytek.router)
+api_v1_router.include_router(draytek.view_router)
 api_v1_router.include_router(mikrotik.view_router)
 api_v1_router.include_router(ocs.router)
 api_v1_router.include_router(ocs.view_router)

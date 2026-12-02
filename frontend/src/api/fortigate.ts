@@ -17,6 +17,7 @@ export interface FortiGateFirewall {
   sync_policies: boolean;
   sync_nat: boolean;
   sync_addresses: boolean;
+  sync_sdwan: boolean;
   sync_interval_seconds: number;
   description: string | null;
   scope_subnet_ids: string[] | null;
@@ -38,6 +39,7 @@ export interface FortiGateWrite {
   sync_policies?: boolean;
   sync_nat?: boolean;
   sync_addresses?: boolean;
+  sync_sdwan?: boolean;
   sync_interval_seconds?: number;
   description?: string;
   scope_subnet_ids?: string[];
@@ -114,4 +116,33 @@ export async function listFortiGateAddresses(id: string, vdom?: string): Promise
   const { data } = await apiClient.get<{ items: FortiGateAddressObject[] }>(
     `/api/v1/fortigate/${id}/addresses`, { params: vdom ? { vdom } : undefined });
   return data.items ?? [];
+}
+
+// SD-WAN（0255，Beta：依 Fortinet 文件實作、尚未實機驗證）
+export interface FortiGateSdwanMember {
+  id: string; vdom: string; seq_num: number; interface: string | null; zone: string | null;
+  gateway: string | null; source: string | null; priority: number | null; cost: number | null;
+  weight: number | null; enabled: boolean; comment: string | null; last_sync_at: string | null;
+}
+export interface FortiGateSdwanHealth {
+  id: string; vdom: string; name: string; interface: string; parent: string | null; server: string | null;
+  protocol: string | null; sla_targets: { id: number | null; latency: number | null; jitter: number | null;
+    packetloss: number | null }[];
+  /** up／down；null＝FortiOS 沒回報狀態（不是 down） */
+  status: string | null; latency_ms: number | null; jitter_ms: number | null; packet_loss: number | null;
+  sla_met: number[]; session_count: number | null; tx_bandwidth: number | null; rx_bandwidth: number | null;
+  state_changed_at: string | null; last_sync_at: string | null;
+}
+export interface FortiGateSdwanRule {
+  id: string; vdom: string; rule_id: number; name: string | null; mode: string | null; enabled: boolean;
+  src: string | null; dst: string | null; members: string[]; health_checks: string[]; last_sync_at: string | null;
+}
+export interface FortiGateSdwan {
+  members: FortiGateSdwanMember[]; health: FortiGateSdwanHealth[]; rules: FortiGateSdwanRule[];
+}
+
+export async function getFortiGateSdwan(id: string, vdom?: string): Promise<FortiGateSdwan> {
+  const { data } = await apiClient.get<FortiGateSdwan>(
+    `/api/v1/fortigate/${id}/sdwan`, { params: vdom ? { vdom } : undefined });
+  return data;
 }

@@ -878,6 +878,60 @@ GitHub issue #47（一台裝置三萬多個埠 → IN 超過 asyncpg 32767 參�
 - [ ] **FDB 的其他讀取端都認得 MikroTik 交換器**：AI 對話問「這個 MAC 在哪」「這個 IP 接在哪個埠」、VLAN 成員明細、
   `/api/v1/librenms/fdb`（`source=mikrotik`、`switch_device_id`）都顯示路由器對應的裝置名稱，不是「?」或空白
 
+## 7b3. DrayTek Vigor 與 VigorACS 整合（管理 → 外部系統整合 → DrayTek Vigor）：**Beta；依原廠文件實作、尚未實機驗證**
+
+> 寫這個整合時手邊沒有 Vigor 路由器也沒有 VigorACS，下面需要實機的項目都還沒做。解析器測的是
+> 原廠 CLI 手冊印出的範例輸出（`backend/tests/fixtures/draytek/`，見該目錄的 README），不是實機。
+> 這裡的實機項目在某個型號上通過之前，不要對外說那個型號「已支援」。
+
+不需要實機（每次動到都要跑）：
+
+- [ ] `tests/test_draytek_cli.py`、`tests/test_draytek.py`、`tests/test_draytek_acs.py` 通過：每個解析器讀得懂手冊範例；少了提示字元或出現錯誤行判成「不完整」 / 「錯誤」，認不得的 `port status` 表頭判成「格式未知」；只允許常數清單裡的指令（`vlan off`、`sys reboot`、`vpn list 33 com`、串接指令都拒絕）；`--- MORE ---` 分頁每個提示只回一次。
+- [ ] 讀取失敗的資料集保留上一次的資料與時間；VPN 只讀到一部分時不刪通道；`vpn list <n> out` 的密碼、預先共用金鑰、帳號不會進資料庫、日誌或 `raw`。
+- [ ] API：沒帶 `acknowledge_warning` 建立回 400 `draytek_warning_ack_required`；只改名稱不用重新確認，換密碼 / 帳號 / 位址要；換位址沒帶新的主機金鑰會清掉釘選（`blocked_reason` 為 `host_key_unverified`）；亂填 `host_key` 回 422；警語版本過期時測試與同步都拒絕；回應不含密碼；非管理員看得到清單、VLAN、連接埠、ACS 裝置，但不能新增、測試或取得主機金鑰。
+- [ ] 刪除路由器會一併清掉它的 NAT、VPN 通道、DHCP 發放範圍與租約、ARP 證據與主機名稱；刪除 ACS 只清它自己的裝置列。
+- [ ] 排程同步（`scripts/jt-ipam-sync.py`）跳過有 `blocked_reason` 的路由器；帳密錯誤後 `login` 狀態在 rollback 之後仍留著，下一輪不再重試。
+- [ ] 瀏覽器：頁面顯示 Beta 說明；路由器表單沒勾警語不能儲存；「取得主機金鑰」顯示指紋，沒勾已核對就儲存會被擋；清單顯示停止採集的原因與逐資料集標籤（滑過有說明）；ACS 表單、VLAN / 連接埠 / ACS 裝置頁籤都正常顯示（沒有資料也可以）。
+
+需要實機 Vigor 路由器（尚未完成）：
+
+- [ ] 用權限受限的帳號從 LAN 端 SSH 登入；記下測試回報的型號與韌體。
+- [ ] 取得主機金鑰、與路由器上看到的指紋核對、確認後同步；重新產生路由器的金鑰（或把位址指到另一台設備），確認以「主機金鑰改變」停止採集，排程不再重試。
+- [ ] 密碼錯誤：失敗一次後排程停止重試，直到改好密碼或手動同步。
+- [ ] 每個資料集與路由器網頁介面對照：VLAN 表與成員埠（含全域 VLAN 關閉）、連接埠、LAN 網段與 DHCP 發放範圍、租約、ARP、NAT 頁上的 Port Redirection / Open Ports / DMZ、WAN。顯示「格式未知」的資料集代表這版韌體的輸出版型不同：把輸出存成新的 fixture。
+- [ ] LAN-to-LAN 設定檔出現在 VPN 通道頁與 IP 拓樸圖；兩端都在 jt-ipam（兩台 Vigor，或 Vigor 與 OPNsense）時會配對；停用的設定檔顯示為離線。
+- [ ] 路由器自己的日誌只看得到清單裡的查詢指令。
+
+需要實機 VigorACS 3（尚未完成）：
+
+- [ ] 用開了 API 服務的帳號讀清冊與離線清單；填群組名稱只讀到該群組的裝置；裝置範圍選 2 時看不到停用的裝置。
+- [ ] 不在離線清單的裝置顯示「不在離線清單」，不是在線；從 ACS 移除的裝置顯示「已不在清冊」並保留歷史。
+- [ ] 用系統管理員帳號讀參數會填入型號 / 韌體 / WAN 位址；權限較低的帳號試一次後參數資料集顯示「權限不足」，清冊照常更新。
+
+## 7b3g. FortiGate SD-WAN：**Beta；依 Fortinet 文件實作、尚未實機驗證。動到 FortiGate 的 SD-WAN 同步、SD-WAN 頁籤或 IP 變更評估的 SD-WAN 規則就要跑**
+
+> 寫這個功能時手邊沒有開 SD-WAN 的 FortiGate。`backend/tests/fixtures/fortigate_sdwan/health_check.json`
+> 照抄 Fortinet 管理指南（「SLA monitoring using the REST API」）；`sdwan_config.json` 依 CLI 參考的形狀組出來
+> （見該目錄的 README）。需要實機的項目在真的裝置通過前保持未完成。
+
+不需實機（每次動到都要跑）：
+
+- [ ] `tests/test_fortigate_sdwan.py` 通過：文件上的 health-check 範例解析正確（ADVPN 捷徑各自一列並記母介面，`state_changed` 為 0 表示沒變過）；`members 0` 表示全部成員；多個探測目標的引號會拿掉；認不出來的設定回應算錯誤，不是零筆。
+- [ ] 設定讀不到時保留上一次的成員 / SLA / 規則；只有狀態讀不到時設定照樣更新，該 VDOM 保留上一次的 SLA 狀態；`cmdb/system/sdwan` 回 404 時改讀 `cmdb/system/virtual-wan-link`；沒開 SD-WAN 是零筆，而且不去問狀態。
+- [ ] `tests/test_fortigate.py`：測試連線列出 12 支端點，包含 `sdwan` 與 `sdwan_health`。
+- [ ] IP 變更評估：成員的下一跳閘道是 `fw.sdwan_gateway`（嚴重）、來源位址是 `fw.sdwan_source`、效能 SLA 的探測目標是 `fw.sdwan_health_server`（同一個 health-check 只列一次，只認完全相同的位址）；`sync_sdwan` 關掉時都不列。
+- [ ] 升級：跑完 migration 0255 後，既有的 FortiGate `sync_sdwan` 是開的，下一輪同步會填入 SD-WAN 的表（沒開 SD-WAN 就是空的、沒有錯誤）。
+- [ ] 瀏覽器：FortiGate 設定表單有「SD-WAN（Beta）」選項；防火牆檢視頁有 SD-WAN 頁籤，包含成員（狀態：SLA 全部 up 為 up、任一 down 為 down、都沒回報為「未回報」）、效能 SLA（延遲 / 抖動 / 遺失率、附門檻提示的 SLA 標籤、捷徑以 ↳ 顯示）與規則。
+
+需要實機的 FortiGate（開 SD-WAN，尚未完成）：
+
+- [ ] FortiOS 7.x：成員欄位（`seq-num`、`interface`、`zone`、`gateway`、`priority`、`cost`）、health-check 的 `server` / `members` / `sla`、規則的 `priority-members` / `health-check` 與管理介面一致；規則以區域當優先成員時也要列出。
+- [ ] FortiOS 6.2：改讀 `virtual-wan-link` 時成員、health-check 與規則都讀得到。
+- [ ] 唯讀 API 管理員讀得到 `cmdb/system/sdwan` 與 `monitor/virtual-wan/health-check`；監控端點被拒時只缺狀態，錯誤訊息講得出原因。
+- [ ] 拔掉一個成員或讓它的探測失敗：下一輪同步後 SLA 列顯示 down、成員狀態變 down；SLA 標籤跟著 `sla_targets_met` 變。
+- [ ] ADVPN hub-and-spoke 有捷徑時：捷徑列出現在母介面下，捷徑拆掉後消失。
+- [ ] 多 VDOM：每個 VDOM 的 SD-WAN 列在自己的 VDOM 下；檢視頁的 VDOM 篩選有效。
+
 ## 7l. 主控台跳板主機（issue #24 階段一）：**只要動到任何主控台或連線路由就要跑**
 
 > 這裡的失敗模式不是「連不上」，而是「**連到別人那裡**」。需要跳板的站台，通常就是私有網段互相重疊的站台，
@@ -1914,9 +1968,12 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **憑證推送到 NetScaler ADC / WAF**（`tests/test_cert_push_netscaler.py`、`tests/test_cert_push_netscaler_real.py`、`e2e/cert-push-netscaler.spec.ts`、`scripts/netscaler-test-target`）：替換 certkey 的內容、綁定不動；檔案已存在（1642）、同一張 CA 已用別的名稱存在（273「Contents, <名稱>」）、已連結（273）都不算失敗，重推會成功；每次更新後重新連結中繼；有 HA 對端時更新前先 `hafiles sync ssl`；推之前沒有未儲存的變更才存檔（否則警示），`save_config` 關掉就不存；certkey 不存在就建立、換回時刪掉；設備回錯誤停在那一步、不存檔；確認位址是綁定的虛擬伺服器 IP:埠，有填確認位址就用它；設備憑證清單只列有私鑰的 certkey，帶綁定與日期；NITRO 帳號密碼標頭；實機：`bash scripts/netscaler-test-target/run.sh` 印出的 pytest 那行在 CPX 13.1、14.1 都通過（推送、出示的指紋相符、重推、換回原本的、不相干的鏈被拒並換回），e2e 從畫面推送得到「已推送並確認」
 - [ ] **單位的物件層級授權與自訂欄位欄**（`tests/test_customer_object_grant_access.py`、`e2e/customer-object-grant.spec.ts`、`src/composables/__tests__/useCustomFieldColumns.test.ts`、`e2e/custom-field-columns.spec.ts`）：有單位授權時 `/auth/me` 的 `visible_types` 有 customer、沒有授權是空的；被授權的人只列出那個單位、讀得到也改得了、讀不到別的；被授權的人選單有「單位」、頁面進得去、「新增」反灰，沒授權的人看不到選單、網址進去會被送回；子網路、IP、裝置清單與子網路頁的 IP 表的「欄位」選單列出自訂欄位，預設不顯示、勾了顯示值、跟著拖拉排序與還原預設，除了後端排序的 IP 清單都能排序；實機：用客戶只有單位授權的帳號登入確認
 - [ ] **SNMP 可達 ARP 的標籤**（`src/utils/__tests__/snmp.test.ts`）：IP 頁「各來源最後出現」與系統設定「上線判定來源」裡，`arp:snmp_live` 顯示「ARP 表（SNMP，可達）」，日文「到達可能」，英文維持 reachable
+- [ ] **DrayTek Vigor 與 VigorACS 整合**（Beta，依文件實作；`tests/test_draytek_cli.py`、`tests/test_draytek.py`、`tests/test_draytek_acs.py`、migration 0254）：見第 7b3 節；不需實機的項目通過，需要實機的項目等有 Vigor / ACS 再做
+- [ ] **FortiGate SD-WAN**（Beta，依文件實作；`tests/test_fortigate_sdwan.py`、migration 0255）：見第 7b3g 節；不需實機的項目通過，需要實機的項目等有開 SD-WAN 的 FortiGate 再做
 - [ ] **VyOS 與 OpenWrt 整合**（`tests/test_vyos.py`、`tests/test_openwrt.py`、`tests/test_vyos_real.py`、`tests/test_openwrt_real.py`、`e2e/vyos-openwrt.spec.ts`、`scripts/router-test-targets`）：VyOS 的 show 表格依破折號切欄、空欄不吃到下一欄；1.3 與 1.4 起的防火牆樹、DHCP 選項都讀得到；路徑底下沒設定（400「Configuration under specified path is empty」）不算錯誤；金鑰錯講 `vyos_bad_key`；只呼叫 /retrieve、/show、/info；OpenWrt 的 ubus 只呼叫讀取方法、file exec 只跑 `ip -4 neigh show`、BusyBox 與 ip-full 的鄰居格式都吃；DHCP 範圍依介面網段換算並截在網段內；唯讀帳號 ACL 少一項只有那一段失敗並講 Access denied；兩家：規則（VyOS 規則集＋編號、OpenWrt 依順序）、群組／ipset、目的地 NAT 連到 IP 記錄、DHCP 範圍與固定配置與租約（過期的不算）、ARP 只有 REACHABLE 算上線、VyOS 的 IPsec 對端與狀態；刪除整合收回 NAT、VPN、DHCP；IP 頁防火牆反查找得到群組與 ipset 裡的位址；OpenWrt 匿名區段換位置不算規則異動；實機：`bash scripts/router-test-targets/run.sh up` 後跑印出的 pytest 與 e2e（測試結果每一項都可讀取、同步沒有「部分區段失敗」）
 - [ ] **Sophos Firewall 整合**（`tests/test_sophos.py`、`tests/sophos_mock.py`、`e2e/sophos.spec.ts`）：新增時沒填密碼擋下、回應不含密碼、改名不帶密碼＝密碼不變；密碼帶 `<`、`&` 在請求裡有跳脫；「測試」先登入再逐項回報（規則、NAT、IP Host、IP Host Group、FQDN Host、ARP、IPsec），532 講「API 沒開」、534 講「位址不在允許清單」、帳密錯講登入失敗、回 HTML 講不是 Sophos API；同步：規則依比對順序、停用的標停用、主機物件三種都在、NAT 只收有轉換目的地的並把物件名稱換成位址連到 IP 記錄（SNAT 不收）、ARP 只有 REACHABLE 記 `arp:sophos`（STALE 只補 MAC、PERMANENT 不碰）、IPsec 只收站對站；某一項讀不到只記那一段錯誤、其他照常；主機物件讀不到時 NAT 這一輪不動；防火牆上刪掉的規則與 NAT 下一輪消失；刪除整合收回 NAT 與 VPN；非管理員不能管理、萬用讀取看得到規則；IP 頁防火牆反查列出 Sophos 規則與主機物件、點下去到 Sophos 頁對應頁籤只顯示那一筆；規則異動偵測與 IP 變更評估涵蓋 Sophos；實機：`E2E_SOPHOS_URL` 指到 Home Edition 測試機跑 e2e，並用「測試」確認 ARP 與 IPsec 的實際標籤
 - [ ] **IP 頁與裝置頁的憑證派送**（`tests/test_cert_delivery_on_host.py`、`tests/test_change_impact_more_refs.py`、`e2e/cert-delivery-on-host.spec.ts`）：代理最後從這個 IP 回報 → IP 頁「憑證派送」列出它（對應方式「來源位址」）、版本、伺服器驗證、最後更新、每張部署的憑證是否最新與剩幾天；代理對應到裝置 → 裝置頁卡片與這台裝置的每個 IP 都列（「對應裝置」），裝置沒有 IP 記錄也列；代理對應到別台裝置、只是經 NAT 從這個位址回報 → 這個位址不列；推送目標的 API 位址或確認位址是這個 IP 或主機名稱（大小寫、結尾的點、埠都不影響）→ 列出、附上次推送與是否最新；什麼都沒比對到 → 沒有這一區；只被授權子網路的帳號看不到代理也看不到推送目標，萬用讀取看得到代理、看不到推送目標；「各來源最後出現」有「憑證派送代理」一列、判定「不計入」、時間點下去到裝置頁的卡片；代理名稱連到「憑證」頁的派送代理頁籤（`?tab=agents`），推送目標連到推送頁籤；IP 變更評估列出從這個位址回報的代理（參考、僅管理員）；實機：打開裝了派送代理的主機的 IP 頁與裝置頁確認
+- [ ] **2026-12-02 的 Python 套件下限**（authlib、dnspython、pyasn1、joserfc、opentelemetry-api，開發用 filelock、msgpack）：`pip-audit` 沒有發現；OIDC 登入、BIND 區域傳送 / nsupdate、LDAP 登入、MCP 伺服器的測試照常通過（`tests/test_oidc*`、`tests/test_dns*`、`tests/test_ldap*`、`tests/test_mcp*`）
 - [ ] **升級會更新 Python 相依套件**（`tests/test_upgrade_deps_eager.py`、`scripts/test-upgrade.sh`）：升級安裝後端相依時用 `--upgrade --upgrade-strategy eager`；實機：正式站台升級後 `pip list` 的版本與全新安裝相同，對已安裝環境跑 `pip-audit` 沒有發現
 - [ ] **Docker 映像以非特權帳號執行且建置得起來**（`tests/test_docker_nonroot.py`）：後端階段在 ENTRYPOINT 前以 `USER jtipam` 結尾、之後沒有 RUN，`/var/lib/jt-ipam` 擁有者是 jtipam；前端階段用 `pnpm install --frozen-lockfile`；實機：`docker build --target backend` 成功，容器內 `id` 是 uid 10001、資料庫升級跑完、uvicorn 有在聽、`/var/lib/jt-ipam/uploads` 可寫而 `/app` 不可寫、跑一次 `jt-ipam-sync.py` 結束碼 0
 - [ ] **前後端不同源時的 CORS 預檢**（`tests/test_cors_custom_headers.py`）：網頁送出的自訂標頭（`Idempotency-Key`、`X-Warroom-Token`）都在允許清單；e2e 環境建立 IP 變更評估成功

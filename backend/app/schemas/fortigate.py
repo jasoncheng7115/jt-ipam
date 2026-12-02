@@ -25,6 +25,7 @@ class FortiGateBase(StrictModel):
     sync_policies: bool = False
     sync_nat: bool = False
     sync_addresses: bool = False
+    sync_sdwan: bool = True
     sync_interval_seconds: Annotated[int, Field(ge=30, le=86400)] = 300
     description: Annotated[str | None, Field(max_length=2048)] = None
     scope_subnet_ids: list[uuid.UUID] | None = None
@@ -48,6 +49,7 @@ class FortiGateUpdate(StrictModel):
     sync_policies: bool | None = None
     sync_nat: bool | None = None
     sync_addresses: bool | None = None
+    sync_sdwan: bool | None = None
     sync_interval_seconds: Annotated[int | None, Field(ge=30, le=86400)] = None
     description: Annotated[str | None, Field(max_length=2048)] = None
     scope_subnet_ids: list[uuid.UUID] | None = None
@@ -69,6 +71,7 @@ class FortiGateRead(StrictModel):
     sync_policies: bool
     sync_nat: bool
     sync_addresses: bool
+    sync_sdwan: bool
     sync_interval_seconds: int
     description: str | None = None
     scope_subnet_ids: list[uuid.UUID] | None = None

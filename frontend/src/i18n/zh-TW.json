@@ -379,7 +379,8 @@
     "warroom": "戰情室",
     "warroom_settings": "戰情室設定",
     "opens_new_window": "在新視窗開啟",
-    "maintenance": "維護排程"
+    "maintenance": "維護排程",
+    "draytek": "DrayTek Vigor"
   },
   "topbar": {
     "search": "搜尋…",
@@ -1361,7 +1362,8 @@
       "technitium": "Technitium DHCP",
       "checkpoint": "Check Point",
       "hyperv": "Hyper-V / SCVMM",
-      "openstack": "OpenStack"
+      "openstack": "OpenStack",
+      "draytek": "DrayTek"
     },
     "model_title": "裝置型號來源順序",
     "model_subtitle": "多個來源提供同一台裝置型號時，排越前面優先採用；手動最高且不可停用。拖拉調整。",
@@ -1558,7 +1560,8 @@
     "bulk_devices_failed": "；{n} 筆失敗",
     "in_reserved_range": "這個位址在保留範圍「{name}」裡：自動配發會跳過這一段。確定要手動使用再儲存。",
     "in_dhcp_range": "這個位址在 DHCP 範圍「{name}」裡：設成固定 IP 可能跟 DHCP 租約衝突，自動配發也會跳過這一段。確定要手動使用再儲存。",
-    "nat_mapping": "對應（外部 → 內部）"
+    "nat_mapping": "對應（外部 → 內部）",
+    "source_draytek": "DrayTek"
   },
   "subnets": {
     "title": "子網路",
@@ -1817,7 +1820,9 @@
       "cert_push": "推送憑證到設備",
       "openstack_sync": "OpenStack 同步",
       "domain_rdap": "網域 RDAP 查詢",
-      "cable_inference_run": "佈線自動推斷"
+      "cable_inference_run": "佈線自動推斷",
+      "draytek_sync": "DrayTek 同步",
+      "draytek_acs_sync": "VigorACS 同步"
     },
     "tracker": {
       "title": "背景作業",
@@ -4385,7 +4390,28 @@
     "smtp_ca_invalid": "CA 憑證不是有效的 PEM：{reason}",
     "smtp_cert_name_mismatch": "SMTP 伺服器的憑證是發給 {names}，跟設定的主機「{host}」對不上。請把 SMTP Host 改成憑證上的名稱（DNS 指向這台主機的那個名稱）。",
     "certpush_netscaler_unsaved_changes": "NetScaler 上本來就有未儲存的變更，所以沒有存檔，以免把別人的半成品一起寫進開機設定。憑證已經換上；請確認那些變更後在 NetScaler 上儲存設定。",
-    "certpush_netscaler_no_certkey": "沒有指定要替換哪一張 certkey"
+    "certpush_netscaler_no_certkey": "沒有指定要替換哪一張 certkey",
+    "draytek_error": "DrayTek 回報錯誤：{reason}",
+    "draytek_auth_failed": "帳號或密碼錯誤（排程不再自動重試，改好帳密或手動同步）",
+    "draytek_command_not_allowed": "不在允許清單裡的指令，已拒絕送出",
+    "draytek_host_key_changed": "主機金鑰和核對過的不一樣：已停止採集，請確認設備是否更換",
+    "draytek_host_key_unverified": "主機金鑰還沒核對：先在設定裡取得並確認指紋",
+    "draytek_host_key_invalid": "主機金鑰格式不對",
+    "draytek_target_blocked": "連線目標被擋下：{reason}",
+    "draytek_timeout": "{host}:{port} 沒有在時限內完成登入",
+    "draytek_transport": "SSH 連線失敗：{reason}",
+    "draytek_warning_not_acknowledged": "請先確認 SSH 帳號注意事項（帳號不一定唯讀）",
+    "draytek_warning_ack_required": "請先確認 SSH 帳號注意事項（帳號不一定唯讀）",
+    "draytek_acs_error": "VigorACS 回報錯誤：{reason}",
+    "draytek_acs_unauthorized": "401：帳號或密碼錯誤，或帳號沒有開 API 服務",
+    "draytek_acs_forbidden": "403：這個帳號沒有 {path} 的權限",
+    "draytek_acs_not_found": "404：{path} 不存在（REST API 沒開，或群組名稱不對）",
+    "draytek_acs_http": "HTTP {status}：{snippet}",
+    "draytek_acs_not_json": "回應不是 JSON：{snippet}",
+    "draytek_acs_ssrf": "SSRF 守門擋下網址：{reason}",
+    "draytek_acs_transport": "連線失敗：{reason}",
+    "fgt_sdwan_read": "SD-WAN 設定讀取失敗，保留既有資料：{reason}",
+    "fgt_sdwan_format": "SD-WAN 設定的回應格式認不出來，保留既有資料"
   },
   "adguard_admin": {
     "scope_subnets": "限定子網路範圍",
@@ -5486,7 +5512,26 @@
     "col_value": "值 / 成員",
     "kind_group": "位址群組",
     "no_vdom": "未分割（不指定 VDOM 範圍）",
-    "diag_without_vdom": "⚠️ 帶 VDOM 讀不到、不帶才讀得到 → 請清空 VDOM 欄位"
+    "diag_without_vdom": "⚠️ 帶 VDOM 讀不到、不帶才讀得到 → 請清空 VDOM 欄位",
+    "sdwan_intro": "上一次同步存下來的 SD-WAN 成員、效能 SLA 與規則（依 Fortinet 文件實作，尚未實機驗證）。狀態是同步當時的值，不是即時連線狀態；效能 SLA 的狀態空白表示 FortiOS 沒有回報，不代表斷線。",
+    "sdwan_none": "這台沒有 SD-WAN 成員（沒開 SD-WAN，或還沒同步）",
+    "sdwan_members": "成員",
+    "sdwan_sla": "效能 SLA",
+    "sdwan_rules": "SD-WAN 規則",
+    "sdwan_interface": "介面",
+    "sdwan_zone": "區域",
+    "sdwan_gateway": "閘道",
+    "sdwan_dynamic": "動態",
+    "sdwan_priority_cost": "優先序 / 成本",
+    "sdwan_health_check": "效能 SLA",
+    "sdwan_server": "探測目標",
+    "sdwan_latency": "延遲",
+    "sdwan_jitter": "抖動",
+    "sdwan_loss": "遺失率",
+    "sdwan_mode": "策略",
+    "sdwan_state_unknown": "未回報",
+    "sdwan_shortcut": "ADVPN 捷徑（母介面 {parent}）",
+    "sdwan_sla_target": "門檻：延遲 {latency} ms、抖動 {jitter} ms、遺失 {loss}%"
   },
   "api_tokens": {
     "title": "API 權杖",
@@ -8136,7 +8181,9 @@
         "checkpoint": "Check Point",
         "snmp": "SNMP 收集目標",
         "hyperv": "Hyper-V",
-        "openstack": "OpenStack"
+        "openstack": "OpenStack",
+        "draytek": "DrayTek",
+        "draytek_acs": "VigorACS"
       },
       "endpoint": {
         "any": "未指定埠"
@@ -8273,7 +8320,10 @@
       "DEVICE_LEASE_RETURN": "這台是向 {provider} 租用的設備，除役後要歸還（期限 {due}）",
       "DEVICE_PATH_HOP": "這台被畫在 {address} 的對外路徑上（{hop_kind}），拆掉後要更新路徑",
       "K8S_HOSTNAME": "Kubernetes 叢集 {cluster} 有 {count} 個名稱指向 {address}（{hosts}），改址要一起改這些名稱的 DNS 記錄",
-      "K8S_APISERVER": "Kubernetes 叢集 {cluster} 的 API 位址就是 {address}：每份 kubeconfig 與 API 伺服器憑證都寫著它，改址要重發憑證、更新所有 kubeconfig（含 jt-ipam 這邊的連線設定）"
+      "K8S_APISERVER": "Kubernetes 叢集 {cluster} 的 API 位址就是 {address}：每份 kubeconfig 與 API 伺服器憑證都寫著它，改址要重發憑證、更新所有 kubeconfig（含 jt-ipam 這邊的連線設定）",
+      "SDWAN_HEALTH_SERVER": "{firewall} 的 SD-WAN 效能 SLA「{health_check}」探測 {address}：改了探測會失敗，SD-WAN 會把線路判成壞掉、流量被切走",
+      "SDWAN_GATEWAY": "{firewall} 的 SD-WAN 成員 #{seq}（{interface}）以 {address} 為下一跳閘道：改了這條線路就斷",
+      "SDWAN_SOURCE": "{firewall} 的 SD-WAN 成員 #{seq}（{interface}）以 {address} 為來源位址：改了要一起改 SD-WAN 設定"
     },
     "gap": {
       "permission_limited": "結果僅涵蓋目前授權範圍",
@@ -8499,7 +8549,9 @@
       "system_setting": "系統設定",
       "ip_request": "IP 申請",
       "hostname": "主機名稱",
-      "k8s_hostname": "Kubernetes 網域名稱"
+      "k8s_hostname": "Kubernetes 網域名稱",
+      "sdwan_member": "SD-WAN 成員",
+      "sdwan_health_check": "SD-WAN 效能 SLA"
     },
     "graph_rel": {
       "references": "設定裡寫著這個位址",
@@ -8616,7 +8668,9 @@
       "subnet": "子網路設定使用",
       "hostname": "主機名稱對應",
       "cert_agent": "憑證代理連線到",
-      "k8s_hostname": "網域名稱"
+      "k8s_hostname": "網域名稱",
+      "sdwan_member": "SD-WAN 成員的閘道 / 來源",
+      "sdwan_health_check": "SD-WAN 效能 SLA 探測目標"
     },
     "graph_source": {
       "activity": "活動紀錄",
@@ -10848,5 +10902,113 @@
     "applied_at": "代理回報 {at} 套用",
     "seen_src": "憑證派送代理",
     "seen_why": "憑證派送代理最後一次回來檢查憑證；只代表代理在跑，不列入上線判定"
+  },
+  "draytek": {
+    "title": "DrayTek Vigor",
+    "intro": "透過 SSH 送固定的查詢指令讀取 DrayTek Vigor（只讀取，不會更動路由器）：型號韌體、連接埠、VLAN、LAN 網段與 DHCP、ARP、NAT（Port Redirection / Open Ports / DMZ）、WAN、LAN-to-LAN VPN 設定檔。另可接 VigorACS 3 讀裝置清冊。",
+    "beta_note": "依原廠 CLI 手冊與 VigorACS REST 文件實作，尚未在實機上驗證，不代表任何型號已通過認證。輸出版型認不出來的資料集會標示「格式未知」且不會寫入；讀取失敗的資料集保留上一次成功的資料。",
+    "tab_acs": "VigorACS",
+    "tab_vlans": "VLAN",
+    "tab_ports": "連接埠",
+    "tab_acs_devices": "ACS 裝置",
+    "host": "管理位址",
+    "host_hint": "路由器的 LAN 管理位址或主機名稱（不需要開放 WAN 端 SSH）。",
+    "port": "SSH 埠",
+    "username": "帳號",
+    "password": "密碼",
+    "password_keep": "密碼（留空表示不更改）",
+    "password_required": "請填寫密碼",
+    "warning_title": "SSH 帳號注意事項",
+    "warning_text": "Vigor 的 SSH 帳號不一定是唯讀帳號，可能具備修改設定的權限。jt-ipam 只會送固定清單裡的查詢指令（例如 sys version、vlan status、srv nat showall），不會送任何設定指令；仍請使用權限最小的帳號，並限制只有 jt-ipam 能連 SSH。",
+    "warning_ack": "我已了解，確認使用這個帳號",
+    "warning_ack_required": "請先勾選確認 SSH 帳號注意事項",
+    "warning_reack_hint": "換帳號、密碼、位址，或重新啟用時需要再確認一次。",
+    "warning_acked": "{by} 於 {at} 確認",
+    "host_key": "主機金鑰",
+    "fetch_key": "取得主機金鑰",
+    "key_fp": "指紋",
+    "key_confirm": "我已在路由器上核對過這個指紋",
+    "key_hint": "第一次採集前先取得主機金鑰，與路由器上看到的指紋核對後釘選；之後金鑰改變就會停止採集。",
+    "key_none": "尚未核對",
+    "key_need_host": "請先填寫管理位址",
+    "key_confirm_required": "請勾選已核對指紋，或清除取得的金鑰",
+    "status_ready": "可以採集",
+    "blocked": {
+      "host_key_unverified": "主機金鑰尚未核對",
+      "warning_not_acknowledged": "SSH 注意事項尚未確認",
+      "denied": "帳號或密碼錯誤，已停止自動重試",
+      "host_key_changed": "主機金鑰改變，已停止採集"
+    },
+    "datasets": "資料集",
+    "ds": {
+      "login": "登入",
+      "version": "型號韌體",
+      "ports": "連接埠",
+      "vlans": "VLAN",
+      "lan": "LAN 網段",
+      "dhcp": "DHCP",
+      "arp": "ARP",
+      "nat": "NAT",
+      "wan": "WAN",
+      "vpn": "VPN 設定檔",
+      "inventory": "裝置清冊",
+      "offline": "離線清單",
+      "parameters": "參數讀取"
+    },
+    "st": {
+      "ok": "成功",
+      "partial": "部分",
+      "not_provided": "未提供",
+      "denied": "權限不足",
+      "format_unknown": "格式未知",
+      "incomplete": "不完整",
+      "error": "錯誤",
+      "host_key_changed": "金鑰改變"
+    },
+    "model_fw": "型號 / 韌體",
+    "vpn_note": "站對站 VPN 以 LAN-to-LAN 設定檔建立通道（在 VPN 通道頁與拓樸圖）；狀態代表設定檔是否啟用，不是即時連線狀態。",
+    "pull_what": "要讀取的資料",
+    "vpn": "站對站 VPN",
+    "ports_hint": "手冊沒有 port status 的輸出範例：只有認得出表頭時才會有資料，否則資料集標示「格式未知」。",
+    "vlans_hint": "成員埠只代表該 VLAN 的成員，看不出 tagged / untagged 或 PVID。全域 VLAN 關閉時，每一列設定照樣保留。",
+    "vlan_global_off": "全域 VLAN 關閉",
+    "members": "成員埠",
+    "vid": "VID",
+    "vlan_index": "索引",
+    "priority": "優先權",
+    "subnet": "LAN",
+    "link": "連線",
+    "speed": "速率",
+    "duplex": "雙工",
+    "port_name": "連接埠",
+    "acs_intro": "VigorACS 3 的 REST API（HTTPS Basic Auth）唯讀：裝置清冊與離線清單。ACS 要開 EnableWebServices，帳號要開 API 服務。ACS 回報的裝置不代表 jt-ipam 能直接連到它。",
+    "base_url": "ACS 網址",
+    "base_url_hint": "例如 https://acs.example.com:8443，REST 路徑 /RestfulWebService/rest 會自動加上。",
+    "group_name": "群組",
+    "group_hint": "只讀這個群組的裝置；留空表示帳號本身可管理的範圍。",
+    "tree_type": "裝置範圍",
+    "tree_all": "全部（含停用）",
+    "tree_enabled": "只有啟用的",
+    "read_parameters": "讀取型號 / 韌體 / WAN 位址",
+    "read_parameters_hint": "用 REST cpes/parameterValues 逐台讀取。ACS 文件列為系統管理員帳號才能使用，預設關閉；權限不足時只停這一項，清冊照常更新。",
+    "verify_tls_hint": "ACS 使用正式憑證時保持開啟；自簽憑證才關閉。",
+    "acs_state": {
+      "offline": "離線",
+      "not_listed_offline": "不在離線清單",
+      "unknown": "未知",
+      "not_in_inventory": "已不在清冊"
+    },
+    "acs_state_hint": "「不在離線清單」不等於在線：ACS 沒有提供在線狀態。",
+    "reported_ip": "ACS 回報位址",
+    "serial": "序號",
+    "device_name": "裝置名稱",
+    "linked_device": "對應裝置",
+    "uptime": "運作時間",
+    "last_seen": "最後看到",
+    "acs_device_id": "ACS 編號",
+    "wan_ip": "WAN 位址",
+    "acs_devices_hint": "上一次同步存下來的 ACS 清冊。對應裝置以序號、再以唯一的名稱比對 jt-ipam 的裝置，有歧義時不自動對應。",
+    "diag_model": "型號 {model}，韌體 {firmware}",
+    "diag_summary": "{total} 項中有 {ok} 項可讀取"
   }
 }

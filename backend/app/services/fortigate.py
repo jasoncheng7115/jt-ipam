@@ -50,7 +50,7 @@ EP_IPPOOL = "/api/v2/cmdb/firewall/ippool"
 EP_ADDRESS = "/api/v2/cmdb/firewall/address"
 EP_ADDRGRP = "/api/v2/cmdb/firewall/addrgrp"
 
-# 連線診斷單支探測的逾時。10 支並行跑，所以最壞情況約等於這個值，而不是它的 10 倍。
+# 連線診斷單支探測的逾時。12 支並行跑，所以最壞情況約等於這個值，而不是它的 12 倍。
 _DIAG_TIMEOUT = 10.0
 
 
@@ -755,6 +755,7 @@ async def diagnose(fw: FortiGateFirewall) -> dict[str, Any]:
         ("dhcp_leases", EP_DHCP_LEASES), ("dhcp_servers", EP_DHCP_SERVERS), ("arp", EP_ARP),
         ("vpn_ipsec", EP_VPN_IPSEC), ("vpn_ssl", EP_VPN_SSL), ("policy", EP_POLICY),
         ("vip", EP_VIP), ("ippool", EP_IPPOOL), ("address", EP_ADDRESS), ("addrgrp", EP_ADDRGRP),
+        ("sdwan", "/api/v2/cmdb/system/sdwan"), ("sdwan_health", "/api/v2/monitor/virtual-wan/health-check"),
     )
 
     async def _probe(label: str, path: str) -> dict[str, Any]:
@@ -776,8 +777,8 @@ async def diagnose(fw: FortiGateFirewall) -> dict[str, Any]:
             return {"endpoint": label, "ok": True, "rows": len(rows),
                     "without_vdom": True, "vdom_error": first}
 
-    # 並行探測：這 10 支是彼此獨立的 GET，循序跑的話對「不可達主機」會累加成
-    # 10 × 逾時 ≈ 100 秒，前端診斷視窗看起來像凍住 —— 而 IP 填錯／防火牆丟包
+    # 並行探測：這 12 支是彼此獨立的 GET，循序跑的話對「不可達主機」會累加成
+    # 12 × 逾時 ≈ 120 秒，前端診斷視窗看起來像凍住 —— 而 IP 填錯／防火牆丟包
     # 正是客戶第一次設定最常遇到的情況。並行後最壞情況約等於單一逾時。
     checks = list(await asyncio.gather(*(_probe(lbl, p) for lbl, p in probes)))
     out["checks"] = checks
@@ -830,6 +831,9 @@ async def sync_instance(session: AsyncSession, fw: FortiGateFirewall) -> dict[st
         await _section("nat", lambda: sync_nat(session, fw, vdoms))
     if fw.sync_addresses and vdoms_ok:
         await _section("addresses", lambda: sync_addresses(session, fw, vdoms))
+    if fw.sync_sdwan and vdoms_ok:
+        from app.services.fortigate_sdwan import sync_sdwan
+        await _section("sdwan", lambda: sync_sdwan(session, fw, vdoms))
     # 自己的介面位址（多 LAN 的閘道）：讀不到不算失敗（API 管理員可能沒有 system 讀取權限），只記日誌
     try:
         counts["interface_ips"] = await sync_interface_ips(session, fw, vdoms)

@@ -1,0 +1,25 @@
+> vlan status
+VLAN  is Disable :
+--------------------------------------------------------------------------------
+VLAN Enable VID  Pri   p1 p2 p3 p4 p5 s1 s2 s3 s4 5gs1 5gs2 5gs3 5gs4  subnet
+--------------------------------------------------------------------------------
+ 0     OFF    0   0                                                    2:LAN2
+ 1     OFF    0   0                                                    1:LAN1
+ 2     OFF    0   0                                                    1:LAN1
+ 3     OFF    0   0    V                    V  V                       1:LAN1
+ 4     OFF    0   0                                                    1:LAN1
+ 5     OFF    0   0                                                    1:LAN1
+ 6     OFF    0   0                                                    1:LAN1
+ 7     OFF    0   0                                                    1:LAN1
+ 8     OFF    0   0                                                    1:LAN1
+ 9     OFF    0   0                                                    1:LAN1
+10     OFF    0   0                                                    1:LAN1
+11     OFF    0   0                                                    1:LAN1
+12     OFF    0   0                                                    1:LAN1
+13     OFF    0   0                                                    1:LAN1
+14     OFF    0   0                                                    1:LAN1
+15     OFF    0   0                                                    1:LAN1
+--------------------------------------------------------------------------------
+ Note: they are only untag for s1/s2/s3/s4/5gs1/5gs2/5gs3/5gs4, but they can join tag vlan with lan ports.
+ Permit untagged device in P1 to access router: ON....
+> 

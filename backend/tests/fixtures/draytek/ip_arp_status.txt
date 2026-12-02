@@ -1,0 +1,7 @@
+> ip arp status
+[ARP Table]
+ Index IP Address     MAC Address         HOST ID          Interface  VLAN   Port
+   1   10.100.10.10   60-A4-4C-E6-5A-4F   A1000381       LAN1        ---    P1
+   2   10.100.10.12   00-1D-AA-7C-F5-A4                    LAN1        ---    P3
+   3   10.100.10.13   14-49-BC-43-E5-79                    LAN1        ---    P2
+> 
