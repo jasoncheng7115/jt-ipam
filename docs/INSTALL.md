@@ -403,6 +403,13 @@ cd jt-ipam/deploy/docker
 To upgrade an air-gapped host, re-export on the online host after `git pull`, copy the newer archive over,
 and run `./offline-import.sh <newer-archive>` again (`.env` stays put).
 
+**Air-gapped RHEL / Rocky Linux / AlmaLinux host**: the same images work. If the host has no Docker, add
+`--rhel 9` (or `--rhel 10`) to `offline-export.sh`: it also writes `jt-ipam-docker-rpms-el9.tar.gz` with the
+Docker CE packages (signature-checked) and an `INSTALL.txt` (`rpm --import docker.gpg && dnf install ./*.rpm`;
+dependencies such as container-selinux come from the OS media or local repo). Podman works too when a compose
+provider is installed. SELinux stays enforcing (the certificate folder is mounted with `:z`); open HTTPS / HTTP
+in firewalld yourself. Details: [`deploy/docker/README.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README.md#rhel--rocky-linux--almalinux-hosts).
+
 > Not bundled in the Compose setup: the plaintext Graylog DSV port 8088, and the GeoIP / OUI scheduled
 > refreshes. See [`deploy/docker/README.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README.md)
 > for full details.

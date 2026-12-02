@@ -78,6 +78,7 @@ docker compose logs -f backend   # 看遷移 / 啟動記錄
 git clone https://github.com/jasoncheng7115/jt-ipam.git   # 首次（之後要派送新版就 git pull）
 cd jt-ipam/deploy/docker
 ./offline-export.sh            # build + 拉 base 映像 → jt-ipam-images-<sha>.tar.gz
+                               # （內網是沒有 Docker 的 RHEL 系主機：加 --rhel 9 或 --rhel 10）
 ```
 
 這會把四個映像打包成一個壓縮檔：兩個 app 映像（`jt-ipam-backend:local`、`jt-ipam-web:local`）**加上** base 映像
@@ -98,6 +99,30 @@ cd jt-ipam/deploy/docker
 
 **升級內網主機：** 在外網主機重跑 `./offline-export.sh`（先 `git pull`），把新的壓縮檔複製過去，再跑一次
 `./offline-import.sh <新壓縮檔>` 即可，`.env` 不動。
+
+### RHEL / Rocky Linux / AlmaLinux 主機
+
+映像在哪個作業系統都一樣；RHEL 系主機只差在容器工具與 SELinux：
+
+- **Docker CE**（建議）。內網主機連不到 download.docker.com，所以在外網主機加上 `--rhel 9` 或 `--rhel 10`：
+  `./offline-export.sh --rhel 9` 會另外產生 `jt-ipam-docker-rpms-el9.tar.gz`（Docker CE 的五個套件，已用 Docker 的金鑰
+  驗過簽章，附 `INSTALL.txt`）。在內網主機：
+
+  ```bash
+  tar xzf jt-ipam-docker-rpms-el9.tar.gz && cd docker-rpms-el9
+  sudo rpm --import docker.gpg
+  sudo dnf install ./*.rpm               # 相依套件（container-selinux、iptables…）從作業系統光碟或內部套件庫來
+  sudo systemctl enable --now docker
+  ```
+
+- **Podman**（RHEL 自己的套件庫就有）也可以：沒有 Docker 時腳本會改用它（`JT_IPAM_ENGINE=podman` 可強制），有裝
+  `podman-compose` 就用它，否則用 `podman compose` 搭配 `docker-compose`。`offline-import.sh` 會啟用 `podman-restart.service`，
+  主機重開後容器會自己起來（Podman 沒有常駐服務幫你做）。一台主機只用一種：Docker 會把防火牆的 FORWARD 預設改成 DROP，
+  之後 Podman 發佈的埠就被擋掉。
+- **SELinux** 維持 enforcing：憑證資料夾用 `:z` 掛載、資料庫放在具名 volume，其他不需要重新標記。
+- **firewalld**：發佈出去的埠要自己開：`sudo firewall-cmd --permanent --add-service=https --add-service=http && sudo firewall-cmd --reload`。
+
+接著照上面跑 `./gen-env.sh && ./offline-import.sh <壓縮檔>`。
 
 ## 常用指令
 

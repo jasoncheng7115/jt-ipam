@@ -7,7 +7,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 REPO_ROOT="$(git -C ../.. rev-parse --show-toplevel)"
 
-dc() { if docker compose version >/dev/null 2>&1; then docker compose "$@"; else docker-compose "$@"; fi; }
+# shellcheck source=engine.sh
+. ./engine.sh          # ENGINE (docker | podman) and dc (its compose)
 
 echo "[update] current: $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 echo "[update] pulling latest source..."
@@ -20,4 +21,4 @@ echo "[update] recreating containers (alembic upgrade runs on backend start)..."
 dc up -d
 
 echo "[update] now at: $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
-echo "[update] follow migration/boot logs with: docker compose logs -f backend"
+echo "[update] follow migration/boot logs with: $ENGINE compose logs -f backend"

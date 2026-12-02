@@ -418,6 +418,13 @@ cd jt-ipam/deploy/docker
 閉域のホストを更新するには、オンラインのホストで `git pull` してから再度 export し、新しい書庫を
 コピーして `./offline-import.sh <新しい書庫>` を実行します（`.env` はそのままです）。
 
+**閉域の RHEL / Rocky Linux / AlmaLinux ホスト**：イメージはそのまま使えます。ホストに Docker がない場合は
+`offline-export.sh` に `--rhel 9`（または `--rhel 10`）を付けると、Docker CE のパッケージ（署名確認済み）と `INSTALL.txt`
+を入れた `jt-ipam-docker-rpms-el9.tar.gz` も作られます（`rpm --import docker.gpg && dnf install ./*.rpm`。container-selinux
+などの依存パッケージは OS のメディアか社内リポジトリから入れます）。compose プロバイダーを入れた Podman でも動きます。
+SELinux は enforcing のまま（証明書フォルダーは `:z` でマウント）。firewalld で HTTPS / HTTP は自分で開けてください。
+詳しくは [`deploy/docker/README.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README.md) を参照。
+
 > Compose の構成に含まれないもの：平文の Graylog DSV ポート 8088 と、GeoIP / OUI の定期更新です。
 > 詳細は [`deploy/docker/README.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README.md)
 > を参照してください。

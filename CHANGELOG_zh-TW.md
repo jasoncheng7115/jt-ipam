@@ -4,7 +4,7 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
-## [Unreleased]
+## [1.0.26] - 2026-12-02
 
 ### 新增
 - **可以安裝在 RHEL / Rocky Linux / AlmaLinux 9、10**（x86_64）。`jt-ipam.sh install` 與 `upgrade` 的指令與 Debian / Ubuntu 相同：
@@ -16,9 +16,13 @@
   - **guacd** 有 `el9`、`el10` 兩份預編檔（同一個主版號的 RHEL、Rocky Linux、AlmaLinux 共用），實際連 RDP、VNC、SSH 驗證過。EL10 那份在 x86-64-v2 的 CPU 上也能跑（AlmaLinux 的 v2 版）。
   - RHEL 系無法使用的：選用的 FreeRDP 主控台引擎（需要 ffmpeg，這些系統沒有提供）；RDP 用預設引擎 guacd。
   - 提示裡的套件名稱（版本資訊頁的選用工具、PDF 缺字型）在這些系統上顯示 dnf 的套件名稱。
+- **RHEL / Rocky Linux / AlmaLinux 的內網（離線）安裝**（Docker Compose 路徑）。`offline-export.sh --rhel 9`（或 `--rhel 10`）會另外打包 Docker CE 套件（已用 Docker 的金鑰驗過簽章）與 `INSTALL.txt`，給連不到 download.docker.com 的主機用。沒有 Docker 時腳本改用 Podman，憑證資料夾掛載時加上 SELinux 標籤（`:z`），base 映像改寫完整名稱，Podman 才不會問要用哪個 registry。
+
+### 變更
+- guacd 在所有作業系統都換成 build 5（原始碼與修補不變，這次多編了 RHEL 系）：升級時會重裝一次。
 
 ### 安全性
-- 前端建置工具：`cross-spawn` 升到 7.1（GHSA-ghv9-86vm-4v8m，只影響 Windows 上執行批次檔）、`glob` 升到 14.0.6 以上（GHSA-qxr8-q827-836c），用 pnpm overrides。兩者都不在提供給瀏覽器的網頁裡。
+- 前端建置工具：`cross-spawn` 升到 7.1（GHSA-ghv9-86vm-4v8m，只影響 Windows 上執行批次檔）、`glob` 升到 14.0.6 以上（GHSA-qxr8-q827-836c）、`minimatch` 升到 11.0.8 以上（GHSA-cf2h-pxjq-68xw、GHSA-c859-jr93-m5j4、GHSA-hqmv-qgp3-jx75）、`ws` 升到 8.23（GHSA-37g9-w4hg-h9qr，測試工具用的），用 pnpm overrides。兩者都不在提供給瀏覽器的網頁裡。
 
 ### 修正
 - **RHEL 系主機上的掃描代理裝得到全部探測工具**：那邊的 `nmblookup` 在 `samba-client`（安裝程式原本要的 `samba-common-tools` 沒有它），mDNS 也跟 Debian 一樣裝 `avahi-tools`（`JT_IPAM_NO_MDNS=1` 可略過）。

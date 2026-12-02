@@ -379,6 +379,12 @@ cd jt-ipam/deploy/docker
 要升級內網主機：在外網主機 `git pull` 後重跑 `./offline-export.sh`，把新的壓縮檔複製過去，再跑一次
 `./offline-import.sh <新壓縮檔>`（`.env` 不動）。
 
+**RHEL / Rocky Linux / AlmaLinux 的內網主機**：映像一樣通用。主機上沒有 Docker 的話，`offline-export.sh` 加上
+`--rhel 9`（或 `--rhel 10`），會另外產生 `jt-ipam-docker-rpms-el9.tar.gz`，內含 Docker CE 套件（已驗簽章）與 `INSTALL.txt`
+（`rpm --import docker.gpg && dnf install ./*.rpm`；container-selinux 等相依套件從作業系統光碟或內部套件庫來）。裝了 compose
+提供者的 Podman 也可以。SELinux 維持 enforcing（憑證資料夾用 `:z` 掛載）；firewalld 要自己開 HTTPS / HTTP。
+細節見 [`deploy/docker/README_zh-TW.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README_zh-TW.md)。
+
 > Compose 版未內含：Graylog DSV 的明文 8088 埠、以及 GeoIP / OUI 排程更新。完整說明見
 > [`deploy/docker/README.md`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/docker/README_zh-TW.md)。
 

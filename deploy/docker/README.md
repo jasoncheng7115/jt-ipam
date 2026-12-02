@@ -89,6 +89,7 @@ internet-connected host, carry them over, and load them — for both install and
 git clone https://github.com/jasoncheng7115/jt-ipam.git   # first time (later: git pull to ship a newer version)
 cd jt-ipam/deploy/docker
 ./offline-export.sh            # build + pull base images -> jt-ipam-images-<sha>.tar.gz
+                               # (add --rhel 9 or --rhel 10 for an air-gapped RHEL-family host without Docker)
 ```
 
 This saves all four images into one archive: the two app images (`jt-ipam-backend:local`,
@@ -111,6 +112,35 @@ backend start.
 
 **To upgrade** an air-gapped host: re-run `./offline-export.sh` on the online host (after `git pull`),
 copy the newer archive over, and run `./offline-import.sh <newer-archive>` again. `.env` stays put.
+
+### RHEL / Rocky Linux / AlmaLinux hosts
+
+The images are the same on every OS; on a RHEL-family host only the container engine and SELinux differ:
+
+- **Docker CE** (recommended). An air-gapped host cannot reach download.docker.com, so add `--rhel 9` or
+  `--rhel 10` on the online host: `./offline-export.sh --rhel 9` also writes `jt-ipam-docker-rpms-el9.tar.gz`
+  (the five Docker CE packages, signature-checked against Docker's key, plus `INSTALL.txt`). On the
+  air-gapped host:
+
+  ```bash
+  tar xzf jt-ipam-docker-rpms-el9.tar.gz && cd docker-rpms-el9
+  sudo rpm --import docker.gpg
+  sudo dnf install ./*.rpm               # dependencies (container-selinux, iptables, ...) come from your OS media / local repo
+  sudo systemctl enable --now docker
+  ```
+
+- **Podman** (in RHEL's own repositories) also works: the scripts use it when Docker is absent
+  (`JT_IPAM_ENGINE=podman` forces it), with `podman-compose` when installed, otherwise `podman compose` with
+  `docker-compose`. `offline-import.sh` enables `podman-restart.service`, so the containers start again after a
+  reboot (Podman has no daemon to do it). Use one engine per host: Docker sets the firewall's FORWARD policy to
+  DROP, which then blocks Podman's published ports.
+
+- **SELinux** stays enforcing: the certificate folder is mounted with `:z`, and the database lives in a
+  named volume, so nothing else needs relabelling.
+- **firewalld**: open the published ports yourself: `sudo firewall-cmd --permanent --add-service=https
+  --add-service=http && sudo firewall-cmd --reload`.
+
+Then `./gen-env.sh && ./offline-import.sh <archive>` as above.
 
 ## Common commands
 

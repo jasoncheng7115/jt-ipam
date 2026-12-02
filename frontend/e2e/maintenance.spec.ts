@@ -2,7 +2,7 @@
  * 維護排程（2026-11-01）：裝置頁一鍵維護 → 按鈕變「維護中，到 HH:MM」、頂端列出現「維護中 N」→ 清單頁看到進行中
  * → 延長、提前結束；從清單新增每週例行（範圍搜尋、影響預覽）。資料都是這支測試建的，結束時刪掉。
  */
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, request as pwRequest, type APIRequestContext, type Page } from "@playwright/test";
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
@@ -14,6 +14,28 @@ async function token(request: APIRequestContext): Promise<string> {
   return (await r.json()).access_token;
 }
 
+// 這個檔案建的維護與裝置都帶這些標記。測試逾時的話 finally 裡的 request 已經被關掉、清不掉，留下一筆進行中的維護，
+// 頂端就一直顯示「維護中」，連帶讓別的測試失敗（2026-12-02 發版 e2e：平行負載下 30 秒逾時，之後 7 項跟著失敗）。
+// afterAll 用自己開的連線再清一次。
+const TAGS: string[] = [];
+test.afterAll(async ({}, testInfo) => {
+  if (!TAGS.length) return;
+  const ctx = await pwRequest.newContext({ baseURL: testInfo.project.use.baseURL, ignoreHTTPSErrors: true });
+  try {
+    const auth = { Authorization: `Bearer ${await token(ctx)}` };
+    const list = await (await ctx.get("/api/v1/maintenance?page_size=200", { headers: auth })).json();
+    for (const w of list.items ?? []) {
+      if (TAGS.some((t) => String(w.title).includes(t))) await ctx.delete(`/api/v1/maintenance/${w.id}`, { headers: auth });
+    }
+    const devs = await (await ctx.get("/api/v1/devices?page_size=200&q=maint-", { headers: auth })).json();
+    for (const d of devs.items ?? []) {
+      if (TAGS.some((t) => String(d.name).includes(t))) await ctx.delete(`/api/v1/devices/${d.id}`, { headers: auth });
+    }
+  } finally {
+    await ctx.dispose();
+  }
+});
+
 async function login(page: Page) {
   await page.goto("/login");
   await page.getByPlaceholder(/帳號|Username/).fill(ADMIN_USER);
@@ -23,8 +45,10 @@ async function login(page: Page) {
 }
 
 test("維護排程：裝置頁一鍵維護、頂端提示、延長與提前結束、新增每週例行", async ({ page, request }) => {
+  test.setTimeout(120_000);       // 長流程：預設 30 秒在平行負載下不夠
   const auth = { Authorization: `Bearer ${await token(request)}` };
   const tag = Date.now().toString(36);
+  TAGS.push(tag);
   const dev = await (await request.post("/api/v1/devices", { headers: auth, data: { name: `maint-sw-${tag}-core-distribution-floor-12`, type: "switch" } })).json();
   try {
     await login(page);
@@ -138,8 +162,10 @@ test("維護排程：裝置頁一鍵維護、頂端提示、延長與提前結�
 });
 
 test("維護排程：手機寬度下頂端「維護中」只剩圖示＋件數，右側按鈕不被推出畫面", async ({ page, request }) => {
+  test.setTimeout(60_000);
   const auth = { Authorization: `Bearer ${await token(request)}` };
   const tag = Date.now().toString(36);
+  TAGS.push(tag);
   const dev = await (await request.post("/api/v1/devices", { headers: auth, data: { name: `maint-m-${tag}`, type: "switch" } })).json();
   try {
     await request.post("/api/v1/maintenance/quick", { headers: auth,

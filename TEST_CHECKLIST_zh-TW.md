@@ -154,6 +154,10 @@ PostgreSQL 叢集早就存在（於是 `pgvector` 裝到錯的那一個）、`pn
   `https://<主機>/`：登入、IP 頁、RDP / SSH 主控台都正常；`ausearch -m avc -ts recent` 沒有 nginx 被擋的紀錄；
   `getsebool httpd_can_network_connect` 是 on、`ls -Zd /opt/jt-ipam/frontend/dist` 是 httpd_sys_content_t；
   `jt-ipam.sh upgrade` 之後（前端重建）標籤仍在、`doctor` 綠
+- [ ] **RHEL 系內網安裝（Docker Compose）**：外網主機 `deploy/docker/offline-export.sh --rhel 9 --rhel 10` 產生映像壓縮檔與兩份
+  `jt-ipam-docker-rpms-el<N>.tar.gz`（簽章檢查通過、各 5 個 RPM＋docker.gpg＋INSTALL.txt）。乾淨的 Rocky 9 VM（SELinux enforcing）照
+  INSTALL.txt 裝 Docker CE，**拿掉預設路由**（沒有外網）後 `./gen-env.sh && ./offline-import.sh <壓縮檔>`：四個容器都起來、從另一台用瀏覽器
+  登入成功、`ausearch -m avc` 沒有容器被擋；Podman（`JT_IPAM_ENGINE=podman`）同樣載入與啟動
 - [ ] **作業系統識別**：`scripts/tests/test_os_tag.sh` 通過（Debian／Ubuntu 標籤不變；RHEL、Rocky、AlmaLinux、CentOS Stream、Oracle Linux 都是 el<主版號>）；
   後端提示的套件名稱（版本資訊頁的選用工具、PDF 缺字型）在 RHEL 系顯示 dnf 的名稱（`tests/test_host_os.py`）
 - [ ] **舊版升級（必跑，而且與上面那項是兩回事）**：`scripts/test-upgrade.sh` 退出 0。

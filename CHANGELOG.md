@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.26] - 2026-12-02
 
 ### Added
 - **Install on RHEL / Rocky Linux / AlmaLinux 9 and 10** (x86_64). `jt-ipam.sh install` and `upgrade` are the same commands as on Debian / Ubuntu:
@@ -16,9 +16,13 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - **guacd** has prebuilt packages for `el9` and `el10` (RHEL, Rocky Linux and AlmaLinux of the same major version share one), verified with real RDP, VNC and SSH sessions. The EL10 build runs on x86-64-v2 CPUs too (AlmaLinux's v2 edition).
   - Not available on the RHEL family: the optional FreeRDP console engine (it needs ffmpeg, which these systems do not ship); RDP uses guacd, the default engine.
   - Hints that name a package (optional tools on the version page, a missing PDF font) give the dnf package name on these systems.
+- **Air-gapped install on RHEL / Rocky Linux / AlmaLinux** (Docker Compose path). `offline-export.sh --rhel 9` (or `--rhel 10`) also packs the Docker CE packages, signature-checked against Docker's key, with an `INSTALL.txt`, for a host that cannot reach download.docker.com. The scripts use Podman when Docker is absent, the certificate folder is mounted with an SELinux label (`:z`), and the base images use fully qualified names so Podman does not ask which registry to use.
+
+### Changed
+- guacd is now build 5 on every OS (same source and patches; the build adds the RHEL targets): upgrades reinstall it once.
 
 ### Security
-- Frontend build tools: `cross-spawn` 7.1 (GHSA-ghv9-86vm-4v8m, affects batch files on Windows only) and `glob` 14.0.6 or later (GHSA-qxr8-q827-836c) through pnpm overrides. Neither is part of the web UI that is served.
+- Frontend build tools: `cross-spawn` 7.1 (GHSA-ghv9-86vm-4v8m, affects batch files on Windows only) and `glob` 14.0.6 or later (GHSA-qxr8-q827-836c), `minimatch` 11.0.8 or later (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75) and `ws` 8.23 (GHSA-37g9-w4hg-h9qr, in the test runner) through pnpm overrides. Neither is part of the web UI that is served.
 
 ### Fixed
 - **Scan agents on RHEL-family hosts get all probe tools**: `nmblookup` comes from `samba-client` there (the installer asked for `samba-common-tools`, which does not have it), and `avahi-tools` is installed for mDNS as on Debian (`JT_IPAM_NO_MDNS=1` leaves it out).

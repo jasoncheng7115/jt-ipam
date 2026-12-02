@@ -16,10 +16,30 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
-dc() { if docker compose version >/dev/null 2>&1; then docker compose "$@"; else docker-compose "$@"; fi; }
+# shellcheck source=engine.sh
+. ./engine.sh          # ENGINE (docker | podman) and dc (its compose)
 
-echo "[import] loading images from $ARCHIVE ..."
-docker load -i "$ARCHIVE"
-echo "[import] starting stack (--no-build --pull never: images come only from the archive)..."
-dc up -d --no-build --pull never
-echo "[import] done. follow boot/migration logs with: docker compose logs -f backend"
+echo "[import] loading images from $ARCHIVE ($ENGINE)..."
+"$ENGINE" load -i "$ARCHIVE"
+if [[ "$ENGINE" == podman ]]; then
+  # Docker saves Hub images under their short names, and Podman loads those as localhost/<name>; give them the
+  # docker.io names docker-compose.yml asks for (with --pull never a missing name means nothing starts)
+  for img in $BASE_IMAGES; do
+    short="${img#docker.io/}"; short="${short#library/}"
+    podman image exists "$img" || podman tag "localhost/$short" "$img"
+  done
+fi
+if [[ "$ENGINE" == podman ]]; then
+  # Podman has no daemon to bring containers back after a reboot: podman-restart.service starts the ones with a
+  # restart policy at boot
+  systemctl enable podman-restart.service >/dev/null 2>&1 \
+    && echo "[import] enabled podman-restart.service (containers start again after a reboot)" \
+    || echo "[import] could not enable podman-restart.service: after a reboot start the stack again with this script" >&2
+fi
+echo "[import] starting stack (--no-build, no pull: images come only from the archive)..."
+if dc_uses_podman_compose; then
+  dc up -d --no-build
+else
+  dc up -d --no-build --pull never
+fi
+echo "[import] done. follow boot/migration logs with: $ENGINE compose logs -f backend"

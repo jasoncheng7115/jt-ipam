@@ -12,7 +12,7 @@ name: jt-ipam
 
 services:
   postgres:
-    image: pgvector/pgvector:pg16
+    image: docker.io/pgvector/pgvector:pg16   # fully qualified: Podman does not guess registries
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-jt_ipam}
       POSTGRES_USER: ${POSTGRES_USER:-jt_ipam}
@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:7-alpine
+    image: docker.io/library/redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -95,7 +95,8 @@ services:
       - "${HTTP_PORT:-80}:80"
       - "${HTTPS_PORT:-443}:443"
     volumes:
-      - ./certs:/etc/nginx/certs
+      # :z = SELinux label for container access (RHEL / Rocky / AlmaLinux enforcing); ignored where SELinux is off
+      - ./certs:/etc/nginx/certs:z
     depends_on:
       backend:
         condition: service_healthy

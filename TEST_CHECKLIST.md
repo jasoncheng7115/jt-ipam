@@ -198,6 +198,11 @@ to see what a customer sees.**
   `https://<host>/` in a browser **on another machine**: log in, the IP page, RDP / SSH consoles all work; `ausearch -m avc -ts recent`
   shows nothing blocked for nginx; `getsebool httpd_can_network_connect` is on and `ls -Zd /opt/jt-ipam/frontend/dist` shows
   httpd_sys_content_t; after `jt-ipam.sh upgrade` (frontend rebuilt) the label is still there and `doctor` is clean
+- [ ] **RHEL-family air-gapped install (Docker Compose)**: on an online host `deploy/docker/offline-export.sh --rhel 9 --rhel 10`
+  writes the image archive and two `jt-ipam-docker-rpms-el<N>.tar.gz` (signature check passes; 5 RPMs + docker.gpg + INSTALL.txt each).
+  On a clean Rocky 9 VM (SELinux enforcing) install Docker CE per INSTALL.txt, **remove the default route** (no internet), then
+  `./gen-env.sh && ./offline-import.sh <archive>`: all four containers come up, a browser on another machine logs in, and
+  `ausearch -m avc` shows nothing blocked; Podman (`JT_IPAM_ENGINE=podman`) loads and starts the same way
 - [ ] **OS detection**: `scripts/tests/test_os_tag.sh` passes (Debian / Ubuntu tags unchanged; RHEL, Rocky, AlmaLinux, CentOS Stream and
   Oracle Linux are all el<major>); package names in the backend's hints (optional tools on the version page, the missing PDF font) are
   the dnf names on the RHEL family (`tests/test_host_os.py`)
