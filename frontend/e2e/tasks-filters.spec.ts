@@ -47,7 +47,9 @@ test("作業歷史：搜尋與篩選送到後端；代理回報與資料庫更�
 
   // 類型選項來自後端（看得到的作業裡出現過的類型）
   await page.getByTestId("tasks-filter-kind").click();
-  // 選項顯示名稱，不是內部的 oui.refresh（2026-10-09）
+  // 選項顯示名稱，不是內部的 oui.refresh（2026-10-09）。選單是虛擬清單，類型一多就要捲動才看得到 →
+  // 打字篩選（它本來就可以篩），比假設它剛好在第一頁穩
+  await page.getByTestId("tasks-filter-kind").locator("input").fill("OUI");
   await expect(page.locator(".n-base-select-option", { hasText: "OUI 廠商資料庫更新" })).toBeVisible();
 });
 

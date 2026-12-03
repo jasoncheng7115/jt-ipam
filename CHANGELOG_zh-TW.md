@@ -4,7 +4,7 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
-## [Unreleased]
+## [1.0.27] - 2026-12-03
 
 ### 新增
 - **DrayTek Vigor 整合**（Beta，唯讀），在 管理 > 外部系統整合 > DrayTek Vigor。**依原廠 CLI 手冊與 VigorACS REST 文件實作，尚未實機驗證，不代表任何型號已通過認證。**

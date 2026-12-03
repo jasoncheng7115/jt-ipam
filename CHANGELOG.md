@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.27] - 2026-12-03
 
 ### Added
 - **DrayTek Vigor integration** (Beta, read-only), under Admin > External integrations > DrayTek Vigor. **Built from the vendor's CLI manual and VigorACS REST documentation and not yet verified on real hardware; no model is certified.**
