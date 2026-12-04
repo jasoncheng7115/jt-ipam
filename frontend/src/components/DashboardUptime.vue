@@ -29,17 +29,7 @@
             <span class="row-ip">{{ r.ip }}</span>
             <span v-if="r.hostname" class="row-host">{{ r.hostname }}</span>
           </a>
-          <div class="row-bar">
-            <n-tooltip v-for="d in r.items" :key="d.date" trigger="hover" :delay="80">
-              <template #trigger>
-                <span class="bar" :class="`bar-${d.status}`" />
-              </template>
-              <div>
-                <div style="font-weight:600">{{ d.date }}</div>
-                <div>{{ t(`uptime.st_${d.status}`) }}</div>
-              </div>
-            </n-tooltip>
-          </div>
+          <UptimeCells class="row-bar" :items="r.items" :gap="1" :height="22" />
           <n-tooltip v-if="r.uptime_pct !== null" trigger="hover" :delay="80">
             <template #trigger>
               <span class="row-pct">{{ Math.round(r.uptime_pct) }}%</span>
@@ -134,6 +124,7 @@ import {
   NSelect, NSpace, NSpin, NTag, NTooltip,
 } from "naive-ui";
 import CardTitle from "@/components/CardTitle.vue";
+import UptimeCells from "@/components/UptimeCells.vue";
 import {
   AddressesIcon, CancelIcon, HostnameIcon, IPChangesIcon, SaveIcon, SettingsIcon,
   SlaIcon, SortAscIcon, SortDescIcon, EditIcon,
@@ -368,13 +359,7 @@ watch(ids, load, { deep: true });
   flex: 1 1 auto; min-width: 0; font-size: 11.5px; color: var(--n-text-color-disabled);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.row-bar { display: flex; gap: 1px; height: 22px; }
-.bar { flex: 1 1 0; min-width: 0; border-radius: 0; cursor: pointer; transition: opacity .12s ease; }
-.bar:hover { opacity: .72; }
-.bar-up { background: #18a058; }
-.bar-partial { background: #f0a020; }
-.bar-down { background: #d03050; }
-.bar-unknown { background: var(--n-border-color); }
+.row-bar { min-width: 0; }
 .row-pct {
   font-size: 12px; font-weight: 600; text-align: right; color: var(--n-text-color);
   font-variant-numeric: tabular-nums; cursor: default; display: block;

@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Fixed
+- **Availability bar cells "merged" when zoomed** (customer report, 1920×1080 at 100% and below): the cells were flex-divided with a 1px gap, so with non-integer widths and zoom levels where 1px is less than one device pixel some gaps rounded to zero and neighbouring cells stuck together. Cell widths and gaps are now allotted in device pixels from the container width and pixel ratio (every gap at least one device pixel) and drawn as SVG. Applies to the dashboard "Availability tracking" card and the IP / device detail availability bar; it recalculates when the zoom changes.
+
 ## [1.0.27] - 2026-12-03
 
 ### Added
