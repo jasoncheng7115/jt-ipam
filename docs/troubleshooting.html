@@ -564,6 +564,29 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh install …     # <span class="zh">重
         </p>
       </article>
 
+      <article class="qa" id="qa-pg-socket">
+        <h3>
+          <span class="zh">Configuring PostgreSQL 之後：connection to server on socket ".s.PGSQL.5432" failed</span>
+          <span class="en">After "Configuring PostgreSQL": connection to server on socket ".s.PGSQL.5432" failed</span>
+          <span class="ja">Configuring PostgreSQL の後：connection to server on socket ".s.PGSQL.5432" failed</span>
+        </h3>
+        <code class="sym">psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+        Is the server running locally and accepting connections on that socket?</code>
+        <p>
+          <span class="zh">PostgreSQL 套件裝好了，卻<strong>沒有任何叢集在 5432 上跑</strong>。Debian / Ubuntu 的 <code>postgresql</code> 服務只是個空殼，啟動成功不代表叢集有起來。常見的情況：套件安裝時沒有建立叢集（重跑安裝時套件都顯示 already the newest version 就是這種）、叢集停著，或 5432 被另一個版本的叢集佔著、新裝的被分到 5433。</span>
+          <span class="en">The PostgreSQL packages are installed but <strong>no cluster is running on 5432</strong>. On Debian / Ubuntu the <code>postgresql</code> service is an empty umbrella, so it starting says nothing about a cluster. Usual causes: the package install never created a cluster (re-running install shows every package as already the newest version), the cluster is stopped, or another version's cluster holds 5432 and the new one got 5433.</span>
+          <span class="ja">PostgreSQL のパッケージは入っているのに、<strong>5432 で動いているクラスタがありません</strong>。Debian / Ubuntu の <code>postgresql</code> サービスは中身のない親ユニットなので、それが起動してもクラスタが動いているとは限りません。よくある原因：パッケージのインストール時にクラスタが作られなかった（インストールをやり直すと全パッケージが already the newest version と表示される）、クラスタが停止している、5432 を別バージョンのクラスタが使っていて新しいクラスタが 5433 になった。</span>
+        </p>
+        <p>
+          <span class="zh">2026-12-04 之後的安裝腳本會自己處理：沒有叢集就建立（用 C.UTF-8）、停著就啟動、等它就緒；被分到別的埠時會直接指出是哪個叢集佔著 5432。<strong>直接重跑同一個安裝指令</strong>即可（安裝會先更新到最新的 main）。若仍失敗，畫面會印出叢集清單與它的日誌；也可以自己看：</span>
+          <span class="en">Since 2026-12-04 the installer handles it: it creates a cluster if there is none (with C.UTF-8), starts a stopped one and waits until it is ready; if the cluster got another port it names the cluster that holds 5432. <strong>Just re-run the same install command</strong> (install updates to the latest main first). If it still fails it prints the cluster list and the cluster's log; to look yourself:</span>
+          <span class="ja">2026-12-04 以降のインストーラは自動で対処します。クラスタがなければ作成し（C.UTF-8）、停止していれば起動して準備完了まで待ちます。別のポートになった場合は 5432 を使っているクラスタを示します。<strong>同じインストールコマンドをそのまま再実行</strong>してください（インストールは最初に最新の main に更新します）。それでも失敗した場合はクラスタ一覧とそのログが表示されます。自分で確認する場合：</span>
+        </p>
+        <pre><code>pg_lsclusters
+systemctl status 'postgresql@*'
+journalctl -u 'postgresql@*' -n 50 --no-pager</code></pre>
+      </article>
+
       <article class="qa" id="qa-pg16">
         <h3>
           <span class="zh">This host already runs PostgreSQL &lt; 16</span>

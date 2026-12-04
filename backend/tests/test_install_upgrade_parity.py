@@ -31,6 +31,8 @@ INSTALL_ONLY_STEPS: dict[str, str] = {
     "install_packages_debian": "安裝第 1 步本身（套件）：內容在下面另外比對，升級需要的套件放 ensure_runtime_deps",
     "install_packages_el": "同上，RHEL 系的版本",
     "ensure_nginx_layout": "RHEL 系建 sites-available／sites-enabled 與 conf.d 的引入；站台設定裝好之後就在，升級沿用",
+    "ensure_pg_ready": "安裝時建立／啟動本機叢集（2026-12-04）；升級時資料庫本來就在跑、也可能在別台，"
+                       "不可以自動建叢集。連不上時 alembic 會停下來，doctor 指向 pg_lsclusters 與 postgresql@*",
 }
 
 #: 只在安裝時用 apt 裝的套件 → 理由

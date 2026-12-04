@@ -1548,6 +1548,46 @@ _running_pg_major() {
     echo $(( n / 10000 ))
 }
 
+# PostgreSQL is really accepting connections on 5432 (local socket). A customer re-running install on
+# Ubuntu 26.04 (2026-12-04) got `systemctl enable --now postgresql` to succeed and the very next psql fail with
+# "/var/run/postgresql/.s.PGSQL.5432: No such file or directory": on Debian / Ubuntu postgresql.service is an
+# empty umbrella (ExecStart=/bin/true), so its success says nothing about any cluster. This handles:
+#   - no cluster for this version (the package's own pg_createcluster did not run or failed) -> create it with
+#     C.UTF-8, which every Debian / Ubuntu has (the SSH session's LANG may not exist on the server);
+#   - the cluster is stopped -> start postgresql@<ver>-main explicitly;
+#   - the cluster got another port because some other cluster holds 5432 -> say which one, instead of
+#     letting psql report a missing socket;
+#   - still not ready after 60 s -> stop with the cluster list and the cluster's log.
+ensure_pg_ready() {
+    local ver="$1" port=5432 i
+    if [[ "$OS_FAMILY" != el ]] && command -v pg_lsclusters >/dev/null 2>&1; then
+        local clusters line
+        clusters="$(pg_lsclusters -h 2>/dev/null || true)"
+        line="$(awk -v v="$ver" '$1==v && $2=="main"' <<<"$clusters")"
+        if [[ -z "$line" ]]; then
+            warn "PostgreSQL $ver has no cluster (the package did not create one); creating $ver/main"
+            pg_createcluster --locale=C.UTF-8 "$ver" main \
+                || die "pg_createcluster $ver main failed (see the error above)."
+            clusters="$(pg_lsclusters -h 2>/dev/null || true)"
+            line="$(awk -v v="$ver" '$1==v && $2=="main"' <<<"$clusters")"
+        fi
+        port="$(awk '{print $3}' <<<"$line")"
+        if [[ -n "$port" && "$port" != 5432 ]]; then
+            local holder
+            holder="$(awk -v v="$ver" '$3==5432 && !($1==v && $2=="main") {print $1"/"$2" ("$4")"}' <<<"$clusters" | head -1)"
+            die "PostgreSQL $ver/main was given port $port because ${holder:-another cluster} holds 5432; jt-ipam connects to 5432.\n$(pg_lsclusters 2>/dev/null)\n  If that cluster is unused: pg_dropcluster --stop <ver> main, then set port = 5432 in /etc/postgresql/$ver/main/postgresql.conf and re-run install."
+        fi
+        if [[ "$(awk '{print $4}' <<<"$line")" != online ]]; then
+            systemctl start "postgresql@${ver}-main" || true
+        fi
+    fi
+    for ((i = 0; i < 60; i++)); do
+        pg_isready -q -p 5432 && return 0
+        sleep 1
+    done
+    die "PostgreSQL is not accepting connections on port 5432 after 60 s.\n$(pg_lsclusters 2>/dev/null)\n$(journalctl -u "postgresql@${ver}-main" -n 30 --no-pager 2>/dev/null)\n$(tail -n 20 "/var/log/postgresql/postgresql-${ver}-main.log" 2>/dev/null)"
+}
+
 # Install step 1 on Debian / Ubuntu: base tools, Python, PostgreSQL + pgvector, Redis, build tools.
 # Sets cmd_install's PYTHON_BIN and PG_VER (bash locals are visible to the functions a function calls).
 install_packages_debian() {
@@ -1865,6 +1905,7 @@ cmd_install() {
     # -- 3. PostgreSQL --
     log "Configuring PostgreSQL…"
     systemctl enable --now postgresql
+    ensure_pg_ready "$PG_VER"
 
     # Enable SCRAM-SHA-256
     local PG_HBA PG_CONF
@@ -2471,7 +2512,14 @@ cmd_doctor() {
                       "sudo bash $ROOT/scripts/jt-ipam.sh harden-audit"
             fi
         else
-            _bad "cannot reach PostgreSQL as the postgres user" "systemctl status postgresql"
+            # Not "systemctl status postgresql": on Debian / Ubuntu that umbrella unit shows active even with no
+            # cluster running (2026-12-04). The clusters and their own units say what is wrong.
+            if [[ "$OS_FAMILY" == el ]]; then
+                _bad "cannot reach PostgreSQL as the postgres user" "systemctl status postgresql; journalctl -u postgresql -n 50"
+            else
+                _bad "cannot reach PostgreSQL as the postgres user" \
+                     "pg_lsclusters; systemctl status 'postgresql@*'; journalctl -u 'postgresql@*' -n 50 (re-running install creates / starts the cluster)"
+            fi
         fi
     else
         _warn "psql not available; skipped database checks"

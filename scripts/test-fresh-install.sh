@@ -26,6 +26,9 @@
 # THEN_UPGRADE=1: after the checks, run `jt-ipam.sh upgrade --no-pull` on the same container and check again.
 #         For an OS family that has no earlier release to upgrade from (the RHEL family in 1.0.26), this is the
 #         only way to walk the upgrade code there; scripts/test-upgrade.sh covers it once a previous release exists.
+# PRE_INSTALL='<shell>': run this in the container right before `install`, to start from a state a customer has
+#         (2026-12-04: PRE_INSTALL='apt-get install -y -qq postgresql-18 && pg_dropcluster --stop 18 main' is
+#         "the packages are there but no cluster", which made psql fail with a missing socket).
 # Needs:  docker, and a source tree at the repo root. Nothing else.
 #
 # The container runs systemd (privileged + host cgroups) because the whole point
@@ -34,7 +37,7 @@
 set -euo pipefail
 
 IMAGE="${1:-debian:12}"
-NAME="jt-install-test-$(echo "$IMAGE" | tr -c 'a-z0-9' '-')"
+NAME="${NAME:-jt-install-test-$(echo "$IMAGE" | tr -c 'a-z0-9' '-')}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FAILED=0
 
@@ -95,6 +98,11 @@ if [[ -n "${GUACD_TARBALL:-}" && "${GUACD_TARBALL}" != online ]]; then
     docker cp "$GUACD_TARBALL" "$NAME:/tmp/"
     docker cp "${GUACD_TARBALL%.tar.gz}.deps" "$NAME:/tmp/"
     GUACD_ARGS=(--guacd-tarball "/tmp/$(basename "$GUACD_TARBALL")")
+fi
+
+if [[ -n "${PRE_INSTALL:-}" ]]; then
+    say "PRE_INSTALL: $PRE_INSTALL"
+    dex env DEBIAN_FRONTEND=noninteractive bash -c "$PRE_INSTALL" || { fail "PRE_INSTALL failed"; exit 1; }
 fi
 
 say "Running scripts/jt-ipam.sh install ${GUACD_ARGS[*]} (this is the part customers do)"
