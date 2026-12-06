@@ -7,6 +7,7 @@
  */
 import CertDeliveryPanel from "@/components/CertDeliveryPanel.vue";
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { formatVlanList } from "@/utils/vlanList";
 import { useI18n } from "vue-i18n";
 import {
   NModal, NCard, NSpace, NButton, NDescriptions, NDescriptionsItem,
@@ -964,6 +965,17 @@ watch(() => props.address?.id, () => {
 
 // FDB 推得的 switch port(feature E)
 const switchPort = ref<SwitchPortInfo | null>(null);
+/** 主機所接埠的 VLAN 設定（文字）：access 30 / trunk native 1 · tagged 30, 40 / PVID 30 */
+const accessPortVlan = computed(() => {
+  const v = switchPort.value?.likely_access_port?.port_vlan;
+  if (!v) return "";
+  if (v.mode === "trunk") {
+    return [t("ports.vlan_trunk"), v.untagged?.length ? `${t("ports.vlan_native")} ${formatVlanList(v.untagged)}` : "",
+      v.tagged?.length ? `${t("ports.vlan_tagged")} ${formatVlanList(v.tagged)}` : ""].filter(Boolean).join(" · ");
+  }
+  if (v.mode === "access") return `${t("ports.vlan_access")} VLAN ${formatVlanList(v.untagged?.length ? v.untagged : v.pvid ? [v.pvid] : [])}`;
+  return v.pvid ? `PVID ${v.pvid}` : "";
+});
 async function loadSwitchPort() {
   if (!props.address?.id) return;
   try { switchPort.value = await getAddressSwitchPort(props.address.id); }
@@ -1415,6 +1427,14 @@ async function remove() {
                    style="margin-left: 6px">
               FDB: <switch-port-label :value="`${switchPort.likely_access_port.switch} / ${switchPort.likely_access_port.port}`" />
             </n-tag>
+            <!-- 這個埠的 VLAN 設定（0256）；跟子網路登記的 VLAN 不一致時提醒 -->
+            <n-tag v-if="accessPortVlan" size="tiny" :type="switchPort?.vlan_mismatch ? 'warning' : 'default'"
+                   :bordered="false" style="margin-left: 6px" data-testid="ip-port-vlan">
+              {{ accessPortVlan }}
+            </n-tag>
+            <div v-if="switchPort?.vlan_mismatch" class="port-vlan-warn" data-testid="ip-port-vlan-mismatch">
+              {{ t("addresses.port_vlan_mismatch", { vlan: switchPort.subnet_vlan, port: accessPortVlan }) }}
+            </div>
           </n-descriptions-item>
           <n-descriptions-item :label="t('nav.devices')" :span="2">
             <a v-if="props.address?.device_id" href="#"
@@ -2026,6 +2046,7 @@ async function remove() {
 </template>
 
 <style scoped>
+.port-vlan-warn { margin-top: 4px; font-size: 12px; color: var(--n-warning-color, #f0a020); line-height: 1.5; }
 .rd-id { font-family: ui-monospace, monospace; cursor: pointer; }
 .ocs-jump {
   cursor: pointer;

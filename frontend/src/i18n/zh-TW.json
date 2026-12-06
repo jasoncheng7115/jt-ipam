@@ -1187,10 +1187,17 @@
     "devices_on_vlan": "使用此 VLAN 的裝置",
     "filter_section": "篩選區段 (全部)",
     "filter_unit": "篩選單位 (全部)",
-    "port_count": "連接埠數",
+    "port_count": "觀察到的埠",
     "ip_count": "IP 數",
     "members": "成員",
-    "ports_on_vlan": "此 VLAN 的連接埠"
+    "ports_on_vlan": "MAC 表在這個 VLAN 看到的埠",
+    "config_port_count": "設定的埠",
+    "membership": "成員方式",
+    "membership_untagged": "untagged",
+    "membership_tagged": "tagged",
+    "membership_pvid": "PVID",
+    "config_ports_on_vlan": "交換器埠設定裡有這個 VLAN",
+    "config_ports_none": "沒有交換器回報埠的 VLAN 設定（要有 SNMP 收集、MikroTik 或 LibreNMS）"
   },
   "topology": {
     "filter_subnets": "只顯示子網路 (全部)",
@@ -1561,7 +1568,8 @@
     "in_reserved_range": "這個位址在保留範圍「{name}」裡：自動配發會跳過這一段。確定要手動使用再儲存。",
     "in_dhcp_range": "這個位址在 DHCP 範圍「{name}」裡：設成固定 IP 可能跟 DHCP 租約衝突，自動配發也會跳過這一段。確定要手動使用再儲存。",
     "nat_mapping": "對應（外部 → 內部）",
-    "source_draytek": "DrayTek"
+    "source_draytek": "DrayTek",
+    "port_vlan_mismatch": "這個埠的 VLAN 設定（{port}）沒有子網路登記的 VLAN {vlan}：可能接錯埠，或交換器埠設錯"
   },
   "subnets": {
     "title": "子網路",
@@ -5131,7 +5139,15 @@
     "position": "排序",
     "position_hint": "清單照這個數字由小到大排，空白的排在後面、再依名稱排。",
     "peer_replace_title": "改成跟這個埠配對？",
-    "peer_replace_ok": "重新配對"
+    "peer_replace_ok": "重新配對",
+    "col_vlan": "VLAN",
+    "vlan_access": "access",
+    "vlan_trunk": "trunk",
+    "vlan_native": "native",
+    "vlan_tagged": "tagged",
+    "vlan_src_snmp": "SNMP 收集",
+    "vlan_src_mikrotik": "MikroTik",
+    "vlan_src_librenms": "LibreNMS（只有 PVID）"
   },
   "system_logs": {
     "title": "系統記錄",
@@ -8323,7 +8339,8 @@
       "K8S_APISERVER": "Kubernetes 叢集 {cluster} 的 API 位址就是 {address}：每份 kubeconfig 與 API 伺服器憑證都寫著它，改址要重發憑證、更新所有 kubeconfig（含 jt-ipam 這邊的連線設定）",
       "SDWAN_HEALTH_SERVER": "{firewall} 的 SD-WAN 效能 SLA「{health_check}」探測 {address}：改了探測會失敗，SD-WAN 會把線路判成壞掉、流量被切走",
       "SDWAN_GATEWAY": "{firewall} 的 SD-WAN 成員 #{seq}（{interface}）以 {address} 為下一跳閘道：改了這條線路就斷",
-      "SDWAN_SOURCE": "{firewall} 的 SD-WAN 成員 #{seq}（{interface}）以 {address} 為來源位址：改了要一起改 SD-WAN 設定"
+      "SDWAN_SOURCE": "{firewall} 的 SD-WAN 成員 #{seq}（{interface}）以 {address} 為來源位址：改了要一起改 SD-WAN 設定",
+      "PORT_VLAN_CHANGE": "主機接在 {port}（{mode}，VLAN {vlans}），新位址的子網路 {to} 是 VLAN {vlan}：交換器埠要一起改，否則改完連不出去"
     },
     "gap": {
       "permission_limited": "結果僅涵蓋目前授權範圍",
@@ -8551,7 +8568,8 @@
       "hostname": "主機名稱",
       "k8s_hostname": "Kubernetes 網域名稱",
       "sdwan_member": "SD-WAN 成員",
-      "sdwan_health_check": "SD-WAN 效能 SLA"
+      "sdwan_health_check": "SD-WAN 效能 SLA",
+      "device_port": "交換器埠"
     },
     "graph_rel": {
       "references": "設定裡寫著這個位址",
@@ -8670,7 +8688,8 @@
       "cert_agent": "憑證代理連線到",
       "k8s_hostname": "網域名稱",
       "sdwan_member": "SD-WAN 成員的閘道 / 來源",
-      "sdwan_health_check": "SD-WAN 效能 SLA 探測目標"
+      "sdwan_health_check": "SD-WAN 效能 SLA 探測目標",
+      "device_port": "交換器埠的 VLAN"
     },
     "graph_source": {
       "activity": "活動紀錄",

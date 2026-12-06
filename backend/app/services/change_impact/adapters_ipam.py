@@ -123,6 +123,46 @@ async def new_ip(ctx: Ctx) -> None:
                              visibility=("subnet", sc.target_subnet_id)))
         if not gw:
             ctx.gap("ipam", "gateway_unknown", subnet=sc.target_subnet_cidr or "", affected="cross_subnet")
+        await _port_vlan(ctx, root)
+
+
+async def _port_vlan(ctx: Ctx, root: Any) -> None:
+    """跨子網路改址：主機接的交換器埠（MAC 表找到的埠，優先 access 埠）設定裡沒有新子網路的 VLAN → 要改埠。
+    埠沒有 VLAN 資料（0256，SNMP / MikroTik 才有完整成員）或新子網路沒登記 VLAN 就不判斷。"""
+    sc = ctx.scenario
+    new_vlan = (await ctx.session.execute(text("""
+        SELECT v.number FROM subnets s JOIN vlans v ON v.id = s.vlan_id WHERE s.id = :sid
+    """), {"sid": sc.target_subnet_id})).scalar()
+    if not new_vlan:
+        return
+    p = (await ctx.session.execute(text("""
+        SELECT dp.id, dp.device_id, d.name AS dev, dp.name AS port, dp.vlan_mode, dp.untagged_vlans, dp.tagged_vlans,
+               f.last_seen_at
+          FROM ip_addresses a
+          JOIN fdb_entries f ON f.mac = a.mac::macaddr
+          LEFT JOIN librenms_devices ld ON ld.id = f.device_id
+          JOIN device_ports dp ON dp.device_id = coalesce(f.switch_device_id, ld.jt_ipam_device_id)
+                              AND dp.name = f.port_name
+          JOIN devices d ON d.id = dp.device_id
+         WHERE a.id = :ip AND a.mac IS NOT NULL AND dp.vlan_mode IN ('access', 'trunk')
+         ORDER BY (dp.vlan_mode = 'access') DESC, f.last_seen_at DESC
+         LIMIT 1
+    """), {"ip": root.ip_id})).first()
+    if p is None or not ctx.can_see("device", p.device_id):
+        return
+    if new_vlan in (p.untagged_vlans or []) + (p.tagged_vlans or []):
+        return
+    have = ", ".join(str(v) for v in (p.untagged_vlans or []) + (p.tagged_vlans or [])) or "—"
+    label = f"{p.dev} / {p.port}"
+    key = ctx.add(Evidence(key=f"device_port:{p.id}", source_type="ipam", object_type="device_port",
+                           object_id=p.id, label=label,
+                           payload={"device": p.dev, "port": p.port, "mode": p.vlan_mode,
+                                    "untagged": p.untagged_vlans, "tagged": p.tagged_vlans},
+                           observed_at=p.last_seen_at, freshness="current", visibility=("device", p.device_id)))
+    ctx.find(Finding("network.port_vlan", "device_port", label, [key], subject_id=p.id, match_kind="exact",
+                     params={"address": root.ip_text, "port": label, "mode": p.vlan_mode or "", "vlans": have,
+                             "vlan": str(new_vlan), "to": sc.target_subnet_cidr or ""},
+                     visibility=("device", p.device_id)))
 
 
 async def new_ip_activity(ctx: Ctx) -> None:

@@ -401,3 +401,73 @@ def test_conf_files_are_private(fake_snmp) -> None:
     _collect(mod, _V2C, [])
     r = calls()[0]
     assert stat.S_IMODE(r["mode"]) & 0o077 == 0
+
+
+# ─────────────────── 連接埠的 VLAN（代理 1.24.0）───────────────────
+def _bitmap(*ports: int, size: int = 4) -> str:
+    """PortList：第一個位元組的最高位元＝埠 1"""
+    b = bytearray(size)
+    for p in ports:
+        b[(p - 1) // 8] |= 0x80 >> ((p - 1) % 8)
+    return _hb(*b)
+
+
+def test_vlans_qbridge_pvid_untagged_and_tagged(fake_snmp) -> None:
+    mod, answer, _calls = fake_snmp
+    eg, ut = "1.3.6.1.2.1.17.7.1.4.2.1.4", "1.3.6.1.2.1.17.7.1.4.2.1.5"
+    answer({**_sys(oid=".1.3.6.1.4.1.11.2.3.7.11.1"), **_ifnames(),
+            # VLAN 1：埠 1、2 untagged；VLAN 30：埠 1 untagged，埠 2 tagged；VLAN 40：埠 2 tagged
+            eg: _lines(eg, [("0.1", _bitmap(1, 2)), ("0.30", _bitmap(1, 2)), ("0.40", _bitmap(2))]),
+            ut: _lines(ut, [("0.1", _bitmap(1, 2)), ("0.30", _bitmap(1)), ("0.40", _bitmap())]),
+            "1.3.6.1.2.1.17.7.1.4.5.1.1": _lines("1.3.6.1.2.1.17.7.1.4.5.1.1", [("1", "1"), ("2", "1")]),
+            "1.3.6.1.2.1.17.7.1.4.3.1.1": _lines("1.3.6.1.2.1.17.7.1.4.3.1.1", [("1", _h("default")), ("30", _h("servers"))]),
+            "1.3.6.1.2.1.17.1.4.1.2": _lines("1.3.6.1.2.1.17.1.4.1.2", [("1", "10101"), ("2", "10102")])})
+    sec = _collect(mod, _V2C, ["interfaces"])["sections"]["interfaces"]["vlans"]
+    assert sec["status"] == "ok"
+    rows = {r["name"]: r for r in sec["rows"]}
+    # 埠 1：VLAN 1 與 30 都 untagged（hybrid）；埠 2：1 untagged，30、40 tagged
+    assert rows["Gi1/0/1"] == {"if_index": 10101, "name": "Gi1/0/1", "pvid": 1, "untagged": [1, 30], "tagged": []}
+    assert rows["Gi1/0/2"]["tagged"] == [30, 40]
+    assert rows["Gi1/0/2"]["untagged"] == [1]
+    assert sec["vlans"] == {"1": "default", "30": "servers", "40": None}
+
+
+def test_vlans_falls_back_to_the_static_table(fake_snmp) -> None:
+    mod, answer, _calls = fake_snmp
+    eg, ut = "1.3.6.1.2.1.17.7.1.4.3.1.2", "1.3.6.1.2.1.17.7.1.4.3.1.4"
+    answer({**_sys(oid=".1.3.6.1.4.1.890.1.5"), **_ifnames(),
+            eg: _lines(eg, [("10", _bitmap(1))]), ut: _lines(ut, [("10", _bitmap(1))]),
+            "1.3.6.1.2.1.17.1.4.1.2": _lines("1.3.6.1.2.1.17.1.4.1.2", [("1", "10101")])})
+    sec = _collect(mod, _V2C, ["interfaces"])["sections"]["interfaces"]["vlans"]
+    assert [(r["name"], r["untagged"]) for r in sec["rows"]] == [("Gi1/0/1", [10])]
+
+
+def test_vlans_classic_cisco_access_and_trunk(fake_snmp) -> None:
+    mod, answer, _calls = fake_snmp
+    allowed = bytearray(128)
+    for v in (1, 30, 40, 99):                      # 位元 0＝VLAN 0
+        allowed[v // 8] |= 0x80 >> (v % 8)
+    answer({**_sys(), **_ifnames(),
+            "1.3.6.1.4.1.9.9.46.1.3.1.1.2": _lines("1.3.6.1.4.1.9.9.46.1.3.1.1.2",
+                                                    [("1.1", "1"), ("1.30", "1"), ("1.40", "1"), ("1.1002", "1")]),
+            "1.3.6.1.4.1.9.9.46.1.3.1.1.4": _lines("1.3.6.1.4.1.9.9.46.1.3.1.1.4", [("1.30", _h("servers"))]),
+            "1.3.6.1.4.1.9.9.68.1.2.2.1.2": _lines("1.3.6.1.4.1.9.9.68.1.2.2.1.2", [("10101", "30")]),
+            "1.3.6.1.4.1.9.9.46.1.6.1.1.14": _lines("1.3.6.1.4.1.9.9.46.1.6.1.1.14", [("10101", "2"), ("10102", "1")]),
+            "1.3.6.1.4.1.9.9.46.1.6.1.1.5": _lines("1.3.6.1.4.1.9.9.46.1.6.1.1.5", [("10102", "1")]),
+            "1.3.6.1.4.1.9.9.46.1.6.1.1.4": _lines("1.3.6.1.4.1.9.9.46.1.6.1.1.4", [("10102", _hb(*allowed))])})
+    sec = _collect(mod, _V2C, ["interfaces"])["sections"]["interfaces"]["vlans"]
+    rows = {r["name"]: r for r in sec["rows"]}
+    assert rows["Gi1/0/1"]["untagged"] == [30]
+    assert rows["Gi1/0/1"]["tagged"] == []
+    # 允許清單裡的 99 不存在 → 不列；native 1 是 untagged
+    assert rows["Gi1/0/2"]["untagged"] == [1]
+    assert rows["Gi1/0/2"]["tagged"] == [30, 40]
+    assert sec["vlans"]["30"] == "servers"
+
+
+def test_vlans_absent_on_a_device_without_vlan_tables(fake_snmp) -> None:
+    mod, answer, _calls = fake_snmp
+    answer({**_sys(oid=".1.3.6.1.4.1.8072.3.2.10"), **_ifnames()})
+    sec = _collect(mod, _V2C, ["interfaces"])["sections"]["interfaces"]["vlans"]
+    assert sec["status"] == "absent"
+    assert sec["rows"] == []

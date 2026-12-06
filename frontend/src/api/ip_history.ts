@@ -81,12 +81,19 @@ export interface SwitchPortLocation {
   vlan: number | null;
   macs_on_port: number;
   last_seen_at: string | null;
+  /** 這個交換器埠的 VLAN 設定（0256）；沒有回報是 null */
+  port_vlan?: { mode: "access" | "trunk" | null; pvid: number | null; untagged: number[] | null;
+                tagged: number[] | null } | null;
 }
 export interface SwitchPortInfo {
   ip: string;
   mac: string | null;
   locations: SwitchPortLocation[];
   likely_access_port?: SwitchPortLocation | null;
+  /** 子網路登記的 VLAN 編號 */
+  subnet_vlan?: number | null;
+  /** 主機接的埠設定裡沒有子網路的 VLAN */
+  vlan_mismatch?: boolean;
 }
 export async function getAddressSwitchPort(addressId: string): Promise<SwitchPortInfo> {
   const { data } = await apiClient.get<SwitchPortInfo>(`/api/v1/addresses/${addressId}/switch-port`);

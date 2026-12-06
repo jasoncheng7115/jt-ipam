@@ -284,7 +284,32 @@ async def ingest_interfaces(session: AsyncSession, target: SnmpTarget, sec: dict
     if complete(sec):
         # 認領沒有來源的舊埠、清掉這台不再回報（而且沒接線）的 —— 與 LibreNMS／MikroTik 同一套規則
         out["removed"] = await reconcile_librenms_ports(session, dev_id, origin, set(ports))
+    out.update(await ingest_port_vlans(session, target, sec.get("vlans")))
     return out
+
+
+async def ingest_port_vlans(session: AsyncSession, target: SnmpTarget, vl: Any) -> dict[str, Any]:
+    """介面區段附帶的埠 VLAN（代理 1.24.0 起；舊代理沒有這份就不動）。
+
+    vl：{"status", "error", "rows": [{if_index, name, pvid, untagged: [..], tagged: [..]}], "vlans": {vid: 名稱}}。
+    設備沒有 VLAN 表（absent）或讀失敗都不清既有的；完整讀到才清掉這次沒回報的埠。"""
+    from app.services import port_vlans
+    if not isinstance(vl, dict):
+        return {}
+    st = _status(vl)
+    if st not in ("ok", "partial"):
+        return {"vlan_status": st}
+    ports: dict[str, dict[str, Any]] = {}
+    for r in _rows(vl):
+        if not isinstance(r, dict):
+            continue
+        name = _txt(r.get("name"), 255)
+        v = port_vlans.normalize(r.get("pvid"), r.get("untagged"), r.get("tagged"))
+        if name and v:
+            ports[name] = v
+    res = await port_vlans.apply(session, target.device_id, port_origin(target.id), ports,
+                                 complete=st == "ok" and not vl.get("truncated"))
+    return {"vlan_status": st, **res}
 
 
 # ─────────────────── 鄰居 ───────────────────

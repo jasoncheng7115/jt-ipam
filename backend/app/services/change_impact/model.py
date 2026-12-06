@@ -57,6 +57,8 @@ RULES: dict[str, Rule] = {
                                         "NEW_IP_RESERVED_FOR_SAME_MAC"),
     "activity.new_ip_seen": _r("activity", "potential_disruption", "high", "blocker", "corroborated", "NEW_IP_RECENTLY_SEEN"),
     "network.cross_subnet": _r("ipam", "unknown", "medium", "review", "explicit", "CROSS_SUBNET_CHECK"),
+    # 主機接的交換器埠（0256 的埠 VLAN 設定）沒有新子網路的 VLAN：不改埠，新位址連不出去
+    "network.port_vlan": _r("ipam", "change_required", "high", "review", "explicit", "PORT_VLAN_CHANGE"),
     # ── 舊 IP／裝置 IP 的引用 ──
     "dns.address_record": _r("dns", "change_required", "medium", "review", "explicit", "OLD_IP_IN_ADDRESS_RECORD"),
     "dns.ptr_record": _r("dns", "change_required", "low", "review", "explicit", "OLD_IP_PTR_RECORD"),

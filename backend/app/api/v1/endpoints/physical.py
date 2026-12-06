@@ -555,6 +555,13 @@ class DevicePortRead(StrictModel):
     cable_source: str | None = None      # auto＝佈線自動推斷建立的線
     mac_address: str | None = None   # 此埠自身的實體 MAC（ifPhysAddress）
     mac_vendor: str | None = None    # MAC 的 OUI 廠商（清單的 MAC 欄第二行，與 IP 清單一致）
+    # 埠的 VLAN 設定（0256，SNMP / MikroTik / LibreNMS 回報；唯讀，手動編輯不改這幾欄）
+    vlan_mode: str | None = None         # access / trunk；只有 PVID（LibreNMS）時是 None
+    pvid: int | None = None
+    untagged_vlans: list[int] | None = None
+    tagged_vlans: list[int] | None = None
+    vlan_source: str | None = None
+    vlan_seen_at: datetime | None = None
 
 
 class DevicePortWrite(StrictModel):

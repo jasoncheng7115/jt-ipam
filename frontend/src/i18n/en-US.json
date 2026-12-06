@@ -1187,10 +1187,17 @@
     "devices_on_vlan": "Devices using this VLAN",
     "filter_section": "Filter section (all)",
     "filter_unit": "Filter customer (all)",
-    "port_count": "Ports",
+    "port_count": "Observed ports",
     "ip_count": "IPs",
     "members": "Members",
-    "ports_on_vlan": "Ports on this VLAN"
+    "ports_on_vlan": "Ports where the MAC table saw this VLAN",
+    "config_port_count": "Configured ports",
+    "membership": "Membership",
+    "membership_untagged": "untagged",
+    "membership_tagged": "tagged",
+    "membership_pvid": "PVID",
+    "config_ports_on_vlan": "Switch ports configured with this VLAN",
+    "config_ports_none": "No switch reports port VLAN settings (needs SNMP collection, MikroTik or LibreNMS)"
   },
   "topology": {
     "filter_subnets": "Filter subnets (all)",
@@ -1561,7 +1568,8 @@
     "in_reserved_range": "This address is in the reserved range \"{name}\": automatic allocation skips it. Save only if you mean to use it by hand.",
     "in_dhcp_range": "This address is in the DHCP range \"{name}\": a fixed IP here may clash with DHCP leases, and automatic allocation skips it. Save only if you mean to use it by hand.",
     "nat_mapping": "Mapping (external → internal)",
-    "source_draytek": "DrayTek"
+    "source_draytek": "DrayTek",
+    "port_vlan_mismatch": "This port's VLAN settings ({port}) do not include VLAN {vlan} registered for the subnet: the host may be on the wrong port, or the switch port is misconfigured"
   },
   "subnets": {
     "title": "Subnets",
@@ -5131,7 +5139,15 @@
     "position": "Order",
     "position_hint": "The list is sorted by this number, smallest first; empty ones come last, then by name.",
     "peer_replace_title": "Pair with this port instead?",
-    "peer_replace_ok": "Re-pair"
+    "peer_replace_ok": "Re-pair",
+    "col_vlan": "VLAN",
+    "vlan_access": "access",
+    "vlan_trunk": "trunk",
+    "vlan_native": "native",
+    "vlan_tagged": "tagged",
+    "vlan_src_snmp": "SNMP collection",
+    "vlan_src_mikrotik": "MikroTik",
+    "vlan_src_librenms": "LibreNMS (PVID only)"
   },
   "system_logs": {
     "title": "System logs",
@@ -8323,7 +8339,8 @@
       "K8S_APISERVER": "{address} is the API address of Kubernetes cluster {cluster}: every kubeconfig and the API server certificate carry it, so renumbering means reissuing the certificate and updating every kubeconfig (including the jt-ipam connection)",
       "SDWAN_HEALTH_SERVER": "{firewall} SD-WAN performance SLA \"{health_check}\" probes {address}: changing it makes the probe fail, so SD-WAN marks the link dead and moves traffic away",
       "SDWAN_GATEWAY": "{firewall} SD-WAN member #{seq} ({interface}) uses {address} as its next-hop gateway: changing it breaks that link",
-      "SDWAN_SOURCE": "{firewall} SD-WAN member #{seq} ({interface}) uses {address} as its source address: update the SD-WAN settings with it"
+      "SDWAN_SOURCE": "{firewall} SD-WAN member #{seq} ({interface}) uses {address} as its source address: update the SD-WAN settings with it",
+      "PORT_VLAN_CHANGE": "The host is on {port} ({mode}, VLAN {vlans}) and the new subnet {to} is VLAN {vlan}: change the switch port too, or the new address will not reach the network"
     },
     "gap": {
       "permission_limited": "Results cover only your current access",
@@ -8551,7 +8568,8 @@
       "hostname": "Host name",
       "k8s_hostname": "Kubernetes domain name",
       "sdwan_member": "SD-WAN member",
-      "sdwan_health_check": "SD-WAN performance SLA"
+      "sdwan_health_check": "SD-WAN performance SLA",
+      "device_port": "Switch port"
     },
     "graph_rel": {
       "references": "has this address in its settings",
@@ -8670,7 +8688,8 @@
       "cert_agent": "Certificate agent connects to",
       "k8s_hostname": "Domain names",
       "sdwan_member": "SD-WAN member gateway / source",
-      "sdwan_health_check": "SD-WAN SLA probe target"
+      "sdwan_health_check": "SD-WAN SLA probe target",
+      "device_port": "Switch port VLAN"
     },
     "graph_source": {
       "activity": "Activity",

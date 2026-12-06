@@ -83,7 +83,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-AGENT_VERSION = "1.23.0"
+AGENT_VERSION = "1.24.0"
 SERVER = os.environ.get("JT_IPAM_URL", "").rstrip("/")
 KEY = os.environ.get("JT_IPAM_AGENT_KEY", "")
 INTERVAL = int(os.environ.get("JT_IPAM_INTERVAL", "300"))
@@ -1781,6 +1781,24 @@ SNMP_OIDS = {
     "cdpCachePlatform": "1.3.6.1.4.1.9.9.23.1.2.1.1.8",
     # CISCO-VTP-MIB vtpVlanState (which VLANs exist, for the per-VLAN MAC table on Cisco)
     "vtpVlanState": "1.3.6.1.4.1.9.9.46.1.3.1.1.2",
+    # Port VLAN membership (agent 1.24.0). Q-BRIDGE-MIB: PVID per bridge port, and per VLAN the member and
+    # untagged ports as PortList bitmaps (current table, the static one as fallback), plus VLAN names.
+    "dot1qPvid": "1.3.6.1.2.1.17.7.1.4.5.1.1",
+    "dot1qVlanCurrentEgressPorts": "1.3.6.1.2.1.17.7.1.4.2.1.4",
+    "dot1qVlanCurrentUntaggedPorts": "1.3.6.1.2.1.17.7.1.4.2.1.5",
+    "dot1qVlanStaticName": "1.3.6.1.2.1.17.7.1.4.3.1.1",
+    "dot1qVlanStaticEgressPorts": "1.3.6.1.2.1.17.7.1.4.3.1.2",
+    "dot1qVlanStaticUntaggedPorts": "1.3.6.1.2.1.17.7.1.4.3.1.4",
+    # Classic Cisco IOS has no Q-BRIDGE VLAN tables: CISCO-VLAN-MEMBERSHIP-MIB vmVlan (access VLAN per
+    # ifIndex) and CISCO-VTP-MIB vlanTrunkPortTable (trunking state, native VLAN, allowed-VLAN bitmaps)
+    "vmVlan": "1.3.6.1.4.1.9.9.68.1.2.2.1.2",
+    "vtpVlanName": "1.3.6.1.4.1.9.9.46.1.3.1.1.4",
+    "vlanTrunkPortVlansEnabled": "1.3.6.1.4.1.9.9.46.1.6.1.1.4",
+    "vlanTrunkPortNativeVlan": "1.3.6.1.4.1.9.9.46.1.6.1.1.5",
+    "vlanTrunkPortDynamicStatus": "1.3.6.1.4.1.9.9.46.1.6.1.1.14",
+    "vlanTrunkPortVlansEnabled2k": "1.3.6.1.4.1.9.9.46.1.6.1.1.17",
+    "vlanTrunkPortVlansEnabled3k": "1.3.6.1.4.1.9.9.46.1.6.1.1.18",
+    "vlanTrunkPortVlansEnabled4k": "1.3.6.1.4.1.9.9.46.1.6.1.1.19",
 }
 _SNMP_ALLOWED = frozenset(SNMP_OIDS.values())
 SNMP_SECTIONS = ("arp", "fdb", "neighbors", "interfaces")
@@ -2263,7 +2281,14 @@ def _snmp_interfaces(s: _SnmpSession) -> dict:
                 addrs.append({"ip": ".".join(str(x) for x in idx), "if_index": _snmp_int(val)})
     s._ifnames = {k: (_snmp_text(cols["ifName"].get(k, "")) or _snmp_text(cols["ifDescr"].get(k, "")))
                   for k in set(cols["ifDescr"]) | set(cols["ifName"])}
-    return {"status": statuses[0], "rows": out, "addresses": addrs, "truncated": statuses[0] == "partial"}
+    # Port VLAN membership rides along with the interface list (agent 1.24.0): it is port configuration
+    # that changes as rarely as the interfaces do, and needs no new section the server has to enable.
+    try:
+        vlans = _snmp_vlans(s)
+    except Exception as exc:  # noqa: BLE001
+        vlans = {"status": "error", "error": f"{type(exc).__name__}: {exc}"[:300], "rows": [], "vlans": {}}
+    return {"status": statuses[0], "rows": out, "addresses": addrs, "truncated": statuses[0] == "partial",
+            "vlans": vlans}
 
 
 def _snmp_lldp_id(val: str, is_mac: bool) -> str | None:
@@ -2342,6 +2367,95 @@ def _snmp_neighbors(s: _SnmpSession) -> dict:
                         "remote_platform": _snmp_text(plat.get(key, ""))})
     status = _snmp_worst(statuses)
     return {"status": status, "error": "; ".join(errs)[:300] or None, "rows": out}
+
+
+def _snmp_bits(val: str, offset: int = 0) -> list[int]:
+    """A PortList / VLAN bitmap (first octet's high bit = 1 + offset) -> the numbers whose bit is set."""
+    b = _snmp_bytes(val) or b""
+    return [offset + i * 8 + j + 1 for i, byte in enumerate(b) for j in range(8) if byte & (0x80 >> j)]
+
+
+def _snmp_vlans_qbridge(s: _SnmpSession) -> dict | None:
+    """Q-BRIDGE-MIB. None when the device has no VLAN tables (then try the Cisco ones)."""
+    egress, st, err = s.walk("dot1qVlanCurrentEgressPorts")
+    untag_col = "dot1qVlanCurrentUntaggedPorts"
+    if not egress and st != "error":
+        egress, st, err = s.walk("dot1qVlanStaticEgressPorts")
+        untag_col = "dot1qVlanStaticUntaggedPorts"
+    if not egress:
+        return None if st != "error" else {"status": "error", "error": err, "rows": [], "vlans": {}}
+    untagged = {i[-1]: v for i, v in s.walk(untag_col)[0] if i}
+    pvid = {i[0]: _snmp_int(v) for i, v in s.walk("dot1qPvid")[0] if i}
+    names = {i[-1]: _snmp_text(v, 64) for i, v in s.walk("dot1qVlanStaticName")[0] if i}
+    bp = {i[0]: _snmp_int(v) for i, v in s.walk("dot1dBasePortIfIndex")[0] if i}
+    ports: dict = {}
+
+    def port(bridge_port: int) -> dict:
+        # no dot1dBasePortIfIndex: many switches number bridge ports like their ifIndex
+        ifx = bp.get(bridge_port) or bridge_port
+        return ports.setdefault(ifx, {"if_index": ifx, "pvid": None, "untagged": [], "tagged": []})
+
+    vlans: dict = {}
+    for idx, val in egress:
+        vid = idx[-1]
+        if not 1 <= vid <= 4094:
+            continue
+        vlans[vid] = names.get(vid)
+        untag = set(_snmp_bits(untagged.get(vid, "")))
+        for p in _snmp_bits(val):
+            port(p)["untagged" if p in untag else "tagged"].append(vid)
+    for p, v in pvid.items():
+        if v and 1 <= v <= 4094:
+            port(p)["pvid"] = v
+    return {"status": st, "error": err, "rows": list(ports.values()), "vlans": vlans}
+
+
+def _snmp_vlans_cisco(s: _SnmpSession) -> dict:
+    """Classic Cisco IOS: access VLAN from vmVlan; trunks from vlanTrunkPortTable, the allowed-VLAN bitmap
+    cut down to the VLANs that exist (an allowed list of 1-4094 would otherwise list every number)."""
+    exists = {i[-1] for i, v in s.walk("vtpVlanState")[0] if i and _snmp_int(v) == 1 and not 1002 <= i[-1] <= 1005}
+    names = {i[-1]: _snmp_text(v, 64) for i, v in s.walk("vtpVlanName")[0] if i and i[-1] in exists}
+    access, st, err = s.walk("vmVlan")
+    trunking = {i[0]: _snmp_int(v) for i, v in s.walk("vlanTrunkPortDynamicStatus")[0] if i}
+    native = {i[0]: _snmp_int(v) for i, v in s.walk("vlanTrunkPortNativeVlan")[0] if i}
+    ports: dict = {}
+    for idx, val in access:
+        vid = _snmp_int(val)
+        if idx and vid and 1 <= vid <= 4094:
+            ports[idx[0]] = {"if_index": idx[0], "pvid": vid, "untagged": [vid], "tagged": []}
+    trunks = [ifx for ifx, state in trunking.items() if state == 1]
+    if trunks:
+        allowed: dict = {ifx: [] for ifx in trunks}
+        for col, base in (("vlanTrunkPortVlansEnabled", 0), ("vlanTrunkPortVlansEnabled2k", 1024),
+                          ("vlanTrunkPortVlansEnabled3k", 2048), ("vlanTrunkPortVlansEnabled4k", 3072)):
+            for idx, val in s.walk(col)[0]:
+                if idx and idx[0] in allowed:
+                    allowed[idx[0]] += [v - 1 for v in _snmp_bits(val, base)]   # bit 0 is VLAN 0
+        for ifx in trunks:
+            nat = native.get(ifx)
+            vids = sorted(v for v in allowed[ifx] if v in exists or not exists)
+            ports[ifx] = {"if_index": ifx, "pvid": nat, "untagged": [nat] if nat else [],
+                          "tagged": [v for v in vids if v != nat]}
+    if not ports:
+        return {"status": "absent" if st != "error" else "error", "error": err, "rows": [], "vlans": {}}
+    return {"status": st if st != "absent" else "ok", "error": err, "rows": list(ports.values()),
+            "vlans": {v: names.get(v) for v in sorted(exists)}}
+
+
+def _snmp_vlans(s: _SnmpSession) -> dict:
+    """Port VLAN membership: PVID, untagged and tagged VLANs per interface (ifIndex + name)."""
+    out = _snmp_vlans_qbridge(s)
+    if out is None and s.sys_object_id.startswith("1.3.6.1.4.1.9."):
+        out = _snmp_vlans_cisco(s)
+    if out is None:
+        return {"status": "absent", "error": None, "rows": [], "vlans": {}}
+    names = s.ifnames()
+    for r in out["rows"]:
+        r["name"] = names.get(r["if_index"])
+        r["untagged"] = sorted(set(r["untagged"]))
+        r["tagged"] = sorted(set(r["tagged"]) - set(r["untagged"]))
+    out["vlans"] = {str(k): v for k, v in out["vlans"].items()}
+    return out
 
 
 _SNMP_COLLECTORS = {"interfaces": _snmp_interfaces, "arp": _snmp_arp, "fdb": _snmp_fdb,

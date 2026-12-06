@@ -221,3 +221,27 @@ async def test_librenms_without_a_value_keeps_what_is_there(db_session, monkeypa
     got = (await db_session.execute(select(DevicePort.mac_address, DevicePort.description).where(
         DevicePort.device_id == dev.id, DevicePort.name == "ge-0/0/1"))).one()
     assert tuple(got) == ("00:00:5e:00:53:09", "財務 3F 影印機")
+
+
+async def test_port_pvid_from_ifvlan(db_session, monkeypatch) -> None:
+    """LibreNMS 的 ifVlan 是 PVID（0256）：只寫 PVID、不判斷 access / trunk；不再回報時清掉。"""
+    inst = await _inst(db_session)
+    dev = await _dev(db_session, inst)
+    _api(monkeypatch, {"/api/v0/devices/7/ports": {"ports": [
+        {"ifName": "eth1/0/1", "ifType": "ethernetCsmacd", "ifVlan": "30"},
+        {"ifName": "eth1/0/2", "ifType": "ethernetCsmacd", "ifVlan": None},
+        {"ifName": "eth1/0/3", "ifType": "ethernetCsmacd", "ifVlan": "0"}]}})
+    await lib.sync_device_ports(db_session, inst)
+    await db_session.flush()
+    rows = await _rows(db_session, dev)
+    assert (rows["eth1/0/1"].pvid, rows["eth1/0/1"].vlan_mode, rows["eth1/0/1"].tagged_vlans) == (30, None, None)
+    assert rows["eth1/0/1"].vlan_source == f"librenms:{inst.id}"
+    assert rows["eth1/0/2"].pvid is None and rows["eth1/0/3"].pvid is None
+    _api(monkeypatch, {"/api/v0/devices/7/ports": {"ports": [
+        {"ifName": "eth1/0/1", "ifType": "ethernetCsmacd", "ifVlan": None},
+        {"ifName": "eth1/0/2", "ifType": "ethernetCsmacd"}]}})
+    await lib.sync_device_ports(db_session, inst)
+    await db_session.flush()
+    rows = await _rows(db_session, dev)
+    await db_session.refresh(rows["eth1/0/1"])
+    assert rows["eth1/0/1"].pvid is None and rows["eth1/0/1"].vlan_source is None

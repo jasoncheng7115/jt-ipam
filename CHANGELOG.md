@@ -6,6 +6,14 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 
 ## [Unreleased]
 
+### Added
+- **Per-port VLAN settings of switches** (migration 0256). Each device port now carries its VLAN mode (access / trunk), PVID and untagged / tagged VLANs, read only:
+  - **Sources**: SNMP collection (scan agent 1.24.0, read together with the interfaces item: Q-BRIDGE-MIB, or the VLAN-membership and VTP trunk tables of classic Cisco IOS), MikroTik (bridge port PVID and bridge VLAN table) and LibreNMS (PVID only, never overriding full membership). Agents update themselves to 1.24.0.
+  - **Device detail › Ports / cabling**: a new VLAN column (consecutive VLANs collapsed to ranges, full list and source on hover), included in exports.
+  - **VLAN page**: a "Configured ports" count next to the MAC-table count (now called "Observed ports"); the members dialog lists the switch ports configured with the VLAN as untagged, tagged or PVID.
+  - **IP detail**: the switch position shows the VLAN setting of the host's port, with a warning when the port does not carry the VLAN registered for the subnet.
+  - **IP change assessment**: moving an address to a subnet in another VLAN flags the host's switch port, which has to change too.
+
 ### Fixed
 - **Install stopped at "Configuring PostgreSQL": `.s.PGSQL.5432` No such file or directory** (customer report on Ubuntu 26.04, seen by other customers before): on Debian / Ubuntu the `postgresql` service is an empty umbrella, so it starting does not mean a cluster runs; when the package install created no cluster, the cluster was stopped, or another version held 5432, the next psql found no socket. Install now makes sure a cluster really accepts connections on 5432: it creates one with C.UTF-8 if there is none, starts a stopped one and waits until it is ready (up to 60 s), names the cluster holding 5432 if ours got another port, and otherwise prints the cluster list and its log. `doctor`'s hint for an unreachable database now points at the clusters themselves (`pg_lsclusters`, `postgresql@*`) instead of `systemctl status postgresql`, which shows active anyway. New troubleshooting entry.
 - **Availability bar cells "merged" when zoomed** (customer report, 1920×1080 at 100% and below): the cells were flex-divided with a 1px gap, so with non-integer widths and zoom levels where 1px is less than one device pixel some gaps rounded to zero and neighbouring cells stuck together. Cell widths and gaps are now allotted in device pixels from the container width and pixel ratio (every gap at least one device pixel) and drawn as SVG. Applies to the dashboard "Availability tracking" card and the IP / device detail availability bar; it recalculates when the zoom changes.

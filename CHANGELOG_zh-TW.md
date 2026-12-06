@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### 新增
+- **交換器每個連接埠的 VLAN 設定**（migration 0256）。裝置連接埠多了 VLAN 模式（access / trunk）、PVID 與 untagged / tagged VLAN，唯讀：
+  - **資料來源**：SNMP 收集（掃描代理 1.24.0，跟「介面」一起讀：Q-BRIDGE-MIB，或傳統 Cisco IOS 的 VLAN 成員與 VTP trunk 表）、MikroTik（bridge 埠的 PVID 與 bridge VLAN 表）、LibreNMS（只有 PVID，不會蓋過完整成員）。代理會自己更新到 1.24.0。
+  - **裝置詳細資料 › 連接埠 / 佈線**：新增 VLAN 欄（連續的 VLAN 縮成範圍，滑過看完整清單與來源），匯出也有。
+  - **VLAN 頁**：「設定的埠」數量，放在 MAC 表的數量旁邊（後者改稱「觀察到的埠」）；成員對話框列出設定上有這個 VLAN 的交換器埠（untagged、tagged 或 PVID）。
+  - **IP 詳細資料**：交換器位置顯示主機所接埠的 VLAN 設定；那個埠沒有子網路登記的 VLAN 時提醒。
+  - **IP 變更評估**：把位址改到另一個 VLAN 的子網路時，提醒主機接的交換器埠也要一起改。
+
 ### 修正
 - **安裝在「Configuring PostgreSQL」停住：`.s.PGSQL.5432` No such file or directory**（客戶回報，Ubuntu 26.04，之前也有客戶遇過）：Debian / Ubuntu 的 `postgresql` 服務只是空殼，啟動成功不代表有叢集在跑；套件安裝時沒建立叢集、叢集停著，或 5432 被別的版本佔著時，下一步 psql 就找不到 socket。安裝現在會確認叢集真的在 5432 接受連線：沒有叢集就用 C.UTF-8 建立、停著就啟動並等它就緒（最多 60 秒），被分到別的埠時直接指出是哪個叢集佔著 5432，仍不行就印出叢集清單與日誌。`doctor` 對連不到資料庫的建議也改成看叢集本身（`pg_lsclusters`、`postgresql@*`），不再是會顯示正常的 `systemctl status postgresql`。疑難排解頁新增一則。
 - **可用性長條的格子在縮放時「合併」**（客戶回報，1920×1080 在 100% 與以下的縮放）：每格原本用 flex 等分加 1px 間隔，寬度不是整數、縮放後 1px 又不到一個實體像素，部分間隔被四捨五入成 0，兩格就黏在一起。改成依容器寬度與像素比，在實體像素上分配每格寬度與間隔（每個間隔至少 1 個實體像素），用 SVG 畫。儀表板「可用性追蹤」與 IP / 裝置詳細頁的「可用性」都適用；縮放改變時自動重算。

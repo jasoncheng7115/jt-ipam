@@ -135,6 +135,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 ### 4.3 佈線：`device_ports`、`cables`、`cable_terminations`
 NetBox 風但精簡（一張多型 termination 表，不拆多表）。
 - **DevicePort**：裝置上的連接埠/介面；`type`（`network`/`front`/`rear`/`console`/`power`）、`peer_port_id`（front↔rear 對應，做跳接面板穿透）、`position`、`mac_address`（此埠自身實體 MAC，如 LibreNMS `ifPhysAddress`，非學到的對端 MAC）。`(device_id, name)` 唯一。
+  - 埠的 VLAN 設定（migration 0256，唯讀，不能手動改）：`vlan_mode`（`access` / `trunk`；只知道 PVID 時是 null）、`pvid`、`untagged_vlans` 與 `tagged_vlans`（整數陣列，有 GIN 索引）、`vlan_source`（`snmp:<目標>`、`mikrotik:<路由器>` 或 `librenms:<實例>`）、`vlan_seen_at`。SNMP 收集（Q-BRIDGE-MIB，或傳統 Cisco IOS 的 VLAN 成員與 VTP trunk 表）與 MikroTik（bridge 埠的 PVID 與 bridge VLAN 表）回報完整成員；LibreNMS 只有 PVID（`ifVlan`），不會蓋過完整成員。有 tagged VLAN 就是 `trunk`，否則是 `access`。讀取失敗或格式認不出來不清任何資料；完整讀到時才清掉不再回報 VLAN 的埠。
 - **Cable**：`label`、`type`（`cat6`/`fiber-mm`/`fiber-sm`/`power`）、`color`、`length_m`、`status`（`planned`/`connected`/`decommissioned`）。
 - **CableTermination**：纜線兩端；`side`（`A`/`B`）、多型 `(object_type, object_id)`（device / 跳接面板埠 / 插座…）、`port_label`。Cable Trace 沿這些端點加上埠的 `peer_port_id` 連結做多跳穿透。
 

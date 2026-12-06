@@ -267,7 +267,7 @@ NEW_IP_RULES = frozenset({"ipam.new_ip_assigned", "ipam.new_ip_reserved", "ipam.
                           "ipam.new_ip_cooldown", "ipam.new_ip_requested", "ipam.new_ip_in_range",
                           "dhcp.new_ip_reserved", "dhcp.new_ip_leased", "dhcp.new_ip_leased_until",
                           "dhcp.new_ip_in_pool", "dhcp.new_ip_reserved_same_mac", "activity.new_ip_seen",
-                          "network.cross_subnet"})
+                          "network.cross_subnet", "network.port_vlan"})
 
 
 def _template_tasks(scenario_type: str, findings: list[ImpactFinding], params: dict[str, Any],

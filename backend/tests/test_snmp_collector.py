@@ -608,3 +608,66 @@ async def test_match_neighbors_by_sysname(db_session) -> None:
                           remote_sysname=f"{d.name.upper()}.example.net")
     got = await match_neighbors(db_session, [row])
     assert got[row.id]["remote_device_id"] == str(d.id)
+
+
+# ─────────────────── 埠的 VLAN（0256，代理 1.24.0 在介面區段附帶）───────────────────
+async def test_interfaces_report_carries_port_vlans(client, auth_headers, db_session) -> None:
+    s = await _site(db_session)
+    await _cred(client, auth_headers, is_default=True)
+    t = await _target(client, auth_headers, s["device"].id)
+    ifs = [{"if_index": 10101, "name": "Gi1/0/1", "type": 6, "oper": 1},
+           {"if_index": 10102, "name": "Gi1/0/2", "type": 6, "oper": 1},
+           {"if_index": 10103, "name": "Gi1/0/3", "type": 6, "oper": 2}]
+    vlans = {"status": "ok", "rows": [
+        {"if_index": 10101, "name": "Gi1/0/1", "pvid": 30, "untagged": [30], "tagged": []},
+        {"if_index": 10102, "name": "Gi1/0/2", "pvid": 1, "untagged": [1], "tagged": [30, 40, 5000]},
+        {"if_index": 9, "name": "Vlan30", "pvid": 30, "untagged": [30], "tagged": []}],   # 不是埠：沒有這個埠就略過
+        "vlans": {"1": "default", "30": "servers"}}
+    r = await client.post("/api/v1/scan-agents/snmp-report", headers=_agent_headers(version="1.24.0"),
+                          json=_report(t["id"], interfaces={"status": "ok", "rows": ifs, "vlans": vlans}))
+    assert r.status_code == 200, r.text
+    ports = {p.name: p for p in (await db_session.execute(
+        select(DevicePort).where(DevicePort.device_id == s["device"].id))).scalars()}
+    await db_session.refresh(ports["Gi1/0/1"])
+    await db_session.refresh(ports["Gi1/0/2"])
+    a, b = ports["Gi1/0/1"], ports["Gi1/0/2"]
+    assert (a.vlan_mode, a.pvid, a.untagged_vlans, a.tagged_vlans) == ("access", 30, [30], [])
+    assert (b.vlan_mode, b.pvid, b.untagged_vlans, b.tagged_vlans) == ("trunk", 1, [1], [30, 40])   # 5000 不合法
+    assert a.vlan_source == f"snmp:{t['id']}"
+    assert ports["Gi1/0/3"].vlan_mode is None
+
+    # 舊代理（沒有 vlans）：不動既有的
+    r = await client.post("/api/v1/scan-agents/snmp-report", headers=_agent_headers(),
+                          json=_report(t["id"], interfaces={"status": "ok", "rows": ifs}))
+    await db_session.refresh(a)
+    assert a.vlan_mode == "access"
+    # 讀不到 VLAN 表：不清
+    r = await client.post("/api/v1/scan-agents/snmp-report", headers=_agent_headers(version="1.24.0"),
+                          json=_report(t["id"], interfaces={"status": "ok", "rows": ifs,
+                                                             "vlans": {"status": "error", "error": "timeout"}}))
+    await db_session.refresh(a)
+    assert a.pvid == 30
+    # 完整讀到、這個埠沒有 VLAN 了：清空
+    r = await client.post("/api/v1/scan-agents/snmp-report", headers=_agent_headers(version="1.24.0"),
+                          json=_report(t["id"], interfaces={"status": "ok", "rows": ifs, "vlans": {
+                              "status": "ok", "rows": [vlans["rows"][1]]}}))
+    await db_session.refresh(a)
+    assert (a.vlan_mode, a.pvid, a.vlan_source) == (None, None, None)
+
+
+async def test_librenms_pvid_does_not_override_full_membership(db_session) -> None:
+    from app.services import port_vlans
+    s = await _site(db_session)
+    dev = s["device"].id
+    db_session.add_all([DevicePort(device_id=dev, name="p1"), DevicePort(device_id=dev, name="p2")])
+    await db_session.flush()
+    await port_vlans.apply(db_session, dev, "snmp:x", {"p1": port_vlans.normalize(1, [1], [30])}, complete=False)
+    res = await port_vlans.apply(db_session, dev, "librenms:y", {
+        "p1": port_vlans.normalize(99, None, None, pvid_only=True),
+        "p2": port_vlans.normalize(20, None, None, pvid_only=True)}, complete=True)
+    await db_session.flush()
+    ports = {p.name: p for p in (await db_session.execute(
+        select(DevicePort).where(DevicePort.device_id == dev))).scalars()}
+    assert ports["p1"].pvid == 1 and ports["p1"].vlan_source == "snmp:x"
+    assert (ports["p2"].pvid, ports["p2"].vlan_mode, ports["p2"].untagged_vlans) == (20, None, None)
+    assert res["vlan_ports"] == 1

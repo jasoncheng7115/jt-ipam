@@ -1908,7 +1908,28 @@ async def switch_port_for_ip(
     # 越少 MAC 越像存取埠；同樣多時最近看到的排前面（兩段穩定排序）
     locs.sort(key=lambda x: x["last_seen_at"] or "", reverse=True)
     locs.sort(key=lambda x: x["macs_on_port"] or 9999)
-    return {**base, "mac": mac, "locations": locs, "likely_access_port": locs[0] if locs else None}
+    # 埠的 VLAN 設定（0256）與子網路登記的 VLAN：主機接的埠設定裡沒有這個子網路的 VLAN＝接錯埠或埠設錯
+    from app.models.physical import DevicePort
+    from app.models.vlan import VLAN
+    pv: dict[tuple[str, str], Any] = {}
+    keys = {(loc["switch_device_id"], loc["port"]) for loc in locs if loc["switch_device_id"] and loc["port"]}
+    if keys:
+        for p in (await session.execute(select(DevicePort).where(
+                in_values(DevicePort.device_id, {uuid.UUID(d) for d, _p in keys}),
+                in_values(DevicePort.name, {pn for _d, pn in keys})))).scalars():
+            pv[(str(p.device_id), p.name)] = p
+    for loc in locs:
+        p = pv.get((loc["switch_device_id"], loc["port"]))
+        loc["port_vlan"] = None if p is None or not (p.vlan_mode or p.pvid) else {
+            "mode": p.vlan_mode, "pvid": p.pvid, "untagged": p.untagged_vlans, "tagged": p.tagged_vlans}
+    subnet_vlan = await session.scalar(select(VLAN.number).join(Subnet, Subnet.vlan_id == VLAN.id)
+                                       .where(Subnet.id == ipa.subnet_id))
+    best = locs[0] if locs else None
+    bv = (best or {}).get("port_vlan")
+    mismatch = bool(subnet_vlan and bv and bv["mode"] in ("access", "trunk")
+                    and subnet_vlan not in (bv["untagged"] or []) + (bv["tagged"] or []))
+    return {**base, "mac": mac, "locations": locs, "likely_access_port": best,
+            "subnet_vlan": subnet_vlan, "vlan_mismatch": mismatch}
 
 
 # ─────────────────── 寫入工具（admin only）───────────────────

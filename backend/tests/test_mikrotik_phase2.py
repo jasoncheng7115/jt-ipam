@@ -285,3 +285,46 @@ async def test_vlan_members_list_mikrotik_ports(client, auth_headers, db_session
     r = await client.get(f"/api/v1/vlans/{vlan.id}/members", headers=auth_headers)
     assert r.status_code == 200, r.text
     assert {"device": "gw-1", "port": "ether4", "mac": "00:00:5e:00:53:20"} in r.json()["ports"]
+
+
+# ─────────────────── 埠的 VLAN（0256）───────────────────
+def test_bridge_vlan_ports_current_members_and_pvid() -> None:
+    ports = svc.bridge_vlan_ports(
+        [{"interface": "ether3", "pvid": "1"}, {"interface": "ether4", "pvid": "30"},
+         {"interface": "ether5", "pvid": "40", "disabled": "true"}],
+        [{"vlan-ids": "30", "current-tagged": "bridge,ether3", "current-untagged": "ether4"},
+         {"vlan-ids": "40,50-52", "tagged": "ether3"},
+         {"vlan-ids": "60", "tagged": "ether4", "disabled": "true"}])
+    assert ports["ether3"] == {"pvid": 1, "untagged": [1], "tagged": [30, 40, 50, 51, 52]}
+    assert ports["ether4"] == {"pvid": 30, "untagged": [30], "tagged": []}
+    assert "ether5" not in ports
+    assert svc._vlan_ids("1-3,10") == [1, 2, 3, 10]
+    assert svc._vlan_ids("0-2,5000") == [1, 2]
+
+
+@pytest.mark.anyio
+async def test_a_round_writes_port_vlans_and_a_router_without_bridge_is_fine(db_session, monkeypatch) -> None:
+    from app.models.physical import DevicePort
+    s = await _site(db_session)
+    router = s["router"]
+    menus = {**MENUS,
+             "/interface/bridge/port": [{"interface": "ether3", "pvid": "1"}, {"interface": "ether4", "pvid": "30"}],
+             "/interface/bridge/vlan": [{"vlan-ids": "30", "current-tagged": "bridge,ether3",
+                                         "current-untagged": "ether4"}]}
+    _fake_client(monkeypatch, _MenuTransport(menus, cpu_seq=[5]))
+    counts = await svc.sync_instance(db_session, router)
+    await db_session.flush()
+    assert router.last_error is None, router.last_error
+    assert counts["vlan_ports"] == 2
+    ports = {p.name: p for p in (await db_session.execute(
+        select(DevicePort).where(DevicePort.device_id == s["gw"].id))).scalars().all()}
+    assert (ports["ether3"].vlan_mode, ports["ether3"].untagged_vlans, ports["ether3"].tagged_vlans) == \
+        ("trunk", [1], [30])
+    assert (ports["ether4"].vlan_mode, ports["ether4"].pvid) == ("access", 30)
+    assert ports["ether1"].vlan_mode is None
+    # 下一輪沒有 bridge（選單 404）：讀到了「沒有」→ 清掉
+    _fake_client(monkeypatch, _MenuTransport(MENUS, cpu_seq=[5]))
+    await svc.sync_instance(db_session, router)
+    await db_session.flush()
+    await db_session.refresh(ports["ether4"])
+    assert ports["ether4"].vlan_mode is None

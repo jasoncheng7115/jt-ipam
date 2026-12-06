@@ -12,12 +12,15 @@ export interface VLANDomain {
 export interface VLAN {
   id: string; domain_id: string; number: number; name: string;
   description: string | null; created_at: string; updated_at: string;
-  device_count?: number; port_count?: number; ip_count?: number;
+  device_count?: number; port_count?: number; config_port_count?: number; ip_count?: number;
   customer_id: string | null; section_id: string | null;
 }
 export interface VLANMembers {
   vlan: { id: string; number: number; name: string };
   ports: { device: string; port: string; mac: string | null }[];
+  /** 設定上的成員埠（0256）：交換器埠的 PVID / untagged / tagged 有這個 VLAN */
+  config_ports?: { device_id: string; device: string; port: string; mode: "access" | "trunk" | null;
+                   membership: "untagged" | "tagged" | "pvid" }[];
   subnets: { id: string; cidr: string; ip_count: number }[];
   devices: { id: string; name: string }[];
 }

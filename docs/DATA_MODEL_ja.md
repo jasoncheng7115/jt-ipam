@@ -135,6 +135,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 ### 4.3 配線：`device_ports`、`cables`、`cable_terminations`
 NetBox に近い構成ですが、より簡潔です（種別ごとにテーブルを分けず、多態的な終端テーブル 1 つにまとめています）。
 - **DevicePort**：機器上のポートやインタフェース。`type`（`network`/`front`/`rear`/`console`/`power`）、`peer_port_id`（前面↔背面の貫通。パッチパネルを辿るために使います）、`position`、`mac_address`（そのポート自身の物理 MAC。たとえば LibreNMS の `ifPhysAddress` であり、学習した対向の MAC ではありません）。`(device_id, name)` に一意制約。
+  - ポートの VLAN 設定（migration 0256。読み取り専用で手動では変更できません）：`vlan_mode`（`access` / `trunk`。PVID しか分からない場合は null）、`pvid`、`untagged_vlans` と `tagged_vlans`（整数配列、GIN インデックス付き）、`vlan_source`（`snmp:<ターゲット>`、`mikrotik:<ルーター>`、`librenms:<インスタンス>`）、`vlan_seen_at`。SNMP 収集（Q-BRIDGE-MIB、または従来の Cisco IOS の VLAN メンバーシップと VTP trunk テーブル）と MikroTik（ブリッジポートの PVID とブリッジ VLAN テーブル）は完全なメンバーシップを報告し、LibreNMS は PVID（`ifVlan`）だけで、完全なメンバーシップを上書きしません。tagged の VLAN があれば `trunk`、なければ `access` です。読み取りの失敗や形式を認識できない場合は何も消さず、完全に読めたときだけ VLAN を報告しなくなったポートを消します。
 - **Cable**：`label`、`type`（`cat6`/`fiber-mm`/`fiber-sm`/`power`）、`color`、`length_m`、`status`（`planned`/`connected`/`decommissioned`）。
 - **CableTermination**：ケーブルの両端。`side`（`A`/`B`）、多態的な `(object_type, object_id)`（機器/パッチパネルのポート/コンセントなど）、`port_label`。ケーブル追跡はこれらと、ポートの `peer_port_id` による貫通を辿ってマルチホップで経路を描きます。
 

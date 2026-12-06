@@ -193,6 +193,7 @@ async def list_vlans(
 
     # 連接埠數（FDB 依 VLAN 號碼，不重複 device+port）與 IP 數（此 VLAN 下子網路）
     port_map: dict[int, int] = {}
+    cfg_map: dict[int, int] = {}
     ip_map: dict[uuid.UUID, int] = {}
     if vlan_ids:
         from app.models.address import IPAddress
@@ -208,6 +209,18 @@ async def list_vlans(
         )).all():
             if num is not None:
                 port_map[int(num)] = int(cnt)
+        # 設定上的成員埠數（0256）：一個埠同時是 untagged 與 PVID 只算一次
+        from sqlalchemy import text as _sql
+        for num, cnt in (await session.execute(_sql("""
+            SELECT v, count(DISTINCT id) FROM (
+              SELECT id, unnest(coalesce(untagged_vlans, '{}') || coalesce(tagged_vlans, '{}')
+                                || CASE WHEN pvid IS NOT NULL THEN ARRAY[pvid] ELSE '{}'::int[] END) AS v
+                FROM device_ports
+               WHERE untagged_vlans && CAST(:nums AS int[]) OR tagged_vlans && CAST(:nums AS int[])
+                     OR pvid = ANY(CAST(:nums AS int[]))) x
+             WHERE v = ANY(CAST(:nums AS int[])) GROUP BY v
+        """), {"nums": numbers})).all():
+            cfg_map[int(num)] = int(cnt)
         for vid, cnt in (await session.execute(
             select(Subnet.vlan_id, func.count(IPAddress.id))
             .join(IPAddress, IPAddress.subnet_id == Subnet.id)
@@ -222,6 +235,7 @@ async def list_vlans(
         m = VLANRead.model_validate(r)
         m.device_count = count_map.get(r.id, 0)
         m.port_count = port_map.get(r.number, 0)
+        m.config_port_count = cfg_map.get(r.number, 0)
         m.ip_count = ip_map.get(r.id, 0)
         items.append(m)
     return Paginated[VLANRead](
@@ -278,9 +292,25 @@ async def vlan_members(
         .join(DeviceVLAN, DeviceVLAN.librenms_device_id == LibreNMSDevice.id)
         .where(DeviceVLAN.vlan_id == vlan_id).distinct()
     )).all())
+    # 設定上的成員（0256）：交換器埠的 PVID / untagged / tagged 有這個 VLAN（不是 MAC 表觀察到的）
+    from app.models.physical import DevicePort
+    num = vlan.number
+    cfg = list((await session.execute(
+        select(DevicePort.device_id, Device.name, DevicePort.name, DevicePort.vlan_mode, DevicePort.pvid,
+               DevicePort.untagged_vlans, DevicePort.tagged_vlans)
+        .join(Device, Device.id == DevicePort.device_id)
+        .where(or_(DevicePort.untagged_vlans.any(num), DevicePort.tagged_vlans.any(num), DevicePort.pvid == num))
+        .order_by(Device.name, DevicePort.name).limit(2000)
+    )).all())
+    config_ports = [
+        {"device_id": str(did), "device": dname, "port": pname, "mode": mode,
+         "membership": "tagged" if num in (tag or []) else "untagged" if num in (untag or []) else "pvid"}
+        for did, dname, pname, mode, pvid, untag, tag in cfg
+    ]
     return {
         "vlan": {"id": str(vlan.id), "number": vlan.number, "name": vlan.name},
         "ports": ports,
+        "config_ports": config_ports,
         "subnets": subnet_out,
         "devices": [{"id": str(i), "name": n} for i, n in devs],
     }

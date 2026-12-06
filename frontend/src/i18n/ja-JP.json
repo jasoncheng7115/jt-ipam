@@ -1187,10 +1187,17 @@
     "devices_on_vlan": "この VLAN を使っている機器",
     "filter_section": "セクションで絞り込み（すべて）",
     "filter_unit": "顧客で絞り込み（すべて）",
-    "port_count": "ポート数",
+    "port_count": "観測ポート",
     "ip_count": "IP 数",
     "members": "メンバー",
-    "ports_on_vlan": "この VLAN のポート"
+    "ports_on_vlan": "MAC テーブルでこの VLAN が見えたポート",
+    "config_port_count": "設定ポート",
+    "membership": "所属方法",
+    "membership_untagged": "untagged",
+    "membership_tagged": "tagged",
+    "membership_pvid": "PVID",
+    "config_ports_on_vlan": "この VLAN が設定されているスイッチポート",
+    "config_ports_none": "ポートの VLAN 設定を報告しているスイッチはありません（SNMP 収集、MikroTik、LibreNMS が必要）"
   },
   "topology": {
     "filter_subnets": "サブネットで絞り込み（すべて）",
@@ -1561,7 +1568,8 @@
     "in_reserved_range": "このアドレスは予約範囲「{name}」内にあります。自動割り当てではこの範囲を飛ばします。手動で使う場合のみ保存してください。",
     "in_dhcp_range": "このアドレスは DHCP 範囲「{name}」内にあります。固定 IP にすると DHCP リースと衝突するおそれがあり、自動割り当てでもこの範囲を飛ばします。手動で使う場合のみ保存してください。",
     "nat_mapping": "対応（外部 → 内部）",
-    "source_draytek": "DrayTek"
+    "source_draytek": "DrayTek",
+    "port_vlan_mismatch": "このポートの VLAN 設定（{port}）にサブネットに登録された VLAN {vlan} がありません。接続ポートの誤りか、スイッチポートの設定ミスの可能性があります"
   },
   "subnets": {
     "title": "サブネット",
@@ -5131,7 +5139,15 @@
     "position": "並び順",
     "position_hint": "一覧はこの数値の小さい順に並びます。空欄のものは後ろで、名前順です。",
     "peer_replace_title": "このポートと対応付け直しますか？",
-    "peer_replace_ok": "対応付け直す"
+    "peer_replace_ok": "対応付け直す",
+    "col_vlan": "VLAN",
+    "vlan_access": "access",
+    "vlan_trunk": "trunk",
+    "vlan_native": "native",
+    "vlan_tagged": "tagged",
+    "vlan_src_snmp": "SNMP 収集",
+    "vlan_src_mikrotik": "MikroTik",
+    "vlan_src_librenms": "LibreNMS（PVID のみ）"
   },
   "system_logs": {
     "title": "システムログ",
@@ -8323,7 +8339,8 @@
       "K8S_APISERVER": "{address} は Kubernetes クラスター {cluster} の API アドレスです。すべての kubeconfig と API サーバーの証明書に含まれるため、変更には証明書の再発行とすべての kubeconfig（jt-ipam の接続設定を含む）の更新が必要です",
       "SDWAN_HEALTH_SERVER": "{firewall} の SD-WAN パフォーマンス SLA「{health_check}」が {address} を監視しています：変更すると監視が失敗し、SD-WAN が回線を障害と判断してトラフィックを切り替えます",
       "SDWAN_GATEWAY": "{firewall} の SD-WAN メンバー #{seq}（{interface}）が {address} をネクストホップのゲートウェイにしています：変更するとこの回線が切れます",
-      "SDWAN_SOURCE": "{firewall} の SD-WAN メンバー #{seq}（{interface}）が {address} を送信元アドレスにしています：SD-WAN の設定も一緒に変更してください"
+      "SDWAN_SOURCE": "{firewall} の SD-WAN メンバー #{seq}（{interface}）が {address} を送信元アドレスにしています：SD-WAN の設定も一緒に変更してください",
+      "PORT_VLAN_CHANGE": "ホストは {port}（{mode}、VLAN {vlans}）に接続されており、新しいサブネット {to} は VLAN {vlan} です：スイッチポートも変更しないと新しいアドレスで通信できません"
     },
     "gap": {
       "permission_limited": "結果は現在の権限の範囲に限られます",
@@ -8551,7 +8568,8 @@
       "hostname": "ホスト名",
       "k8s_hostname": "Kubernetes ドメイン名",
       "sdwan_member": "SD-WAN メンバー",
-      "sdwan_health_check": "SD-WAN パフォーマンス SLA"
+      "sdwan_health_check": "SD-WAN パフォーマンス SLA",
+      "device_port": "スイッチポート"
     },
     "graph_rel": {
       "references": "設定にこのアドレスが書かれている",
@@ -8670,7 +8688,8 @@
       "cert_agent": "証明書エージェントの接続先",
       "k8s_hostname": "ドメイン名",
       "sdwan_member": "SD-WAN メンバーのゲートウェイ / 送信元",
-      "sdwan_health_check": "SD-WAN SLA の監視先"
+      "sdwan_health_check": "SD-WAN SLA の監視先",
+      "device_port": "スイッチポートの VLAN"
     },
     "graph_source": {
       "activity": "アクティビティ",

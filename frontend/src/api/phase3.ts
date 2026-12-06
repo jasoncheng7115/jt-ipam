@@ -774,6 +774,13 @@ export interface DevicePort {
   cable_source?: "manual" | "auto" | null;
   /** OUI 廠商（後端依 MAC 前綴查） */
   mac_vendor?: string | null;
+  /** 埠的 VLAN 設定（0256，SNMP / MikroTik / LibreNMS 回報；只有 PVID 時 vlan_mode 是 null） */
+  vlan_mode?: "access" | "trunk" | null;
+  pvid?: number | null;
+  untagged_vlans?: number[] | null;
+  tagged_vlans?: number[] | null;
+  vlan_source?: string | null;
+  vlan_seen_at?: string | null;
 }
 export interface TraceNode {
   port_id?: string; port_name?: string; port_type?: string;

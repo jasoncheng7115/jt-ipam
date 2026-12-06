@@ -74,6 +74,9 @@ EP_WG_INTERFACE = "/interface/wireguard"
 EP_INTERFACE = "/interface"
 EP_NEIGHBOR = "/ip/neighbor"
 EP_BRIDGE_HOST = "/interface/bridge/host"
+# 埠的 VLAN（0256）：bridge 埠的 PVID 與 bridge VLAN 表（tagged / untagged 成員）
+EP_BRIDGE_PORT = "/interface/bridge/port"
+EP_BRIDGE_VLAN = "/interface/bridge/vlan"
 
 #: ⛔ 永遠不要加進來的選單 —— 它們在主力路由器上是數十萬到數百萬列，
 #: 而 REST 沒有分頁可以少拿一點。這不是效能微調，是安全上限。
@@ -548,6 +551,57 @@ def interface_ports(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     return out
 
 
+def _vlan_ids(v: Any) -> list[int]:
+    """RouterOS 的 vlan-ids：「10,20-22」或清單 → [10, 20, 21, 22]（1..4094，範圍最多展開 4094 個）"""
+    out: set[int] = set()
+    parts = v if isinstance(v, list) else str(v or "").split(",")
+    for part in parts:
+        a, _, b = str(part).strip().partition("-")
+        try:
+            lo, hi = int(a), int(b or a)
+        except ValueError:
+            continue
+        out.update(range(max(1, lo), min(4094, hi) + 1))
+    return sorted(out)
+
+
+def bridge_vlan_ports(port_rows: list[dict[str, Any]], vlan_rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """`/interface/bridge/port` ＋ `/interface/bridge/vlan` → {埠名: {pvid, untagged: [..], tagged: [..]}}。
+
+    優先用 current-tagged / current-untagged（含 RouterOS 動態加入的），沒有才用設定的 tagged / untagged。
+    埠的 PVID 本身就是 untagged 成員（RouterOS 會自動加），VLAN 表沒寫也算進去。"""
+    out: dict[str, dict[str, Any]] = {}
+
+    def port(name: str) -> dict[str, Any]:
+        return out.setdefault(name, {"pvid": None, "untagged": set(), "tagged": set()})
+
+    for d in port_rows:
+        if str(d.get("disabled") or "").lower() == "true":
+            continue
+        name = _txt(d.get("interface"), 255)
+        if not name:
+            continue
+        try:
+            pvid = int(d.get("pvid") or 0)
+        except (TypeError, ValueError):
+            pvid = 0
+        if 1 <= pvid <= 4094:
+            port(name)["pvid"] = pvid
+            port(name)["untagged"].add(pvid)
+    for d in vlan_rows:
+        if str(d.get("disabled") or "").lower() == "true":
+            continue
+        ids = _vlan_ids(d.get("vlan-ids"))
+        for kind in ("tagged", "untagged"):
+            members = d.get(f"current-{kind}") or d.get(kind) or ""
+            for name in (members if isinstance(members, list) else str(members).split(",")):
+                n = _txt(name, 255)
+                if n:
+                    port(n)[kind].update(ids)
+    return {k: {"pvid": v["pvid"], "untagged": sorted(v["untagged"]), "tagged": sorted(v["tagged"])}
+            for k, v in out.items()}
+
+
 def neighbor_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """`/ip/neighbor` → 正規化的鄰居（同一個埠、MAC、名稱只留一筆）。
 
@@ -682,8 +736,24 @@ async def sync_interfaces(
     await session.flush()
     # 認領沒有來源的舊埠、清掉這台不再回報（而且沒接線）的 —— 與 LibreNMS 同一套規則
     removed = await reconcile_librenms_ports(session, dev_id, origin, set(ports))
-    return {"interfaces": sum(1 for n in ports if n not in have), "interface_rows": len(ports),
-            "interfaces_removed": removed}
+    out = {"interfaces": sum(1 for n in ports if n not in have), "interface_rows": len(ports),
+           "interfaces_removed": removed}
+    # 埠的 VLAN（0256）：沒有 bridge（404）就是沒有；讀失敗不影響介面清單，也不清既有的
+    from app.services import port_vlans
+    try:
+        bp = _rows(await _get(router, EP_BRIDGE_PORT, client=client, proplist="interface,pvid,disabled"))
+        bv = _rows(await _get(router, EP_BRIDGE_VLAN, client=client,
+                              proplist="vlan-ids,tagged,untagged,current-tagged,current-untagged,disabled"))
+    except RouterOSNotPresent:
+        bp, bv = [], []
+    except RouterOSError as exc:
+        out["vlan_error"] = str(exc)[:200]
+        return out
+    vl = {n: v for n, v in ((n, port_vlans.normalize(r["pvid"], r["untagged"], r["tagged"]))
+                            for n, r in bridge_vlan_ports(bp, bv).items()) if n in ports and v}
+    await session.flush()
+    out.update(await port_vlans.apply(session, dev_id, origin, vl, complete=True))
+    return out
 
 
 async def sync_neighbors(

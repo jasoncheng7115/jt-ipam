@@ -20,6 +20,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -28,7 +29,7 @@ from sqlalchemy import (
     func,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -63,9 +64,20 @@ class DevicePort(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     # 誰匯入的：`librenms:<實例 id>`。LibreNMS 完整讀到這台裝置、不再回報這個埠時由同步清掉；
     # NULL＝使用者建立（或尚未被認領的舊資料），同步一律不刪（2026-09-27）
     source_origin: Mapped[str | None] = mapped_column(String(64))
+    #: 這個埠的 VLAN 設定（0256）：PVID、untagged 與 tagged 的 VLAN 編號、模式（有 tagged＝trunk，否則 access）。
+    #: 由 SNMP（Q-BRIDGE / Cisco VTP）、MikroTik bridge VLAN、LibreNMS（只有 PVID）回報；vlan_source 是誰回報的
+    #: （`snmp:<id>`…），讀不到就留空，不猜。觀察到的 MAC 在哪個 VLAN 是另一件事（fdb_entries）。
+    vlan_mode: Mapped[str | None] = mapped_column(String(8))
+    pvid: Mapped[int | None] = mapped_column(Integer)
+    untagged_vlans: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    tagged_vlans: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
+    vlan_source: Mapped[str | None] = mapped_column(String(64))
+    vlan_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (
         UniqueConstraint("device_id", "name", name="device_port_unique_name"),
+        Index("ix_device_ports_untagged_vlans", "untagged_vlans", postgresql_using="gin"),
+        Index("ix_device_ports_tagged_vlans", "tagged_vlans", postgresql_using="gin"),
     )
 
 

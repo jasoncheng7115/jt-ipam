@@ -80,6 +80,14 @@ async function openVlanMembers(r: VLAN) {
   try { members.value = await vlanMembers(r.id); }
   catch { /* silent */ } finally { membersLoading.value = false; }
 }
+const memberConfigCols: DataTableColumns<any> = [
+  { title: t("cols.device"), key: "device", ellipsis: { tooltip: true } },
+  { title: t("cols.port"), key: "port", width: 160 },
+  { title: t("vlans.membership"), key: "membership", width: 150,
+    render: (r: any) => h(NTag, { size: "small", bordered: false,
+      type: r.membership === "tagged" ? "warning" : r.membership === "untagged" ? "info" : "default" },
+      () => t(`vlans.membership_${r.membership}`)) },
+];
 const memberPortCols: DataTableColumns<any> = [
   { title: t("cols.device"), key: "device", ellipsis: { tooltip: true } },
   { title: t("cols.port"), key: "port", width: 160 },
@@ -218,14 +226,16 @@ async function delDom(r: VLANDomain) {
 const { visibleKeys: vlanVisible, setVisible: setVlanVisible, reset: resetVlan,
   order: vlanOrder, setOrder: setVlanOrder, orderColumns: orderVlanCols } = useColumnPrefs(
   "vlans",
-  ["number", "name", "domain_id", "devices", "ports", "ips", "customer", "description", "actions"],
-  ["number", "name", "domain_id", "devices", "ports", "ips", "customer", "section", "description", "actions"],
+  ["number", "name", "domain_id", "devices", "config_ports", "ports", "ips", "customer", "description", "actions"],
+  ["number", "name", "domain_id", "devices", "config_ports", "ports", "ips", "customer", "section", "description",
+   "actions"],
 );
 const vlanPickerItems = [
   { key: "number", label: "VID" },
   { key: "name", label: t("cols.name") },
   { key: "domain_id", label: "Domain" },
   { key: "devices", label: t("cols.device_count") },
+  { key: "config_ports", label: t("vlans.config_port_count") },
   { key: "ports", label: t("vlans.port_count") },
   { key: "ips", label: t("vlans.ip_count") },
   { key: "customer", label: t("cols.unit") },
@@ -277,6 +287,14 @@ const allVlanCols = computed<DataTableColumns<VLAN>>(() => [
     render: (r) => (r.device_count ?? 0) > 0
       ? h(NButton, { size: "tiny", text: true, type: "primary", onClick: () => openVlanDevices(r) },
           { default: () => String(r.device_count) })
+      : "—",
+  },
+  {
+    title: t("vlans.config_port_count"), key: "config_ports", width: 90,
+    sorter: (a, b) => (a.config_port_count ?? 0) - (b.config_port_count ?? 0),
+    render: (r) => (r.config_port_count ?? 0) > 0
+      ? h(NButton, { size: "tiny", text: true, type: "primary", onClick: () => openVlanMembers(r) },
+          { default: () => String(r.config_port_count) })
       : "—",
   },
   {
@@ -530,7 +548,12 @@ onMounted(() => {
              :title="`${membersLabel} — ${t('vlans.members')}`" style="width: 640px">
       <n-spin :show="membersLoading">
         <template v-if="members">
-          <div style="font-weight:600;margin-bottom:6px">{{ t('vlans.ports_on_vlan') }} ({{ members.ports.length }})</div>
+          <div style="font-weight:600;margin-bottom:6px">{{ t('vlans.config_ports_on_vlan') }} ({{ members.config_ports?.length ?? 0 }})</div>
+          <n-empty v-if="!members.config_ports?.length" :description="t('vlans.config_ports_none')" size="small" />
+          <n-data-table v-else :columns="memberConfigCols" :data="members.config_ports"
+                        :bordered="false" size="small" :max-height="280" :scroll-x="500"
+                        data-testid="vlan-config-ports" />
+          <div style="font-weight:600;margin:14px 0 6px">{{ t('vlans.ports_on_vlan') }} ({{ members.ports.length }})</div>
           <n-empty v-if="!members.ports.length" :description="t('common.no_data')" size="small" />
           <n-data-table v-else :columns="memberPortCols" :data="members.ports"
                         :bordered="false" size="small" :max-height="320" :scroll-x="500" />

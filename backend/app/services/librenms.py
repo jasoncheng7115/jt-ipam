@@ -1397,12 +1397,19 @@ async def sync_device_ports(session: AsyncSession, instance: LibreNMSInstance) -
                        DevicePort.source_origin, DevicePort.peer_port_id)
                 .where(in_values(DevicePort.device_id, {d.jt_ipam_device_id for d in ldevs})))).all():
             have.setdefault(dev_id, {})[name] = (pmac, pdescr, porigin, ppeer)
+    # 埠的 PVID（ifVlan，0256）：LibreNMS 只給這個（沒有 tagged、也沒有 trunk 判斷）。只動有回報的裝置，
+    # 或先前寫過、這輪要清的裝置 —— 不必每台都多查一次
+    from app.services import port_vlans
+    vlan_devs: set[Any] = set()
+    if ldevs:
+        vlan_devs = {x for (x,) in (await session.execute(
+            select(DevicePort.device_id).where(DevicePort.vlan_source == port_origin(instance.id)).distinct()))}
     for d in ldevs:
         try:
             pdata = await _api_get(
                 instance,
                 f"/api/v0/devices/{d.legacy_device_id}/ports"
-                "?columns=ifName,ifAlias,ifDescr,ifType,ifPhysAddress",
+                "?columns=ifName,ifAlias,ifDescr,ifType,ifPhysAddress,ifVlan",
                 timeout=20.0,
             )
         except LibreNMSError as exc:
@@ -1422,6 +1429,9 @@ async def sync_device_ports(session: AsyncSession, instance: LibreNMSInstance) -
             if pseudo is not None and is_pseudo_iface(nm, p.get("ifType"), pseudo):
                 continue
             name_mac[nm] = _norm_mac(p.get("ifPhysAddress"))
+        pvids = {nm: v for nm, v in (
+            ((p.get("ifName") or "").strip()[:255], port_vlans.normalize(p.get("ifVlan"), None, None, pvid_only=True))
+            for p in (pdata.get("ports") or [])) if nm in name_mac and v}
         mine = have.get(d.jt_ipam_device_id, {})
         if pseudo is not None and any(peer is None and is_pseudo_iface(n, None, pseudo)
                                       for n, (_m, _ds, _o, peer) in mine.items()):
@@ -1455,6 +1465,9 @@ async def sync_device_ports(session: AsyncSession, instance: LibreNMSInstance) -
                for n, (_m, _ds, o, peer) in mine.items()):
             await session.flush()
             await reconcile_librenms_ports(session, d.jt_ipam_device_id, origin, set(name_mac))
+        if pvids or d.jt_ipam_device_id in vlan_devs:
+            await session.flush()
+            await port_vlans.apply(session, d.jt_ipam_device_id, origin, pvids, complete=True)
     return created
 
 

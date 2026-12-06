@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from "vue";
+import { computed, h, onMounted, ref, watch, type VNodeChild } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   NCard, NSpace, NButton, NIcon, NDataTable, NModal, NForm, NFormItem, NInput, NInputNumber,
@@ -15,6 +15,8 @@ import { useTablePagination } from "@/composables/useTablePagination";
 import { apiErrMsg } from "@/api/client";
 import { renderMacWithVendor } from "@/utils/macVendor";
 import { withExportValue } from "@/utils/tableExport";
+import { formatVlanList, hasPortVlan, portVlanSortKey } from "@/utils/vlanList";
+import { fmtDateTime } from "@/utils/datetime";
 import { saveBlob } from "@/utils/saveFile";
 const props = defineProps<{ deviceId: string; deviceName: string; admin: boolean }>();
 const { t } = useI18n();
@@ -302,6 +304,50 @@ function doTraceExport(key: string) {
   else if (key === "drawio") exportTraceDrawio();
 }
 
+function vlanSourceLabel(src: string | null | undefined): string {
+  const kind = (src ?? "").split(":")[0];
+  return kind ? t(`ports.vlan_src_${kind}`) : "";
+}
+/** 文字版（匯出與 tooltip 共用） */
+function portVlanText(r: DevicePort): string {
+  if (!hasPortVlan(r)) return "";
+  const parts: string[] = [];
+  if (r.vlan_mode) parts.push(t(`ports.vlan_${r.vlan_mode}`));
+  if (r.vlan_mode === "trunk") {
+    if (r.untagged_vlans?.length) parts.push(`${t("ports.vlan_native")} ${formatVlanList(r.untagged_vlans)}`);
+    if (r.tagged_vlans?.length) parts.push(`${t("ports.vlan_tagged")} ${formatVlanList(r.tagged_vlans)}`);
+  } else if (r.vlan_mode === "access") {
+    parts.push(`VLAN ${formatVlanList(r.untagged_vlans?.length ? r.untagged_vlans : r.pvid ? [r.pvid] : [])}`);
+  } else if (r.pvid) {
+    parts.push(`PVID ${r.pvid}`);
+  }
+  return parts.join(" · ");
+}
+function renderPortVlan(r: DevicePort) {
+  if (!hasPortVlan(r)) return "—";
+  const tip = [portVlanText(r), r.pvid ? `PVID ${r.pvid}` : "",
+    r.vlan_source ? `${vlanSourceLabel(r.vlan_source)}${r.vlan_seen_at ? " · " + fmtDateTime(r.vlan_seen_at) : ""}` : ""]
+    .filter(Boolean).join("\n");
+  const body: VNodeChild[] = [];
+  if (r.vlan_mode) {
+    body.push(h(NTag, { size: "tiny", bordered: false, type: r.vlan_mode === "trunk" ? "warning" : "info" },
+      () => t(`ports.vlan_${r.vlan_mode}`)));
+  }
+  const text = r.vlan_mode === "trunk"
+    ? [r.untagged_vlans?.length ? `${t("ports.vlan_native")} ${formatVlanList(r.untagged_vlans)}` : "",
+       r.tagged_vlans?.length ? `${t("ports.vlan_tagged")} ${formatVlanList(r.tagged_vlans)}` : ""].filter(Boolean).join(" · ")
+    : r.vlan_mode === "access"
+      ? formatVlanList(r.untagged_vlans?.length ? r.untagged_vlans : r.pvid ? [r.pvid] : [])
+      : `PVID ${r.pvid}`;
+  body.push(h("span", { style: "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"
+    + "font-variant-numeric:tabular-nums" }, text));
+  return h(NTooltip, null, {
+    trigger: () => h("span", { style: "display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0",
+      "data-testid": `port-vlan-${r.name}` }, body),
+    default: () => h("div", { style: "white-space:pre-line" }, tip),
+  });
+}
+
 const cols = computed<DataTableColumns<DevicePort>>(() => [
   { title: t("ports.col_name"), key: "name", minWidth: 120,
     sorter: (a, b) => natCompare(a.name, b.name) },
@@ -330,6 +376,10 @@ const cols = computed<DataTableColumns<DevicePort>>(() => [
     sorter: (a: DevicePort, b: DevicePort) => natCompare(a.mac_address ?? "", b.mac_address ?? ""),
     render: (r: DevicePort) => renderMacWithVendor(r.mac_address, r.mac_vendor) },
     (r) => [r.mac_address, r.mac_vendor].filter(Boolean).join(" ")),
+  // 埠的 VLAN 設定（0256）：模式、untagged / native、tagged（連續的縮成範圍）；滑過看來源與完整清單
+  withExportValue({ title: t("ports.col_vlan"), key: "vlan", minWidth: 170,
+    sorter: (a: DevicePort, b: DevicePort) => portVlanSortKey(a).localeCompare(portVlanSortKey(b)),
+    render: (r: DevicePort) => renderPortVlan(r) }, (r) => portVlanText(r)),
   { title: t("ports.col_peer"), key: "peer_port_id", width: 100,
     sorter: (a, b) => natCompare(peerName(a.peer_port_id), peerName(b.peer_port_id)),
     render: (r) => peerName(r.peer_port_id) },
