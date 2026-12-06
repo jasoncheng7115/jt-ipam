@@ -110,3 +110,20 @@ async def test_change_impact_flags_the_switch_port_when_moving_to_another_vlan(d
     res = await _run(db_session, admin_user, host, "192.0.2.10")
     assert not [f for f in res.findings if f.rule_id == "network.port_vlan"]
     assert to30 and to40
+
+
+async def test_deleting_the_integration_clears_its_port_vlans(db_session) -> None:
+    from app.services.integration_cleanup import forget_instance
+    s = await _setup(db_session)
+    sid = uuid.uuid4()
+    p = DevicePort(device_id=s["sw"].id, name="Gi1/0/9", vlan_source=f"snmp:{sid}", **port_vlans.normalize(30, [30], []))
+    keep = DevicePort(device_id=s["sw"].id, name="Gi1/0/10", vlan_source="snmp:other",
+                      **port_vlans.normalize(40, [40], []))
+    db_session.add_all([p, keep])
+    await db_session.flush()
+    await forget_instance(db_session, source="snmp", source_id=sid)
+    await db_session.flush()
+    await db_session.refresh(p)
+    await db_session.refresh(keep)
+    assert (p.vlan_mode, p.pvid, p.vlan_source) == (None, None, None)
+    assert keep.pvid == 40

@@ -78,5 +78,7 @@ async def apply(session: AsyncSession, device_id: uuid.UUID, origin: str,
 async def forget(session: AsyncSession, origins: Iterable[str]) -> None:
     """刪掉整合實例時：它寫的 VLAN 欄位清空（埠本身由 release_origin_ports／reconcile 處理）。"""
     from sqlalchemy import update
-    await session.execute(update(DevicePort).where(DevicePort.vlan_source.in_(list(origins))).values(
+
+    from app.core.sqlin import in_values
+    await session.execute(update(DevicePort).where(in_values(DevicePort.vlan_source, set(origins))).values(
         vlan_mode=None, pvid=None, untagged_vlans=None, tagged_vlans=None, vlan_source=None, vlan_seen_at=None))

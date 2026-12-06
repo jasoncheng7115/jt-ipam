@@ -18,6 +18,9 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **Install stopped at "Configuring PostgreSQL": `.s.PGSQL.5432` No such file or directory** (customer report on Ubuntu 26.04, seen by other customers before): on Debian / Ubuntu the `postgresql` service is an empty umbrella, so it starting does not mean a cluster runs; when the package install created no cluster, the cluster was stopped, or another version held 5432, the next psql found no socket. Install now makes sure a cluster really accepts connections on 5432: it creates one with C.UTF-8 if there is none, starts a stopped one and waits until it is ready (up to 60 s), names the cluster holding 5432 if ours got another port, and otherwise prints the cluster list and its log. `doctor`'s hint for an unreachable database now points at the clusters themselves (`pg_lsclusters`, `postgresql@*`) instead of `systemctl status postgresql`, which shows active anyway. New troubleshooting entry.
 - **Availability bar cells "merged" when zoomed** (customer report, 1920×1080 at 100% and below): the cells were flex-divided with a 1px gap, so with non-integer widths and zoom levels where 1px is less than one device pixel some gaps rounded to zero and neighbouring cells stuck together. Cell widths and gaps are now allotted in device pixels from the container width and pixel ratio (every gap at least one device pixel) and drawn as SVG. Applies to the dashboard "Availability tracking" card and the IP / device detail availability bar; it recalculates when the zoom changes.
 
+### Security
+- Frontend `vue-i18n` upgraded to 11.4.25 (GHSA-9qc3-h48f-7h96, high: sanitizeTranslatedHtml bypass; GHSA-786j-gfwp-vhm5, moderate: escapeParameter leaves elements). jt-ipam does not enable those options (the few translations with HTML are fixed help text with no user input), but the library ships in the page served to browsers, so it is upgraded.
+
 ## [1.0.27] - 2026-12-03
 
 ### Added
