@@ -23,7 +23,7 @@ const pw = ref("");          // 留空＝不變更
 // 用 IP 連線而且要驗證憑證：憑證多半是發給主機名稱，幾乎一定比對不到（11-25 正式站台升級後就是這樣）
 const hostIsIp = computed(() => {
   const c = cfg.value;
-  if (!c || c.smtp_tls === "none" || !c.smtp_verify_tls) return false;
+  if (!c || !c.smtp_verify_tls) return false;
   const h = (c.smtp_host ?? "").trim();
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(":");
 });
@@ -256,16 +256,20 @@ onMounted(() => { void load(); void loadMatrix(); });
             <n-input-number v-model:value="cfg.smtp_port" :min="1" :max="65535" style="width: 100%" />
           </n-form-item>
           <n-form-item label="TLS" label-placement="top">
-            <n-select v-model:value="cfg.smtp_tls" :options="tlsOptions" />
+            <n-select v-model:value="cfg.smtp_tls" :options="tlsOptions" data-testid="smtp-tls" />
           </n-form-item>
         </div>
-        <n-form-item v-if="cfg.smtp_tls !== 'none'" :label="t('notify_ch.verify_tls')" label-placement="left"
+        <!-- 「不強制加密」：伺服器有 STARTTLS 照樣升級、照下面的憑證設定驗證；沒有就只寄不登入（內部原始碼掃描 12-07） -->
+        <div v-if="cfg.smtp_tls === 'none'" class="hint ch-full" data-testid="smtp-tls-none-hint">
+          {{ t("notify_ch.tls_none_hint") }}
+        </div>
+        <n-form-item :label="t('notify_ch.verify_tls')" label-placement="left"
                      class="ch-full" :feedback="cfg.smtp_verify_tls ? '' : t('notify_ch.verify_tls_off_hint')"
                      :validation-status="cfg.smtp_verify_tls ? undefined : 'warning'">
           <n-switch v-model:value="cfg.smtp_verify_tls" data-testid="smtp-verify-tls" />
         </n-form-item>
         <!-- 自簽憑證或企業 CA：貼上就照樣驗證（使用者 11-25：「但如果是自簽憑證呢」） -->
-        <n-form-item v-if="cfg.smtp_tls !== 'none' && cfg.smtp_verify_tls" :label="t('notify_ch.ca')"
+        <n-form-item v-if="cfg.smtp_verify_tls" :label="t('notify_ch.ca')"
                      label-placement="top" class="ch-full" :show-feedback="false">
           <div style="width: 100%">
             <n-input v-model:value="caPem" type="textarea" :autosize="{ minRows: 2, maxRows: 8 }"

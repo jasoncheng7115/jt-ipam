@@ -50,3 +50,27 @@ def test_frontend_stage_installs_from_the_lockfile_with_pnpm() -> None:
     assert "pnpm-lock.yaml" in text
     assert re.search(r"pnpm\s+install\s+--frozen-lockfile", text)
     assert not re.search(r"\bnpm\s+install\b", text)
+
+
+def test_no_os_package_installs_in_any_stage() -> None:
+    # 內部原始碼掃描 12-07（Dockerfile Misconfiguration: Dependency Confusion）：RUN apt-get / apk add
+    # 不帶版本，建置當天鏡像站有什麼就裝什麼。依賴都有預編 wheel、web 用已含 openssl 的 Debian 版 nginx，
+    # 不必裝任何系統套件；固定版本號又會在上游出安全更新、舊版下架時讓客戶 update.sh 建置失敗
+    run = [ln for ln in DOCKERFILE.read_text().splitlines() if not ln.lstrip().startswith("#")]
+    text = "\n".join(run)
+    assert not re.search(r"\b(apt-get|apt|apk|yum|dnf|zypper|microdnf)\s+(-\S+\s+)*(install|add)\b", text)
+
+
+def test_backend_installs_wheels_only_and_waits_without_pg_isready() -> None:
+    # 沒有編譯工具：pip 一律只拿預編 wheel，哪天某個套件只剩原始碼就在建置時明講，而不是編到一半失敗
+    assert re.search(r"pip install --only-binary=:all:", "\n".join(_stage("backend")))
+    entry = (DOCKERFILE.parent / "entrypoint-backend.sh").read_text()
+    assert "pg_isready" not in entry and "asyncpg.connect" in entry
+
+
+def test_web_stage_base_ships_openssl_for_the_first_run_certificate() -> None:
+    # entrypoint-web.sh 用 openssl 產生第一次啟動的自簽憑證；alpine 版 nginx 沒有 openssl
+    base = next(re.match(r"^FROM\s+(\S+)\s+AS\s+web", ln, re.I).group(1)
+                for ln in DOCKERFILE.read_text().splitlines() if re.match(r"^FROM\s+\S+\s+AS\s+web", ln, re.I))
+    assert base.startswith("nginx:") and "alpine" not in base
+    assert "openssl req" in (DOCKERFILE.parent / "entrypoint-web.sh").read_text()

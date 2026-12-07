@@ -13,9 +13,27 @@ PGPORT="${POSTGRES_PORT:-5432}"
 PGUSER="${POSTGRES_USER:-jt_ipam}"
 
 echo "[entrypoint] waiting for postgres at ${PGHOST}:${PGPORT} ..."
-until pg_isready -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}" >/dev/null 2>&1; do
-    sleep 1
-done
+PGHOST="${PGHOST}" PGPORT="${PGPORT}" PGUSER="${PGUSER}" python - <<'PY'
+import asyncio, os, time
+import asyncpg
+
+async def ready() -> None:
+    conn = await asyncpg.connect(host=os.environ["PGHOST"], port=int(os.environ["PGPORT"]),
+                                 user=os.environ["PGUSER"], password=os.environ.get("POSTGRES_PASSWORD"),
+                                 database=os.environ.get("POSTGRES_DB", "jt_ipam"), timeout=5)
+    await conn.close()
+
+tries = 0
+while True:
+    try:
+        asyncio.run(ready())
+        break
+    except Exception as exc:  # not up yet, still starting, or wrong credentials
+        tries += 1
+        if tries % 15 == 0:
+            print(f"[entrypoint] still waiting for postgres: {exc}", flush=True)
+        time.sleep(1)
+PY
 echo "[entrypoint] postgres is ready"
 
 echo "[entrypoint] applying database migrations (alembic upgrade head)"

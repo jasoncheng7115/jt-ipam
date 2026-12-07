@@ -64,3 +64,23 @@ test("自簽憑證的轉信主機：貼 CA 憑證照樣驗證；關閉驗證有�
     await expect(page.getByTestId("smtp-ca-current")).toHaveCount(0);
   }
 });
+
+test("不強制加密：說明伺服器有 STARTTLS 仍會加密、沒有就不送帳密；憑證設定照樣可調", async ({ page }) => {
+  // 內部原始碼掃描 12-07：「不加密」原本完全不升級 STARTTLS。只看畫面、不存檔
+  await page.goto("/login");
+  await page.getByPlaceholder(/帳號|Username/).fill(ADMIN_USER);
+  await page.getByPlaceholder(/密碼|Password/).fill(ADMIN_PASS);
+  await page.getByRole("button", { name: "登入", exact: true }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+  await page.goto("/notification-channels");
+
+  const verify = page.getByTestId("smtp-verify-tls");
+  await expect(verify).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("smtp-tls-none-hint")).toHaveCount(0);
+  await page.getByTestId("smtp-tls").click();
+  await page.getByText("不強制加密（僅限信任內網）", { exact: true }).click();
+  await expect(page.getByTestId("smtp-tls-none-hint")).toContainText("不送帳號密碼");
+  await expect(verify).toBeVisible();
+  await expect(page.getByTestId("smtp-ca-pem")).toBeVisible();
+  await page.screenshot({ path: "test-results/smtp-tls-none.png", fullPage: true });
+});

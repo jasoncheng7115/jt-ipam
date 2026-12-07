@@ -27,6 +27,7 @@ class _FakeSMTP:
     """記下 starttls / SMTP_SSL 收到的 context，不連網路。"""
 
     calls: list[dict[str, Any]] = []
+    extns: set[str] = {"starttls"}      # EHLO 回報的延伸功能
 
     def __init__(self, host: str, port: int, timeout: float = 0, context: ssl.SSLContext | None = None) -> None:
         self.rec: dict[str, Any] = {"host": host, "port": port, "ctor_context": context, "starttls_context": None}
@@ -34,6 +35,9 @@ class _FakeSMTP:
 
     def ehlo(self) -> None:
         pass
+
+    def has_extn(self, name: str) -> bool:
+        return name.lower() in self.extns
 
     def starttls(self, *, context: ssl.SSLContext | None = None) -> None:
         self.rec["starttls_context"] = context
@@ -51,6 +55,7 @@ class _FakeSMTP:
 @pytest.fixture
 def fake_smtp(monkeypatch):
     _FakeSMTP.calls = []
+    _FakeSMTP.extns = {"starttls"}
     monkeypatch.setattr(email_service.smtplib, "SMTP", _FakeSMTP)
     monkeypatch.setattr(email_service.smtplib, "SMTP_SSL", _FakeSMTP)
     monkeypatch.setattr(email_service, "_guard", lambda host, port: None)
@@ -104,6 +109,56 @@ def test_certificate_failure_is_reported_as_its_own_code(monkeypatch) -> None:
         email_service._send_sync_cfg({"smtp_host": "smtp.example.com", "smtp_tls": "starttls"}, _msg())
     assert ei.value.code == "smtp_cert_verify_failed"
     assert "self-signed" in ei.value.params["reason"]
+
+
+# ───────────── 「不加密」模式（內部原始碼掃描 12-07：Insecure Transport: Mail Transmission）─────────────
+# 「不加密」原本完全不呼叫 starttls：伺服器明明支援加密，帳密與信件內容照樣明文走。
+# 改成：伺服器有提供 STARTTLS 就升級（照「驗證伺服器憑證」與 CA 設定）；沒有提供時只寄不登入，
+# 設了帳號密碼就拒絕 —— 帳密絕不明文送出。
+def test_none_mode_upgrades_when_the_server_offers_starttls(fake_smtp) -> None:
+    email_service._send_sync_cfg({"smtp_host": "smtp.example.com", "smtp_port": 25, "smtp_tls": "none",
+                                  "smtp_username": "u", "smtp_password": "p"}, _msg())
+    assert _verifying(fake_smtp[0]["starttls_context"])
+    assert fake_smtp[0]["login"] == "u" and fake_smtp[0]["sent"]
+
+
+def test_none_mode_upgrade_follows_the_verify_setting(fake_smtp) -> None:
+    email_service._send_sync_cfg({"smtp_host": "smtp.example.com", "smtp_port": 25, "smtp_tls": "none",
+                                  "smtp_verify_tls": False}, _msg())
+    ctx = fake_smtp[0]["starttls_context"]
+    assert ctx is not None and ctx.verify_mode == ssl.CERT_NONE
+
+
+def test_none_mode_without_starttls_sends_only_without_credentials(fake_smtp) -> None:
+    _FakeSMTP.extns = set()
+    email_service._send_sync_cfg({"smtp_host": "relay.example.com", "smtp_port": 25, "smtp_tls": "none"}, _msg())
+    assert fake_smtp[0]["starttls_context"] is None and fake_smtp[0]["sent"]
+
+
+def test_none_mode_never_sends_credentials_in_cleartext(fake_smtp) -> None:
+    _FakeSMTP.extns = set()
+    with pytest.raises(email_service.EmailSendError) as ei:
+        email_service._send_sync_cfg({"smtp_host": "relay.example.com", "smtp_port": 25, "smtp_tls": "none",
+                                      "smtp_username": "u", "smtp_password": "p"}, _msg())
+    assert ei.value.code == "smtp_plaintext_auth_refused"
+    assert ei.value.params["host"] == "relay.example.com"
+    assert "login" not in fake_smtp[0] and "sent" not in fake_smtp[0]
+
+
+def test_implicit_tls_logs_in_without_starttls(fake_smtp) -> None:
+    _FakeSMTP.extns = set()
+    email_service._send_sync_cfg({"smtp_host": "smtp.example.com", "smtp_port": 465, "smtp_tls": "tls",
+                                  "smtp_username": "u", "smtp_password": "p"}, _msg())
+    assert fake_smtp[0]["login"] == "u" and fake_smtp[0]["starttls_context"] is None
+
+
+def test_env_none_mode_upgrades_too(fake_smtp, monkeypatch) -> None:
+    from app.core.config import get_settings
+    s = get_settings()
+    monkeypatch.setattr(s, "smtp_host", "smtp.example.com")
+    monkeypatch.setattr(s, "smtp_tls_mode", "none")
+    email_service._send_sync(_msg())
+    assert _verifying(fake_smtp[0]["starttls_context"])
 
 
 async def test_verify_setting_defaults_on_and_persists(db_session, admin_user) -> None:
@@ -162,7 +217,9 @@ def _self_signed(tmp_path) -> tuple[str, str, str]:
 class _TlsSmtpServer:
     """最小的 SMTP 伺服器：支援 STARTTLS（587）與 SMTPS（465）兩種，收到一封信就記下來。"""
 
-    def __init__(self, certfile: str, keyfile: str, implicit_tls: bool) -> None:
+    def __init__(self, certfile: str, keyfile: str, implicit_tls: bool, offer_starttls: bool = True) -> None:
+        self.offer_starttls = offer_starttls
+        self.encrypted: list[bool] = []     # 每封信送達時連線是否已加密
         self.ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         self.ctx.load_cert_chain(certfile, keyfile)
         self.implicit = implicit_tls
@@ -203,14 +260,16 @@ class _TlsSmtpServer:
                     if t == ".":
                         data = False
                         self.got.append("\n".join(buf))
+                        self.encrypted.append(isinstance(conn, ssl.SSLSocket))
                         say("250 queued")
                     else:
                         buf.append(t)
                     continue
                 cmd = t.upper()
                 if cmd.startswith("EHLO"):
-                    say("250-test" if not self.implicit and not isinstance(conn, ssl.SSLSocket) else "250 test")
-                    if not self.implicit and not isinstance(conn, ssl.SSLSocket):
+                    offer = self.offer_starttls and not self.implicit and not isinstance(conn, ssl.SSLSocket)
+                    say("250-test" if offer else "250 test")
+                    if offer:
                         say("250 STARTTLS")
                 elif cmd == "STARTTLS":
                     say("220 go ahead")
@@ -315,5 +374,31 @@ def test_name_mismatch_tells_which_names_the_certificate_has(tmp_path, no_guard)
         assert ei.value.code == "smtp_cert_name_mismatch"
         assert ei.value.params["host"] == "localhost"
         assert "127.0.0.1" in ei.value.params["names"]
+    finally:
+        srv.close()
+
+
+def test_none_mode_encrypts_against_a_real_starttls_relay(tmp_path, no_guard) -> None:
+    cf, kf, pem = _self_signed(tmp_path)
+    srv = _TlsSmtpServer(cf, kf, implicit_tls=False)
+    try:
+        email_service._send_sync_cfg({"smtp_host": "127.0.0.1", "smtp_port": srv.port, "smtp_tls": "none",
+                                      "smtp_ca_cert_pem": pem}, _msg())
+        assert srv.encrypted == [True]
+    finally:
+        srv.close()
+
+
+def test_none_mode_plain_relay_delivers_without_login(tmp_path, no_guard) -> None:
+    cf, kf, _pem = _self_signed(tmp_path)
+    srv = _TlsSmtpServer(cf, kf, implicit_tls=False, offer_starttls=False)
+    try:
+        email_service._send_sync_cfg({"smtp_host": "127.0.0.1", "smtp_port": srv.port, "smtp_tls": "none"}, _msg())
+        assert srv.encrypted == [False]
+        with pytest.raises(email_service.EmailSendError) as ei:
+            email_service._send_sync_cfg({"smtp_host": "127.0.0.1", "smtp_port": srv.port, "smtp_tls": "none",
+                                          "smtp_username": "u", "smtp_password": "p"}, _msg())
+        assert ei.value.code == "smtp_plaintext_auth_refused"
+        assert len(srv.got) == 1
     finally:
         srv.close()

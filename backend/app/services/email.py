@@ -4,8 +4,8 @@ Phase 1：env-based SMTP 設定 + 用 stdlib smtplib 在 thread pool 跑（避�
 Phase 2 再考慮 per-user opt-in、模板、ICU 多語言等。
 
 OWASP 對應：
-- A02：smtp_password 從 SecretStr 取出，TLS 強制（none 模式僅給隔離 LAN testing）；
-  STARTTLS / SMTPS 預設驗證伺服器憑證（見 `_tls_context`）
+- A02：smtp_password 從 SecretStr 取出；STARTTLS / SMTPS 預設驗證伺服器憑證（見 `_tls_context`）；
+  none 模式是「不強制」：伺服器有 STARTTLS 照樣升級，沒有就只寄不登入（帳密不明文送出）
 - A05：超時必填，避免阻塞 worker
 - A09：成功 / 失敗都應該被呼叫端寫入 audit
 """
@@ -89,9 +89,14 @@ def _smtp_send(*, host: str, port: int, mode: str, verify: bool, timeout: float,
             client = smtplib.SMTP(host, port, timeout=timeout)  # type: ignore[assignment]
         try:
             client.ehlo()
-            if mode == "starttls":
+            # 「不加密」＝不強制，不是不用：伺服器有提供 STARTTLS 就照樣升級（同一套憑證驗證）。
+            # 沒提供時只能明文，那就只寄、不登入 —— 帳密絕不明文送出（內部原始碼掃描 12-07）
+            if mode == "starttls" or (mode == "none" and client.has_extn("starttls")):
                 client.starttls(context=_tls_context(verify, ca_pem))
                 client.ehlo()
+            elif mode == "none" and username and password:
+                raise EmailSendError("SMTP server offers no STARTTLS; refusing to send credentials in cleartext",
+                                     code="smtp_plaintext_auth_refused", host=host)
             if username and password:
                 client.login(username, password)
             client.send_message(msg)

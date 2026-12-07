@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Security
+- **SMTP "no encryption" never upgraded to TLS** (internal source code scan: Insecure Transport: Mail Transmission). The option is now "Not required": when the server offers STARTTLS the connection is still encrypted, verified with the same certificate settings (the verify switch and CA field now show in this mode too); when it does not, mail is sent without logging in, and with a username and password set sending is refused with the code `smtp_plaintext_auth_refused`, so credentials never travel in cleartext. Sites on STARTTLS or SSL/TLS are unaffected. **Upgrade note**: a site on "no encryption" whose relay offers STARTTLS with a self-signed certificate now gets `smtp_cert_verify_failed`: paste its certificate or turn verification off; one whose relay has no STARTTLS but a username set gets the new refusal: clear the username or move to STARTTLS.
+- **Docker image installs no OS packages** (internal source code scan: Dockerfile Misconfiguration: Dependency Confusion): the backend stage no longer runs `apt-get install` (every Python dependency ships a prebuilt wheel, `pip install --only-binary=:all:`; the entrypoint waits for PostgreSQL with asyncpg instead of `pg_isready`), and the web stage is based on the Debian `nginx:stable` image, which already has the openssl used for the first-run self-signed certificate, instead of `nginx:alpine` plus `apk add openssl`.
+
 ## [1.0.28] - 2026-12-07
 
 ### Added
