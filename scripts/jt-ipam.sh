@@ -897,6 +897,18 @@ patch_nginx_readyz_phpipam() {
     return 0
 }
 
+# Hosts booted with ipv6.disable=1 (no /proc/sys/net/ipv6) cannot open any IPv6 socket, so nginx refuses to
+# start on `listen [::]:443` ("Address family not supported by protocol"). Drop those lines there. A host that
+# only turned IPv6 off by sysctl can still bind [::], so it keeps them. (2026-12-07, with the Redis `-::1` fix.)
+nginx_drop_ipv6_listen() {
+    local site="$1"
+    [[ -d "${JT_IPV6_PROC:-/proc/sys/net/ipv6}" ]] && return 0
+    if grep -qE '^[[:space:]]*listen[[:space:]]+\[::\]' "$site" 2>/dev/null; then
+        sed -i -E '/^[[:space:]]*listen[[:space:]]+\[::\]/d' "$site"
+        log "This host has no IPv6: nginx listens on IPv4 only ($site)"
+    fi
+}
+
 apply_nginx_config() {
     if ! nginx -t >/dev/null 2>&1; then
         warn "nginx config test failed; leaving the running config alone. Check: sudo nginx -t"
@@ -1966,10 +1978,10 @@ SQL
     fi
 
     # Set requirepass + bind 127.0.0.1 ($REDIS_CONF / $REDIS_SVC: Redis on Debian / Ubuntu, Valkey on the RHEL family)
-    # Valkey understands "-::1" (skip ::1 when the host has no IPv6) -- a container without IPv6 would
-    # otherwise refuse to start it. Redis 6.2 (EL9 without Valkey) does not, so it keeps the Debian line.
-    local bind_line="bind 127.0.0.1 ::1"
-    [[ "$REDIS_SVC" == valkey ]] && bind_line="bind 127.0.0.1 -::1"
+    # "-::1": skip ::1 when the host has no IPv6. A plain "::1" makes Redis refuse to start on such a host
+    # (a customer's Ubuntu 26.04, 2026-12-07: "Could not create server TCP listening socket ::1 ... aborting").
+    # Redis understands the "-" prefix since 6.0.9 (checked: 6.2 on EL9, 7.x, 8.0 on Ubuntu 26.04) and Valkey too.
+    local bind_line="bind 127.0.0.1 -::1"
     sed -i \
         -e "s/^# *requirepass .*/requirepass ${REDIS_PASSWORD}/" \
         -e "s/^requirepass .*/requirepass ${REDIS_PASSWORD}/" \
@@ -1980,8 +1992,10 @@ SQL
         echo "requirepass ${REDIS_PASSWORD}" >> "$REDIS_CONF"
     fi
 
-    systemctl enable --now "$REDIS_SVC"
-    systemctl restart "$REDIS_SVC"
+    systemctl enable "$REDIS_SVC"
+    if ! systemctl restart "$REDIS_SVC"; then
+        die "$REDIS_SVC did not start. Its log:\n$(journalctl -u "$REDIS_SVC" -n 20 --no-pager 2>/dev/null)\n  Config: $REDIS_CONF (jt-ipam sets requirepass and '${bind_line}'; the rest is the package default)."
+    fi
 
     # -- 5. backend venv --
     log "Setting up backend venv…"
@@ -2195,6 +2209,7 @@ EOF
             "$REPO_ROOT/deploy/nginx/jt-ipam.conf" \
             > /etc/nginx/sites-available/jt-ipam
         chmod 0644 /etc/nginx/sites-available/jt-ipam
+        nginx_drop_ipv6_listen /etc/nginx/sites-available/jt-ipam
         ln -sf /etc/nginx/sites-available/jt-ipam /etc/nginx/sites-enabled/jt-ipam
 
         # Remove apt's default site (its "Welcome to nginx" page gets picked up on IP access);

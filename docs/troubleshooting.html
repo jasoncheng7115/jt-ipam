@@ -587,6 +587,24 @@ systemctl status 'postgresql@*'
 journalctl -u 'postgresql@*' -n 50 --no-pager</code></pre>
       </article>
 
+      <article class="qa" id="qa-redis-ipv6">
+        <h3>
+          <span class="zh">Configuring Redis 之後：Job for redis-server.service failed</span>
+          <span class="en">After "Configuring Redis": Job for redis-server.service failed</span>
+          <span class="ja">Configuring Redis の後：Job for redis-server.service failed</span>
+        </h3>
+        <code class="sym">Job for redis-server.service failed because the control process exited with error code.
+# journalctl -u redis-server
+Could not create server TCP listening socket ::1:6379: bind: Cannot assign requested address</code>
+        <p>
+          <span class="zh">這台主機<strong>沒有 IPv6</strong>（關閉了 IPv6，或 LXC 之類的環境沒有 <code>::1</code>），而舊版安裝腳本讓 Redis 一定要綁在 <code>::1</code>，綁不上就拒絕啟動。2026-12-07 之後的安裝腳本改成 <code>bind 127.0.0.1 -::1</code>（沒有 IPv6 就略過），完全停用 IPv6 的主機也會把 nginx 的 <code>listen [::]</code> 拿掉。<strong>直接重跑同一個安裝指令</strong>即可（安裝會先更新到最新的 main）。</span>
+          <span class="en">This host <strong>has no IPv6</strong> (IPv6 turned off, or an environment such as LXC without <code>::1</code>), and older installers made Redis bind <code>::1</code>, so it refused to start. Since 2026-12-07 the installer writes <code>bind 127.0.0.1 -::1</code> (skip ::1 when there is no IPv6), and on a host with IPv6 disabled entirely it also drops nginx's <code>listen [::]</code> lines. <strong>Just re-run the same install command</strong> (install updates to the latest main first).</span>
+          <span class="ja">このホストには <strong>IPv6 がありません</strong>（IPv6 を無効にしている、または LXC などで <code>::1</code> がない）。古いインストーラは Redis を必ず <code>::1</code> にバインドさせていたため、起動できませんでした。2026-12-07 以降のインストーラは <code>bind 127.0.0.1 -::1</code>（IPv6 がなければ省略）と書き、IPv6 を完全に無効にしたホストでは nginx の <code>listen [::]</code> も取り除きます。<strong>同じインストールコマンドをそのまま再実行</strong>してください（インストールは最初に最新の main に更新します）。</span>
+        </p>
+        <pre><code>journalctl -u redis-server -n 30 --no-pager
+grep -n '^bind' /etc/redis/redis.conf      # <span class="zh">應該是 bind 127.0.0.1 -::1</span><span class="en">should be bind 127.0.0.1 -::1</span><span class="ja">bind 127.0.0.1 -::1 になっているはず</span></code></pre>
+      </article>
+
       <article class="qa" id="qa-pg16">
         <h3>
           <span class="zh">This host already runs PostgreSQL &lt; 16</span>
