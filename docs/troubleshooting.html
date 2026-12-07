@@ -587,6 +587,24 @@ systemctl status 'postgresql@*'
 journalctl -u 'postgresql@*' -n 50 --no-pager</code></pre>
       </article>
 
+      <article class="qa" id="qa-redis-locale">
+        <h3>
+          <span class="zh">Redis 起不來：Failed to configure LOCALE for invalid locale name</span>
+          <span class="en">Redis does not start: Failed to configure LOCALE for invalid locale name</span>
+          <span class="ja">Redis が起動しない：Failed to configure LOCALE for invalid locale name</span>
+        </h3>
+        <code class="sym"># /var/log/redis/redis-server.log
+Failed to configure LOCALE for invalid locale name.</code>
+        <p>
+          <span class="zh">主機的預設語系（<code>/etc/default/locale</code> 的 <code>LANG</code>、<code>LC_*</code>）指向<strong>沒有產生</strong>的語系，例如只執行過 <code>locale-gen zh_TW.UTF-8</code>，<code>LANG</code> 卻設成 <code>en_US.UTF-8</code>。Redis 8 啟動時套用系統語系失敗就直接結束；從 SSH 手動啟動卻正常，因為那個連線的語系是有效的。1.0.28 起安裝與升級會讓 Redis / Valkey 服務固定用 C 語系（jt-ipam 用不到 Redis 的語系排序），不用改主機設定。要讓主機的語系本身正確，可以產生缺少的語系（<code>sudo locale-gen en_US.UTF-8</code>）。</span>
+          <span class="en">The host's default locale (<code>LANG</code> / <code>LC_*</code> in <code>/etc/default/locale</code>) names a locale that <strong>was never generated</strong>, for example only <code>locale-gen zh_TW.UTF-8</code> was run while <code>LANG</code> is <code>en_US.UTF-8</code>. Redis 8 applies the system locale at start and exits when that fails; a manual start from an SSH session works because that session's locale is valid. Since 1.0.28 install and upgrade pin the Redis / Valkey service to the C locale (jt-ipam does not use Redis collation), so the host needs no change. To fix the host's locale itself, generate the missing one (<code>sudo locale-gen en_US.UTF-8</code>).</span>
+          <span class="ja">ホストの既定ロケール（<code>/etc/default/locale</code> の <code>LANG</code> / <code>LC_*</code>）が<strong>生成されていない</strong>ロケールを指しています。たとえば <code>locale-gen zh_TW.UTF-8</code> だけを実行し、<code>LANG</code> は <code>en_US.UTF-8</code> になっている場合です。Redis 8 は起動時にシステムのロケールを適用し、失敗するとそのまま終了します。SSH から手動で起動すると動くのは、そのセッションのロケールが有効だからです。1.0.28 以降、インストールとアップグレードで Redis / Valkey のサービスを C ロケールに固定します（jt-ipam は Redis の照合順序を使いません）。ホストの設定は変更不要です。ホスト側のロケールを直すなら、足りないロケールを生成してください（<code>sudo locale-gen en_US.UTF-8</code>）。</span>
+        </p>
+        <pre><code>cat /etc/default/locale     # <span class="zh">預設語系</span><span class="en">default locale</span><span class="ja">既定ロケール</span>
+locale -a                   # <span class="zh">已產生的語系</span><span class="en">generated locales</span><span class="ja">生成済みロケール</span>
+sudo tail -n 20 /var/log/redis/redis-server.log</code></pre>
+      </article>
+
       <article class="qa" id="qa-redis-ipv6">
         <h3>
           <span class="zh">Configuring Redis 之後：Job for redis-server.service failed</span>

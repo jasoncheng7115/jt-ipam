@@ -212,6 +212,31 @@ NUMA
     log "Installed systemd drop-in for NUMA memory-policy calls ($BACKEND_NUMA_DROPIN)."
 }
 
+# Redis 8 (and Valkey) apply the system locale at start (setlocale for collation) and stop with
+# "Failed to configure LOCALE for invalid locale name" when the host's default LANG names a locale that is not
+# installed -- a customer's Ubuntu 26.04 (2026-12-07): redis-server.service failed every time while a manual
+# start from an SSH session (with a valid LANG) worked. jt-ipam never relies on Redis collation, so pin the
+# service to the C locale, which always exists. A drop-in, so the package's unit stays untouched and upgrades
+# fix existing sites too. Called from BOTH install and upgrade; prints "changed" when it wrote the file.
+ensure_redis_locale_dropin() {
+    local svc="$1" file="/etc/systemd/system/$1.service.d/jt-ipam-locale.conf" want
+    want="$(cat <<'LOC'
+# Installed by jt-ipam.sh: Redis / Valkey stop at start when the host's default locale is not installed
+# ("Failed to configure LOCALE for invalid locale name"). jt-ipam does not use Redis collation.
+[Service]
+Environment=LC_ALL=C
+LOC
+)"
+    if [ -f "$file" ] && [ "$(cat "$file")" = "$want" ]; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$file")"
+    printf '%s\n' "$want" > "$file"
+    systemctl daemon-reload 2>/dev/null || true
+    log "Installed systemd drop-in pinning $svc to the C locale ($file)." >&2
+    echo changed
+}
+
 # The backend's systemd unit carries a SystemCallFilter allowlist. Xvfb needs four calls the
 # backend itself never makes, and the filter's default action is to KILL -- so Xvfb dies with
 # SIGSYS, instantly and silently, and the console reports only "could not start a display".
@@ -907,6 +932,30 @@ nginx_drop_ipv6_listen() {
         sed -i -E '/^[[:space:]]*listen[[:space:]]+\[::\]/d' "$site"
         log "This host has no IPv6: nginx listens on IPv4 only ($site)"
     fi
+}
+
+# Why Redis / Valkey did not start. journalctl alone says nothing useful: Debian's redis.conf logs to
+# /var/log/redis/redis-server.log, so the journal only has systemd's "exited, status=1" (a customer, 2026-12-07).
+# Prints: who holds the port, the server's own log, and one foreground start (5 s) that shows the real error.
+redis_diagnose() {
+    local conf="$1" svc="$2" port logfile user
+    port="$(awk '$1=="port"{print $2}' "$conf" 2>/dev/null | tail -1)"; port="${port:-6379}"
+    logfile="$(awk '$1=="logfile"{gsub(/"/,"",$2); print $2}' "$conf" 2>/dev/null | tail -1)"
+    user="$(systemctl show -p User --value "$svc" 2>/dev/null)"; user="${user:-redis}"
+    echo "-- port $port:"
+    ss -ltnpH "sport = :$port" 2>/dev/null | sed 's/^/   /' | head -5
+    ss -ltnH "sport = :$port" 2>/dev/null | grep -q . || echo "   (free)"
+    if [[ -n "$logfile" && -f "$logfile" ]]; then
+        echo "-- $logfile (last lines):"
+        tail -n 12 "$logfile" | sed 's/^/   /'
+    fi
+    echo "-- one foreground start as $user (stopped after 5 s):"
+    local bin; bin="$(command -v redis-server || command -v valkey-server || true)"
+    if [[ -n "$bin" ]]; then
+        timeout 5 sudo -u "$user" "$bin" "$conf" --daemonize no --logfile "" 2>&1 | tail -n 12 | sed 's/^/   /'
+    fi
+    echo "-- journal:"
+    journalctl -u "$svc" -n 5 --no-pager 2>/dev/null | sed 's/^/   /'
 }
 
 apply_nginx_config() {
@@ -1992,9 +2041,10 @@ SQL
         echo "requirepass ${REDIS_PASSWORD}" >> "$REDIS_CONF"
     fi
 
+    ensure_redis_locale_dropin "$REDIS_SVC" >/dev/null     # its log line goes to stderr
     systemctl enable "$REDIS_SVC"
     if ! systemctl restart "$REDIS_SVC"; then
-        die "$REDIS_SVC did not start. Its log:\n$(journalctl -u "$REDIS_SVC" -n 20 --no-pager 2>/dev/null)\n  Config: $REDIS_CONF (jt-ipam sets requirepass and '${bind_line}'; the rest is the package default)."
+        die "$REDIS_SVC did not start.\n$(redis_diagnose "$REDIS_CONF" "$REDIS_SVC")\n  Config: $REDIS_CONF (jt-ipam sets requirepass and '${bind_line}'; the rest is the package default)."
     fi
 
     # -- 5. backend venv --
@@ -2999,6 +3049,16 @@ cmd_upgrade() {
     # PDF 報告的 fpdf2 會載入 numpy／OpenBLAS，它一載入就呼叫 mbind：沒有這份 drop-in 會被 SystemCallFilter 殺掉
     ensure_backend_syscall_dropin
     ensure_unit_dirs
+    # Redis / Valkey pinned to the C locale (2026-12-07): restart only when the drop-in is new, so a site whose
+    # Redis stopped on an invalid default locale comes back; a working one keeps running untouched
+    local _kv
+    for _kv in redis-server valkey redis; do
+        systemctl cat "$_kv.service" >/dev/null 2>&1 || continue
+        if [[ "$(ensure_redis_locale_dropin "$_kv")" == changed ]] && ! systemctl is-active --quiet "$_kv"; then
+            systemctl restart "$_kv" || warn "$_kv still does not start: sudo bash scripts/jt-ipam.sh doctor"
+        fi
+        break
+    done
 
     # -- 6c2. the daily backup runs /usr/local/bin/jt-ipam-backup.sh, a copy made at install
     # time. Without refreshing it here no fix to the backup script ever reaches an existing
