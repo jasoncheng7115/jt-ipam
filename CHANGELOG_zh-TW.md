@@ -10,6 +10,9 @@
 - **SMTP「不加密」從不升級成 TLS**（內部原始碼掃描：Insecure Transport: Mail Transmission）。選項改成「不強制加密」：伺服器有提供 STARTTLS 時照樣加密，用同一套憑證設定驗證（這個模式也會顯示「驗證伺服器憑證」與 CA 欄位）；沒有提供時只寄信不登入，有填帳號密碼就拒絕寄出並回代碼 `smtp_plaintext_auth_refused`，帳密不會以明文送出。用 STARTTLS 或 SSL/TLS 的站台不受影響。**升級注意**：原本選「不加密」、轉信主機有 STARTTLS 但用自簽憑證的站台，會改成回 `smtp_cert_verify_failed`，請貼上它的憑證或關閉驗證；轉信主機沒有 STARTTLS 卻有填帳號的站台會被新的檢查擋下，請清空帳號或改用 STARTTLS。
 - **Docker 映像不再安裝任何系統套件**（內部原始碼掃描：Dockerfile Misconfiguration: Dependency Confusion）：後端階段拿掉 `apt-get install`（Python 依賴都有預編 wheel，改用 `pip install --only-binary=:all:`；entrypoint 改用 asyncpg 等 PostgreSQL，不再用 `pg_isready`）；web 階段改用 Debian 版 `nginx:stable`，它本來就有第一次啟動產生自簽憑證用的 openssl，不再用 `nginx:alpine` 加 `apk add openssl`。
 
+### 修正
+- **對外 HTTPS 連線改為信任作業系統的憑證庫**（客戶回報：nginx 後面的 LiteLLM 用內部 CA 的憑證，jt-doc-tools 用同一個網址抓得到模型，jt-ipam 卻是 CERTIFICATE_VERIFY_FAILED）。原本驗證憑證只用 Python 套件內建的 CA 清單，用 `update-ca-certificates` / `update-ca-trust` 裝進系統的內部 CA 一律不認。現在用系統憑證庫加上原本的內建清單（原本驗得過的照樣驗得過），LLM 伺服器與所有勾選「驗證 TLS」的整合都適用；系統新加的 CA 5 分鐘內生效，不用重啟。新增疑難排解條目。
+
 ## [1.0.28] - 2026-12-07
 
 ### 新增

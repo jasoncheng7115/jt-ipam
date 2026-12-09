@@ -22,6 +22,8 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import socket
+import ssl
+import time
 from collections.abc import AsyncIterator, Callable, Iterable
 from contextlib import asynccontextmanager
 from typing import Any, Final
@@ -235,6 +237,33 @@ class _GuardedBackend(httpcore.AsyncNetworkBackend):
         await self._inner.sleep(seconds)
 
 
+#: 系統憑證庫會被管理員更新（update-ca-certificates 加內部 CA）：快取一段時間後重建，不必重啟後端
+_TLS_CTX_TTL: Final = 300.0
+_tls_ctx_cache: dict[bool, tuple[float, ssl.SSLContext]] = {}
+
+
+def system_trust_context(*, http2: bool) -> ssl.SSLContext:
+    """驗證對方憑證用的 context：作業系統憑證庫＋certifi。
+
+    httpx 的 `verify=True` 只用 certifi，客戶裝進系統的內部 CA 一律不認 —— nginx＋LiteLLM 用內部
+    CA 簽的憑證，jtdt（truststore，系統憑證庫）連得上、jt-ipam 卻 CERTIFICATE_VERIFY_FAILED
+    （客戶 2026-12-09）。現在跟 jtdt 一樣信任系統憑證庫；certifi 也一起載入，原本驗得過的不會變成
+    驗不過（例如主機沒裝 ca-certificates）。
+
+    建一份要上百毫秒，而多數呼叫每次都建 client，所以快取。httpcore 每條連線都會設 ALPN，
+    同一份 context 只給同一種 http2 設定共用，免得互相改掉。
+    """
+    now = time.monotonic()
+    hit = _tls_ctx_cache.get(http2)
+    if hit is not None and now - hit[0] < _TLS_CTX_TTL:
+        return hit[1]
+    import certifi
+    ctx = ssl.create_default_context()            # 系統憑證庫（OpenSSL 預設路徑）
+    ctx.load_verify_locations(cafile=certifi.where())
+    _tls_ctx_cache[http2] = (now, ctx)
+    return ctx
+
+
 class GuardedTransport(httpx.AsyncHTTPTransport):
     """連線當下套用位址規則的傳輸層（預設規則 `check_addrs`；工具頁的診斷另有自己的規則）。
 
@@ -243,7 +272,9 @@ class GuardedTransport(httpx.AsyncHTTPTransport):
     """
 
     def __init__(self, *, check: Callable[[str, list[Addr]], None] = check_addrs, **kw: Any) -> None:
-        kw.setdefault("trust_env", False)        # A05：不信任 HTTP_PROXY、SSL_CERT_FILE 等環境變數
+        kw.setdefault("trust_env", False)        # A05：不信任 HTTP_PROXY 等環境變數
+        if kw.get("verify", True) is True:       # 要驗證：系統憑證庫＋certifi（見 system_trust_context）
+            kw["verify"] = system_trust_context(http2=bool(kw.get("http2", False)))
         super().__init__(**kw)
         pool = self._pool
         if not isinstance(pool, httpcore.AsyncConnectionPool):

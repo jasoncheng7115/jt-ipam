@@ -1049,6 +1049,20 @@ sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart jt-ipam-backend</
         </p>
       </article>
 
+      <article class="qa" id="qa-llm-internal-ca">
+        <h3>
+          <span class="zh">LLM 設定抓不到模型：CERTIFICATE_VERIFY_FAILED（nginx / LiteLLM 用內部 CA 的憑證）</span>
+          <span class="en">LLM settings list no models: CERTIFICATE_VERIFY_FAILED (nginx / LiteLLM with an internal CA certificate)</span>
+          <span class="ja">LLM 設定でモデルが取得できない：CERTIFICATE_VERIFY_FAILED（nginx / LiteLLM が社内 CA の証明書）</span>
+        </h3>
+        <code class="sym">ConnectError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate</code>
+        <p>
+          <span class="zh">LLM 伺服器（例如 nginx 後面的 LiteLLM）的憑證是內部 CA 簽的，而 jt-ipam 這台主機不信任那個 CA。jt-ipam 驗證對方憑證時用的是<strong>作業系統的憑證庫</strong>加上內建的公開 CA 清單，所以把內部 CA 裝進這台主機的系統憑證庫即可，不必關閉驗證：Debian / Ubuntu 把 CA 憑證（PEM）放到 <code>/usr/local/share/ca-certificates/</code>（副檔名 <code>.crt</code>）後執行 <code>sudo update-ca-certificates</code>；RHEL / Rocky / AlmaLinux 放到 <code>/etc/pki/ca-trust/source/anchors/</code> 後執行 <code>sudo update-ca-trust</code>。5 分鐘內生效，不用重啟。其他整合（LibreNMS、Wazuh、Proxmox 等）勾選「驗證 TLS」時也一樣適用。另外確認 LLM 伺服器類型選的是「OpenAI 相容」（LiteLLM 沒有 Ollama 的 <code>/api/tags</code>），網址填到 <code>/v1</code> 或不填都可以。</span>
+          <span class="en">The LLM server's certificate (for example LiteLLM behind nginx) is signed by an internal CA that this jt-ipam host does not trust. jt-ipam verifies certificates against the <strong>operating system's trust store</strong> plus its built-in public CA list, so install the internal CA into this host's system store instead of turning verification off: on Debian / Ubuntu put the CA certificate (PEM, <code>.crt</code> extension) in <code>/usr/local/share/ca-certificates/</code> and run <code>sudo update-ca-certificates</code>; on RHEL / Rocky / AlmaLinux put it in <code>/etc/pki/ca-trust/source/anchors/</code> and run <code>sudo update-ca-trust</code>. It takes effect within 5 minutes, no restart needed. The same applies to other integrations (LibreNMS, Wazuh, Proxmox and so on) with "Verify TLS" on. Also check that the LLM server type is "OpenAI compatible" (LiteLLM has no Ollama <code>/api/tags</code>); the URL works with or without <code>/v1</code>.</span>
+          <span class="ja">LLM サーバー（たとえば nginx の後ろの LiteLLM）の証明書が社内 CA で署名されており、この jt-ipam ホストがその CA を信頼していません。jt-ipam は相手の証明書を<strong>OS の証明書ストア</strong>と内蔵の公開 CA リストで検証するので、検証をオフにせず、社内 CA をこのホストのシステムストアに追加してください：Debian / Ubuntu は CA 証明書（PEM、拡張子 <code>.crt</code>）を <code>/usr/local/share/ca-certificates/</code> に置いて <code>sudo update-ca-certificates</code>、RHEL / Rocky / AlmaLinux は <code>/etc/pki/ca-trust/source/anchors/</code> に置いて <code>sudo update-ca-trust</code> を実行します。5 分以内に反映され、再起動は不要です。「TLS を検証」をオンにした他の連携（LibreNMS、Wazuh、Proxmox など）も同様です。また LLM サーバーの種類が「OpenAI 互換」になっているか確認してください（LiteLLM には Ollama の <code>/api/tags</code> がありません）。URL は <code>/v1</code> まで入れても入れなくても構いません。</span>
+        </p>
+      </article>
+
       <article class="qa" id="qa-arp-flux">
         <h3>
           <span class="zh">路由器日誌一直出現 <code>arp: ... moved from ... to ...</code>，異常偵測說 IP 衝突，其實是同一台主機</span>
