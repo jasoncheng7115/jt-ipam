@@ -74,6 +74,7 @@ class _LiteLLMish:
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), H)
         ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(certfile, keyfile)
         self.httpd.socket = ctx.wrap_socket(self.httpd.socket, server_side=True)
         self.port = self.httpd.server_address[1]
