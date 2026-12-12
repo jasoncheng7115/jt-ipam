@@ -248,6 +248,7 @@ const hostCols = computed<DataTableColumns<CheckmkHost>>(() => autoSort([
   },
   {
     title: t("checkmk.linked"), key: "ip_address_id", width: 100,
+    sortValue: (r) => (r.ip_address_id ? 0 : null),   // 有連結的排前面
     render: (r) => r.ip_address_id ? t("common.yes") : "—",
   },
   { title: t("checkmk.folder"), key: "folder", width: 120, ellipsis: { tooltip: true },

@@ -505,6 +505,7 @@ const allMapCols = computed<DataTableColumns<OPNsenseAliasMapping>>(() => autoSo
   { title: t("firewall_admin.alias_type"), key: "alias_type", width: 110 },
   {
     title: t("cols.fw"), key: "firewall_id", width: 150, ellipsis: { tooltip: true },
+    sortValue: (r) => fws.value.find((f) => f.id === r.firewall_id)?.name ?? r.firewall_id,
     render: (r) => fws.value.find((f) => f.id === r.firewall_id)?.name ?? r.firewall_id.slice(0, 8),
   },
   { title: t("firewall_admin.direction"), key: "direction", width: 110 },

@@ -98,6 +98,7 @@ const allColumns = computed<DataTableColumns<IPRequest>>(() => autoSort([
       h(NTag, { size: "small", type: tagType(r.status) }, () => statusLabel(r.status)),
   },
   { title: t("requests.col_subnet"),   key: "subnet_id", width: 160,
+    sortValue: (r) => r.subnet_cidr ?? r.subnet_id,
     render: (r) => links.subnet(r.subnet_id, r.subnet_cidr ?? (r.subnet_id.slice(0, 8) + "…")) },
   // 申請的位址（2026-10-25：清單以前看不到申請的是哪個 IP，要點進去才知道）；沒指定的由核准時自動配發
   { title: t("requests.col_requested_ip"), key: "requested_ip", width: 150,

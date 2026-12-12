@@ -264,6 +264,7 @@ const actionsCell = (kind: Resource, resource: string, row: any) =>
 const tenantCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "name", minWidth: 180, ellipsis: { tooltip: true } },
   { title: t("advanced.tenant_group"), key: "group_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => tenantGroups.value.find((g) => g.id === r.group_id)?.name,
     render: (r) => tenantGroups.value.find((g) => g.id === r.group_id)?.name ?? "—" },
   { title: t("sections.description"), key: "description", minWidth: 200, ellipsis: { tooltip: true }, render: (r) => r.description ?? "—" },
   { title: t("common.actions"), key: "_", className: "col-actions", width: 92, render: (r) => actionsCell("tenant", "tenants", r) },
@@ -271,6 +272,7 @@ const tenantCols = computed<DataTableColumns<any>>(() => autoSort([
 const tenantGroupCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "name", minWidth: 180, ellipsis: { tooltip: true } },
   { title: t("advanced.parent_group"), key: "parent_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => tenantGroups.value.find((g) => g.id === r.parent_id)?.name,
     render: (r) => tenantGroups.value.find((g) => g.id === r.parent_id)?.name ?? "—" },
   { title: t("sections.description"), key: "description", minWidth: 220, ellipsis: { tooltip: true }, render: (r) => r.description ?? "—" },
   { title: t("common.actions"), key: "_", className: "col-actions", width: 92, render: (r) => actionsCell("tenant_group", "tenant-groups", r) },
@@ -314,8 +316,10 @@ const circuitCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("cols.cid"), key: "cid", minWidth: 160, ellipsis: { tooltip: true },
     render: (r) => links.circuit(r.id, r.cid) },
   { title: t("circuits.provider"), key: "provider_id", width: 180, ellipsis: { tooltip: true },
+    sortValue: (r) => providers.value.find((p) => p.id === r.provider_id)?.name,
     render: (r) => providers.value.find((p) => p.id === r.provider_id)?.name ?? "—" },
   { title: t("circuits.type"), key: "type_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => circuitTypes.value.find((p) => p.id === r.type_id)?.name,
     render: (r) => circuitTypes.value.find((p) => p.id === r.type_id)?.name ?? "—" },
   // 狀態、頻寬匯出時也用畫面上的文字（issue #50：以前匯出 active 與原始 kbps 數字）
   withExportValue({ title: t("common.status"), key: "status", width: 120,
@@ -325,6 +329,7 @@ const circuitCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("circuits.ip_address"), key: "ip_address", width: 150, ellipsis: { tooltip: true }, render: (r) => r.ip_address || "—" },
   { title: t("circuits.gateway"), key: "gateway", width: 140, ellipsis: { tooltip: true }, render: (r) => r.gateway || "—" },
   { title: t("circuits.device"), key: "device_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => devices.value.find((d) => d.id === r.device_id)?.name,
     render: (r) => devices.value.find((d) => d.id === r.device_id)?.name ?? "—" },
   { title: t("sections.description"), key: "description", minWidth: 200, ellipsis: { tooltip: true },
     render: (r) => r.description ?? "—" },
@@ -341,12 +346,14 @@ const contactCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("cols.email"), key: "email", minWidth: 180, ellipsis: { tooltip: true }, render: (r) => r.email ?? "—" },
   { title: t("cols.phone"), key: "phone", width: 140, render: (r) => r.phone ?? "—" },
   { title: t("contacts.group"), key: "group_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => contactGroups.value.find((g) => g.id === r.group_id)?.name,
     render: (r) => contactGroups.value.find((g) => g.id === r.group_id)?.name ?? "—" },
   { title: t("common.actions"), key: "_", className: "col-actions", width: 92, render: (r) => actionsCell("contact", "contacts", r) },
 ]));
 const contactGroupCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "name", minWidth: 180, ellipsis: { tooltip: true } },
   { title: t("advanced.parent_group"), key: "parent_id", width: 160, ellipsis: { tooltip: true },
+    sortValue: (r) => contactGroups.value.find((g) => g.id === r.parent_id)?.name,
     render: (r) => contactGroups.value.find((g) => g.id === r.parent_id)?.name ?? "—" },
   { title: t("sections.description"), key: "description", minWidth: 220, ellipsis: { tooltip: true }, render: (r) => r.description ?? "—" },
   { title: t("common.actions"), key: "_", className: "col-actions", width: 92, render: (r) => actionsCell("contact_group", "contact-groups", r) },

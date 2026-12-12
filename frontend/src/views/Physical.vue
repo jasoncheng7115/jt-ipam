@@ -221,7 +221,7 @@ const cableCols = computed<DataTableColumns<any>>(() =>
   orderCableCols(cableColsAll.value.filter((c: any) => cableVisible.value.includes(c.key))));
 const panelCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "name" },
-  { title: t("nav.locations"), key: "location_id", render: (r: any) => locations.value.find((l) => l.id === r.location_id)?.name ?? "—" },
+  { title: t("nav.locations"), key: "location_id", sortValue: (r: any) => locations.value.find((l) => l.id === r.location_id)?.name, render: (r: any) => locations.value.find((l) => l.id === r.location_id)?.name ?? "—" },
   { title: t("sections.description"), key: "description", minWidth: 160, ellipsis: { tooltip: true }, render: (r: any) => r.description ?? "—" },
   powerActionsCol("panel"),
 ]));
@@ -245,10 +245,10 @@ function loadCell(r: any) {
 }
 const feedCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "name" },
-  { title: t("cols.panel"), key: "panel_id", render: (r: any) => panels.value.find((p) => p.id === r.panel_id)?.name ?? r.panel_id },
+  { title: t("cols.panel"), key: "panel_id", sortValue: (r: any) => panels.value.find((p) => p.id === r.panel_id)?.name ?? r.panel_id, render: (r: any) => panels.value.find((p) => p.id === r.panel_id)?.name ?? r.panel_id },
   { title: t("physical.feed_spec"), key: "voltage_v", width: 170,
     render: (r: any) => `${r.voltage_v} V / ${r.amperage_a} A / ${t(`physical.phase_${r.phase}`)} ${String(r.supply_type ?? "").toUpperCase()}` },
-  { title: t("nav.racks"), key: "rack_id", width: 120, render: (r: any) => rackName(r.rack_id) },
+  { title: t("nav.racks"), key: "rack_id", width: 120, sortValue: (r: any) => (r.rack_id ? racks.value.find((k) => k.id === r.rack_id)?.name : undefined), render: (r: any) => rackName(r.rack_id) },
   { title: t("physical.feed_load"), key: "utilization_pct", minWidth: 300, render: loadCell,
     exportValue: (r: any) => r.utilization_pct } as any,
   { title: t("physical.feed_devices"), key: "devices", width: 90, render: (r: any) => r.devices ?? 0 },
@@ -257,8 +257,8 @@ const feedCols = computed<DataTableColumns<any>>(() => autoSort([
 ]));
 const outletCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("common.name"), key: "label", render: (r: any) => r.label ?? r.name ?? "—" },
-  { title: t("cols.feed"), key: "feed_id", render: (r: any) => feeds.value.find((f) => f.id === r.feed_id)?.name ?? "—" },
-  { title: t("nav.racks"), key: "rack_id", width: 140, render: (r: any) => rackName(r.rack_id) },
+  { title: t("cols.feed"), key: "feed_id", sortValue: (r: any) => feeds.value.find((f) => f.id === r.feed_id)?.name, render: (r: any) => feeds.value.find((f) => f.id === r.feed_id)?.name ?? "—" },
+  { title: t("nav.racks"), key: "rack_id", width: 140, sortValue: (r: any) => (r.rack_id ? racks.value.find((k) => k.id === r.rack_id)?.name : undefined), render: (r: any) => rackName(r.rack_id) },
   // 接在這個插座的電源（裝置電源埠；一個插座只接一顆）
   { title: t("physical.outlet_used_by"), key: "occupied_by", minWidth: 160, ellipsis: { tooltip: true },
     render: (r: any) => (r.occupied_by?.length ? r.occupied_by.join("、") : "—"),

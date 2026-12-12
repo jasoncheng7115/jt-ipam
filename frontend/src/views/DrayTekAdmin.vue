@@ -378,6 +378,7 @@ const deviceCols = computed<DataTableColumns<DrayTekACSDevice>>(() => autoSort([
   { title: t("draytek.uptime"), key: "uptime_seconds", width: 130,
     render: (d) => d.uptime_seconds != null ? fmtDuration(d.uptime_seconds) : "—" },
   { title: t("draytek.linked_device"), key: "device_id", width: 110,
+    sortValue: (d) => (d.device_id ? 0 : null),   // 有連結的排前面
     render: (d) => d.device_id
       ? h(RouterLink, { to: { name: "device-detail", params: { id: d.device_id } } },
         () => h(NIcon, { size: 16 }, () => h(DevicesIcon)))

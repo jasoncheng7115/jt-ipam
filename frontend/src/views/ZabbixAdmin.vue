@@ -257,6 +257,7 @@ const hostCols = computed<DataTableColumns<ZabbixHost>>(() => autoSort([
   },
   {
     title: t("zabbix.linked"), key: "ip_address_id", width: 100,
+    sortValue: (r) => (r.ip_address_id ? 0 : null),   // 有連結的排前面
     render: (r) => r.ip_address_id ? t("common.yes") : "—",
   },
   { title: t("zabbix.groups"), key: "groups", minWidth: 160, ellipsis: { tooltip: true },

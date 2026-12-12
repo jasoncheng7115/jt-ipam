@@ -461,6 +461,7 @@ const vmCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: "VMID", key: "legacy_vmid", width: 90, render: (r) => r.legacy_vmid ?? "—" },
   {
     title: t("virt.cluster"), key: "cluster_id",
+    sortValue: (r) => clusters.value.find((c) => c.id === r.cluster_id)?.name,
     render: (r) => clusters.value.find((c) => c.id === r.cluster_id)?.name ?? "—",
   },
   { title: t("virt.node"), key: "node", render: (r) => r.node ?? "—" },

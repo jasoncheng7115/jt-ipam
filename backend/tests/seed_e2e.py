@@ -294,6 +294,14 @@ async def seed() -> None:
             s.add(NATTranslation(name="e2e-off-forward", type="port_forward", dst_port=8080, protocol="tcp",
                                  src_interface="wan", description="e2e fixture (disabled)",
                                  disabled=True, source_origin="seed:e2e"))
+        # NAT 欄位排序（GitHub issue #64，e2e/nat-sort.spec.ts）：六個目的 IP，照字串排或照 id（UUID）排都會亂掉
+        for i, last in enumerate((222, 8, 120, 3, 201, 44)):
+            if not (await s.execute(select(NATTranslation).where(
+                    NATTranslation.name == f"e2e-sort-{i}"))).scalars().first():
+                tgt = await ip(subnets["198.51.100.0/24"], f"198.51.100.{last}", f"nat-sort-{i}.example.net")
+                s.add(NATTranslation(name=f"e2e-sort-{i}", type="port_forward", dst_ip_id=tgt.id,
+                                     dst_port=10000 + i, protocol="tcp", src_interface="wan",
+                                     description="e2e fixture (sorting)", disabled=False, source_origin="seed:e2e"))
 
         # ── DNS（FQDN 視角要看到 A 與 CNAME 各自成列）────────────────
         dsrv = await one(DNSServer, name="e2e-dns", type="bind9",

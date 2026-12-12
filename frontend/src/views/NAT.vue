@@ -385,6 +385,7 @@ const allCols = computed<DataTableColumns<NAT>>(() => autoSort([
   { title: t("nat.protocol"), key: "protocol", width: 100 },
   {
     title: t("nat.src_ip"), key: "src_ip_id", width: 110,
+    sortValue: (r: NAT) => r.src_ip ?? r.src_alias,
     render: (r) => r.src_ip_id ? ipLinkCell(r.src_ip_id, r.src_ip) : (aliasCell(r.src_alias, r.source_firewall_id) ?? "—"),
   },
   { title: t("nat.src_interface"), key: "src_interface", width: 130, render: (r) => r.src_interface ?? "—" },
@@ -392,12 +393,14 @@ const allCols = computed<DataTableColumns<NAT>>(() => autoSort([
     render: (r) => r.src_port != null ? String(r.src_port) : (aliasCell(r.src_port_alias, r.source_firewall_id) ?? "—") },
   {
     title: t("nat.dst_ip"), key: "dst_ip_id", width: 150,
+    sortValue: (r: NAT) => r.dst_ip ?? r.dst_alias ?? r.redirect_alias,
     render: (r) => r.dst_ip_id ? ipLinkCell(r.dst_ip_id, r.dst_ip) : (aliasCell(r.dst_alias, r.source_firewall_id) ?? aliasCell(r.redirect_alias, r.source_firewall_id) ?? "—"),
   },
   { title: t("nat.dst_port"), key: "dst_port", width: 110,
     render: (r) => r.dst_port != null ? String(r.dst_port) : (aliasCell(r.dst_port_alias, r.source_firewall_id) ?? "—") },
   {
     title: t("nav.devices"), key: "device_id", width: 150, ellipsis: { tooltip: true },
+    sortValue: (r: NAT) => r.device_name,
     render: (r) => deviceLinkCell(r.device_id, r.device_name),
   },
   { title: t("common.description"), key: "description", minWidth: 200, ellipsis: { tooltip: true }, render: (r) => r.description ?? "—" },

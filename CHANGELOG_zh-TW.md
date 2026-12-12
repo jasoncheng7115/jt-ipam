@@ -11,6 +11,7 @@
 - **Docker 映像不再安裝任何系統套件**（內部原始碼掃描：Dockerfile Misconfiguration: Dependency Confusion）：後端階段拿掉 `apt-get install`（Python 依賴都有預編 wheel，改用 `pip install --only-binary=:all:`；entrypoint 改用 asyncpg 等 PostgreSQL，不再用 `pg_isready`）；web 階段改用 Debian 版 `nginx:stable`，它本來就有第一次啟動產生自簽憑證用的 openssl，不再用 `nginx:alpine` 加 `apk add openssl`。
 
 ### 修正
+- **NAT 頁依「來源 IP」「目的 IP」「裝置」排序時順序是亂的**（GitHub issue #64）：這幾欄以 IP / 裝置的 id 當欄位鍵，排序比的是 id（UUID），不是畫面上的 IP 或裝置名稱。現在欄位可以指定排序依據，NAT 這三欄改依 IP 位址（數值）與裝置名稱排序。同樣問題一併修正另外 19 個「存 id、顯示名稱」的欄位：進階設定的租戶 / 聯絡人群組、電路業者、類型與裝置，實體設施的地點、配線面板、機櫃與電源迴路，虛擬化的叢集，防火牆，IP 申請的子網路，以及 Zabbix、Checkmk、DrayTek、DNS 記錄的「已連結 / 有 IP」欄。另加守門測試：新增以 id 為鍵、顯示別的內容卻沒指定排序依據的欄位時會失敗。
 - **對外 HTTPS 連線改為信任作業系統的憑證庫**（客戶回報：nginx 後面的 LiteLLM 用內部 CA 的憑證，jt-doc-tools 用同一個網址抓得到模型，jt-ipam 卻是 CERTIFICATE_VERIFY_FAILED）。原本驗證憑證只用 Python 套件內建的 CA 清單，用 `update-ca-certificates` / `update-ca-trust` 裝進系統的內部 CA 一律不認。現在用系統憑證庫加上原本的內建清單（原本驗得過的照樣驗得過），LLM 伺服器與所有勾選「驗證 TLS」的整合都適用；系統新加的 CA 5 分鐘內生效，不用重啟。新增疑難排解條目。
 
 ## [1.0.28] - 2026-12-07

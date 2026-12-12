@@ -115,6 +115,8 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
   { title: t("dns_records.col_value"), key: "value", minWidth: 200, ellipsis: { tooltip: true },
     render: (r) => h("span", { style: "font-family: monospace" }, r.value) },
   { title: t("dns_records.col_has_ip"), key: "matched_ip_id", width: 150,
+    // 有 IP → A/AAAA 卻沒有 IP（紅字）→ 其他型別（—）
+    sortValue: (r: DnsRecord) => (r.matched_ip_id ? 0 : (r.type === "A" || r.type === "AAAA") ? 1 : null),
     render: (r) => {
       if (r.matched_ip_id) {
         return h("a", {
