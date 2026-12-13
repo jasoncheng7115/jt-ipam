@@ -961,7 +961,7 @@
     "locked_until": "ロック解除日時",
     "create_user": "ローカルユーザーを作成",
     "password": "パスワード（12 文字以上）",
-    "password_optional": "任意",
+    "password_change": "新しいパスワード（変更する場合のみ。12 文字以上）",
     "password_blank_unchanged": "空欄なら変更しません",
     "error_username_required": "ユーザー名は必須です",
     "error_password_too_short": "パスワードは 12 文字以上にしてください",

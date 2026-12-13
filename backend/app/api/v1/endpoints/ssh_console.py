@@ -64,6 +64,7 @@ from app.services.ssh_tunnel import (
     SSHHostKeyMismatch,
     _parse_pubkey_line,
     fetch_host_key,
+    host_key_fetch_args,
     pinned_connect_options,
     server_key_fingerprint_sha256,
 )
@@ -333,12 +334,11 @@ async def _pinned_key_still_matches(host: str, port: int, known_host: str) -> bo
     """
     # ⚠️ 演算法一定要用 get_server_host_key 自己的參數傳：它的預設值會蓋掉 options 裡的設定，
     # 塞在 options 裡的話不管指定哪種都拿到伺服器偏好的那把 —— 正確的 ed25519 也會被判成不符
-    # （2026-09-25 正式機實測；本機測試靶釘的剛好是 RSA，所以測不出來）
-    opts = asyncssh.SSHClientConnectionOptions(**LEGACY_SSH_ALGS)
+    # （2026-09-25 正式機實測；本機測試靶釘的剛好是 RSA，所以測不出來）。金鑰交換也一樣（2026-12-13）
     try:
         async with asyncio.timeout(_CONNECT_TIMEOUT):
             key = await asyncssh.get_server_host_key(
-                host, port=port, options=opts, server_host_key_algs=_host_key_algs(known_host))
+                host, port=port, **host_key_fetch_args(_host_key_algs(known_host)))
     except asyncssh.KeyExchangeFailed:
         return False
     if key is None:

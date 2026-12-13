@@ -961,7 +961,7 @@
     "locked_until": "鎖定到",
     "create_user": "新增本機帳號",
     "password": "密碼 (≥ 12 字元)",
-    "password_optional": "選填",
+    "password_change": "新密碼（要變更才填，至少 12 字元）",
     "password_blank_unchanged": "留空表示不變",
     "error_username_required": "請輸入帳號",
     "error_password_too_short": "密碼至少 12 字元",

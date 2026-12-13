@@ -34,11 +34,29 @@ LEGACY_SSH_ALGS: dict[str, str] = {
     "kex_algs": "+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1,"
     "diffie-hellman-group-exchange-sha1",
     "mac_algs": "+hmac-sha1,hmac-sha1-96",
-    "server_host_key_algs": "+ssh-rsa",
+    # ssh-dss：DrayTek DrayOS（Vigor 2133 / 2135 / 2952 / 2962，最新韌體）的主機金鑰是 DSA，asyncssh 預設不送 →
+    # 「Unable to find compatible server host key」，三台都取不到主機金鑰（客戶 2026-12-13）。只影響協商時能不能
+    # 接受這種金鑰，釘選仍以指紋比對
+    "server_host_key_algs": "+ssh-rsa,ssh-dss",
     # 用戶端金鑰簽章：很舊的 sshd 只收 ssh-rsa（SHA-1）簽章，新版 asyncssh 預設只送
     # rsa-sha2-* → 對端明明有這把 RSA 公鑰卻回 Permission denied。以 "+" 附加保留相容。
     "signature_algs": "+ssh-rsa",
 }
+
+
+def host_key_fetch_args(server_host_key_algs: str | list[str] | None = None) -> dict[str, object]:
+    """`asyncssh.get_server_host_key` 要的相容參數。
+
+    ⚠️ 它自己的 `kex_algs`、`server_host_key_algs` 參數預設是空的，而且會**蓋掉** options 裡的同名設定：
+    只把 LEGACY_SSH_ALGS 塞進 options=，金鑰交換與主機金鑰演算法就退回 asyncssh 預設 → 只有
+    diffie-hellman-group1/14-sha1 的老設備、主機金鑰是 ssh-dss 的 DrayTek 都談不攏（客戶 2026-12-13
+    三台 Vigor 取不到主機金鑰；主控台的金鑰比對 2026-09-25 也踩過主機金鑰那一半）。這兩項一定要用參數傳。
+    """
+    return {
+        "options": asyncssh.SSHClientConnectionOptions(**LEGACY_SSH_ALGS),
+        "kex_algs": LEGACY_SSH_ALGS["kex_algs"],
+        "server_host_key_algs": server_host_key_algs or LEGACY_SSH_ALGS["server_host_key_algs"],
+    }
 
 
 class SSHTunnelError(UiError, RuntimeError):
@@ -166,12 +184,7 @@ async def fetch_host_key(
     await guard_ssh_target(host, port)
     try:
         async with asyncio.timeout(timeout):
-            key = await asyncssh.get_server_host_key(
-                host,
-                port=port,
-                # 相容老裝置：get_server_host_key 只吃 options=，把 legacy 演算法帶進去
-                options=asyncssh.SSHClientConnectionOptions(**LEGACY_SSH_ALGS),
-            )
+            key = await asyncssh.get_server_host_key(host, port=port, **host_key_fetch_args())
     except TimeoutError as exc:
         # 這一步是**整條路徑上第一個**連出去的動作，卻曾經是逾時最短的一個（8 秒，
         # 比真正連線的 15 秒還短）—— 於是「連得上、只是第一次慢」會被報成連不上。

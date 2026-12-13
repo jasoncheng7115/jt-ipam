@@ -178,6 +178,11 @@ function openEdit(u: User) {
 }
 async function submitEdit() {
   if (!editing.value) return;
+  // 密碼欄留空＝不變；有填就跟新增帳號一樣至少 12 字元（客戶 12-13：標籤寫「≥ 12 字元」又寫「選填」看不懂）
+  if (editForm.value.password && editForm.value.password.length < 12) {
+    msg.error(t("users.error_password_too_short"));
+    return;
+  }
   try {
     const payload: any = {
       email: editForm.value.email,
@@ -515,7 +520,7 @@ onMounted(() => { void refresh(); });
           <n-input v-model:value="editForm.display_name" />
         </n-form-item>
         <n-form-item v-if="editing?.auth_provider === 'local'"
-                     :label="`${t('users.password')} (${t('users.password_optional')})`">
+                     :label="t('users.password_change')">
           <n-input v-model:value="editForm.password" type="password"
                    show-password-on="click" :placeholder="t('users.password_blank_unchanged')" />
         </n-form-item>

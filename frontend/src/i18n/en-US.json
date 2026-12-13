@@ -961,7 +961,7 @@
     "locked_until": "Locked until",
     "create_user": "Create local user",
     "password": "Password (>= 12 chars)",
-    "password_optional": "optional",
+    "password_change": "New password (only to change it; at least 12 characters)",
     "password_blank_unchanged": "leave blank to keep",
     "error_username_required": "Username is required",
     "error_password_too_short": "Password must be at least 12 characters",
