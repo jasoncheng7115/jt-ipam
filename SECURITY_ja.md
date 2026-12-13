@@ -95,3 +95,19 @@ CI でもプッシュのたびに、実際の nginx 設定と本番ビルドの�
 Python パッケージ（バックエンドの依存関係は最低バージョンの指定のため、pip が実際に入れたものはリリース時より
 新しい場合があります）と、画面に組み込まれた npm パッケージを含みます。バージョンタグごとに CI がリリース
 ビルドの SBOM を生成し、CycloneDX 1.5 スキーマで検証したうえで GitHub Release に添付します。
+
+<a id="scan-scope"></a>
+## ソースコードスキャンの範囲
+
+第三者によるソースコード解析（SAST）の設定用です。以下のパスは製品のソースコードではなく、スキャンしても誤検知が増えるだけです：
+
+- **テストコード**：意図的に偽の認証情報、トークン、攻撃文字列を含みます：`backend/tests/`, `frontend/e2e/`, `frontend/src/**/__tests__/`, `scripts/tests/`
+- **テスト用ターゲットとインストールの関門**：模擬機器と新規インストール / アップグレードの検証。開発機でのみ実行します：`scripts/*-test-target/`, `scripts/router-test-targets/`, `scripts/kerberos-test-kdc/`, `scripts/test-fresh-install.sh`, `scripts/test-upgrade.sh`, `scripts/test-install-scenarios.sh`, `scripts/smoke-test.sh`, `scripts/upgrade-fixture.sql`
+- **サードパーティのコード**（guacamole-common-js）：コンポーネントの脆弱性は SBOM と Dependabot で扱います：`frontend/src/vendor/`
+- **ドキュメントサイト**（GitHub Pages）とスクリーンショット：`docs/`
+- **開発・リリース用ツール**：サービスもインストールスクリプトも実行しません：`scripts/publish/`, `frontend/scripts/`, `scripts/ci.sh`, `scripts/dev.sh`, `scripts/docs-shots.mjs`, `scripts/gen-compliance-docs.py`, `scripts/check-md-bold.py`, `scripts/demo_dataset.py`, `scripts/gen_floorplan.py`
+- **依存関係のロックファイル**：`frontend/pnpm-lock.yaml`
+
+**常にスキャン対象**：`backend/app/`、`backend/alembic/`（マイグレーションは顧客のデータベースで実行されます）、`frontend/src/`（上記のパスを除く）、`agent/`、`deploy/`（Dockerfile を含む）、`scripts/` 配下のインストール / アップグレード / バックアップ / 同期スクリプト（`jt-ipam.sh`、`bootstrap.sh`、`jt-ipam-upgrade.sh`、`jt-ipam-sync.py`、`jt-ipam-backup.sh`、`run-backend.sh`、`sql/`、`guacd/` など）、そして `.github/workflows/`。
+
+同じリストは `sonar-project.properties`（SonarQube。テストコードは tests として扱います）、`.semgrepignore`（Semgrep）、`.snyk`（Snyk Code）、`backend/pyproject.toml` の `[tool.bandit]`（Bandit。`-c pyproject.toml` を付けて実行。`backend/` をスキャンするため、その中のテストだけを除外）、`.gitattributes`（GitHub linguist）にもあります。Checkmarx のようにツール側のサーバーで設定するものはリポジトリに置ける設定ファイルがないため、上の表のとおり設定してください。本プロジェクトの GitHub CodeQL はテストコードを含めすべてスキャンします。`backend/tests/test_scan_exclusions.py` は、各ファイルが一致しないとき、除外したパスが存在しなくなったとき、製品のソースコードが除外されたときに失敗します。

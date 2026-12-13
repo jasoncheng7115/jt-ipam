@@ -9,3 +9,8 @@
 *.pdf binary
 *.zip binary
 *.gz binary
+
+# Source code scanning scope / GitHub language statistics (see SECURITY.md "Source code scanning scope")
+frontend/src/vendor/** linguist-vendored
+docs/** linguist-documentation
+frontend/pnpm-lock.yaml linguist-generated

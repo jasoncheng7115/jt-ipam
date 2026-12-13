@@ -259,5 +259,7 @@ filterwarnings = [
 # Bandit (SAST)
 # ─────────────────────────────────────────────────────────
 [tool.bandit]
-exclude_dirs = ["tests", "alembic/versions"]
+# 原碼掃描範圍（SECURITY.md "Source code scanning scope"；tests/test_scan_exclusions.py 守門）：
+# 只排除測試碼。資料庫遷移會在客戶的資料庫上執行，是產品原碼，要掃（執行時加 -c pyproject.toml）
+exclude_dirs = ["tests"]
 skips = ["B101"]

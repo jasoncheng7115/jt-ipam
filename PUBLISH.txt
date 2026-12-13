@@ -7,6 +7,8 @@
 .gitattributes
 .gitignore
 .nvmrc
+.semgrepignore
+.snyk
 .github/
 LICENSE
 PUBLISH.txt
@@ -21,6 +23,7 @@ CHANGELOG_zh-TW.md
 TEST_CHECKLIST.md
 TEST_CHECKLIST_zh-TW.md
 ruff.toml
+sonar-project.properties
 agent/
 backend/
 deploy/

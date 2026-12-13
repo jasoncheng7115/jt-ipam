@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 新增
+- **原碼掃描範圍**，供第三方原碼檢測（SAST）設定：`SECURITY.md`（含繁中、日文版）列出不算產品原碼的路徑（測試碼、測試靶與安裝關卡、內附的 guacamole-common-js、說明網站、開發與發版工具、鎖定檔），以及一律要掃的範圍（後端、資料庫遷移、前端、代理、部署、安裝 / 升級腳本、CI 工作流程）。同一份清單也設定在 SonarQube（`sonar-project.properties`，測試碼標為 tests）、Semgrep（`.semgrepignore`）、Snyk Code（`.snyk`）、Bandit（`[tool.bandit]`，改為只排除測試：遷移會在客戶的資料庫上執行）與 GitHub linguist（`.gitattributes`）；`backend/tests/test_scan_exclusions.py` 會在各處不一致、排除的路徑已不存在，或產品原碼被排除時失敗。
+
 ### 安全性
 - **SMTP「不加密」從不升級成 TLS**（內部原始碼掃描：Insecure Transport: Mail Transmission）。選項改成「不強制加密」：伺服器有提供 STARTTLS 時照樣加密，用同一套憑證設定驗證（這個模式也會顯示「驗證伺服器憑證」與 CA 欄位）；沒有提供時只寄信不登入，有填帳號密碼就拒絕寄出並回代碼 `smtp_plaintext_auth_refused`，帳密不會以明文送出。用 STARTTLS 或 SSL/TLS 的站台不受影響。**升級注意**：原本選「不加密」、轉信主機有 STARTTLS 但用自簽憑證的站台，會改成回 `smtp_cert_verify_failed`，請貼上它的憑證或關閉驗證；轉信主機沒有 STARTTLS 卻有填帳號的站台會被新的檢查擋下，請清空帳號或改用 STARTTLS。
 - **Docker 映像不再安裝任何系統套件**（內部原始碼掃描：Dockerfile Misconfiguration: Dependency Confusion）：後端階段拿掉 `apt-get install`（Python 依賴都有預編 wheel，改用 `pip install --only-binary=:all:`；entrypoint 改用 asyncpg 等 PostgreSQL，不再用 `pg_isready`）；web 階段改用 Debian 版 `nginx:stable`，它本來就有第一次啟動產生自簽憑證用的 openssl，不再用 `nginx:alpine` 加 `apk add openssl`。

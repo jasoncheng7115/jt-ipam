@@ -1,0 +1,39 @@
+# Source code scanning scope: paths that are not product code.
+# The same list is in sonar-project.properties, .snyk and SECURITY.md ("Source code scanning scope");
+# backend/tests/test_scan_exclusions.py checks they agree and that product code is never excluded.
+
+# Test code (fake credentials, tokens and attack strings on purpose)
+backend/tests/
+frontend/e2e/
+frontend/src/**/__tests__/
+scripts/tests/
+
+# Test targets and install / upgrade gates (run on the development host only)
+scripts/*-test-target/
+scripts/router-test-targets/
+scripts/kerberos-test-kdc/
+scripts/test-fresh-install.sh
+scripts/test-upgrade.sh
+scripts/test-install-scenarios.sh
+scripts/smoke-test.sh
+scripts/upgrade-fixture.sql
+
+# Third-party code (component vulnerabilities: SBOM / Dependabot)
+frontend/src/vendor/
+
+# Documentation site (GitHub Pages) and screenshots
+docs/
+
+# Development and release tools (neither the service nor the install scripts run them)
+scripts/publish/
+frontend/scripts/
+scripts/ci.sh
+scripts/dev.sh
+scripts/docs-shots.mjs
+scripts/gen-compliance-docs.py
+scripts/check-md-bold.py
+scripts/demo_dataset.py
+scripts/gen_floorplan.py
+
+# Dependency lock file
+frontend/pnpm-lock.yaml

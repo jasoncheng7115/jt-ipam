@@ -1,0 +1,30 @@
+# Snyk Code: source code scanning scope.
+# The same list is in .semgrepignore, sonar-project.properties and SECURITY.md ("Source code scanning scope");
+# backend/tests/test_scan_exclusions.py checks they agree and that product code is never excluded.
+version: v1.25.0
+exclude:
+  global:
+    - backend/tests/**
+    - frontend/e2e/**
+    - frontend/src/**/__tests__/**
+    - scripts/tests/**
+    - scripts/*-test-target/**
+    - scripts/router-test-targets/**
+    - scripts/kerberos-test-kdc/**
+    - scripts/test-fresh-install.sh
+    - scripts/test-upgrade.sh
+    - scripts/test-install-scenarios.sh
+    - scripts/smoke-test.sh
+    - scripts/upgrade-fixture.sql
+    - frontend/src/vendor/**
+    - docs/**
+    - scripts/publish/**
+    - frontend/scripts/**
+    - scripts/ci.sh
+    - scripts/dev.sh
+    - scripts/docs-shots.mjs
+    - scripts/gen-compliance-docs.py
+    - scripts/check-md-bold.py
+    - scripts/demo_dataset.py
+    - scripts/gen_floorplan.py
+    - frontend/pnpm-lock.yaml

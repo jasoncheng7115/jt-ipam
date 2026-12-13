@@ -76,3 +76,19 @@ CI 也在每次推送時跑 ZAP baseline 掃描，對象是真的 nginx 設定�
 `sudo /opt/jt-ipam/scripts/jt-ipam.sh sbom`。內容是這台主機上安裝的 Python 套件（後端相依只寫最低版本，
 pip 實際裝的可能比發版時新）與打包進畫面的 npm 套件。每個版本 tag 由 CI 產生一份發版建置的 SBOM，
 通過 CycloneDX 1.5 schema 驗證後附在 GitHub Release。
+
+<a id="scan-scope"></a>
+## 原碼掃描範圍
+
+供第三方原碼檢測（SAST）設定用。以下路徑不是產品原碼，掃進去只會產生誤報：
+
+- **測試碼**：刻意放了假帳密、假權杖與攻擊字串：`backend/tests/`, `frontend/e2e/`, `frontend/src/**/__tests__/`, `scripts/tests/`
+- **測試靶與安裝關卡**：模擬設備與全新安裝 / 升級檢查，只在開發機上執行：`scripts/*-test-target/`, `scripts/router-test-targets/`, `scripts/kerberos-test-kdc/`, `scripts/test-fresh-install.sh`, `scripts/test-upgrade.sh`, `scripts/test-install-scenarios.sh`, `scripts/smoke-test.sh`, `scripts/upgrade-fixture.sql`
+- **第三方程式**（guacamole-common-js）：元件弱點由 SBOM 與 Dependabot 處理：`frontend/src/vendor/`
+- **說明網站**（GitHub Pages）與截圖：`docs/`
+- **開發與發版工具**：服務與安裝腳本都不會執行：`scripts/publish/`, `frontend/scripts/`, `scripts/ci.sh`, `scripts/dev.sh`, `scripts/docs-shots.mjs`, `scripts/gen-compliance-docs.py`, `scripts/check-md-bold.py`, `scripts/demo_dataset.py`, `scripts/gen_floorplan.py`
+- **相依鎖定檔**：`frontend/pnpm-lock.yaml`
+
+**一律要掃**：`backend/app/`、`backend/alembic/`（遷移會在客戶的資料庫上執行）、`frontend/src/`（上列路徑以外）、`agent/`、`deploy/`（含 Dockerfile）、`scripts/` 底下的安裝 / 升級 / 備份 / 同步腳本（`jt-ipam.sh`、`bootstrap.sh`、`jt-ipam-upgrade.sh`、`jt-ipam-sync.py`、`jt-ipam-backup.sh`、`run-backend.sh`、`sql/`、`guacd/` 等），以及 `.github/workflows/`。
+
+同一份清單也寫在 `sonar-project.properties`（SonarQube，測試碼標為 tests）、`.semgrepignore`（Semgrep）、`.snyk`（Snyk Code）、`backend/pyproject.toml` 的 `[tool.bandit]`（Bandit，執行時加 `-c pyproject.toml`；它掃 `backend/`，所以只排除其中的測試）與 `.gitattributes`（GitHub linguist）。Checkmarx 這類在工具伺服器上設定的，沒有可放進 repo 的設定檔，請照上表設定。本專案的 GitHub CodeQL 則全部都掃（含測試碼）。`backend/tests/test_scan_exclusions.py` 會在各檔不一致、排除的路徑已不存在，或產品原碼被排除時失敗。

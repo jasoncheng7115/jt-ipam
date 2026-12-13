@@ -99,3 +99,19 @@ Download SBOM, or `sudo /opt/jt-ipam/scripts/jt-ipam.sh sbom`. It lists the Pyth
 on that host (backend dependencies are minimum versions, so what pip installed can be newer than at
 release time) and the npm packages bundled into the web UI. For every version tag, CI attaches an SBOM
 of the release build to the GitHub Release, validated against the CycloneDX 1.5 schema.
+
+<a id="scan-scope"></a>
+## Source code scanning scope
+
+For third-party source code analysis (SAST). These paths are not product code; scanning them only adds false positives:
+
+- **Test code**: fake credentials, tokens and attack strings on purpose: `backend/tests/`, `frontend/e2e/`, `frontend/src/**/__tests__/`, `scripts/tests/`
+- **Test targets and install gates**: simulated devices and fresh-install / upgrade checks, run on the development host only: `scripts/*-test-target/`, `scripts/router-test-targets/`, `scripts/kerberos-test-kdc/`, `scripts/test-fresh-install.sh`, `scripts/test-upgrade.sh`, `scripts/test-install-scenarios.sh`, `scripts/smoke-test.sh`, `scripts/upgrade-fixture.sql`
+- **Third-party code** (guacamole-common-js): component vulnerabilities are covered by the SBOM and Dependabot: `frontend/src/vendor/`
+- **Documentation site** (GitHub Pages) and screenshots: `docs/`
+- **Development and release tools**: neither the service nor the install scripts run them: `scripts/publish/`, `frontend/scripts/`, `scripts/ci.sh`, `scripts/dev.sh`, `scripts/docs-shots.mjs`, `scripts/gen-compliance-docs.py`, `scripts/check-md-bold.py`, `scripts/demo_dataset.py`, `scripts/gen_floorplan.py`
+- **Dependency lock file**: `frontend/pnpm-lock.yaml`
+
+**Always in scope**: `backend/app/`, `backend/alembic/` (migrations run on the customer's database), `frontend/src/` (except the paths above), `agent/`, `deploy/` (including the Dockerfile), the install / upgrade / backup / sync scripts under `scripts/` (`jt-ipam.sh`, `bootstrap.sh`, `jt-ipam-upgrade.sh`, `jt-ipam-sync.py`, `jt-ipam-backup.sh`, `run-backend.sh`, `sql/`, `guacd/` and the rest), and `.github/workflows/`.
+
+The same list is in `sonar-project.properties` (SonarQube; test code is marked as tests), `.semgrepignore` (Semgrep), `.snyk` (Snyk Code), `[tool.bandit]` in `backend/pyproject.toml` (Bandit, run with `-c pyproject.toml`; it covers `backend/` and so excludes only its tests) and `.gitattributes` (GitHub linguist). Tools configured on their own server, such as Checkmarx, have no repository file: set these paths there. GitHub CodeQL here scans everything, test code included. `backend/tests/test_scan_exclusions.py` fails when the files disagree, when an excluded path no longer exists, or when product code is excluded.
