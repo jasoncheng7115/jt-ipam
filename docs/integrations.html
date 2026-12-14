@@ -1094,7 +1094,7 @@
   <section class="igroup" id="sources-dhcp">
     <h2><span class="zh">DHCP</span><span class="en">DHCP</span><span class="ja">DHCP</span></h2>
     <article class="ig" id="ig-windows-dhcp">
-  <div class="ig-h"><h3>Windows DHCP Server</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">WinRM</span><span class="tag">PowerShell</span><span class="tag beta">Beta</span></span></div>
+  <div class="ig-h"><h3>Windows DHCP Server</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">WinRM</span><span class="tag">PowerShell</span></span></div>
   <p class="ig-lead"><span class="zh">經 WinRM 在 Windows DHCP Server 上執行唯讀的 PowerShell 查詢（只用 Get-* cmdlet），把 IPv4 範圍、排除區間、保留與租約帶進 jt-ipam；不會改動 DHCP 伺服器上的任何設定。</span><span class="en">Runs read-only PowerShell queries (Get-* cmdlets only) over WinRM on a Windows DHCP Server and brings IPv4 scopes, exclusions, reservations and leases into jt-ipam. Nothing on the DHCP server is changed.</span><span class="ja">WinRM 経由で Windows DHCP Server 上の読み取り専用 PowerShell クエリ（Get-* コマンドレットのみ）を実行し、IPv4 スコープ、除外範囲、予約、リースを jt-ipam に取り込みます。DHCP サーバーの設定は一切変更しません。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
@@ -1116,7 +1116,7 @@
       <li><span class="zh">DHCP 服務重疊網段時，設定「限定子網路範圍」</span><span class="en">"Limit to subnets" when the server serves overlapping ranges</span><span class="ja">重複するネットワークに配布している場合は「対象サブネットを限定」を設定します</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
-      <li><span class="zh">Beta；只讀 IPv4（Get-DhcpServerv4*）</span><span class="en">Beta; IPv4 only (Get-DhcpServerv4*)</span><span class="ja">Beta。IPv4 のみ（Get-DhcpServerv4*）</span></li>
+      <li><span class="zh">只讀 IPv4（Get-DhcpServerv4*）</span><span class="en">IPv4 only (Get-DhcpServerv4*)</span><span class="ja">IPv4 のみ（Get-DhcpServerv4*）</span></li>
       <li><span class="zh">驗證方式只有 NTLM，沒有 Kerberos 選項</span><span class="en">Authentication is NTLM only; there is no Kerberos option</span><span class="ja">認証は NTLM のみで、Kerberos は選べません</span></li>
       <li><span class="zh">租約不會新建 IP，只標記既有紀錄；重疊網段對不到唯一一筆時不猜</span><span class="en">Leases never create IP records, only mark existing ones; no guessing when overlaps give no unique match</span><span class="ja">リースから IP は作成せず、既存のレコードに印を付けるだけです。重複により一意に決まらない場合は推測しません</span></li>
       <li><span class="zh">停用的範圍不算；任何範圍的保留或排除讀不到時整次失敗，保留上一輪的資料</span><span class="en">Inactive scopes are ignored; if any scope's reservations or exclusions cannot be read, the sync fails and keeps the previous data</span><span class="ja">無効なスコープは対象外です。どれかのスコープの予約や除外を読めなければ同期は失敗とし、前回のデータを残します</span></li>
@@ -1225,7 +1225,7 @@
 </article>
 
 <article class="ig" id="ig-isoinsight">
-  <div class="ig-h"><h3>ISOinsight</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">HTTP(S)</span><span class="tag beta">Beta</span></span></div>
+  <div class="ig-h"><h3>ISOinsight</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">HTTP(S)</span></span></div>
   <p class="ig-lead"><span class="zh">定期登入 ISOinsight 的 HTTP(S) 介面讀取 DHCP 租約，合併進 IP、MAC、主機名稱與來源紀錄。只登入與讀取，不改動設備上的 DHCP 設定或租約。</span><span class="en">Logs in to the ISOinsight HTTP(S) interface on a schedule and reads its DHCP leases, merging them into IP, MAC, host name and source records. It only logs in and reads; DHCP settings and leases on the device are never changed.</span><span class="ja">ISOinsight の HTTP(S) インターフェースに定期的にログインして DHCP リースを読み、IP、MAC、ホスト名、ソースの記録に取り込みます。ログインと読み取りだけで、機器上の DHCP 設定やリースは変更しません。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
@@ -1247,7 +1247,7 @@
       <li><span class="zh">「來源時區」：與設備確認後勾選；租約時間依它換算，不用 jt-ipam 主機的時區</span><span class="en">"Source time zone", confirmed against the device; lease times are converted from it, never from the jt-ipam host's time zone</span><span class="ja">「ソースのタイムゾーン」を機器と確認して設定します。リース時刻はこれで換算し、jt-ipam ホストのタイムゾーンは使いません</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
-      <li><span class="zh">Beta：已在客戶的實機上讀到完整租約；IPv6 租約還沒有實機驗證</span><span class="en">Beta: full lease reads are verified on a customer unit; IPv6 leases are not yet verified on a real device</span><span class="ja">Beta：お客様の実機でリース全件の読み取りを確認済み。IPv6 のリースは実機での検証がまだです</span></li>
+      <li><span class="zh">已在客戶的實機上讀到完整租約；IPv6 租約還沒有實機驗證</span><span class="en">Full lease reads are verified on a customer unit; IPv6 leases are not yet verified on a real device</span><span class="ja">お客様の実機でリース全件の読み取りを確認済み。IPv6 のリースは実機での検証がまだです</span></li>
       <li><span class="zh">GET 登入會把帳密放在網址查詢字串，設備或反向代理可能記進存取紀錄；jt-ipam 自己的紀錄一律遮蔽</span><span class="en">GET login puts the credentials in the URL query, which the device or a reverse proxy may log; jt-ipam masks it in its own logs</span><span class="ja">GET ログインでは資格情報が URL のクエリに入り、機器やリバースプロキシのアクセスログに残る可能性があります。jt-ipam 自身のログでは常に伏せます</span></li>
       <li><span class="zh">登入失敗後排程自動暫停，避免一再送錯帳密；修改設定或測試成功後解除</span><span class="en">After a login failure the schedule pauses so wrong credentials are not sent again and again; editing the settings or a successful test releases it</span><span class="ja">ログインに失敗するとスケジュールを一時停止し、誤った資格情報を繰り返し送らないようにします。設定の変更かテストの成功で解除されます</span></li>
       <li><span class="zh">IPv6 租約只保留為觀察，尚待驗證</span><span class="en">IPv6 leases are kept as observations only, pending verification</span><span class="ja">IPv6 のリースは観測としてのみ保持し、検証待ちです</span></li>
@@ -1432,7 +1432,7 @@
 </article>
 
 <article class="ig" id="ig-vmware">
-  <div class="ig-h"><h3>VMware ESXi / vCenter</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">vSphere API (SOAP)</span><span class="tag beta">Beta</span></span></div>
+  <div class="ig-h"><h3>VMware ESXi / vCenter</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">vSphere API (SOAP)</span></span></div>
   <p class="ig-lead"><span class="zh">經 vSphere API（<code>/sdk</code> 上的 SOAP）唯讀盤點單機 ESXi 或 vCenter 的 VM。jt-ipam 自己組 SOAP 呼叫，和其他整合一樣經過出站檢查，不使用會繞過檢查的 SDK。</span><span class="en">Takes a read-only inventory of the VMs on a standalone ESXi host or a vCenter over the vSphere API (SOAP at <code>/sdk</code>). jt-ipam builds its own SOAP calls so they pass the same outbound checks as every other integration, instead of an SDK that would bypass them.</span><span class="ja">vSphere API（<code>/sdk</code> 上の SOAP）で単体の ESXi または vCenter の VM を読み取り専用で棚卸しします。jt-ipam は SOAP 呼び出しを自前で組み立て、他の連携と同じ送信先チェックを通します（チェックを迂回する SDK は使いません）。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
@@ -1453,7 +1453,6 @@
       <li><span class="zh">自簽憑證時關閉 TLS 驗證；重疊網段時設定「限定子網路範圍」</span><span class="en">Turn TLS verification off for a self-signed certificate; "Limit to subnets" for overlapping ranges</span><span class="ja">自己署名証明書では TLS 検証をオフにします。重複するネットワークでは「対象サブネットを限定」を設定します</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
-      <li><span class="zh">Beta：尚未在實機驗證，欄位可能需要調整；「測試連線」會指出失敗在哪一步</span><span class="en">Beta: not yet verified against real hardware, fields may need adjusting; "Test connection" shows which step fails</span><span class="ja">Beta：まだ実機で検証しておらず、項目の調整が必要な場合があります。「接続テスト」でどの段階で失敗したかがわかります</span></li>
       <li><span class="zh">只有開機、非範本的 VM 會對應 IP；每台挑一個主要位址，IPv4 優先，不採用鏈路本地位址</span><span class="en">Only powered-on VMs that are not templates link addresses; one main address per VM, IPv4 first, never link-local</span><span class="ja">IP に対応付けるのは電源オンでテンプレートではない VM だけです。VM ごとに主なアドレスを 1 つ選び、IPv4 を優先し、リンクローカルは使いません</span></li>
       <li><span class="zh">不會補 IP 紀錄的 MAC 或主機名稱，只記錄 VM 關聯</span><span class="en">It does not fill MACs or host names on IP records; it only records the VM link</span><span class="ja">IP レコードの MAC やホスト名は補わず、VM との関連だけを記録します</span></li>
       <li><span class="zh">IPAM 沒有的位址預設不建立（「信任虛擬化取得的 IP」預設關閉）</span><span class="en">Addresses IPAM lacks are not created by default ("Trust addresses reported by virtualization" is off)</span><span class="ja">IPAM に無いアドレスは既定では作成しません（「仮想化から報告されたアドレスを信頼する」は既定で無効）</span></li>
@@ -1463,7 +1462,7 @@
 </article>
 
 <article class="ig" id="ig-hyperv">
-  <div class="ig-h"><h3>Microsoft Hyper-V / SCVMM</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">WinRM</span><span class="tag">PowerShell</span><span class="tag beta">Beta</span></span></div>
+  <div class="ig-h"><h3>Microsoft Hyper-V / SCVMM</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span><span class="tag">WinRM</span><span class="tag">PowerShell</span></span></div>
   <p class="ig-lead"><span class="zh">經 WinRM + PowerShell 讀取 Hyper-V 的 VM、網卡、VLAN、IP 與客體作業系統，可直連主機（容錯移轉叢集的每個節點），或經 System Center VMM 一次讀完。執行的腳本寫死在 jt-ipam 裡，只做查詢。</span><span class="en">Reads Hyper-V VMs, NICs, VLANs, IPs and guest OS over WinRM + PowerShell, either directly from the hosts (every node of a failover cluster) or through System Center VMM in one go. The scripts are fixed inside jt-ipam and only query.</span><span class="ja">WinRM + PowerShell で Hyper-V の VM、NIC、VLAN、IP、ゲスト OS を読みます。ホストへの直接接続（フェールオーバークラスターの全ノード）と、System Center VMM 経由で一括取得の 2 通りがあります。実行するスクリプトは jt-ipam に固定で組み込まれ、照会だけを行います。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
@@ -1485,7 +1484,6 @@
       <li><span class="zh">網域只開 Kerberos 時：帳號寫成 user@網域、主機寫 FQDN，要連得到網域控制站的 TCP 88，時間要準</span><span class="en">Kerberos-only domains: account as user@domain, hosts as FQDN, TCP 88 to the domain controllers, and correct time</span><span class="ja">Kerberos のみのドメイン：アカウントは user@ドメイン、ホストは FQDN で入力し、ドメインコントローラーの TCP 88 への接続と正確な時刻が必要です</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
-      <li><span class="zh">Beta：開發時沒有在實機 Hyper-V 或 SCVMM 上驗證；欄位對不上時是空白，不會讓同步失敗</span><span class="en">Beta: not verified on real Hyper-V or SCVMM during development; fields that do not line up come back empty instead of failing the sync</span><span class="ja">Beta：開発時に実機の Hyper-V や SCVMM では検証していません。項目が合わない場合は同期を失敗させず空欄になります</span></li>
       <li><span class="zh">NTLM 不能在節點間轉連，直連模式下叢集每個節點都要列出</span><span class="en">NTLM cannot hop between nodes, so in direct mode every cluster node must be listed</span><span class="ja">NTLM はノード間で転送できないため、直接接続ではクラスタの全ノードを列挙する必要があります</span></li>
       <li><span class="zh">「Hyper-V Administrators」本身能變更 VM；jt-ipam 只執行固定的查詢腳本，請用專用帳號</span><span class="en">"Hyper-V Administrators" can change VMs; jt-ipam only runs its fixed query scripts, so use a dedicated account</span><span class="ja">「Hyper-V Administrators」は VM を変更できる権限です。jt-ipam は固定の照会スクリプトしか実行しませんが、専用アカウントを使ってください</span></li>
       <li><span class="zh">所有主機都讀成功才刪除不再出現的 VM；全部連不上時同步算失敗，不會顯示「成功、0 筆」</span><span class="en">VMs that disappear are removed only when every host was read; if no host answers, the sync fails rather than showing "success, 0"</span><span class="ja">消えた VM を削除するのは全ホストを読めたときだけです。どのホストにも接続できなければ「成功、0 件」ではなく失敗とします</span></li>

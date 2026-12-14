@@ -1,4 +1,4 @@
-"""Windows DHCP Server 整合 endpoints（Beta，admin only）。
+"""Windows DHCP Server 整合 endpoints（admin only）。
 
 與 OPNsense / pfSense 的 DHCP 各自獨立：這裡只管 Windows DHCP 自己的設定與同步。
 """

@@ -1,4 +1,4 @@
-"""ESXi / vCenter 整合 endpoints（Beta，僅管理員）。
+"""ESXi / vCenter 整合 endpoints（僅管理員）。
 
 `/test` 走「連線診斷」—— 逐步回報 RetrieveServiceContent / Login / RetrievePropertiesEx
 通不通與筆數。沒有實機時這是唯一能看出卡在哪一步的方式，接上真機後也是對齊欄位的起點。

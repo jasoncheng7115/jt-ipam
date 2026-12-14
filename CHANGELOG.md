@@ -4,10 +4,13 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.29] - 2026-12-14
 
 ### Added
 - **Source code scanning scope** for third-party SAST: `SECURITY.md` (and the zh-TW / ja versions) lists the paths that are not product code (test code, test targets and install gates, the vendored guacamole-common-js, the documentation site, development and release tools, the lock file) and what is always in scope (backend, migrations, frontend, agents, deploy, the install / upgrade scripts, CI workflows). The same list is set for SonarQube (`sonar-project.properties`, test code marked as tests), Semgrep (`.semgrepignore`), Snyk Code (`.snyk`), Bandit (`[tool.bandit]`, now excluding only tests: migrations run on the customer's database) and GitHub linguist (`.gitattributes`); `backend/tests/test_scan_exclusions.py` fails when they disagree, when an excluded path is gone, or when product code is excluded.
+
+### Changed
+- **No longer Beta**: VMware ESXi / vCenter, Microsoft Hyper-V / SCVMM, Windows DHCP Server and ISOinsight. The Beta badge and the "not verified on real hardware" notice are removed from their pages, the README and the documentation site.
 
 ### Security
 - **SMTP "no encryption" never upgraded to TLS** (internal source code scan: Insecure Transport: Mail Transmission). The option is now "Not required": when the server offers STARTTLS the connection is still encrypted, verified with the same certificate settings (the verify switch and CA field now show in this mode too); when it does not, mail is sent without logging in, and with a username and password set sending is refused with the code `smtp_plaintext_auth_refused`, so credentials never travel in cleartext. Sites on STARTTLS or SSL/TLS are unaffected. **Upgrade note**: a site on "no encryption" whose relay offers STARTTLS with a self-signed certificate now gets `smtp_cert_verify_failed`: paste its certificate or turn verification off; one whose relay has no STARTTLS but a username set gets the new refusal: clear the username or move to STARTTLS.

@@ -6043,7 +6043,6 @@
   },
   "esxi": {
     "title": "ESXi / vCenter",
-    "beta_note": "此整合尚未在實機上驗證，欄位可能需要調整。「測試連線」會逐步回報卡在哪一步。",
     "url_hint": "ESXi 主機或 vCenter 的網址（SOAP 端點固定為 /sdk）",
     "user_hint": "建議使用唯讀帳號 —— 本整合只讀不寫",
     "diag": "連線診斷",
@@ -9228,7 +9227,6 @@
   },
   "hyperv": {
     "page_title": "Hyper-V",
-    "beta_note": "Beta：開發時沒有 Hyper-V / SCVMM 實機驗證過。欄位對不上時會是「空的」而不是同步失敗；請先用「測試」逐步確認，遇到問題請回報。",
     "create_title": "新增 Hyper-V 連線",
     "edit_title": "編輯 Hyper-V 連線",
     "mode": "連線方式",

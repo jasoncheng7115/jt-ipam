@@ -6043,7 +6043,6 @@
   },
   "esxi": {
     "title": "ESXi / vCenter",
-    "beta_note": "Not yet verified against real hardware; fields may need adjusting. \"Test connection\" reports which step fails.",
     "url_hint": "URL of the ESXi host or vCenter (the SOAP endpoint is always /sdk)",
     "user_hint": "A read-only account is recommended — this integration never writes",
     "diag": "Connection diagnostics",
@@ -9228,7 +9227,6 @@
   },
   "hyperv": {
     "page_title": "Hyper-V",
-    "beta_note": "Beta: not verified on real Hyper-V or SCVMM during development. Fields that do not line up come back empty rather than failing the sync; use \"Test\" to check step by step and report any problem.",
     "create_title": "Add Hyper-V connection",
     "edit_title": "Edit Hyper-V connection",
     "mode": "Connection",

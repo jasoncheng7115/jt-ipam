@@ -1,15 +1,8 @@
 <template>
   <n-card>
     <template #header>
-      <CardTitle :icon="VirtualizationIcon" :text="t('hyperv.page_title')">
-        <n-tag size="small" type="warning" :bordered="false" style="margin-left:8px">Beta</n-tag>
-      </CardTitle>
+      <CardTitle :icon="VirtualizationIcon" :text="t('hyperv.page_title')" />
     </template>
-
-    <!-- 沒有實機驗證過就要說出來，而不是等使用者自己踩到欄位對不上 -->
-    <n-alert type="warning" :bordered="false" :show-icon="true" style="margin-bottom:12px">
-      {{ t("hyperv.beta_note") }}
-    </n-alert>
 
     <n-space align="center" style="margin: 8px 0">
       <n-input v-model:value="query" clearable style="width:180px" :placeholder="t('common.filter')" />
@@ -161,7 +154,7 @@
 
 <script setup lang="ts">
 /**
- * Hyper-V 整合設定（Beta）：直連 Hyper-V 主機（單機或叢集的每個節點），或經 System Center VMM。
+ * Hyper-V 整合設定：直連 Hyper-V 主機（單機或叢集的每個節點），或經 System Center VMM。
  *
  * 與 Proxmox、VMware 各自獨立設定、獨立同步，但寫進同一組虛擬化資料表 ——
  * 拓樸、AI 對話、MCP 的 list_vms 不必為了新平台改。

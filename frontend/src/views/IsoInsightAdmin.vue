@@ -485,7 +485,6 @@ onMounted(() => { void refresh(); void loadOptions(); });
       <n-space align="center" :wrap-item="false">
         <n-icon :size="22"><IsoInsightIcon /></n-icon>
         <span>{{ t("isoinsight.title") }}</span>
-        <n-tag size="small" type="warning" :bordered="false">Beta</n-tag>
       </n-space>
     </template>
 

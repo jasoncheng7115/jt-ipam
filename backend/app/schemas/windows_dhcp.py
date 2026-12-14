@@ -1,4 +1,4 @@
-"""Windows DHCP Server schemas（Beta）。"""
+"""Windows DHCP Server schemas。"""
 
 from __future__ import annotations
 

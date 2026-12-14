@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Windows DHCP Server 整合（Beta）：新增 → 測試連線（預期失敗但要有可讀錯誤）→ 刪除。
+// Windows DHCP Server 整合：新增 → 測試連線（預期失敗但要有可讀錯誤）→ 刪除。
 const ADMIN_USER = process.env.E2E_ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 
@@ -14,13 +14,13 @@ async function login(page: Page) {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 }
 
-test.describe("Windows DHCP Server（Beta）", () => {
+test.describe("Windows DHCP Server", () => {
   test("新增 → 測試連線回可讀錯誤 → 刪除", async ({ page }) => {
     await login(page);
     await page.goto("/windows-dhcp");
 
-    // 頁面有 Beta 標記
-    await expect(page.getByText("Beta", { exact: true })).toBeVisible();
+    // 已拿掉 Beta 標記（使用者 2026-12-14 決定）
+    await expect(page.getByText("Beta", { exact: true })).toHaveCount(0);
 
     const name = `e2e-wdhcp-${Date.now()}`;
     await page.getByRole("button", { name: "新增" }).first().click();

@@ -137,7 +137,7 @@ async def test_pfsense_ranges_do_not_touch_other_sources(db_session, admin_user,
     assert len(await _ranges_of(db_session, "pfsense", p.id)) == 1
 
 
-# ─────────────────────────── Windows DHCP（Beta）───────────────────────────
+# ─────────────────────────── Windows DHCP───────────────────────────
 class _FakeWinClient:
     def __init__(self, scopes, leases=None):
         self._scopes = scopes

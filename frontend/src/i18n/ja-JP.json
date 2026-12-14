@@ -6043,7 +6043,6 @@
   },
   "esxi": {
     "title": "ESXi / vCenter",
-    "beta_note": "実機での検証はまだ行っていません。項目の調整が必要になる場合があります。「接続をテスト」を実行すると、どの段階で失敗したかが分かります。",
     "url_hint": "ESXi ホストまたは vCenter の URL です（SOAP エンドポイントは常に /sdk です）",
     "user_hint": "この連携は一切書き込みを行わないため、読み取り専用のアカウントを推奨します",
     "diag": "接続診断",
@@ -9228,7 +9227,6 @@
   },
   "hyperv": {
     "page_title": "Hyper-V",
-    "beta_note": "Beta：開発時に Hyper-V / SCVMM の実機では検証していません。項目が合わない場合は同期失敗ではなく空欄になります。「テスト」で段階的に確認し、問題があれば報告してください。",
     "create_title": "Hyper-V 接続を追加",
     "edit_title": "Hyper-V 接続を編集",
     "mode": "接続方法",

@@ -2,7 +2,7 @@ import { apiClient } from "@/api/client";
 import { LONG_OP_TIMEOUT_MS } from "@/api/integrations";
 import type { Paginated } from "@/types";
 
-// Windows DHCP Server 整合（Beta）。路徑帶 /api/v1 前綴（baseURL 為 /）。
+// Windows DHCP Server 整合。路徑帶 /api/v1 前綴（baseURL 為 /）。
 
 export interface WindowsDhcpServer {
   id: string;

@@ -1,15 +1,8 @@
 <template>
   <n-card>
     <template #header>
-      <CardTitle :icon="VirtualizationIcon" :text="t('esxi.page_title')">
-        <n-tag size="small" type="warning" :bordered="false" style="margin-left:8px">Beta</n-tag>
-      </CardTitle>
+      <CardTitle :icon="VirtualizationIcon" :text="t('esxi.page_title')" />
     </template>
-
-    <!-- 沒有實機驗證過就要說出來，而不是等使用者自己踩到欄位對不上 -->
-    <n-alert type="warning" :bordered="false" :show-icon="true" style="margin-bottom:12px">
-      {{ t("esxi.beta_note") }}
-    </n-alert>
 
     <n-space align="center" style="margin: 8px 0">
       <n-input v-model:value="query" clearable style="width:180px" :placeholder="t('common.filter')" />
@@ -122,7 +115,7 @@
 
 <script setup lang="ts">
 /**
- * ESXi / vCenter 整合設定（Beta）。
+ * ESXi / vCenter 整合設定。
  *
  * 與 Proxmox 各自獨立設定、獨立同步，但寫進同一組虛擬化資料表 ——
  * 所以拓樸、AI 對話、MCP 的 list_vms 不必為了新平台改一行。

@@ -1,4 +1,4 @@
-"""Hyper-V 整合 endpoints（Beta，僅管理員）。
+"""Hyper-V 整合 endpoints（僅管理員）。
 
 `/test` 逐台、逐步回報（WinRM 連得上嗎、Hyper-V／VMM 模組讀得到嗎、幾台 VM）—— 沒有實機時這是唯一能看出
 卡在哪一步的方式。`/sync` 在背景跑（叢集好幾個節點逐台連，可能超過反向代理的 30 秒）。

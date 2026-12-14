@@ -1,4 +1,4 @@
-"""Microsoft Hyper-V 同步（Beta）：WinRM＋PowerShell，唯讀。
+"""Microsoft Hyper-V 同步：WinRM＋PowerShell，唯讀。
 
 兩種連法（`HyperVInstance.mode`）：
 - `hosts`：逐台直連 Hyper-V 主機，每台跑一次 `_HOST_SCRIPT`（Get-VM、網卡、VLAN、KVP 客體資訊、主機網卡）。

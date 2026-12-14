@@ -1,4 +1,4 @@
-"""Windows DHCP Server 整合（Beta）—— 自己的設定，與 OPNsense / pfSense 的 DHCP 各自獨立。
+"""Windows DHCP Server 整合—— 自己的設定，與 OPNsense / pfSense 的 DHCP 各自獨立。
 
 透過 WinRM + PowerShell（與 Windows DNS 同一套管道）唯讀拉取：
 - Get-DhcpServerv4Scope → 發放範圍（寫進 dhcp_pool_ranges，source_type='windows_dhcp'）

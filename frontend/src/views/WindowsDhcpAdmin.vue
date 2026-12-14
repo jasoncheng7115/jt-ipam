@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Windows DHCP Server 整合（Beta）。
+ * Windows DHCP Server 整合。
  * 與 OPNsense / pfSense 的 DHCP 各自獨立設定；這裡只管 Windows DHCP 自己的連線與同步。
  * 走 WinRM + PowerShell 唯讀拉取 scope（發放範圍）與租約，不會更動 Windows 端任何設定。
  */
@@ -205,7 +205,6 @@ onMounted(() => { void refresh(); void loadSubnetOptions(); });
       <n-space align="center" :wrap-item="false">
         <n-icon :size="22"><DhcpServerIcon /></n-icon>
         <span>{{ t("windows_dhcp.title") }}</span>
-        <n-tag type="warning" size="small" :bordered="false">Beta</n-tag>
       </n-space>
     </template>
 

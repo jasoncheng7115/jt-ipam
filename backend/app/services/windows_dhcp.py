@@ -1,4 +1,4 @@
-"""Windows DHCP Server 同步（Beta）—— WinRM + PowerShell，唯讀。
+"""Windows DHCP Server 同步—— WinRM + PowerShell，唯讀。
 
 與 Windows DNS 共用同一套安全作法：
 - `_check_address_safe`：SSRF 防護（封鎖 metadata/link-local；私網需 OUTBOUND_ALLOW_PRIVATE）
