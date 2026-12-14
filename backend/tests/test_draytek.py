@@ -369,3 +369,18 @@ async def test_api_acs_crud_and_non_admin(client, auth_headers, db_session) -> N
     assert [a["name"] for a in listed] == ["acs-api"] and all("password" not in a for a in listed)
 
     assert (await client.delete(f"/api/v1/draytek/acs/{aid}", headers=auth_headers)).status_code == 204
+
+
+async def test_host_key_fetch_waits_long_enough_for_slow_routers(client, auth_headers, monkeypatch) -> None:
+    # 客戶 2026-12-14：DrayOS 的舊式金鑰交換慢，15 秒內做不完就只剩前端的「連線失敗」。
+    # 後端給設備 30 秒；前端要等得比這更久，後端的原因才送得到畫面（api/draytek.ts）。
+    from app.services import ssh_tunnel
+    seen: dict[str, Any] = {}
+
+    async def fake_fetch(host: str, port: int = 22, timeout: float = 0, **_kw: Any) -> dict[str, str]:
+        seen["timeout"] = timeout
+        raise ssh_tunnel.SSHTunnelError("x", code="ssh_kex_timeout", seconds=f"{timeout:.0f}", host=host, port=port)
+    monkeypatch.setattr(ssh_tunnel, "fetch_host_key", fake_fetch)
+    r = await client.post("/api/v1/draytek/host-key", headers=auth_headers, json={"host": "192.0.2.1", "port": 22})
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "ssh_kex_timeout"
+    assert seen["timeout"] >= 30

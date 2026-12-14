@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Fixed
+- **DrayTek Vigor "Fetch host key" only said "Connection failed, please try again later"** (customer report after 1.0.29, Vigor 2952 / 2962): the browser gave up after 15 seconds, the same time the server allowed the router for the key exchange, so the server's explanation (unreachable, key exchange timed out) never reached the screen. The router now gets 30 seconds and the page waits 60. Errors without an explanation also say what happened: a timeout says so, and a server error shows its HTTP status, instead of "Connection failed".
+
 ## [1.0.29] - 2026-12-14
 
 ### Added

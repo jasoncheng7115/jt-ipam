@@ -91,7 +91,14 @@ export function apiErrMsg(e: unknown): string {
   if (detail && typeof detail === "object" && typeof detail.message === "string") {
     return detail.message;
   }
-  return (i18n.global as any).t("errors.network");
+  const t = (i18n.global as any).t;
+  // 前端先等不下去（axios timeout）：講逾時，不要講成連不上 —— 後端可能還在等設備回應
+  const code = (e as any)?.code;
+  if (code === "ECONNABORTED" || code === "ETIMEDOUT") return t("errors.request_timeout");
+  // 伺服器有回應但沒有說明（例如 500、反向代理的 502 / 504 網頁）：至少帶出狀態碼
+  const status = (e as any)?.response?.status;
+  if (typeof status === "number" && status >= 400) return t("errors.http_status", { status });
+  return t("errors.network");
 }
 
 /**

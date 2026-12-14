@@ -3540,6 +3540,8 @@
     "identify_use_ip_page": "探測請從 IP 詳細頁發起。",
     "identify_agent_outdated": "這台掃描代理的版本太舊，還不支援探測。代理會自動更新，請幾分鐘後再試。",
     "network": "連線失敗，請稍後再試",
+    "request_timeout": "伺服器沒有在時間內回應（逾時）。設備可能較慢或連不到，請稍後再試；一直如此請查看後端記錄",
+    "http_status": "伺服器回應錯誤（HTTP {status}），請查看後端記錄",
     "unauthorized": "您沒有此操作的權限",
     "not_found": "找不到資源",
     "server": "伺服器發生錯誤",

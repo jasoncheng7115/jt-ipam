@@ -3540,6 +3540,8 @@
     "identify_use_ip_page": "Start probes from the IP detail page.",
     "identify_agent_outdated": "This scan agent is too old to support probes. It updates itself; try again in a few minutes.",
     "network": "Network error",
+    "request_timeout": "The server did not answer in time (timeout). The device may be slow or unreachable; try again, and check the backend log if it keeps happening",
+    "http_status": "The server returned an error (HTTP {status}); check the backend log",
     "unauthorized": "Unauthorized",
     "not_found": "Not found",
     "server": "Server error",

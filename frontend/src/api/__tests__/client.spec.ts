@@ -18,4 +18,17 @@ describe("apiErrMsg", () => {
     expect(typeof apiErrMsg(null)).toBe("string");
     expect(typeof apiErrMsg({ response: { data: { detail: { code: "x" } } } })).toBe("string");
   });
+
+  // 客戶 2026-12-14：DrayTek「取得主機金鑰」只看到「連線失敗，請稍後再試」——前端 15 秒先放棄，
+  // 後端的原因（連不到、金鑰交換逾時）根本沒機會顯示。逾時與沒有說明的伺服器錯誤要各自講清楚。
+  it("前端等候逾時：講逾時，不講連線失敗", () => {
+    const msg = apiErrMsg({ code: "ECONNABORTED", message: "timeout of 15000ms exceeded" });
+    expect(msg).toContain("逾時");
+    expect(msg).not.toBe("連線失敗，請稍後再試");
+  });
+
+  it("伺服器錯誤但沒有說明：帶出 HTTP 狀態碼", () => {
+    const msg = apiErrMsg({ response: { status: 500, data: "Internal Server Error" } });
+    expect(msg).toContain("500");
+  });
 });

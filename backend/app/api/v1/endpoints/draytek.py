@@ -257,6 +257,9 @@ async def list_acs_devices(
 
 
 # ─────────────────── SSH 路由器 ───────────────────
+#: 取得主機金鑰時給設備的時間（秒）；前端的等候要比這長
+HOST_KEY_TIMEOUT = 30.0
+
 @router.post("/host-key")
 async def fetch_host_key(
     payload: HostKeyRequest, user: CurrentUser, request: Request,
@@ -269,7 +272,9 @@ async def fetch_host_key(
     from app.services.ssh_tunnel import SSHTunnelError
     from app.services.ssh_tunnel import fetch_host_key as _fetch
     try:
-        info = await _fetch(payload.host, payload.port)
+        # DrayOS 的金鑰交換（DSA＋diffie-hellman-group1/14-sha1）在慢的機型上要好幾秒；15 秒做不完時
+        # 前端只看得到「連線失敗」（客戶 2026-12-14）。給 30 秒，前端等得更久（api/draytek.ts）
+        info = await _fetch(payload.host, payload.port, timeout=HOST_KEY_TIMEOUT)
     except SSHTunnelError as exc:
         raise HTTPException(502, detail=detail_of(exc, "ssh_tunnel_error")) from exc
     await append_audit(
