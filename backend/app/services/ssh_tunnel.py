@@ -44,7 +44,21 @@ LEGACY_SSH_ALGS: dict[str, str] = {
 }
 
 
-def host_key_fetch_args(server_host_key_algs: str | list[str] | None = None) -> dict[str, object]:
+#: 精簡的演算法清單（明列、不附加在預設清單後）。給 KEXINIT 太長就不回應的嵌入式 SSH 用：
+#: DrayTek DraySSH_2.0 只提供 group1/14-sha1、ssh-rsa/ssh-dss、ctr/cbc、hmac-sha1，客戶的 OpenSSH 立刻拿到它的清單，
+#: asyncssh 預設清單＋LEGACY 附加約 2.6 KB（金鑰交換就 34 個），連上後 30 秒都沒回應（2026-12-15）。
+#: 留幾個新式演算法給新韌體，約 0.4 KB；不放 group-exchange（老設備常跟不上它要求的模數範圍）
+COMPACT_SSH_ALGS: dict[str, list[str]] = {
+    "kex_algs": ["curve25519-sha256", "ecdh-sha2-nistp256", "diffie-hellman-group14-sha256",
+                 "diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"],
+    "server_host_key_algs": ["ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-256", "ssh-rsa", "ssh-dss"],
+    "encryption_algs": ["aes128-ctr", "aes256-ctr", "aes128-cbc", "aes256-cbc", "3des-cbc"],
+    "mac_algs": ["hmac-sha2-256", "hmac-sha1"],
+}
+
+
+def host_key_fetch_args(server_host_key_algs: str | list[str] | None = None,
+                        algs: dict | None = None) -> dict[str, object]:
     """`asyncssh.get_server_host_key` 要的相容參數。
 
     ⚠️ 它自己的 `kex_algs`、`server_host_key_algs` 參數預設是空的，而且會**蓋掉** options 裡的同名設定：
@@ -52,10 +66,11 @@ def host_key_fetch_args(server_host_key_algs: str | list[str] | None = None) -> 
     diffie-hellman-group1/14-sha1 的老設備、主機金鑰是 ssh-dss 的 DrayTek 都談不攏（客戶 2026-12-13
     三台 Vigor 取不到主機金鑰；主控台的金鑰比對 2026-09-25 也踩過主機金鑰那一半）。這兩項一定要用參數傳。
     """
+    a = algs or LEGACY_SSH_ALGS
     return {
-        "options": asyncssh.SSHClientConnectionOptions(**LEGACY_SSH_ALGS),
-        "kex_algs": LEGACY_SSH_ALGS["kex_algs"],
-        "server_host_key_algs": server_host_key_algs or LEGACY_SSH_ALGS["server_host_key_algs"],
+        "options": asyncssh.SSHClientConnectionOptions(**a),
+        "kex_algs": a["kex_algs"],
+        "server_host_key_algs": server_host_key_algs or a["server_host_key_algs"],
     }
 
 
@@ -167,7 +182,7 @@ async def guard_ssh_target(host: str, port: int) -> None:
 
 
 async def fetch_host_key(
-    host: str, port: int = 22, timeout: float = TunnelConfig.timeout,
+    host: str, port: int = 22, timeout: float = TunnelConfig.timeout, algs: dict | None = None,
 ) -> dict[str, str]:
     """連到 host:port 取 server 的 public key，不做認證。
     給 TOFU 流程用 — 把 fingerprint 顯示給 user 確認。
@@ -184,7 +199,7 @@ async def fetch_host_key(
     await guard_ssh_target(host, port)
     try:
         async with asyncio.timeout(timeout):
-            key = await asyncssh.get_server_host_key(host, port=port, **host_key_fetch_args())
+            key = await asyncssh.get_server_host_key(host, port=port, **host_key_fetch_args(algs=algs))
     except TimeoutError as exc:
         # 這一步是**整條路徑上第一個**連出去的動作，卻曾經是逾時最短的一個（8 秒，
         # 比真正連線的 15 秒還短）—— 於是「連得上、只是第一次慢」會被報成連不上。

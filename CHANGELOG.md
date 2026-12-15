@@ -7,6 +7,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 ## [Unreleased]
 
 ### Fixed
+- **DrayTek Vigor: the key exchange never finished** (customer, DraySSH_2.0 on Vigor 2133 / 2952 / 2962): the router's SSH server stops answering when the client's algorithm list is long. jt-ipam sent about 2.6 KB (34 key exchange methods alone: the library defaults plus the legacy additions), while the customer's OpenSSH got the router's offer at once. DrayTek now uses a short explicit list (about 0.4 KB) that covers what DraySSH offers (diffie-hellman-group1/14-sha1, ssh-rsa / ssh-dss, CTR / CBC, hmac-sha1) and a few modern methods for newer firmware, for both "Fetch host key" and collection. Tested against a proxy that stops forwarding a long first packet, in front of a DrayOS-like server.
 - **DrayTek Vigor "Fetch host key" only said "Connection failed, please try again later"** (customer report after 1.0.29, Vigor 2952 / 2962): the browser gave up after 15 seconds, the same time the server allowed the router for the key exchange, so the server's explanation (unreachable, key exchange timed out) never reached the screen. The router now gets 30 seconds and the page waits 60. Errors without an explanation also say what happened: a timeout says so, and a server error shows its HTTP status, instead of "Connection failed".
 
 ## [1.0.29] - 2026-12-14

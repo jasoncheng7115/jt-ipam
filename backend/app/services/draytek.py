@@ -117,7 +117,7 @@ class CLISession:
 
     async def __aenter__(self) -> CLISession:
         from app.services.ssh_tunnel import (
-            LEGACY_SSH_ALGS,
+            COMPACT_SSH_ALGS,
             SSHHostKeyMismatch,
             SSHTunnelError,
             guard_ssh_target,
@@ -132,7 +132,8 @@ class CLISession:
             async with asyncio.timeout(CONNECT_TIMEOUT):
                 self._conn = await asyncssh.connect(
                     r.host, port=r.port, username=r.username, password=_password(r),
-                    client_keys=None, agent_path=None, **LEGACY_SSH_ALGS, **pinned_connect_options(r.host_key))
+                    # 精簡清單：DraySSH 收到太長的 KEXINIT 就不回應（客戶 2026-12-15）
+                    client_keys=None, agent_path=None, **COMPACT_SSH_ALGS, **pinned_connect_options(r.host_key))
                 self._proc = await self._conn.create_process(term_type="vt100", term_size=(250, 60),
                                                              encoding="utf-8", errors="replace")
                 await self._read_until_prompt(CONNECT_TIMEOUT)

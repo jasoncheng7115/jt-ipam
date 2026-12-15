@@ -269,12 +269,13 @@ async def fetch_host_key(
 
     公鑰本身不是機密，但這是從 jt-ipam 主動連出去的動作 → 記稽核（誰、連哪裡、拿到哪個指紋）。
     """
-    from app.services.ssh_tunnel import SSHTunnelError
+    from app.services.ssh_tunnel import COMPACT_SSH_ALGS, SSHTunnelError
     from app.services.ssh_tunnel import fetch_host_key as _fetch
     try:
         # DrayOS 的金鑰交換（DSA＋diffie-hellman-group1/14-sha1）在慢的機型上要好幾秒；15 秒做不完時
         # 前端只看得到「連線失敗」（客戶 2026-12-14）。給 30 秒，前端等得更久（api/draytek.ts）
-        info = await _fetch(payload.host, payload.port, timeout=HOST_KEY_TIMEOUT)
+        # DraySSH 收到太長的 KEXINIT 就不回應（客戶 2026-12-15）：用精簡清單
+        info = await _fetch(payload.host, payload.port, timeout=HOST_KEY_TIMEOUT, algs=COMPACT_SSH_ALGS)
     except SSHTunnelError as exc:
         raise HTTPException(502, detail=detail_of(exc, "ssh_tunnel_error")) from exc
     await append_audit(
