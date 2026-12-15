@@ -204,8 +204,12 @@ def _scope(r: DrayTekRouter) -> list[uuid.UUID] | None:
     return list(r.scope_subnet_ids) if r.scope_subnet_ids else None
 
 
+#: 版型認不出來時留下的原始輸出上限（字）；給管理員複製回報，不是資料
+SAMPLE_MAX = 8000
+
+
 def _mark(status: dict[str, Any], ds: str, res: cli.ParseResult | None, *, count: int | None = None,
-          error: str | None = None, state: str | None = None) -> None:
+          error: str | None = None, state: str | None = None, raw: str | None = None) -> None:
     prev = status.get(ds) or {}
     now = datetime.now(UTC).isoformat()
     st = state or (res.status if res is not None else "error")
@@ -217,6 +221,10 @@ def _mark(status: dict[str, Any], ds: str, res: cli.ParseResult | None, *, count
     else:                                                  # 失敗：保留上一次成功的筆數與時間
         entry["count"] = prev.get("count")
         entry["ok_at"] = prev.get("ok_at")
+    # 版型認不出來／不完整：留下原始輸出，管理員在畫面上就能複製回報，不必再登入路由器下指令
+    # （客戶實機 2026-12-15：連接埠、LAN 網段「格式未知」卻沒有樣本）。成功就不留
+    if raw and st in ("format_unknown", "incomplete"):
+        entry["sample"] = raw[:SAMPLE_MAX]
     status[ds] = entry
 
 
@@ -439,12 +447,14 @@ async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dic
 
     async def _dataset(ds: str, parse: Callable[[str], cli.ParseResult],
                        apply: Callable[[Any], Awaitable[int]] | None) -> cli.ParseResult:
-        res = parse(await run(COMMANDS[ds]))
+        text = await run(COMMANDS[ds])
+        res = parse(text)
         if res.complete and apply is not None:
             counts[ds] = await apply(res.data)
             _mark(status, ds, res, count=counts[ds])
         else:
-            _mark(status, ds, res, count=len(res.data) if res.complete and isinstance(res.data, list) else None)
+            _mark(status, ds, res, count=len(res.data) if res.complete and isinstance(res.data, list) else None,
+                  raw=text)
         return res
 
     ver = await _dataset("version", cli.parse_sys_version, None)

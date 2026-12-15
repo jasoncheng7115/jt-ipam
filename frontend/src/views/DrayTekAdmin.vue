@@ -25,7 +25,7 @@ import {
 } from "@/api/draytek";
 import {
   FirewallIcon, PlusIcon, EditIcon, DeleteIcon, RefreshIcon, SyncIcon, TestIcon, SaveIcon, CancelIcon,
-  KeyIcon, VlansIcon, ListIcon, IntegrationsIcon, DevicesIcon, WarnIcon,
+  KeyIcon, VlansIcon, ListIcon, IntegrationsIcon, DevicesIcon, WarnIcon, CopyIcon,
 } from "@/icons";
 import { autoSort } from "@/composables/useTableSort";
 import { apiErrMsg } from "@/api/client";
@@ -88,17 +88,36 @@ function dsType(s: string): "success" | "warning" | "error" | "default" {
 const DS_ORDER = ["login", "version", "wan", "ports", "vlans", "lan", "dhcp", "arp", "nat", "vpn",
   "inventory", "offline", "parameters"];
 const dsRank = (k: string) => { const i = DS_ORDER.indexOf(k); return i < 0 ? DS_ORDER.length : i; };
-function datasetTags(status: Record<string, DatasetStatus> | null) {
+// 版型認不出來時的原始輸出（客戶實機 2026-12-15：格式未知卻沒有樣本，只能請客戶另外登入路由器下指令）
+const sampleOpen = ref(false);
+const sampleTitle = ref("");
+const sampleText = ref("");
+function openSample(name: string, ds: string, text: string) {
+  sampleTitle.value = t("draytek.sample_title", { name, ds: t(`draytek.ds.${ds}`) });
+  sampleText.value = text;
+  sampleOpen.value = true;
+}
+async function copySample() {
+  try { await navigator.clipboard.writeText(sampleText.value); msg.success(t("common.copied_clipboard")); }
+  catch { msg.error(t("errors.network")); }
+}
+
+function datasetTags(status: Record<string, DatasetStatus> | null, name = "") {
   const entries = Object.entries(status ?? {}).sort(([a], [b]) => dsRank(a) - dsRank(b));
   if (!entries.length) return "—";
   return h(NSpace, { size: 3, wrap: true }, () => entries.map(([k, v]) =>
     h(NTooltip, null, {
-      trigger: () => h(NTag, { size: "tiny", bordered: false, type: dsType(v.status) },
-        () => `${t(`draytek.ds.${k}`)}${v.status === "ok" ? "" : ` · ${t(`draytek.st.${v.status}`)}`}`),
+      trigger: () => h(NTag, {
+        size: "tiny", bordered: false, type: dsType(v.status),
+        // 有原始輸出的：點一下看、可以複製
+        ...(v.sample ? { style: "cursor: pointer", "data-testid": `draytek-sample-${k}`,
+          onClick: (e: MouseEvent) => { e.stopPropagation(); openSample(name, k, v.sample as string); } } : {}),
+      }, () => `${t(`draytek.ds.${k}`)}${v.status === "ok" ? "" : ` · ${t(`draytek.st.${v.status}`)}`}`),
       default: () => [
         v.count != null ? `${t("router_int.diag_rows", { n: v.count })}` : "",
         v.at ? ` · ${fmtDateTime(v.at)}` : "",
         v.error ? ` · ${v.error}` : "",
+        v.sample ? ` · ${t("draytek.sample_click")}` : "",
       ].join("") || t(`draytek.st.${v.status}`),
     })));
 }
@@ -228,7 +247,7 @@ const routerCols = computed<DataTableColumns<DrayTekRouter>>(() => autoSort([
   { title: t("draytek.model_fw"), key: "model", minWidth: 150, ellipsis: { tooltip: true },
     render: (r) => [r.model, r.firmware].filter(Boolean).join(" / ") || "—" },
   { title: t("draytek.datasets"), key: "dataset_status", minWidth: 280,
-    render: (r) => datasetTags(r.dataset_status) },
+    render: (r) => datasetTags(r.dataset_status, r.name) },
   { title: t("cols.last_sync"), key: "last_sync_at", width: 170, render: (r) => fmtDateTime(r.last_sync_at) },
   { title: t("cols.last_error"), key: "last_error", minWidth: 160, ellipsis: { tooltip: true },
     render: (r) => r.last_error ?? "—" },
@@ -300,7 +319,7 @@ const acsCols = computed<DataTableColumns<DrayTekACS>>(() => autoSort([
   { title: t("common.status"), key: "enabled", width: 100,
     render: (a) => h(NTag, { type: a.enabled ? "success" : "default", size: "small", bordered: false },
       () => a.enabled ? t("common.enabled") : t("common.disabled")) },
-  { title: t("draytek.datasets"), key: "dataset_status", minWidth: 240, render: (a) => datasetTags(a.dataset_status) },
+  { title: t("draytek.datasets"), key: "dataset_status", minWidth: 240, render: (a) => datasetTags(a.dataset_status, a.name) },
   { title: t("cols.last_sync"), key: "last_sync_at", width: 170, render: (a) => fmtDateTime(a.last_sync_at) },
   { title: t("cols.last_error"), key: "last_error", minWidth: 160, ellipsis: { tooltip: true },
     render: (a) => a.last_error ?? "—" },
@@ -634,6 +653,20 @@ onMounted(() => { void refresh().then(loadList); void loadSubnetOptions(); });
       </n-space>
     </n-modal>
 
+    <!-- 版型認不出來時的原始輸出 -->
+    <n-modal v-model:show="sampleOpen" preset="card" :title="sampleTitle" style="width: min(820px, 100%)">
+      <n-space vertical :size="10" data-testid="draytek-sample">
+        <n-alert type="info" :bordered="false">{{ t("draytek.sample_hint") }}</n-alert>
+        <pre class="mono sample-pre">{{ sampleText }}</pre>
+        <n-space justify="end">
+          <n-button type="primary" @click="copySample">
+            <template #icon><n-icon><CopyIcon /></n-icon></template>
+            {{ t("common.copy") }}
+          </n-button>
+        </n-space>
+      </n-space>
+    </n-modal>
+
     <!-- 測試結果 -->
     <n-modal v-model:show="diagOpen" preset="card" :title="`${t('common.test')} — ${diagFor}`" style="width: min(580px, 100%)">
       <n-space v-if="diag" vertical :size="10" data-testid="draytek-diag">
@@ -655,6 +688,8 @@ onMounted(() => { void refresh().then(loadList); void loadSubnetOptions(); });
 </template>
 
 <style scoped>
+.sample-pre { max-height: 55vh; overflow: auto; margin: 0; padding: 10px; white-space: pre; word-break: normal;
+  background: var(--jt-code-bg, rgba(127, 127, 127, .08)); border-radius: 6px; }
 .form-hint { font-size: 11.5px; opacity: .7; margin-top: 4px; line-height: 1.5; }
 .tab-label { display: inline-flex; align-items: center; gap: 6px; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }

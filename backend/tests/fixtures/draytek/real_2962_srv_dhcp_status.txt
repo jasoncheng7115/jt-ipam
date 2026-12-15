@@ -1,0 +1,12 @@
+DrayTek> srv dhcp status
+LAN1       : DHCP Server Off
+LAN2       : DHCP Server On    IP Pool: 192.168.50.130 ~ 192.168.50.179
+             Default Gateway: 192.168.50.1
+LAN3       : DHCP Server On    IP Pool: 192.168.51.10 ~ 192.168.51.49
+             Default Gateway: 192.168.51.100
+--------------------------------------------------------------------------------
+Index   IP Address      MAC Address             Leased Time     HOST ID
+--------------------------------------------------------------------------------
+LAN2
+LAN3
+DrayTek> 

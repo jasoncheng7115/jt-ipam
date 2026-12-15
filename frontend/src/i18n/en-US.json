@@ -10927,7 +10927,7 @@
   "draytek": {
     "title": "DrayTek Vigor",
     "intro": "Reads DrayTek Vigor over SSH with a fixed set of query commands (read only, nothing on the router is changed): model and firmware, ports, VLANs, LAN subnets and DHCP, ARP, NAT (Port Redirection / Open Ports / DMZ), WAN and LAN-to-LAN VPN profiles. VigorACS 3 can be added to read its device inventory.",
-    "beta_note": "Built from the vendor's CLI manual and VigorACS REST documentation and not yet verified on real hardware; no model is certified. A dataset whose output layout is not recognised is marked \"format unknown\" and not written; a dataset that fails keeps its last good data.",
+    "beta_note": "Verified on real Vigor 2133, 2952 and 2962 units (DrayOS firmware 3.9.x / 4.4.x). Linux-based models (such as Vigor 2960 and 3900) use a different CLI and are not supported yet. A dataset whose output layout is not recognised is marked \"format unknown\" and not written; click its tag to copy the raw output and send it to us. A dataset that fails to read keeps the data from its last successful read.",
     "tab_acs": "VigorACS",
     "tab_vlans": "VLANs",
     "tab_ports": "Ports",
@@ -10961,6 +10961,9 @@
       "host_key_changed": "Host key changed; collection stopped"
     },
     "datasets": "Datasets",
+    "sample_title": "Raw output: {name} · {ds}",
+    "sample_hint": "jt-ipam does not recognise this dataset's output layout yet. Copy the raw output below and send it to us so it can be supported (it is the result of a read-only query and contains no passwords).",
+    "sample_click": "Click to see the raw output",
     "ds": {
       "login": "Login",
       "version": "Model / firmware",

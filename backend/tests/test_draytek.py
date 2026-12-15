@@ -384,3 +384,28 @@ async def test_host_key_fetch_waits_long_enough_for_slow_routers(client, auth_he
     r = await client.post("/api/v1/draytek/host-key", headers=auth_headers, json={"host": "192.0.2.1", "port": 22})
     assert r.status_code == 502 and r.json()["detail"]["code"] == "ssh_kex_timeout"
     assert seen["timeout"] >= 30
+
+
+async def test_unrecognised_layout_keeps_the_raw_output_for_the_admin(db_session) -> None:
+    # 客戶實機（Vigor 2952 / 2962，2026-12-15）：連接埠、LAN 網段「格式未知」，可是沒留下原始輸出，
+    # 只能請客戶另外登入路由器下指令。格式未知／不完整時把原始輸出（最多 8000 字）留在該資料集的狀態裡，
+    # 管理員在畫面上就能複製給我們；之後解析成功就清掉。
+    await _subnet(db_session)
+    r = await _router(db_session)
+    await svc.sync_with(db_session, r, FakeVigor())
+    await db_session.flush()
+    ports = r.dataset_status["ports"]
+    assert ports["status"] == "format_unknown"
+    assert "Port1 link up 1000Mbps full" in ports["sample"]
+    assert "sample" not in r.dataset_status["vlans"]                 # 解析成功的不留
+
+    fake = FakeVigor()
+    fake.override["show lan"] = "> show lan\n" + "x" * 20000 + "\n> "
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    assert r.dataset_status["lan"]["status"] == "format_unknown"
+    assert len(r.dataset_status["lan"]["sample"]) <= 8000
+
+    await svc.sync_with(db_session, r, FakeVigor())                        # show lan 恢復正常：樣本清掉
+    await db_session.flush()
+    assert r.dataset_status["lan"]["status"] == "ok" and "sample" not in r.dataset_status["lan"]

@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### 修正
+- **DrayTek Vigor：實機上的連接埠、LAN 網段顯示「格式未知」**（客戶的 Vigor 2952 / 2962）：`port status` 是每埠一行的格式，而且有兩種（4.4.x 是 `% port 2-SFP : link DOWN, speed= ---- bps, duplex= ----`，3.9.x 是 `% port 1 : link UP , speed= 1000 Mbps, duplex= FULL, FlowControl= ON` 與 `% WAN1 : …`），手冊沒有範例；`show lan` 的表頭是大寫（`Status IP Mask DHCP Start IP Pool Gateway`），手冊範例是小寫。兩者都能解析了，LAN 網段與 DHCP 發放範圍會重新進來。資料集「格式未知」或不完整時，現在會留下路由器的原始輸出（最多 8,000 字），在 DrayTek 頁點那個標籤就能看到並複製。頁面也寫明已驗證的機種，以及 Linux 系統的機種（Vigor 2960、3900）目前不支援。
 - **DrayTek Vigor：金鑰交換一直做不完**（客戶回報，Vigor 2133 / 2952 / 2962 的 DraySSH_2.0）：路由器的 SSH 伺服器收到太長的演算法清單就不回應。jt-ipam 送出約 2.6 KB（光金鑰交換就 34 個：函式庫預設加上舊設備相容的附加項），客戶的 OpenSSH 卻能立刻拿到路由器的清單。DrayTek 改用精簡的明列清單（約 0.4 KB），涵蓋 DraySSH 提供的演算法（diffie-hellman-group1/14-sha1、ssh-rsa / ssh-dss、CTR / CBC、hmac-sha1），另留少數新式演算法給較新的韌體；「取得主機金鑰」與採集都用這份。以「第一個封包太長就不再轉送」的代理擋在行為同 DrayOS 的伺服器前測試。
 - **DrayTek Vigor「取得主機金鑰」只顯示「連線失敗，請稍後再試」**（客戶在 1.0.29 回報，Vigor 2952 / 2962）：瀏覽器等 15 秒就放棄，跟伺服器給路由器做金鑰交換的時間一樣長，伺服器的說明（連不到、金鑰交換逾時）根本送不到畫面。現在給路由器 30 秒、畫面等 60 秒。沒有說明的錯誤也會講清楚：逾時就說逾時，伺服器錯誤帶出 HTTP 狀態碼，不再一律說「連線失敗」。
 

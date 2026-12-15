@@ -8,6 +8,8 @@ export interface DatasetStatus {
   count?: number | null;
   at?: string | null;
   error?: string | null;
+  /** 版型認不出來／不完整時，路由器的原始輸出（最多 8000 字），給管理員複製回報 */
+  sample?: string | null;
 }
 
 export interface DrayTekRouter {

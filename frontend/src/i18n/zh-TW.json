@@ -10927,7 +10927,7 @@
   "draytek": {
     "title": "DrayTek Vigor",
     "intro": "透過 SSH 送固定的查詢指令讀取 DrayTek Vigor（只讀取，不會更動路由器）：型號韌體、連接埠、VLAN、LAN 網段與 DHCP、ARP、NAT（Port Redirection / Open Ports / DMZ）、WAN、LAN-to-LAN VPN 設定檔。另可接 VigorACS 3 讀裝置清冊。",
-    "beta_note": "依原廠 CLI 手冊與 VigorACS REST 文件實作，尚未在實機上驗證，不代表任何型號已通過認證。輸出版型認不出來的資料集會標示「格式未知」且不會寫入；讀取失敗的資料集保留上一次成功的資料。",
+    "beta_note": "已在 Vigor 2133、2952、2962（DrayOS 韌體 3.9.x / 4.4.x）實機驗證；Linux 系統的機種（例如 Vigor 2960、3900）指令完全不同，目前不支援。輸出版型認不出來的資料集會標示「格式未知」且不會寫入，點那個標籤就能複製原始輸出回報；讀取失敗的資料集保留上一次成功的資料。",
     "tab_acs": "VigorACS",
     "tab_vlans": "VLAN",
     "tab_ports": "連接埠",
@@ -10961,6 +10961,9 @@
       "host_key_changed": "主機金鑰改變，已停止採集"
     },
     "datasets": "資料集",
+    "sample_title": "原始輸出：{name} · {ds}",
+    "sample_hint": "這個資料集的輸出版型 jt-ipam 還認不得。把下面的原始輸出複製給我們，就能加上支援（這是路由器查詢指令的結果，不含密碼）。",
+    "sample_click": "點一下看原始輸出",
     "ds": {
       "login": "登入",
       "version": "型號韌體",

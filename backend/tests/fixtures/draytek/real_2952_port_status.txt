@@ -1,0 +1,8 @@
+DrayTek> port status
+% port 1 : link UP  , speed= 1000 Mbps, duplex= FULL, FlowControl= ON
+% port 2 : link DOWN, speed= ---- Mbps, duplex= ----, FlowControl= --
+% port 3 : link DOWN, speed= ---- Mbps, duplex= ----, FlowControl= --
+% port 4 : link DOWN, speed= ---- Mbps, duplex= ----, FlowControl= --
+% WAN1   : link UP  , speed= 1000 Mbps, duplex= FULL, FlowControl= OFF
+% WAN2   : link UP  , speed= 1000 Mbps, duplex= FULL, FlowControl= ON
+DrayTek> 

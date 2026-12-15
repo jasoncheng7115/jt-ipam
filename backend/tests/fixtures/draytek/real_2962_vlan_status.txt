@@ -1,0 +1,12 @@
+DrayTek> vlan status
+VLAN  is Enable :
+-----------------------------------------------
+VLAN Enable VID   Pri    p1 p2 p3 p4 p5 p6  subnet
+-----------------------------------------------
+ 0     OFF    0    0           V  V          1:LAN1
+ 1     OFF    0    0                 V       2:LAN2
+ 2     OFF    0    0                    V    3:LAN3
+ 3     OFF    0    0                         1:LAN1
+ 4     OFF    0    0                         1:LAN1
+ 5     OFF    0    0                         1:LAN1
+DrayTek> 

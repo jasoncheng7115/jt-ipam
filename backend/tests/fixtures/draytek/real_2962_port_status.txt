@@ -1,0 +1,9 @@
+DrayTek> port status
+% port      1 : link   UP, speed=     1G bps, duplex= FULL
+% port  2-SFP : link DOWN, speed=   ---- bps, duplex= ----
+% port 2-RJ45 : link   UP, speed=     1G bps, duplex= FULL
+% port      3 : link   UP, speed=     1G bps, duplex= FULL
+% port      4 : link DOWN, speed=   ---- bps, duplex= ----
+% port      5 : link   UP, speed=     1G bps, duplex= FULL
+% port      6 : link DOWN, speed=   ---- bps, duplex= ----
+DrayTek> 

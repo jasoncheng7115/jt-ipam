@@ -1,0 +1,11 @@
+DrayTek> vlan status
+VLAN  is Disable :
+---------------------------------------------
+VLAN Enable VID  Pri   p1 p2 p3 p4  subnet
+---------------------------------------------
+ 0     OFF    0   0                 1:LAN1
+ 1     OFF    0   0                 1:LAN1
+ 2     OFF    0   0                 1:LAN1
+---------------------------------------------
+ Permit untagged device in P1 to access router: ON.
+DrayTek> 

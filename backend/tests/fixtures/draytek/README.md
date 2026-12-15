@@ -9,3 +9,12 @@ Every file here is copied from the **example output printed in DrayTek's own man
 The manual has no example for `port status`, `vpn list <n> net` or `vpn list <n> out`; there is no fixture for them,
 and the parsers treat an unrecognised layout as "format unknown", never as an empty success.
 When real output from a router is available, add it next to these (de-identified) and keep both.
+
+## 實機輸出（real_*）
+客戶 2026-12-15 在 Vigor2962（韌體 4.4.6.4）上用 SSH 執行後截圖、照截圖逐字轉成文字（終端機折行已接回）：
+`real_2962_port_status.txt`、`real_2962_show_lan.txt`、`real_2962_vlan_status.txt`、`real_2962_srv_dhcp_status.txt`（當時沒有動態租約）。跟手冊範例的差別：
+`port status` 是「`% port N : link UP, speed= 1G bps, duplex= FULL`」逐行格式（手冊沒有範例）；
+`show lan` 表頭是大寫的 `Status IP Mask DHCP Start IP Pool Gateway`，列與列之間有空行。
+
+客戶同日在 Vigor2952（韌體 3.9.8.9）上的輸出：`real_2952_*.txt`（show lan 只轉錄了 LAN1–4 與 Route 列）。
+`port status` 又不一樣：速度單位是 `Mbps`、多一欄 `FlowControl=`，WAN 埠寫成 `% WAN1 : link …`（沒有 port 字樣）。

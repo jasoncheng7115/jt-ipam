@@ -89,7 +89,8 @@ def _check(text: str) -> tuple[list[str], ParseResult | None]:
 
 def _none(v: str | None) -> str | None:
     s = (v or "").strip()
-    return None if s in ("", "---", "--", "-", "N/A", "None") else s
+    # 「----」也是空（實機 port status 的 speed= ---- / duplex= ----）
+    return None if s in ("", "N/A", "None") or re.fullmatch(r"-+", s) else s
 
 
 def _ip(v: str | None) -> str | None:
@@ -202,7 +203,9 @@ def parse_show_lan(text: str) -> ParseResult:
     lines, bad = _check(text)
     if bad:
         return bad
-    if not any(re.search(r"\bip\b.*\bmask\b.*\bdhcp\b.*\bpool\b", ln) for ln in lines):
+    # 手冊範例的表頭是小寫（ip mask dhcp star_ip pool），實機 Vigor2962 4.4.6.4 是大寫的
+    # 「Status IP Mask DHCP Start IP Pool Gateway」（客戶 2026-12-15）—— 不分大小寫
+    if not any(re.search(r"\bip\b.*\bmask\b.*\bdhcp\b.*\bpool\b", ln, re.I) for ln in lines):
         return ParseResult("format_unknown", error="no LAN table header")
     out = []
     for ln in lines:
@@ -391,14 +394,34 @@ def parse_kv(text: str) -> ParseResult:
 
 # ─────────────────── port status（手冊沒有範例）───────────────────
 _PORT_HEADS = ("link", "status", "speed", "state", "duplex")
+#: 實機的逐行格式（客戶 2026-12-15）。Vigor2962 4.4.6.4：「% port  2-SFP : link DOWN, speed=   ---- bps, duplex= ----」；
+#: Vigor2952 3.9.8.9：「% port 1 : link UP  , speed= 1000 Mbps, duplex= FULL, FlowControl= ON」，WAN 埠寫成「% WAN1   : link UP …」
+_PORT_LINE = re.compile(
+    r"^\s*%\s*(?:port\s+)?(\S+)\s*:\s*link\s+(\S+?)\s*,\s*speed\s*=\s*(\S+)\s*([KMG]?bps)\s*,"
+    r"\s*duplex\s*=\s*([^,\s]+)\s*(?:,.*)?$", re.I)
+
+
+def _speed(value: str, unit: str) -> str | None:
+    """「1G bps」→「1 Gbps」、「1000 Mbps」→「1000 Mbps」、「---- Mbps」→ None。"""
+    v = _none(value)
+    if v is None:
+        return None
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)([KMG]?)", v, re.I)
+    if m and unit.lower() == "bps" and m.group(2):
+        return f"{m.group(1)} {m.group(2).upper()}bps"
+    return f"{v} {unit}"
 
 
 def parse_port_status(text: str) -> ParseResult:
-    """手冊只有語法、**沒有輸出範例**：只收「看得出表頭」的表格（第一欄是 Port，另有 Link／Status／Speed…），
-    其他一律 format_unknown，不猜欄位。拿到實機輸出後再補對應的樣本與解析。"""
+    """手冊只有語法、**沒有輸出範例**。認得兩種：實機 Vigor2962 的逐行格式（`% port N : link …`），
+    Vigor2952 的另一種逐行格式，以及「看得出表頭」的表格（第一欄是 Port，另有 Link／Status／Speed…）；其他一律 format_unknown，不猜欄位。"""
     lines, bad = _check(text)
     if bad:
         return bad
+    per_line = [m.groups() for ln in lines if (m := _PORT_LINE.match(ln))]
+    if per_line:
+        return ParseResult("ok", [{"port": port, "link": link.upper(), "speed": _speed(speed, unit),
+                                   "duplex": _none(duplex)} for port, link, speed, unit, duplex in per_line])
     hi = next((i for i, ln in enumerate(lines)
                if re.match(r"^\s*Port\b", ln, re.I) and any(h in ln.lower() for h in _PORT_HEADS)), None)
     if hi is None:

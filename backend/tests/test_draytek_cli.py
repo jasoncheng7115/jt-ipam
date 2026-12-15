@@ -176,3 +176,61 @@ def test_device_echo_line_is_not_parsed_as_content() -> None:
     b = cli.parse_vlan_status(manual)
     assert a.complete and a.data == b.data
     assert cli.strip_echo("VLAN  is Disable :\n> ", "vlan status") == "VLAN  is Disable :\n> "   # 沒有回顯就不動
+
+
+# ───────── 實機輸出（客戶 Vigor2962 4.4.6.4，2026-12-15；見 fixtures/draytek/README.md）─────────
+def _real(name: str) -> str:
+    return (Path(__file__).parent / "fixtures" / "draytek" / f"real_2962_{name}.txt").read_text()
+
+
+def test_real_port_status_lines() -> None:
+    # 「% port N : link UP, speed= 1G bps, duplex= FULL」逐行格式，手冊沒有範例 → 以前一律格式未知
+    res = cli.parse_port_status(_real("port_status"))
+    assert res.status == "ok"
+    rows = {r["port"]: r for r in res.data}
+    assert list(rows) == ["1", "2-SFP", "2-RJ45", "3", "4", "5", "6"]
+    assert rows["1"]["link"] == "UP" and rows["1"]["speed"] == "1 Gbps" and rows["1"]["duplex"] == "FULL"
+    assert rows["2-SFP"]["link"] == "DOWN" and rows["2-SFP"]["speed"] is None and rows["2-SFP"]["duplex"] is None
+
+
+def test_real_show_lan_uppercase_header() -> None:
+    # 表頭是大寫的 Status IP Mask DHCP Start IP Pool Gateway（手冊範例是小寫），列與列之間有空行
+    res = cli.parse_show_lan(_real("show_lan"))
+    assert res.status == "ok"
+    lans = {r["name"]: r for r in res.data}
+    assert lans["LAN1"]["enabled"] and lans["LAN1"]["cidr"] == "10.0.0.0/8" and not lans["LAN1"]["dhcp"]
+    assert lans["LAN2"]["cidr"] == "192.168.50.0/24" and lans["LAN2"]["dhcp"]
+    assert (lans["LAN2"]["pool_start"], lans["LAN2"]["pool_end"]) == ("192.168.50.130", "192.168.50.179")
+    assert (lans["LAN3"]["pool_start"], lans["LAN3"]["pool_end"]) == ("192.168.51.10", "192.168.51.49")
+    assert lans["LAN3"]["gateway"] == "192.168.51.100"
+    assert not lans["LAN4"]["enabled"]
+
+
+def test_real_vlan_and_dhcp_still_parse() -> None:
+    v = cli.parse_vlan_status(_real("vlan_status"))
+    assert v.status == "ok" and v.data["vlans"][0]["members"] == ["p3", "p4"]
+    d = cli.parse_dhcp_status(_real("srv_dhcp_status"))
+    assert d.status == "ok" and d.data["leases"] == []
+
+
+def _real2952(name: str) -> str:
+    return (Path(__file__).parent / "fixtures" / "draytek" / f"real_2952_{name}.txt").read_text()
+
+
+def test_real_2952_port_status_with_mbps_flowcontrol_and_wan_lines() -> None:
+    res = cli.parse_port_status(_real2952("port_status"))
+    assert res.status == "ok"
+    rows = {r["port"]: r for r in res.data}
+    assert list(rows) == ["1", "2", "3", "4", "WAN1", "WAN2"]
+    assert rows["1"]["link"] == "UP" and rows["1"]["speed"] == "1000 Mbps" and rows["1"]["duplex"] == "FULL"
+    assert rows["2"]["link"] == "DOWN" and rows["2"]["speed"] is None and rows["2"]["duplex"] is None
+    assert rows["WAN1"]["link"] == "UP"
+
+
+def test_real_2952_lan_vlan_dhcp() -> None:
+    lans = {r["name"]: r for r in cli.parse_show_lan(_real2952("show_lan")).data}
+    assert lans["LAN1"]["cidr"] == "10.0.0.0/8" and not lans["LAN1"]["dhcp"] and not lans["LAN2"]["enabled"]
+    v = cli.parse_vlan_status(_real2952("vlan_status"))
+    assert v.status == "ok" and v.data["enabled"] is False and len(v.data["vlans"]) == 3
+    d = cli.parse_dhcp_status(_real2952("srv_dhcp_status"))
+    assert d.status == "ok" and d.data["leases"] == []
