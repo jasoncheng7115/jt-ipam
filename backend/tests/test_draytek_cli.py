@@ -234,3 +234,47 @@ def test_real_2952_lan_vlan_dhcp() -> None:
     assert v.status == "ok" and v.data["enabled"] is False and len(v.data["vlans"]) == 3
     d = cli.parse_dhcp_status(_real2952("srv_dhcp_status"))
     assert d.status == "ok" and d.data["leases"] == []
+
+
+# ── 客戶實機 12-16：srv nat showall 的 Port Redirection 埠號位元組顛倒，改以 srv nat portmap table 為準 ──
+def test_portmap_table_real_2952():
+    r = cli.parse_nat_portmap_table(_fx("real_2952_srv_nat_portmap_table.txt"))
+    assert r.status == "ok", r.error
+    got = [(d["number"], d["service"], d["protocol"], d["public_port"], d["private_ip"], d["private_port"])
+           for d in r.data]
+    assert got == [
+        (1, "smtp 142 10.0.0.17", "tcp", 25, "10.0.0.17", 25),       # 服務名稱裡的連續空白收成一個
+        (2, "smtp 143 10.0.1.17", "tcp", 25, "10.0.1.17", 25),
+        (3, "smtp 142 10.0.0.17", "tcp", 587, "10.0.0.17", 587),
+        (4, "smtp 143 10.0.1.17", "tcp", 587, "10.0.1.17", 587),
+        (9, "unifi controller", "tcp", 8080, "10.0.1.50", 8080),
+        (10, "unifi 3478", "udp", 3478, "10.0.1.50", 3478),
+        (11, "qr 143 port 80", "tcp", 80, "10.0.1.70", 80),
+        (12, "archive 6690", None, 6690, "10.0.1.8", 6690),          # 停用的規則不印協定
+        (13, "vmbakcup 6690", None, 6690, "10.0.0.9", 6690),
+        (14, "smg 587", "tcp", 587, "10.0.0.17", 587),
+    ]                                                                # 空的設定格（ifno -2、埠 0）不列
+    assert [d["enabled"] for d in r.data] == [True] * 7 + [False, False, True]
+
+
+def test_portmap_table_real_2962_names_with_words_that_look_like_protocols():
+    r = cli.parse_nat_portmap_table(_fx("real_2962_srv_nat_portmap_table.txt"))
+    assert r.status == "ok", r.error
+    by = {d["number"]: d for d in r.data}
+    assert sorted(by) == list(range(1, 12))
+    assert (by[7]["service"], by[7]["protocol"], by[7]["public_port"]) == ("dns 77 udp", None, 53)
+    assert (by[4]["service"], by[4]["private_ip"]) == ("10.0.1.7 smtp", "10.0.0.17")
+    assert (by[11]["service"], by[11]["protocol"], by[11]["public_port"]) == ("exchange 2019 web", "tcp", 443)
+
+
+def test_portmap_table_without_its_header_is_not_an_empty_success():
+    assert cli.parse_nat_portmap_table("DrayTek> srv nat portmap table\n% Unknown command\nDrayTek> ").status != "ok"
+    assert cli.parse_nat_portmap_table("DrayTek> srv nat portmap table\nsomething else\nDrayTek> ").status \
+        == "format_unknown"
+
+
+def test_showall_ports_are_byte_swapped_on_real_routers():
+    """記錄實機的韌體行為：showall 的 R 列埠號是位元組顛倒的（之後解析若「修好」它，這裡會提醒）。"""
+    rows = {d["index"]: d for d in cli.parse_nat_showall(_fx("real_2952_srv_nat_showall.txt")).data}
+    swap = lambda p: ((p & 0xFF) << 8) | (p >> 8)   # noqa: E731
+    assert swap(rows["R01"]["wan_port"]) == 25 and swap(rows["R09"]["private_port"]) == 8080

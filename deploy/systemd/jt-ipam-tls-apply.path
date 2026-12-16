@@ -1,0 +1,17 @@
+# =============================================================================
+# jt-ipam: start jt-ipam-tls-apply.service when the web UI asks to swap the server certificate
+# (System settings -> Server certificate, direct mode only; 2026-12-15).
+#
+# The backend (user jtipam, sandboxed) writes /var/lib/jt-ipam/tls-apply/request.json; the service
+# removes it as soon as it starts. Installed and enabled by jt-ipam.sh install / upgrade.
+# =============================================================================
+
+[Unit]
+Description=jt-ipam: watch for a server certificate swap requested from the web UI
+
+[Path]
+PathExists=/var/lib/jt-ipam/tls-apply/request.json
+Unit=jt-ipam-tls-apply.service
+
+[Install]
+WantedBy=paths.target

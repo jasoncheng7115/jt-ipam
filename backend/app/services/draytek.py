@@ -57,6 +57,8 @@ COMMANDS: dict[str, str] = {
     "arp": "ip arp status",
     "dhcp": "srv dhcp status",
     "nat": "srv nat showall",
+    # Port Redirection 的埠號、協定與服務名稱以這張表為準（showall 的 R 列埠號在實機上位元組顛倒，客戶 12-16）
+    "nat_portmap": "srv nat portmap table",
     "wan": "wan status",
 }
 _VPN_CMD = re.compile(r"vpn list ([1-9]|[12][0-9]|3[0-2]) (com|out|net)")
@@ -215,7 +217,7 @@ def _mark(status: dict[str, Any], ds: str, res: cli.ParseResult | None, *, count
     st = state or (res.status if res is not None else "error")
     entry = {"status": st, "at": now, "parser": cli.PARSER_VERSION,
              "error": (error or (res.error if res is not None else None) or None)}
-    if st == "ok":
+    if st == "ok" or (st == "partial" and count is not None):
         entry["count"] = count
         entry["ok_at"] = now
     else:                                                  # 失敗：保留上一次成功的筆數與時間
@@ -223,7 +225,7 @@ def _mark(status: dict[str, Any], ds: str, res: cli.ParseResult | None, *, count
         entry["ok_at"] = prev.get("ok_at")
     # 版型認不出來／不完整：留下原始輸出，管理員在畫面上就能複製回報，不必再登入路由器下指令
     # （客戶實機 2026-12-15：連接埠、LAN 網段「格式未知」卻沒有樣本）。成功就不留
-    if raw and st in ("format_unknown", "incomplete"):
+    if raw and st in ("format_unknown", "incomplete", "partial"):
         entry["sample"] = raw[:SAMPLE_MAX]
     status[ds] = entry
 
@@ -296,6 +298,32 @@ async def apply_arp(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str
     return sum(1 for found, _e in await batch.flush() if found)
 
 
+def merge_port_redirection(showall: list[dict[str, Any]], portmap: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Port Redirection（R）的埠號、協定、服務名稱取 `srv nat portmap table`；WAN 位址與啟用旗標取 showall。
+
+    客戶實機（12-16）：showall 的 R 列埠號位元組顛倒（25 → 6400、443 → 47873），協定常印「---」。portmap table
+    讀不到時寧可埠號留空，也不拿那組錯的數字（對外開放服務會據此判斷誰開了哪個埠）。Open Ports、DMZ 照 showall。"""
+    others = [d for d in showall if d["kind"] != "port_redirection"]
+    shown = {d["number"]: d for d in showall if d["kind"] == "port_redirection"}
+    if portmap is None:
+        rs = [{**d, "wan_port": None, "wan_port_to": None, "private_port": None, "private_port_to": None}
+              for d in shown.values()]
+        return rs + others
+    rs = []
+    for e in sorted(portmap, key=lambda x: x["number"]):
+        s = shown.get(e["number"])
+        proto = e["protocol"] or (s["protocol"] if s and s["protocol"] in ("tcp", "udp", "tcp_udp") else "any")
+        rs.append({
+            "index": s["index"] if s else f"R{e['number']:02d}", "sub": 1, "kind": "port_redirection",
+            "number": e["number"], "protocol": proto, "service": e["service"],
+            "wan_ip": s["wan_ip"] if s else None,
+            "wan_port": e["public_port"], "wan_port_to": e["public_port_to"],
+            "private_ip": e["private_ip"], "private_port": e["private_port"], "private_port_to": e["private_port_to"],
+            "active": s["active"] if s else e["enabled"],
+        })
+    return rs + others
+
+
 async def apply_nat(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str, Any]]) -> int:
     """Port Redirection／Open Ports／DMZ → 共用 nat_translations（`source_origin = draytek:<id>`，外部 id 用原生索引）。
 
@@ -319,13 +347,18 @@ async def apply_nat(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str
     now = datetime.now(UTC)
     seen: set[str] = set()
     for d in rows:
-        ext_id = d["index"][:64]
+        # 同一組的第一行沿用原生索引（既有資料不重建），其他行加序號：O01、O01#2、O01#3
+        sub = d.get("sub", 1)
+        ext_id = (d["index"] if sub == 1 else f"{d['index']}#{sub}")[:64]
         seen.add(ext_id)
         n = existing.get(ext_id) or NATTranslation(source_origin=origin, external_id=ext_id)
         n.name = f"{label[d['kind']]} {d['number']}"[:255]
         n.type = "port_forward"
         n.disabled = not d["active"]
-        n.description = f"DrayTek {d['index']}" + (" (DMZ host: all ports)" if d["kind"] == "dmz" else "")
+        ref = f"DrayTek {d['index']}" + (f" #{sub}" if sub > 1 else "")
+        # 規則的 Service Name 放進說明（客戶 12-16：兩台各有一條 R01，說明都只寫 R01 分不出來）
+        n.description = ((f"{d['service']} ({ref})" if d.get("service") else ref)
+                         + (" (DMZ host: all ports)" if d["kind"] == "dmz" else ""))[:500]
         n.src_ip_id = await _ip_id(d["wan_ip"], external=True)
         n.dst_ip_id = await _ip_id(d["private_ip"], external=False)
         n.src_port, n.src_port_to = d["wan_port"], d["wan_port_to"]
@@ -427,6 +460,7 @@ async def apply_vpn(session: AsyncSession, r: DrayTekRouter, profiles: list[dict
         t.status = "active" if p["enabled"] else "offline"
         t.a_endpoint = wan_ip or r.host
         t.b_endpoint = (p.get("peer") or "")[:255] or None
+        t.remote_name = (p.get("name") or "").strip()[:255] or None
         t.a_device_id = dev
         nets = " → ".join(x for x in (p.get("local_network"), p.get("remote_network")) if x)
         t.description = (f"DrayTek LAN-to-LAN {p['index']}「{p.get('name') or ''}」"
@@ -474,7 +508,19 @@ async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dic
     if r.sync_arp:
         await _dataset("arp", cli.parse_arp, lambda rows: apply_arp(session, r, rows))
     if r.sync_nat:
-        await _dataset("nat", cli.parse_nat_showall, lambda rows: apply_nat(session, r, rows))
+        text = await run(COMMANDS["nat"])
+        res = cli.parse_nat_showall(text)
+        if not res.complete:
+            _mark(status, "nat", res, raw=text)
+        else:
+            pm_text = await run(COMMANDS["nat_portmap"])
+            pm = cli.parse_nat_portmap_table(pm_text)
+            counts["nat"] = await apply_nat(session, r, merge_port_redirection(res.data, pm.data if pm.complete else None))
+            if pm.complete:
+                _mark(status, "nat", res, count=counts["nat"])
+            else:
+                _mark(status, "nat", None, count=counts["nat"], state="partial", raw=pm_text,
+                      error=f"srv nat portmap table: {pm.status}" + (f" ({pm.error})" if pm.error else ""))
     if r.sync_vpn:
         profiles, complete = await read_vpn_profiles(run)
         counts["vpn"] = await apply_vpn(session, r, profiles, complete=complete)

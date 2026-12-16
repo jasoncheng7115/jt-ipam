@@ -824,6 +824,26 @@ curl -kI https://127.0.0.1:8443/     # <span class="zh">回 HTTP/1.1 200 就正�
         </p>
       </article>
 
+      <article class="qa" id="qa-server-cert">
+        <h3>
+          <span class="zh">怎麼換 jt-ipam 本身的 SSL 憑證</span>
+          <span class="en">How to replace jt-ipam's own SSL certificate</span>
+          <span class="ja">jt-ipam 自身の SSL 証明書を交換するには</span>
+        </h3>
+        <p>
+          <span class="zh"><strong>直接模式</strong>（uvicorn 自己處理 HTTPS）：到「管理 → 系統設定 → 本站 SSL 憑證」按「更換憑證」，上傳 PEM 憑證＋私鑰、PFX，或從「憑證管理」選一張。檢查通過後按「套用」：會備份舊憑證、換上新憑證、重新啟動服務，並實際連線確認已換上；任何一步失敗都會自動換回。換上後請在時限內按「確認保留」，沒有確認（例如瀏覽器不信任新憑證、頁面連不上）也會自動換回，不會把自己鎖在外面。之後要退回，可以按「還原上一張憑證」。掃描、派送等代理會用這台的身分金鑰確認還是同一台，自動跟上新憑證，不必逐台處理。</span>
+          <span class="en"><strong>Direct mode</strong> (uvicorn serves HTTPS itself): open Admin, System settings, Server SSL certificate and click Replace certificate. Upload a PEM certificate and key, a PFX, or pick one from Certificates. Once the checks pass, Apply backs up the current certificate, installs the new one, restarts the service and connects to it to confirm; any failure puts the old one back automatically. Then click Keep within the time limit: without a confirmation (for example the browser does not trust the new certificate and the page cannot connect) it is rolled back as well, so you cannot lock yourself out. Restore previous certificate takes you back later. Scan, distribution and other agents check this server's identity key and follow the new certificate on their own; nothing has to be done per agent.</span>
+          <span class="ja"><strong>ダイレクトモード</strong>（uvicorn が直接 HTTPS を提供）：「管理 → システム設定 → 本サーバーの SSL 証明書」で「証明書を交換」を押し、PEM 証明書と秘密鍵、PFX をアップロードするか、「証明書管理」から選びます。検査に合格したら「適用」を押すと、現在の証明書をバックアップして新しい証明書に入れ替え、サービスを再起動し、実際に接続して確認します。どこかで失敗すれば自動的に元に戻します。その後制限時間内に「保持する」を押してください。確認がない場合（ブラウザーが新しい証明書を信頼せず接続できない場合など）も元に戻るため、締め出されることはありません。後から戻すには「前の証明書に戻す」を使います。スキャン・配布などのエージェントはこのサーバーの ID 鍵で同一サーバーであることを確認し、新しい証明書に自動で追従するため、個別の作業は不要です。</span>
+        </p>
+        <p>
+          <span class="zh"><strong>nginx 模式</strong>：憑證屬於 nginx 的設定，這個頁面不會更動。請在「憑證管理」新增派送代理並裝到這台主機（設定檔選 nginx），之後換新版本會自動派送並重新載入 nginx。</span>
+          <span class="en"><strong>nginx mode</strong>: the certificate belongs to nginx's configuration and this page does not change it. Add a distribution agent under Certificates and install it on this host with the nginx profile; new versions are then deployed and nginx is reloaded automatically.</span>
+          <span class="ja"><strong>nginx モード</strong>：証明書は nginx の設定に属し、このページでは変更しません。「証明書管理」で配布エージェントを追加してこのホストにインストールしてください（プロファイルは nginx）。新しいバージョンが自動配布され、nginx が再読み込みされます。</span>
+        </p>
+        <pre><code>sudo journalctl -u jt-ipam-tls-apply -n 80      # <span class="zh">每一步的紀錄</span><span class="en">every step</span><span class="ja">各手順のログ</span>
+sudo ls /var/lib/jt-ipam-tls/backup/             # <span class="zh">舊憑證備份（保留 5 份）</span><span class="en">earlier certificates (5 kept)</span><span class="ja">以前の証明書（5 件保持）</span></code></pre>
+      </article>
+
       <article class="qa" id="qa-nginxdefault">
         <h3>
           <span class="zh">用 IP 連進去看到「Welcome to nginx」</span>

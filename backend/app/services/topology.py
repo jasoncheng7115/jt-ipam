@@ -433,7 +433,9 @@ async def build_topology(
             local = a_id if a_vis else (b_id if b_vis else None)
             if local is None:
                 continue
-            remote_label = t.b_endpoint or (t.name.split("/")[-1])
+            # 遠端名稱 → 對端位址 → 整個通道名稱（含本端名稱，兩台路由器的設定檔 1 不會撞成「同名」；
+            # 以前只取最後一段，DrayTek 撥入設定檔沒有對端位址時就只剩「1」「2」，客戶 12-16）
+            remote_label = t.remote_name or t.b_endpoint or t.name
             site_id = f"vpnsite:{t.id}"
             nodes[site_id] = {"data": {
                 "id": site_id,

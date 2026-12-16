@@ -18,3 +18,12 @@ When real output from a router is available, add it next to these (de-identified
 
 客戶同日在 Vigor2952（韌體 3.9.8.9）上的輸出：`real_2952_*.txt`（show lan 只轉錄了 LAN1–4 與 Route 列）。
 `port status` 又不一樣：速度單位是 `Mbps`、多一欄 `FlowControl=`，WAN 埠寫成 `% WAN1 : link …`（沒有 port 字樣）。
+
+客戶 2026-12-16 兩台的 NAT 輸出：`real_2952_srv_nat_showall.txt`、`real_2952_srv_nat_portmap_table.txt`、
+`real_2962_srv_nat_showall.txt`、`real_2962_srv_nat_portmap_table.txt`。去識別：公網位址換成 203.0.113.x（寬度不變），
+服務名稱裡的公司縮寫換成 abc；2962 的 portmap table 客戶貼到第 92 列就斷了，93～100 列與最後的 ifno 說明照 2952 的版型補上。
+**`srv nat showall` 的 Port Redirection 埠號是位元組顛倒的**（25 印成 6400、443 印成 47873、8080 印成 36895），
+部分規則的協定印成 `---`（連 TCP 8080、UDP 3478 都是）；`srv nat portmap table` 與 `show nat` 的值才正確。Open Ports 的埠號沒有這個問題。
+
+`srv_nat_portmap_table.txt`：DrayTek Telnet Commands 手冊（DrayOS，`srv nat portmap` 一節）的範例版型
+（協定印數字 6 / 17 / 0），值改成跟 `srv_nat_showall.txt` 同一條規則（R01：100 → 10.100.10.10:200）。

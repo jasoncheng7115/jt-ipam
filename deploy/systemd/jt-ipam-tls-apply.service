@@ -1,0 +1,50 @@
+# =============================================================================
+# jt-ipam: swap the server's own TLS certificate (direct mode), with automatic rollback.
+#
+# Started by jt-ipam-tls-apply.path, and once at boot: an apply that was still waiting for the
+# administrator's confirmation when the host went down is rolled back (or keeps waiting until its
+# deadline). See /usr/local/libexec/jt-ipam-tls-apply (scripts/jt-ipam-tls-apply.py) for the steps.
+#
+# Runs as root because it replaces the certificate files and restarts jt-ipam-backend; the helper
+# is a root-owned copy run with the system python3 -- never code from /opt/jt-ipam, which jtipam owns.
+# =============================================================================
+
+[Unit]
+Description=jt-ipam: apply a server certificate uploaded from the web UI (auto rollback)
+After=network-online.target jt-ipam-backend.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/jt-ipam-tls-apply
+# The administrator has up to 15 minutes to confirm; the restarts and checks need a few more.
+TimeoutStartSec=30min
+StateDirectory=jt-ipam-tls
+StateDirectoryMode=0750
+UMask=0077
+
+# ── Sandbox ──
+# The certificate may live anywhere under /etc (BACKEND_TLS_CERT_FILE), so /etc stays writable:
+# ProtectSystem=true makes /usr and /boot read-only only.
+ProtectSystem=true
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jt-ipam-tls-apply
+
+[Install]
+WantedBy=multi-user.target

@@ -91,6 +91,7 @@ from app.api.v1.endpoints import (
     technitium,
     tools,
     topology,
+    topology_layouts,
     users,
     virt,
     vlans,
@@ -122,6 +123,9 @@ from app.api.v1.endpoints import (
 )
 from app.api.v1.endpoints import (
     ldap_admin as ldap_admin_ep,
+)
+from app.api.v1.endpoints import (
+    server_cert as server_cert_ep,
 )
 from app.api.v1.endpoints import (
     system_settings as system_settings_ep,
@@ -191,6 +195,7 @@ api_v1_router.include_router(librenms.router)
 # 外部 DNS 解析（/system/dns-resolvers 與 /anomalies/attack-surface/external-dns）
 api_v1_router.include_router(external_dns_ep.router)
 api_v1_router.include_router(external_dns_ep.admin_router)
+api_v1_router.include_router(server_cert_ep.router)
 api_v1_router.include_router(anomaly.router)
 api_v1_router.include_router(ai.router)
 api_v1_router.include_router(advanced.router)
@@ -201,6 +206,7 @@ api_v1_router.include_router(ip_path.router)
 api_v1_router.include_router(maintenance.router)
 api_v1_router.include_router(virt.router)
 api_v1_router.include_router(physical.router)
+api_v1_router.include_router(topology_layouts.router)
 api_v1_router.include_router(topology.router)
 api_v1_router.include_router(plugins.router)
 api_v1_router.include_router(firewall.router)

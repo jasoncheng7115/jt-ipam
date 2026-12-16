@@ -75,3 +75,21 @@ async def test_vpn_external_site_makes_site_node(db_session):
     assert site_nodes[0]["data"]["label"] == "203.0.113.9"
     assert len(vpn_edges) == 1
     assert vpn_edges[0]["data"]["target"] == site_nodes[0]["data"]["id"]
+
+
+async def test_vpn_site_label_prefers_the_remote_name(db_session):
+    """客戶 12-16：兩台 Vigor 的撥入設定檔沒有對端位址，站點名稱只剩設定檔編號 1～4，兩台撞名成「同名 1/2」。
+    站點名稱依序用遠端名稱（設定檔名稱）、對端位址、整個通道名稱（含路由器名稱，不會撞）。"""
+    a = await _device(db_session, "2952 hq")
+    b = await _device(db_session, "2962 hq")
+    db_session.add(VPNTunnel(name="2952 hq/l2l/1", type="ipsec_ikev1", status="active", a_device_id=a.id,
+                             remote_name="branch-kh", b_endpoint="203.0.113.9"))
+    db_session.add(VPNTunnel(name="2952 hq/l2l/3", type="other", status="active", a_device_id=a.id))
+    db_session.add(VPNTunnel(name="2962 hq/l2l/3", type="other", status="active", a_device_id=b.id))
+    await db_session.flush()
+
+    g = await build_topology(db_session, include_wireless=False, include_l3=False)
+    labels = sorted(n["data"]["label"] for n in g["nodes"] if n["data"].get("type") == "vpn_site")
+    assert labels == ["2952 hq/l2l/3", "2962 hq/l2l/3", "branch-kh"]
+    site = next(n["data"] for n in g["nodes"] if n["data"].get("label") == "branch-kh")
+    assert site["endpoint"] == "203.0.113.9"          # 位址仍在節點資料裡（提示框）

@@ -31,7 +31,8 @@ pytestmark = pytest.mark.anyio
 FX = Path(__file__).parent / "fixtures" / "draytek"
 FILES = {"sys version": "sys_version.txt", "vlan status": "vlan_status.txt", "show lan": "show_lan.txt",
          "ip arp status": "ip_arp_status.txt", "srv dhcp status": "srv_dhcp_status.txt",
-         "srv nat showall": "srv_nat_showall.txt", "wan status": "wan_status.txt"}
+         "srv nat showall": "srv_nat_showall.txt", "wan status": "wan_status.txt",
+         "srv nat portmap table": "srv_nat_portmap_table.txt"}
 UNUSED = "% Common Settings\n\n% Profile Name        : ???\n% Profile Status         : Disable\n"
 VPN1 = {
     "com": "% Common Settings\n\n% Profile Name        : branch-hq\n% Profile Status         : Enable\n"
@@ -79,15 +80,17 @@ async def _router(db, **kw: Any) -> DrayTekRouter:
     return r
 
 
-async def _subnet(db) -> dict[str, IPAddress]:
+async def _subnet(db, cidr: str = "10.100.10.0/24",
+                  hosts: tuple[str, ...] = ("10.100.10.10", "10.100.10.11", "10.100.10.12", "10.100.10.55",
+                                            "10.100.10.96")) -> dict[str, IPAddress]:
     sec = Section(name=f"sec-{uuid.uuid4().hex[:6]}")
     db.add(sec)
     await db.flush()
-    sub = Subnet(section_id=sec.id, cidr="10.100.10.0/24")
+    sub = Subnet(section_id=sec.id, cidr=cidr)
     db.add(sub)
     await db.flush()
     out = {}
-    for ip in ("10.100.10.10", "10.100.10.11", "10.100.10.12", "10.100.10.55", "10.100.10.96"):
+    for ip in hosts:
         out[ip] = IPAddress(subnet_id=sub.id, ip=ip, state="active")
         db.add(out[ip])
     await db.flush()
@@ -142,6 +145,7 @@ async def test_full_sync_from_the_manual_examples(db_session) -> None:
 
     t = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars().one()
     assert (t.name, t.type, t.status, t.b_endpoint) == (f"{r.name}/l2l/1", "ipsec_ikev1", "active", "203.0.113.9")
+    assert t.remote_name == "branch-hq"                       # 設定檔名稱：拓樸的遠端站點用它命名
     assert "10.100.10.0/24 → 192.168.50.0/24" in t.description and "非即時連線狀態" in t.description
 
     # 只對使用中的設定檔讀撥出／網路設定；其他 31 個只讀 com
@@ -409,3 +413,92 @@ async def test_unrecognised_layout_keeps_the_raw_output_for_the_admin(db_session
     await svc.sync_with(db_session, r, FakeVigor())                        # show lan 恢復正常：樣本清掉
     await db_session.flush()
     assert r.dataset_status["lan"]["status"] == "ok" and "sample" not in r.dataset_status["lan"]
+
+
+# 客戶實機（12-16，第三台 Vigor）：一組 Open Ports 有好幾個埠，`srv nat showall` 用同一個編號印好幾行
+# （O01 UDP 53、O01 TCP 25…）；以前外部 id 都是「O01」，同步撞唯一鍵 nat_origin_external_unique，整批失敗。
+NAT_MULTI = """> srv nat showall
+Index   Proto   WAN IP:Port                 Private IP:Port             Act
+************************************************************************
+R01     TCP     0.0.0.0:100                10.100.10.10:200             Y
+
+O01     UDP     0.0.0.0:53                  10.100.10.55:53              Y
+O01     TCP     0.0.0.0:25                  10.100.10.55:25              Y
+O01     TCP     0.0.0.0:110                 10.100.10.55:110             Y
+
+O02     All     0.0.0.0:0                   10.100.10.56:0               N
+
+D01     All     0.0.0.0                      10.100.10.96                 Y
+
+R:Port Redirection, O:Open Ports, D:DMZ
+> """
+
+
+def test_open_ports_group_with_several_ports_is_numbered():
+    from app.services import draytek_cli as cli
+    rows = cli.parse_nat_showall(NAT_MULTI).data
+    # O02 是沒有任何埠的空設定格（埠 0；資料庫的埠號檢查也不收 0）：不列
+    assert [(d["index"], d["sub"]) for d in rows] == [("R01", 1), ("O01", 1), ("O01", 2), ("O01", 3), ("D01", 1)]
+
+
+async def test_open_ports_group_with_several_ports_syncs(db_session) -> None:
+    await _subnet(db_session)
+    r = await _router(db_session)
+    fake = FakeVigor()
+    fake.override["srv nat showall"] = NAT_MULTI
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    assert r.dataset_status["nat"]["status"] == "ok"
+    nat = {n.external_id: n for n in (await db_session.execute(select(NATTranslation).where(
+        NATTranslation.source_origin == f"draytek:{r.id}"))).scalars()}
+    # 第一行沿用原本的「O01」（既有資料不重建），同組其他行加序號
+    assert set(nat) == {"R01", "O01", "O01#2", "O01#3", "D01"}
+    assert [(nat[k].protocol, nat[k].src_port) for k in ("O01", "O01#2", "O01#3")] == [
+        ("udp", 53), ("tcp", 25), ("tcp", 110)]
+    assert nat["O01#2"].name == "Open Ports 1" and "O01" in nat["O01#2"].description
+    # 再同步一次：同一組少了一個埠 → 那一列刪掉，其餘照舊
+    fake.override["srv nat showall"] = NAT_MULTI.replace("O01     TCP     0.0.0.0:110                 10.100.10.55:110             Y\n", "")
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    left = {n.external_id for n in (await db_session.execute(select(NATTranslation).where(
+        NATTranslation.source_origin == f"draytek:{r.id}"))).scalars()}
+    assert left == {"R01", "O01", "O01#2", "D01"}
+
+
+async def test_port_redirection_from_portmap_table_with_service_names(db_session) -> None:
+    """客戶實機 12-16（Vigor2952）：埠號、協定、服務名稱取 portmap table；WAN 位址與啟用取 showall。"""
+    ips = await _subnet(db_session, cidr="10.0.0.0/23", hosts=("10.0.0.17", "10.0.1.50"))
+    r = await _router(db_session)
+    fake = FakeVigor()
+    fake.override["srv nat showall"] = (FX / "real_2952_srv_nat_showall.txt").read_text()
+    fake.override["srv nat portmap table"] = (FX / "real_2952_srv_nat_portmap_table.txt").read_text()
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    assert r.dataset_status["nat"]["status"] == "ok"
+    nat = {n.external_id: n for n in (await db_session.execute(select(NATTranslation).where(
+        NATTranslation.source_origin == f"draytek:{r.id}"))).scalars()}
+    assert sorted(nat) == ["R01", "R02", "R03", "R04", "R09", "R10", "R11", "R12", "R13", "R14"]
+    r01 = nat["R01"]
+    assert (r01.protocol, r01.src_port, r01.dst_port, r01.dst_ip_id) == ("tcp", 25, 25, ips["10.0.0.17"].id)
+    assert r01.description == "smtp 142 10.0.0.17 (DrayTek R01)"
+    assert (nat["R09"].protocol, nat["R09"].src_port) == ("tcp", 8080)
+    assert (nat["R10"].protocol, nat["R10"].src_port, nat["R10"].dst_ip_id) == ("udp", 3478, ips["10.0.1.50"].id)
+    # 停用規則 portmap table 不印協定、showall 印「---」→ any；啟用狀態跟著 showall
+    assert (nat["R12"].protocol, nat["R12"].disabled, nat["R12"].src_port) == ("any", True, 6690)
+    assert nat["R14"].disabled is False and nat["R14"].description == "smg 587 (DrayTek R14)"
+
+
+async def test_unrecognised_portmap_table_falls_back_without_wrong_ports(db_session) -> None:
+    """portmap table 讀不到時不可以拿 showall 那組顛倒的埠號充數：R 列保留，埠號留空，資料集標部分完成並附原始輸出。"""
+    await _subnet(db_session)
+    r = await _router(db_session)
+    fake = FakeVigor()
+    fake.override["srv nat showall"] = (FX / "real_2952_srv_nat_showall.txt").read_text()
+    fake.override["srv nat portmap table"] = "DrayTek> srv nat portmap table\nsomething new\nDrayTek> "
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    st = r.dataset_status["nat"]
+    assert st["status"] == "partial" and "something new" in st["sample"]
+    nat = {n.external_id: n for n in (await db_session.execute(select(NATTranslation).where(
+        NATTranslation.source_origin == f"draytek:{r.id}"))).scalars()}
+    assert "R01" in nat and nat["R01"].src_port is None and nat["R01"].dst_port is None

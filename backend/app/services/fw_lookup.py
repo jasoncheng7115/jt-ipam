@@ -511,17 +511,8 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
         }
 
     # ── NAT port forwards（各廠牌共用的正規化表）──
-    from app.models.checkpoint import CheckPointServer as _CP
-    from app.models.fortigate import FortiGateFirewall
-    from app.models.mikrotik import MikroTikRouter as _MT
-    from app.models.openwrt import OpenWrtRouter as _OW
-    from app.models.paloalto import PaloAltoFirewall as _PA
-    from app.models.sophos import SophosFirewall as _SP
-    from app.models.vyos import VyOSRouter as _VY
-    inst_names: dict[str, str] = {}
-    for model in (OPNsenseFirewall, PfSenseFirewall, FortiGateFirewall, _PA, _MT, _CP, _SP, _VY, _OW):
-        for f in (await session.execute(select(model))).scalars().all():
-            inst_names[str(f.id)] = f.name
+    from app.services.nat_sources import instance_names, parse_origin
+    inst_names = await instance_names(session)
     nat_stmt = select(NATTranslation).where(
         NATTranslation.type == "port_forward", NATTranslation.disabled.is_(False))
     if nat_limit is not None:
@@ -532,10 +523,10 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
         # 列出來只是一排「? 未登錄」噪音（使用者回饋）；未登錄但有埠的仍要列——懸空轉發是警訊。
         if not ident.get("ip") and not n.dst_port:
             continue
-        origin = (n.source_origin or "manual").split(":")
+        kind, inst = parse_origin(n.source_origin)
         items.append({
-            "via": "nat", "source": origin[0],
-            "firewall": inst_names.get(origin[1]) if len(origin) > 1 else None,
+            "via": "nat", "source": kind,
+            "firewall": inst_names.get(inst) if inst else None,
             "name": n.name, "protocol": n.protocol,
             "port": n.dst_port, "descr": (n.description or "")[:120],
             "identity": ident,

@@ -105,8 +105,11 @@ if [[ -n "${PRE_INSTALL:-}" ]]; then
     dex env DEBIAN_FRONTEND=noninteractive bash -c "$PRE_INSTALL" || { fail "PRE_INSTALL failed"; exit 1; }
 fi
 
-say "Running scripts/jt-ipam.sh install ${GUACD_ARGS[*]} (this is the part customers do)"
-if dex env DEBIAN_FRONTEND=noninteractive bash /opt/jt-ipam/scripts/jt-ipam.sh install "${GUACD_ARGS[@]}" \
+# INSTALL_ARGS='--tls-mode direct': install in direct mode (uvicorn serves HTTPS itself); also runs the
+#         server certificate swap check (7.) that only exists in that mode.
+read -r -a EXTRA_INSTALL_ARGS <<<"${INSTALL_ARGS:-}"
+say "Running scripts/jt-ipam.sh install ${GUACD_ARGS[*]} ${EXTRA_INSTALL_ARGS[*]} (this is the part customers do)"
+if dex env DEBIAN_FRONTEND=noninteractive bash /opt/jt-ipam/scripts/jt-ipam.sh install "${GUACD_ARGS[@]}" "${EXTRA_INSTALL_ARGS[@]}" \
         >/tmp/$NAME.install.log 2>&1; then
     pass "install exited 0"
 else
@@ -268,6 +271,77 @@ if [[ "${THEN_UPGRADE:-0}" == 1 ]]; then
     else
         fail "doctor reports problems after the upgrade:"; grep -E '✗|→' "/tmp/$NAME.doctor2.log" || true
     fi
+fi
+
+# 7. Server certificate swap from System settings (direct mode only; 2026-12-15). Drives the real
+#    path unit, the root helper and the backend restart the way the web UI does (as jtipam, through
+#    /var/lib/jt-ipam/tls-apply), and checks what the server actually presents after each step:
+#    a confirmed swap stays, an unconfirmed one is rolled back, a key that does not match is refused.
+if [[ "$mode" == "direct" ]]; then
+    say "Server certificate swap with automatic rollback (direct mode)"
+    if dex systemctl is-active --quiet jt-ipam-tls-apply.path \
+            && [[ "$(dex stat -c '%U %a' /usr/local/libexec/jt-ipam-tls-apply 2>/dev/null)" == "root 755" ]]; then
+        pass "jt-ipam-tls-apply.path is active and the helper is root-owned"
+    else
+        fail "jt-ipam-tls-apply.path / helper not installed as expected"
+    fi
+    served_fp() {
+        dex sh -c "echo | openssl s_client -connect 127.0.0.1:${port:-8443} 2>/dev/null | openssl x509 -noout -fingerprint -sha256" \
+            | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f'
+    }
+    file_fp() { dex sh -c "openssl x509 -in $1 -noout -fingerprint -sha256" | sed 's/.*=//; s/://g' | tr 'A-F' 'a-f'; }
+    # stage <id> <cert file> <key file> <confirm seconds>: what the backend does after "Check" + "Apply"
+    stage() {
+        dex runuser -u jtipam -- sh -c "umask 077; d=/var/lib/jt-ipam/tls-apply; mkdir \$d/$1 && cp $2 \$d/$1/cert.pem && cp $3 \$d/$1/key.pem \
+            && printf '{\"id\": \"%s\", \"kind\": \"apply\", \"confirm_seconds\": %s, \"by\": \"gate\"}' $1 $4 > \$d/.req && mv \$d/.req \$d/request.json"
+    }
+    phase() { dex sh -c "grep -oP '\"phase\": \"\K[a-z_]+' /var/lib/jt-ipam-tls/status.json 2>/dev/null" || true; }
+    wait_phase() {  # <want regex> <seconds>
+        local i
+        for ((i = 0; i < $2; i += 2)); do [[ "$(phase)" =~ ^($1)$ ]] && return 0; sleep 2; done
+        return 1
+    }
+    newcert() {  # <name>
+        dex sh -c "openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=gate-$1 -keyout /tmp/$1.key -out /tmp/$1.crt >/dev/null 2>&1 && chmod 644 /tmp/$1.key"
+    }
+    old_fp="$(served_fp)"
+    newcert a; newcert b; newcert c
+    id_a=$(printf 'a%.0s' {1..32}); id_b=$(printf 'b%.0s' {1..32}); id_c=$(printf 'c%.0s' {1..32})
+
+    stage "$id_a" /tmp/a.crt /tmp/a.key 60
+    if wait_phase awaiting_confirm 120 && [[ "$(served_fp)" == "$(file_fp /tmp/a.crt)" ]]; then
+        pass "new certificate is served after the swap (waiting for confirmation)"
+    else
+        fail "swap did not reach awaiting_confirm with the new certificate (phase: $(phase))"
+        dex journalctl -u jt-ipam-tls-apply -n 30 --no-pager || true
+    fi
+    dex runuser -u jtipam -- sh -c "printf '{\"id\": \"$id_a\", \"by\": \"gate\"}' > /var/lib/jt-ipam/tls-apply/confirm.json"
+    if wait_phase confirmed 30 && [[ "$(served_fp)" == "$(file_fp /tmp/a.crt)" ]] \
+            && ! dex test -e "/var/lib/jt-ipam/tls-apply/$id_a"; then
+        pass "confirmed swap stays; the staged key is gone"
+    else
+        fail "confirmation did not keep the new certificate (phase: $(phase))"
+    fi
+
+    stage "$id_b" /tmp/b.crt /tmp/b.key 30
+    if wait_phase awaiting_confirm 120 && wait_phase rolled_back 150 && [[ "$(served_fp)" == "$(file_fp /tmp/a.crt)" ]]; then
+        pass "unconfirmed swap is rolled back automatically"
+    else
+        fail "unconfirmed swap was not rolled back (phase: $(phase), served $(served_fp))"
+        dex journalctl -u jt-ipam-tls-apply -n 30 --no-pager || true
+    fi
+
+    stage "$id_c" /tmp/c.crt /tmp/a.key 30
+    if wait_phase refused 30 && [[ "$(served_fp)" == "$(file_fp /tmp/a.crt)" ]]; then
+        pass "a key that does not match is refused without touching the server"
+    else
+        fail "mismatched key was not refused (phase: $(phase))"
+    fi
+    [[ -n "$old_fp" ]] || fail "could not read the certificate served before the swap"
+    perm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/tls/server.key)
+    [[ "$perm" == "root:jtipam 640" ]] && pass "private key keeps root:jtipam 640" || fail "private key is $perm after the swap"
+    code=$(dex curl -sk -o /dev/null -w '%{http_code}' --max-time 15 "$url" 2>/dev/null || echo 000)
+    [[ "$code" =~ ^[1-4] ]] && pass "backend answers after the swaps (HTTP $code)" || fail "backend does not answer after the swaps"
 fi
 
 say "Result"

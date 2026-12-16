@@ -135,6 +135,7 @@ from app.models.ssh_credential import SSHCredential
 from app.models.subnet import Subnet
 from app.models.system_setting import SystemSetting
 from app.models.technitium import TechnitiumDhcpScope, TechnitiumDhcpServer
+from app.models.topology_layout import TopologyLayout, TopologyLayoutDefault
 from app.models.unmanaged_sighting import UnmanagedSighting
 from app.models.user import APIToken, Group, User, UserGroupMember, UserPreference
 from app.models.user_session import UserRecoveryCode, UserSession
@@ -288,6 +289,8 @@ __all__ = [
     "Subnet",
     "Tenant",
     "TenantGroup",
+    "TopologyLayout",
+    "TopologyLayoutDefault",
     "UnmanagedSighting",
     "User",
     "UserGroupMember",

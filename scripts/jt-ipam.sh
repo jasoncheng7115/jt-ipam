@@ -1227,6 +1227,29 @@ install_ai_audit_timer() {
         || warn "could not enable jt-ipam-ai-audit.timer (scheduled AI review will not run)"
 }
 
+# ── Server certificate swap from the web UI (direct mode; 2026-12-15) ──
+# The backend runs as jtipam in a sandbox: it cannot write the certificate or restart itself.
+# It drops a request into /var/lib/jt-ipam/tls-apply/ and jt-ipam-tls-apply.path starts a small
+# root helper that backs up, swaps, restarts, checks the live certificate and rolls back on
+# failure or when the administrator does not confirm in time. The helper is copied root-owned to
+# /usr/local/libexec and run with the system python3: /opt/jt-ipam is owned by jtipam, and root
+# must never run code jtipam can edit. Installed by BOTH install and upgrade, in every TLS mode
+# (the page only offers the swap in direct mode; switching modes later needs nothing else).
+TLS_APPLY_HELPER=/usr/local/libexec/jt-ipam-tls-apply
+install_tls_apply() {  # <service user> <service group>
+    local user="$1" group="$2"
+    install -d -m 0755 -o root -g root /usr/local/libexec
+    install -m 0755 -o root -g root "$REPO_ROOT/scripts/jt-ipam-tls-apply.py" "$TLS_APPLY_HELPER"
+    install -d -m 0750 -o "$user" -g "$group" /var/lib/jt-ipam/tls-apply
+    install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-tls-apply.service" /etc/systemd/system/jt-ipam-tls-apply.service
+    install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-tls-apply.path" /etc/systemd/system/jt-ipam-tls-apply.path
+    systemctl daemon-reload
+    systemctl enable jt-ipam-tls-apply.service >/dev/null 2>&1 \
+        || warn "could not enable jt-ipam-tls-apply.service (an unconfirmed certificate swap would not be rolled back after a reboot)"
+    systemctl enable --now jt-ipam-tls-apply.path >/dev/null 2>&1 \
+        || warn "could not enable jt-ipam-tls-apply.path (System settings -> Server certificate will not be able to apply)"
+}
+
 # Recog fingerprint database (optional; the IP probe uses it to tell NAS / firewall /
 # printer / exact OS apart). A failed download only warns: the probe works without it,
 # and jt-ipam-recog-refresh.timer retries every week. Offline hosts: --recog-zip <file>.
@@ -2241,6 +2264,8 @@ EOF
     systemctl enable --now jt-ipam-sync.timer
     # Scheduled AI review (does nothing until it is turned on under Admin → LLM / AI)
     install_ai_audit_timer
+    # Server certificate swap from System settings (direct mode), with automatic rollback
+    install_tls_apply "$JTIPAM_USER" "$JTIPAM_GROUP"
     # Daily backup at 03:30; keep 14 days under /var/backups/jt-ipam/
     systemctl enable --now jt-ipam-backup.timer
     # GeoIP / OUI / Recog refresh timers, then the Recog database itself (optional)
@@ -2651,6 +2676,18 @@ cmd_doctor() {
             _warn "$rt.timer is not installed (reference data will not refresh)" "sudo $0 upgrade"
         fi
     done
+    # Server certificate swap from System settings (direct mode). Only a warning: nginx mode never uses it.
+    if systemctl is-active --quiet jt-ipam-tls-apply.path \
+            && [[ "$(stat -c '%U' "$TLS_APPLY_HELPER" 2>/dev/null)" == "root" ]]; then
+        _ok "jt-ipam-tls-apply.path enabled (server certificate swap from the web UI)"
+    else
+        _warn "jt-ipam-tls-apply.path is not running (System settings -> Server certificate cannot apply)" \
+              "sudo $0 upgrade"
+    fi
+    if grep -q '"phase": "rollback_failed"' /var/lib/jt-ipam-tls/status.json 2>/dev/null; then
+        _bad "the last server certificate swap could not be rolled back" \
+             "journalctl -u jt-ipam-tls-apply -n 80; backups are in /var/lib/jt-ipam-tls/backup/"
+    fi
     # Recog fingerprint database (optional component of the IP probe)
     local recog_out
     if recog_out="$(cd "$BACKEND_DIR" && timeout 30 sudo -u "${JTIPAM_USER:-jtipam}" bash -c \
@@ -3071,6 +3108,8 @@ cmd_upgrade() {
     install_refresh_timers
     # -- 6e. scheduled AI review now has its own timer (it used to run inside jt-ipam-sync) --
     install_ai_audit_timer
+    # -- 6f. server certificate swap from System settings (2026-12-15) --
+    install_tls_apply "$JTIPAM_USER" "$(id -gn "$JTIPAM_USER" 2>/dev/null || echo "$JTIPAM_USER")"
 
     # -- 7. restart backend --
     log "Restarting $SVC…"
@@ -3155,6 +3194,8 @@ cmd_uninstall() {
         jt-ipam-backup.service
         jt-ipam-scan-agent.service
         jt-ipam-guacd.service
+        jt-ipam-tls-apply.path
+        jt-ipam-tls-apply.service
     )
     local unit
     for unit in "${UNITS[@]}"; do
@@ -3171,6 +3212,7 @@ cmd_uninstall() {
     done
     systemctl daemon-reload
 
+    rm -f "$TLS_APPLY_HELPER"
     # Remove the backup wrapper (install puts it in /usr/local/bin)
     if [[ -f /usr/local/bin/jt-ipam-backup.sh ]]; then
         rm -f /usr/local/bin/jt-ipam-backup.sh
@@ -3222,6 +3264,7 @@ cmd_uninstall() {
     echo -e "\033[1;31m#   * PostgreSQL database jt_ipam (dropdb, all IPAM data)\033[0m" >&2
     echo -e "\033[1;31m#   * $ETC_DIR (config / secrets / TLS certs)\033[0m" >&2
     echo -e "\033[1;31m#   * $DATA_DIR (uploads / floorplans / logs)\033[0m" >&2
+    echo -e "\033[1;31m#   * /var/lib/jt-ipam-tls (earlier server certificates and keys)\033[0m" >&2
     echo -e "\033[1;31m#   * system user $JTIPAM_USER\033[0m" >&2
     echo -e "\033[1;31m#   * $GUACD_PREFIX (guacd, if installed)\033[0m" >&2
     echo -e "\033[1;31m# (the source $REPO_ROOT will not be deleted)\033[0m" >&2
@@ -3266,6 +3309,11 @@ cmd_uninstall() {
     fi
 
     # 3) /var/lib/jt-ipam (+ log directory)
+    # earlier certificates swapped from System settings (they include private keys)
+    if [[ -d /var/lib/jt-ipam-tls ]]; then
+        rm -rf /var/lib/jt-ipam-tls
+        log "Removed /var/lib/jt-ipam-tls"
+    fi
     if [[ -d "$DATA_DIR" ]]; then
         rm -rf "$DATA_DIR"
         log "Removed $DATA_DIR"

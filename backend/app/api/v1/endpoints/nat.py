@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
 from app.core.audit import append_audit
 from app.core.db import get_session
-from app.models.firewall import OPNsenseFirewall
 from app.models.nat import NATTranslation
 from app.schemas.base import Paginated, StrictModel
 from app.schemas.nat import NATCreate, NATRead, NATUpdate
@@ -177,31 +176,8 @@ async def list_nat(
     rows = list((await session.execute(stmt)).scalars().all())
     total = int(await session.scalar(cstmt) or 0)
 
-    fw_rows = (await session.execute(select(OPNsenseFirewall.id, OPNsenseFirewall.name))).all()
-    fw_names = {r[0]: r[1] for r in fw_rows}
-    from app.models.pfsense import PfSenseFirewall
-    pf_rows = (await session.execute(select(PfSenseFirewall.id, PfSenseFirewall.name))).all()
-    fw_names.update({r[0]: r[1] for r in pf_rows})
-    from app.models.fortigate import FortiGateFirewall
-    fg_rows = (await session.execute(select(FortiGateFirewall.id, FortiGateFirewall.name))).all()
-    fw_names.update({r[0]: r[1] for r in fg_rows})
-    from app.models.paloalto import PaloAltoFirewall
-    pa_rows = (await session.execute(select(PaloAltoFirewall.id, PaloAltoFirewall.name))).all()
-    fw_names.update({r[0]: r[1] for r in pa_rows})
-    from app.models.sophos import SophosFirewall
-    sp_rows = (await session.execute(select(SophosFirewall.id, SophosFirewall.name))).all()
-    fw_names.update({r[0]: r[1] for r in sp_rows})
-    from app.models.draytek import DrayTekRouter
-    from app.models.openwrt import OpenWrtRouter
-    from app.models.vyos import VyOSRouter
-    for _m in (VyOSRouter, OpenWrtRouter, DrayTekRouter):
-        fw_names.update({r[0]: r[1] for r in (await session.execute(select(_m.id, _m.name))).all()})
-    from app.models.checkpoint import CheckPointServer
-    cp_rows = (await session.execute(select(CheckPointServer.id, CheckPointServer.name))).all()
-    fw_names.update({r[0]: r[1] for r in cp_rows})
-    from app.models.mikrotik import MikroTikRouter
-    mt_rows = (await session.execute(select(MikroTikRouter.id, MikroTikRouter.name))).all()
-    fw_names.update({r[0]: r[1] for r in mt_rows})
+    from app.services.nat_sources import instance_names
+    fw_names = await instance_names(session)
 
     from app.core.sqlin import in_values
     from app.models.address import IPAddress

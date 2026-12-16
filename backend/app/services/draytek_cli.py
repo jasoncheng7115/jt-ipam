@@ -308,8 +308,10 @@ def _addr_port(v: str) -> tuple[str | None, int | None, int | None]:
     a = b = None
     m = re.fullmatch(r"(\d+)(?:~(\d+))?", port)
     if m:
-        a = int(m.group(1))
+        a = int(m.group(1)) or None             # 0 = 沒設定（客戶實機 12-16：O04 All 0.0.0.0:0）
         b = int(m.group(2)) if m.group(2) and int(m.group(2)) != a else None
+        if a is None or (b is not None and not 0 < b <= 65535) or a > 65535:
+            a = b = None
     return _ip(ip), a, b
 
 
@@ -323,20 +325,68 @@ def parse_nat_showall(text: str) -> ParseResult:
     if not any("WAN IP" in ln and "Private IP" in ln for ln in lines):
         return ParseResult("format_unknown", error="no NAT summary header")
     out = []
+    seen: dict[str, int] = {}
     for ln in lines:
         m = _NAT_ROW.match(ln)
         if not m:
             continue
         kind_code, num, proto, wan, priv, act = m.groups()
+        # 一組 Open Ports 可以有好幾個埠，每個埠一行、編號相同（客戶實機 12-16：O01 UDP 53、O01 TCP 25…）
+        index = f"{kind_code.upper()}{num}"
+        seen[index] = seen.get(index, 0) + 1
         kind = _NAT_KIND[kind_code.upper()]
         wan_ip, wa, wb = _addr_port(wan)
         priv_ip, pa, pb = _addr_port(priv)
+        if kind != "dmz" and wa is None and pa is None:
+            continue        # 沒有任何埠的轉發／開放埠是空的設定格，什麼都沒開
         p = proto.lower()
-        out.append({"index": f"{kind_code.upper()}{num}", "kind": kind, "number": int(num),
+        out.append({"index": index, "sub": seen[index], "kind": kind, "number": int(num),
                     "protocol": {"all": "any", "tcp/udp": "tcp_udp"}.get(p, p),
                     "wan_ip": wan_ip, "wan_port": wa, "wan_port_to": wb,
                     "private_ip": priv_ip, "private_port": pa, "private_port_to": pb,
                     "active": act.upper() == "Y"})
+    return ParseResult("ok", out)
+
+
+# ─────────────────── srv nat portmap table ───────────────────
+# 客戶實機 12-16（Vigor2952 3.9.8.9 / 2962 4.4.6.4）：showall 的 Port Redirection 埠號位元組顛倒（25 印成 6400）、
+# 協定常印成「---」；這張表的值才對，還有服務名稱。手冊的版型協定印數字（6 / 17 / 0）、實機印 TCP / UDP / Disabled。
+# 服務名稱可以有空白、數字甚至 IP（「smtp 142  10.0.0.17」），所以從右邊錨定：協定之後一定是數字。
+_PM_PROTO = r"TCP/UDP|TCP|UDP|ICMP|All|Any|Disabled|\d{1,3}"
+_PM_ROW = re.compile(
+    rf"^\s*(\d+)\s+(?:(.*?)\s+)?({_PM_PROTO})\s+(\d+)(?:[-~](\d+))?\s+(?:(\d{{1,3}}(?:\.\d{{1,3}}){{3}})\s+)?"
+    rf"(\d+)(?:[-~](\d+))?\s+(-?\d+)\s*$", re.I)
+_PM_PROTO_MAP = {"6": "tcp", "17": "udp", "tcp": "tcp", "udp": "udp", "tcp/udp": "tcp_udp", "icmp": "icmp",
+                 "all": "any", "any": "any"}
+
+
+def parse_nat_portmap_table(text: str) -> ParseResult:
+    """`srv nat portmap table`：每一格 Port Redirection（含空格），回有內容的那些：編號、服務名稱、協定、埠、內部位址。
+
+    停用的規則協定欄印「Disabled」（手冊版型印 0），協定就不知道（None）、enabled = False；空的設定格（ifno -2、
+    沒有內部位址、埠 0）不列。"""
+    lines, bad = _check(text)
+    if bad:
+        return bad
+    if not any("Port Redirection Configuration Table" in ln for ln in lines):
+        return ParseResult("format_unknown", error="no Port Redirection Configuration Table header")
+    out = []
+    for ln in lines:
+        m = _PM_ROW.match(ln)
+        if not m:
+            continue
+        num, name, proto, pub, pub_to, priv_ip, priv, priv_to, ifno = m.groups()
+        p = proto.lower()
+        if ifno == "-2" or (not priv_ip and int(pub) == 0):
+            continue
+        enabled = p not in ("disabled", "0")
+        out.append({
+            "number": int(num), "service": re.sub(r"\s+", " ", name or "").strip() or None,
+            "protocol": _PM_PROTO_MAP.get(p), "enabled": enabled,
+            "public_port": int(pub) or None, "public_port_to": int(pub_to) if pub_to else None,
+            "private_ip": _ip(priv_ip), "private_port": int(priv) or None,
+            "private_port_to": int(priv_to) if priv_to else None, "ifno": int(ifno),
+        })
     return ParseResult("ok", out)
 
 

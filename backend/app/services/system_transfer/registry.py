@@ -41,6 +41,9 @@ CATEGORY: dict[str, str] = {
     # 復原碼只存 argon2 雜湊，搬到別台照樣能用
     "user_recovery_codes": "users_rbac",
     "user_preferences": "users_rbac",
+    # 拓樸圖的儲存版面與預設（個人＋全站；全站的 owner_id 是 NULL）跟著帳號走
+    "topology_layouts": "users_rbac",
+    "topology_layout_defaults": "users_rbac",
     "permissions": "users_rbac",
     # core — IPAM
     "customers": "core",

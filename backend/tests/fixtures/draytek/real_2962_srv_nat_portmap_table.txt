@@ -1,0 +1,111 @@
+DrayTek> srv nat portmap table
+
+NAT Port Redirection Configuration Table:
+
+Index  Service Name          Protocol       Public Port   Private IP            Private Port    ifno
+ 1     abc web               TCP            80   192.168.50.70                 80       4
+ 2     abc web 443           TCP           443   192.168.50.70                443       4
+ 3     exchange2016 web        Disabled        443   10.0.0.16                    443       2
+ 4     10.0.1.7 smtp         TCP            25   10.0.0.17                     25      -1
+ 5     10.0.0.17 587         TCP           587   10.0.0.17                    587      -1
+ 6     dns 77                Disabled         53   10.0.0.27                     53       2
+ 7     dns 77 udp            Disabled         53   10.0.0.27                     53       2
+ 8     ubu 80                Disabled         80   192.168.50.71                 80       2
+ 9     ubu 443               Disabled        443   192.168.50.71                443       2
+10     ubu 3389              Disabled       3389   192.168.50.71               3389       2
+11     exchange 2019 web        TCP           443   10.0.0.15                    443       3
+12                           Disabled          0                                  0      -2
+13                           Disabled          0                                  0      -2
+14                           Disabled          0                                  0      -2
+15                           Disabled          0                                  0      -2
+16                           Disabled          0                                  0      -2
+17                           Disabled          0                                  0      -2
+18                           Disabled          0                                  0      -2
+
+--- MORE ---   ['q': Quit, 'Enter': New Lines, 'Space Bar': Next Page] ---
+19                           Disabled          0                                  0      -2
+20                           Disabled          0                                  0      -2
+21                           Disabled          0                                  0      -2
+22                           Disabled          0                                  0      -2
+23                           Disabled          0                                  0      -2
+24                           Disabled          0                                  0      -2
+25                           Disabled          0                                  0      -2
+26                           Disabled          0                                  0      -2
+27                           Disabled          0                                  0      -2
+28                           Disabled          0                                  0      -2
+29                           Disabled          0                                  0      -2
+30                           Disabled          0                                  0      -2
+31                           Disabled          0                                  0      -2
+32                           Disabled          0                                  0      -2
+33                           Disabled          0                                  0      -2
+34                           Disabled          0                                  0      -2
+35                           Disabled          0                                  0      -2
+36                           Disabled          0                                  0      -2
+37                           Disabled          0                                  0      -2
+38                           Disabled          0                                  0      -2
+39                           Disabled          0                                  0      -2
+40                           Disabled          0                                  0      -2
+41                           Disabled          0                                  0      -2
+42                           Disabled          0                                  0      -2
+43                           Disabled          0                                  0      -2
+44                           Disabled          0                                  0      -2
+45                           Disabled          0                                  0      -2
+46                           Disabled          0                                  0      -2
+47                           Disabled          0                                  0      -2
+48                           Disabled          0                                  0      -2
+49                           Disabled          0                                  0      -2
+50                           Disabled          0                                  0      -2
+51                           Disabled          0                                  0      -2
+52                           Disabled          0                                  0      -2
+53                           Disabled          0                                  0      -2
+54                           Disabled          0                                  0      -2
+55                           Disabled          0                                  0      -2
+56                           Disabled          0                                  0      -2
+57                           Disabled          0                                  0      -2
+58                           Disabled          0                                  0      -2
+59                           Disabled          0                                  0      -2
+60                           Disabled          0                                  0      -2
+61                           Disabled          0                                  0      -2
+62                           Disabled          0                                  0      -2
+63                           Disabled          0                                  0      -2
+64                           Disabled          0                                  0      -2
+65                           Disabled          0                                  0      -2
+66                           Disabled          0                                  0      -2
+67                           Disabled          0                                  0      -2
+68                           Disabled          0                                  0      -2
+69                           Disabled          0                                  0      -2
+70                           Disabled          0                                  0      -2
+71                           Disabled          0                                  0      -2
+72                           Disabled          0                                  0      -2
+73                           Disabled          0                                  0      -2
+74                           Disabled          0                                  0      -2
+75                           Disabled          0                                  0      -2
+76                           Disabled          0                                  0      -2
+77                           Disabled          0                                  0      -2
+78                           Disabled          0                                  0      -2
+79                           Disabled          0                                  0      -2
+80                           Disabled          0                                  0      -2
+81                           Disabled          0                                  0      -2
+82                           Disabled          0                                  0      -2
+83                           Disabled          0                                  0      -2
+84                           Disabled          0                                  0      -2
+85                           Disabled          0                                  0      -2
+86                           Disabled          0                                  0      -2
+87                           Disabled          0                                  0      -2
+88                           Disabled          0                                  0      -2
+89                           Disabled          0                                  0      -2
+90                           Disabled          0                                  0      -2
+91                           Disabled          0                                  0      -2
+92                           Disabled          0                                  0      -2
+93                           Disabled          0                                  0      -2
+94                           Disabled          0                                  0      -2
+95                           Disabled          0                                  0      -2
+96                           Disabled          0                                  0      -2
+97                           Disabled          0                                  0      -2
+98                           Disabled          0                                  0      -2
+99                           Disabled          0                                  0      -2
+100                           Disabled          0                                  0      -2
+
+ifno: 0 = all, 3 = wan1, 4 = wan2
+
+DrayTek> 

@@ -41,7 +41,7 @@ GROUP_RULES: list[tuple[str, tuple[str, ...]]] = [
               "unmanaged_sightings", "custom_field", "contact")),
     ("system", ("users", "user_", "groups", "permissions", "api_tokens", "system_settings", "background_tasks",
                 "encrypted_secrets", "event_rules", "webhook_", "alembic_version", "phpipam_migration",
-                "maintenance_")),
+                "maintenance_", "topology_layout")),
 ]
 
 

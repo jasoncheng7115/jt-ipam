@@ -47,7 +47,7 @@ NEVER_EXCLUDED = [
     "scripts/jt-ipam.sh", "scripts/bootstrap.sh", "scripts/jt-ipam-upgrade.sh", "scripts/jt-ipam-sync.py",
     "scripts/jt-ipam-backup.sh", "scripts/run-backend.sh", "scripts/install-debian.sh", "scripts/sql",
     "scripts/guacd", "scripts/geoip_refresh.py", "scripts/oui_refresh.py",
-    "scripts/generate-self-signed-cert.sh", "scripts/sign-agents.sh",
+    "scripts/generate-self-signed-cert.sh", "scripts/sign-agents.sh", "scripts/jt-ipam-tls-apply.py",
 ]
 
 

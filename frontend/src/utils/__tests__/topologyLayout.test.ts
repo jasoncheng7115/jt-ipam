@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, ringPositions, segmentsFor } from "../topologyLayout";
+import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, ringPositions, segmentsFor, placeSaved } from "../topologyLayout";
 
 describe("主機歸屬哪一台交換器（接入群組）", () => {
   it("直連的埠優先；兩邊都學到的另一條只算待確認，不當成雙接", () => {
@@ -148,5 +148,38 @@ describe("裝置群組（堆疊／HA）在拓樸圖上的連線", () => {
   it("沒有序號的排在有序號的後面，再依名稱", () => {
     const links = deviceGroupLinks([n("z", "g1", null, "sw-z"), n("y", "g1", null, "sw-a"), n("w", "g1", 1)]);
     expect(links.map((l) => [l.source, l.target])).toEqual([["w", "y"], ["y", "z"]]);
+  });
+});
+
+describe("placeSaved（套用儲存的版面，客戶 2026-12-16）", () => {
+  const saved = { a: [0, 0], b: [400, 0] } as Record<string, [number, number]>;
+
+  it("版面裡有的節點放回存的位置", () => {
+    const out = placeSaved(saved, [{ id: "a", neighbours: [] }, { id: "b", neighbours: [] }]);
+    expect(out.get("a")).toEqual({ x: 0, y: 0 });
+    expect(out.get("b")).toEqual({ x: 400, y: 0 });
+  });
+
+  it("新節點排在它連到的已放好節點旁邊，不疊在一起", () => {
+    const out = placeSaved(saved, [
+      { id: "a", neighbours: [] }, { id: "b", neighbours: [] },
+      { id: "n1", neighbours: ["a"] }, { id: "n2", neighbours: ["a"] }, { id: "n3", neighbours: ["a", "b"] },
+    ]);
+    const n1 = out.get("n1")!, n2 = out.get("n2")!, n3 = out.get("n3")!;
+    expect(Math.hypot(n1.x, n1.y)).toBeLessThan(200);           // 在 a 附近
+    expect(Math.hypot(n1.x - n2.x, n1.y - n2.y)).toBeGreaterThan(50);   // 兩個新節點分開
+    expect(Math.abs(n3.x - 200)).toBeLessThan(150);             // 連到 a 和 b 的放在中間附近
+  });
+
+  it("什麼都沒連到的新節點排在既有版面下方一列", () => {
+    const out = placeSaved(saved, [{ id: "a", neighbours: [] }, { id: "b", neighbours: [] },
+      { id: "x", neighbours: [] }, { id: "y", neighbours: [] }]);
+    expect(out.get("x")!.y).toBeGreaterThan(0);
+    expect(out.get("y")!.y).toBe(out.get("x")!.y);
+    expect(out.get("y")!.x).not.toBe(out.get("x")!.x);
+  });
+
+  it("版面裡的節點一個都不在畫面上 → 不套用（回空的，維持自動排版）", () => {
+    expect(placeSaved(saved, [{ id: "z", neighbours: [] }]).size).toBe(0);
   });
 });

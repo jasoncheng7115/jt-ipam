@@ -211,3 +211,40 @@ export function deviceGroupLinks(nodes: GroupNode[]): GroupLink[] {
   }
   return out;
 }
+
+/**
+ * 套用儲存的版面（客戶 2026-12-16）：版面裡有的節點放回存的座標；版面存好之後才出現的節點，
+ * 排在它連到的已放好節點旁邊（繞一圈、不互疊），什麼都沒連到的排在既有版面下方一列。
+ * 版面裡的節點一個都不在畫面上時回空的：整張圖都是新的，維持自動排版比較好。
+ */
+export function placeSaved(saved: Record<string, [number, number]>,
+                           nodes: { id: string; neighbours: string[] }[]): Map<string, Pt> {
+  const out = new Map<string, Pt>();
+  for (const n of nodes) {
+    const p = saved[n.id];
+    if (p) out.set(n.id, { x: p[0], y: p[1] });
+  }
+  if (!out.size) return out;
+  const placed = [...out.values()];
+  const bottom = Math.max(...placed.map((p) => p.y));
+  const left = Math.min(...placed.map((p) => p.x));
+  const around = new Map<string, number>();       // 每個錨點旁已經放了幾個
+  let spare = 0;
+  for (const n of nodes) {
+    if (out.has(n.id)) continue;
+    const anchors = n.neighbours.filter((id) => saved[id]).map((id) => out.get(id)).filter((p): p is Pt => !!p);
+    if (anchors.length) {
+      const cx = anchors.reduce((a, p) => a + p.x, 0) / anchors.length;
+      const cy = anchors.reduce((a, p) => a + p.y, 0) / anchors.length;
+      const key = `${Math.round(cx)},${Math.round(cy)}`;
+      const k = around.get(key) ?? 0;
+      around.set(key, k + 1);
+      const ang = (k * 2 * Math.PI) / 8 + Math.PI / 2;           // 從正下方開始繞
+      const r = 110 + Math.floor(k / 8) * 70;
+      out.set(n.id, { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang) });
+    } else {
+      out.set(n.id, { x: left + spare++ * 150, y: bottom + 200 });
+    }
+  }
+  return out;
+}

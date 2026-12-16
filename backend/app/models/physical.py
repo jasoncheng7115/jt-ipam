@@ -320,6 +320,8 @@ class VPNTunnel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     a_endpoint: Mapped[str | None] = mapped_column(Text)   # IP / FQDN
     b_endpoint: Mapped[str | None] = mapped_column(Text)
+    # 遠端站點的名稱（例如 DrayTek LAN-to-LAN 設定檔名稱）：拓樸的遠端站點節點用它命名（0257）
+    remote_name: Mapped[str | None] = mapped_column(String(255))
 
     # WireGuard 對接偵測：a 端本地公鑰 / 設定的對端公鑰。
     # 兩條 tunnel 互為對接 ⟺ A.peer_public_key == B.local_public_key 且反之亦然。

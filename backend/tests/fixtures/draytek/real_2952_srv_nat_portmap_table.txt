@@ -1,0 +1,51 @@
+DrayTek> srv nat portmap table
+
+NAT Port Redirection Configuration Table:
+
+Index  Service Name          Protocol       Public Port   Private IP            Private Port    ifno
+ 1     smtp 142  10.0.0.17        TCP            25   10.0.0.17                     25      -1
+ 2     smtp 143 10.0.1.17        TCP            25   10.0.1.17                     25       0
+ 3     smtp 142 10.0.0.17        TCP           587   10.0.0.17                    587      -1
+ 4     smtp 143 10.0.1.17        TCP           587   10.0.1.17                    587       0
+ 5                           Disabled          0                                  0      -2
+ 6                           Disabled          0                                  0      -2
+ 7                           Disabled          0                                  0      -2
+ 8                           Disabled          0                                  0      -2
+ 9     unifi controller        TCP          8080   10.0.1.50                   8080      -1
+10     unifi 3478            UDP          3478   10.0.1.50                   3478      -1
+11     qr 143 port 80        TCP            80   10.0.1.70                     80       0
+12     archive 6690          Disabled       6690   10.0.1.8                    6690       0
+13     vmbakcup 6690         Disabled       6690   10.0.0.9                    6690      -1
+14     smg 587               TCP           587   10.0.0.17                    587      -1
+15                           Disabled          0                                  0      -2
+16                           Disabled          0                                  0      -2
+17                           Disabled          0                                  0      -2
+18                           Disabled          0                                  0      -2
+
+--- MORE ---   ['q': Quit, 'Enter': New Lines, 'Space Bar': Next Page] ---
+19                           Disabled          0                                  0      -2
+20                           Disabled          0                                  0      -2
+21                           Disabled          0                                  0      -2
+22                           Disabled          0                                  0      -2
+23                           Disabled          0                                  0      -2
+24                           Disabled          0                                  0      -2
+25                           Disabled          0                                  0      -2
+26                           Disabled          0                                  0      -2
+27                           Disabled          0                                  0      -2
+28                           Disabled          0                                  0      -2
+29                           Disabled          0                                  0      -2
+30                           Disabled          0                                  0      -2
+31                           Disabled          0                                  0      -2
+32                           Disabled          0                                  0      -2
+33                           Disabled          0                                  0      -2
+34                           Disabled          0                                  0      -2
+35                           Disabled          0                                  0      -2
+36                           Disabled          0                                  0      -2
+37                           Disabled          0                                  0      -2
+38                           Disabled          0                                  0      -2
+39                           Disabled          0                                  0      -2
+40                           Disabled          0                                  0      -2
+
+ifno: 0 = all, 3 = wan1, 4 = wan2
+
+DrayTek> 

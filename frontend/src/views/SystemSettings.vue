@@ -35,6 +35,7 @@ import { evidenceVendorLabel } from "@/utils/investigateSections";
 import { apiErrMsg } from "@/api/client";
 import GlobalSearchSettings from "@/components/GlobalSearchSettings.vue";
 import DnsResolversSettings from "@/components/DnsResolversSettings.vue";
+import ServerCertSettings from "@/components/ServerCertSettings.vue";
 import { runSftpProbe, fmtRate, roughDuration, type ProbeResult } from "@/utils/sftpProbe";
 import {
   getMapProvider, setMapProvider, getRackNameAlign, setRackNameAlign,
@@ -1057,6 +1058,12 @@ async function doPreviewAutolink() {
                           @update:value="changeCertExpiry" />
           <div class="hint">{{ t("system_settings.cert_expiry_days_hint") }}</div>
         </div>
+      </n-card>
+
+      <!-- 本站 SSL 憑證（直接模式可在網頁更換，失敗自動換回；nginx 模式引導到憑證派送；2026-12-15） -->
+      <n-card class="ss-group" size="small" data-testid="ss-server-cert">
+        <template #header><span class="ss-h">{{ t("server_cert.title") }}</span></template>
+        <ServerCertSettings />
       </n-card>
 
       <!-- 代理驗證 jt-ipam -->

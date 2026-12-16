@@ -35,7 +35,9 @@ import { useExportBusy } from "@/composables/useExportBusy";
 import { useFillHeight } from "@/composables/usePageFill";
 import { saveBlob } from "@/utils/saveFile";
 import GraphMinimap from "@/components/GraphMinimap.vue";
-import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, ringPositions, segmentsFor } from "@/utils/topologyLayout";
+import TopologyLayoutMenu from "@/components/TopologyLayoutMenu.vue";
+import type { Positions } from "@/api/topology";
+import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, placeSaved, ringPositions, segmentsFor } from "@/utils/topologyLayout";
 
 cytoscape.use(coseBilkent as any);
 
@@ -361,7 +363,7 @@ function toggleGroup(group: string) {
   for (const ty of types) { if (off) next.delete(ty); else next.add(ty); }
   hiddenTypes.value = next;
   applyVisibility();
-  if (!switchView.value) spreadSubnets();     // 依子網路排版只排看得到的，顯示的類別變了要重排
+  if (!switchView.value) { spreadSubnets(); applySaved(); }   // 依子網路排版只排看得到的，顯示的類別變了要重排
 }
 function applyVisibility() {
   if (!cy) return;
@@ -1117,6 +1119,40 @@ function render(data: TopologyData) {
   );
   applyVisibility();   // 套用圖例的點暗（隱藏類別）狀態
   arrangeLayout();
+  applySaved();        // 有套用儲存的版面：自動排好之後再放回存的位置
+}
+
+// ── 儲存的版面（客戶 2026-12-16；個人與全站，見 components/TopologyLayoutMenu.vue）──
+/** 目前套用中的版面座標；null＝自動排版 */
+const activePositions = ref<Positions | null>(null);
+
+/** 目前每個節點的位置（框＝複合節點的位置跟著成員走，不存） */
+function capturePositions(): Positions {
+  const out: Positions = {};
+  cy?.nodes().filter((n: any) => !n.isParent()).forEach((n: any) => {
+    const p = n.position();
+    out[n.id()] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+  });
+  return out;
+}
+
+function applySaved() {
+  if (!cy || !activePositions.value) return;
+  const leaves = cy.nodes().filter((n: any) => !n.isParent());
+  const placed = placeSaved(activePositions.value, leaves.map((n: any) => ({
+    id: n.id(), neighbours: n.openNeighborhood().nodes().map((x: any) => x.id()),
+  })));
+  if (!placed.size) return;          // 版面裡的節點都不在這張圖上：維持自動排版
+  cy.batch(() => { leaves.forEach((n: any) => { const p = placed.get(n.id()); if (p) n.position(p); }); });
+  if (switchView.value) routeVpnOutside();   // 繞線依位置算，位置換了要重算
+  cy.fit(undefined, 40);
+}
+
+function onLayoutApply(positions: Positions | null) {
+  activePositions.value = positions;
+  if (!cy) return;                   // 圖還沒畫好：render() 畫完會自己套
+  if (positions) applySaved();
+  else arrangeLayout();
 }
 
 /** 有沒有存取層資料，決定 auto 模式要走哪一種版面。 */
@@ -1479,6 +1515,8 @@ function spreadSubnets() {
   cy.fit(undefined, 40);
 }
 
+// 換檢視方式：上一種檢視的版面先不要套到新的圖上（版面選單載完新檢視的預設會再送來）
+watch(viewMode, () => { activePositions.value = null; });
 watch(subnetIds, () => { void refresh(); });
 watch([includeWireless, includeVpn, includeL3, includeFdb, includeVms, onlineOnly, viewMode], () => {
   void refresh();
@@ -1582,6 +1620,7 @@ onUnmounted(() => {
         </n-button-group>
         <!-- 兩顆動作綁成同一個 flex 子項：換行時一起換 -->
         <n-space align="center" :size="8" :wrap-item="false">
+          <TopologyLayoutMenu :view="viewMode" :capture="capturePositions" @apply="onLayoutApply" />
           <n-dropdown trigger="click" :options="exportOptions" :disabled="exporting" @select="onExport">
             <n-button :loading="exporting" :disabled="exporting">
               <template #icon><n-icon><ExportIcon /></n-icon></template>

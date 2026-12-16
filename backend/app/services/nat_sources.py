@@ -1,0 +1,55 @@
+"""NAT 規則的來源 → 整合實例，只寫一份（2026-12-16）。
+
+nat_translations.source_origin 是 `<種類>:<整合 id>`。NAT 頁與「對外開放服務」以前各有一份種類清單，
+DrayTek 加進 NAT 頁時漏了另一份，客戶兩台 Vigor 在對外開放服務只看得到「draytek」，分不出是哪一台。
+新增會寫 NAT 規則的整合時登記在這裡（tests/test_nat_sources.py 會抓漏登記的）。
+"""
+from __future__ import annotations
+
+import importlib
+import uuid
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+#: 種類 → (顯示名稱, "模組:類別")
+SOURCES: dict[str, tuple[str, str]] = {
+    "opnsense": ("OPNsense", "app.models.firewall:OPNsenseFirewall"),
+    "pfsense": ("pfSense", "app.models.pfsense:PfSenseFirewall"),
+    "fortigate": ("FortiGate", "app.models.fortigate:FortiGateFirewall"),
+    "paloalto": ("Palo Alto", "app.models.paloalto:PaloAltoFirewall"),
+    "sophos": ("Sophos", "app.models.sophos:SophosFirewall"),
+    "checkpoint": ("Check Point", "app.models.checkpoint:CheckPointServer"),
+    "mikrotik": ("MikroTik", "app.models.mikrotik:MikroTikRouter"),
+    "vyos": ("VyOS", "app.models.vyos:VyOSRouter"),
+    "openwrt": ("OpenWrt", "app.models.openwrt:OpenWrtRouter"),
+    "draytek": ("DrayTek", "app.models.draytek:DrayTekRouter"),
+}
+
+
+def _model(kind: str) -> Any:
+    mod, _, cls = SOURCES[kind][1].partition(":")
+    return getattr(importlib.import_module(mod), cls)
+
+
+def label(kind: str) -> str:
+    return SOURCES[kind][0] if kind in SOURCES else kind
+
+
+async def instance_names(session: AsyncSession) -> dict[uuid.UUID, str]:
+    """每個登記的整合實例 id → 名稱（id 是 UUID，跨整合不會撞）。"""
+    out: dict[uuid.UUID, str] = {}
+    for kind in SOURCES:
+        m = _model(kind)
+        out.update({r[0]: r[1] for r in (await session.execute(select(m.id, m.name))).all()})
+    return out
+
+
+def parse_origin(origin: str | None) -> tuple[str, uuid.UUID | None]:
+    """`draytek:<uuid>` → ("draytek", UUID)；手動或格式不對時 id 為 None。"""
+    kind, _, rest = (origin or "manual").partition(":")
+    try:
+        return kind, uuid.UUID(rest) if rest else None
+    except ValueError:
+        return kind, None
