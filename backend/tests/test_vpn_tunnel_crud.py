@@ -98,3 +98,16 @@ async def test_non_admin_cannot_write(client, db_session) -> None:
     r = await client.post(BASE, headers={"Authorization": f"Bearer {issue_access_token(u)}"},
                           json={"name": "x", "type": "other"})
     assert r.status_code == 403
+
+
+@pytest.mark.anyio
+async def test_list_and_detail_carry_the_remote_name(client, auth_headers, db_session) -> None:
+    """客戶 12-16：站對站 VPN 頁只看到「2952 hq/l2l/1」，看不到設定檔名稱。遠端名稱要跟著清單與詳細頁回傳。"""
+    t = VPNTunnel(name="2952 hq/l2l/1", type="other", status="active", remote_name="branch-kh",
+                  source_origin="draytek:00000000-0000-0000-0000-000000000001")
+    db_session.add(t)
+    await db_session.commit()
+    items = (await client.get(BASE, headers=auth_headers)).json()["items"]
+    assert next(i for i in items if i["id"] == str(t.id))["remote_name"] == "branch-kh"
+    d = (await client.get(f"{BASE}/{t.id}/detail", headers=auth_headers)).json()
+    assert d["tunnel"]["remote_name"] == "branch-kh"

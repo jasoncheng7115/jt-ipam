@@ -150,6 +150,7 @@ def target(env: dict | None = None) -> dict:
 def probe(host: str, port: int, sni: str, timeout: float = 5) -> tuple[str, int]:
     """(sha256 of the certificate the server presents, HTTP status of GET /healthz)."""
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2        # CodeQL #71：預設還允許 TLS 1.0 / 1.1
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE   # we compare the exact fingerprint instead  # nosec B501
     with socket.create_connection((host, port), timeout=timeout) as raw:

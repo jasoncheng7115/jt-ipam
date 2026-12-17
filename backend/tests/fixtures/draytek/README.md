@@ -27,3 +27,8 @@ When real output from a router is available, add it next to these (de-identified
 
 `srv_nat_portmap_table.txt`：DrayTek Telnet Commands 手冊（DrayOS，`srv nat portmap` 一節）的範例版型
 （協定印數字 6 / 17 / 0），值改成跟 `srv_nat_showall.txt` 同一條規則（R01：100 → 10.100.10.10:200）。
+
+客戶 2026-12-17 的 VPN 輸出：`real_2962_vpn_list.txt`（4.4.6.4，有 Active 與即時連線 Status 兩欄）、`real_2952_vpn_list.txt`
+（3.9.8.9，只有啟用狀態）、`real_2952_vpn_list_1_in.txt`、`real_2952_vpn_list_3_in.txt`（撥入設定）。去識別：設定檔名稱換成
+site-a 之類的通用名、公網位址換成 203.0.113.x；**撥入設定會印出明文的使用者名稱、密碼與 PSK**，樣本裡換成 `fake-*-not-real`，
+測試用它確認這些值不會進資料庫。上限是 200 個設定檔（不是手冊說的 32）；2962 的總表客戶貼到第 154 列就斷了，後面照同一版型補齊。

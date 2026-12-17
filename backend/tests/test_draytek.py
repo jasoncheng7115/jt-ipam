@@ -61,6 +61,8 @@ class FakeVigor:
             return (FX / FILES[cmd]).read_text()
         if cmd == "port status":
             return "> port status\nPort1 link up 1000Mbps full\n> "      # 手冊沒有範例：版型認不得
+        if cmd == "vpn list":
+            return "> vpn list\n> "                                   # 手冊沒有總表範例：版型認不得 → 逐一讀 1～32
         if cmd.startswith("vpn list "):
             _v, _l, idx, kind = cmd.split()
             body = VPN1[kind] if idx == "1" else UNUSED
@@ -98,9 +100,12 @@ async def _subnet(db, cidr: str = "10.100.10.0/24",
 
 
 def test_only_constant_queries_are_allowed() -> None:
-    for ok in ("sys version", "vlan status", "srv nat showall", "vpn list 1 com", "vpn list 32 net"):
+    # 設定檔上限 200（客戶實機 12-17），撥入設定 `in` 與總表 `vpn list` 也是唯讀查詢
+    for ok in ("sys version", "vlan status", "srv nat showall", "srv nat portmap table", "vpn list",
+               "vpn list 1 com", "vpn list 32 net", "vpn list 33 com", "vpn list 200 in"):
         assert svc.is_allowed(ok), ok
-    for bad in ("vlan off", "sys reboot", "srv nat openport 1 1 -v", "vpn list 33 com", "vpn list 1 all",
+    for bad in ("vlan off", "sys reboot", "srv nat openport 1 1 -v", "vpn list 201 com", "vpn list 0 com",
+                "vpn list 1 all", "vpn list 1 in; sys reboot",
                 "vlan status; sys reboot", "port 1 100F", "ip arp flush", ""):
         assert not svc.is_allowed(bad), bad
 
@@ -502,3 +507,68 @@ async def test_unrecognised_portmap_table_falls_back_without_wrong_ports(db_sess
     nat = {n.external_id: n for n in (await db_session.execute(select(NATTranslation).where(
         NATTranslation.source_origin == f"draytek:{r.id}"))).scalars()}
     assert "R01" in nat and nat["R01"].src_port is None and nat["R01"].dst_port is None
+
+
+def _vpn_com(name: str, status: str, direction: str) -> str:
+    return (f"DrayTek> vpn list x com\n% Common Settings\n\n% Profile Name           : {name}\n"
+            f"% Profile Status         : {status}\n% Call Direction         : {direction}\nDrayTek> ")
+
+
+def _vpn_net(remote: str) -> str:
+    return (f"DrayTek> vpn list x net\n% Network Settings\n\n% Remote Network IP     : {remote}\n"
+            "% Remote Network Mask   : 255.255.255.0\n% Local Network IP      : 10.100.10.0\n"
+            "% Local Network Mask    : 255.255.255.0\nDrayTek> ")
+
+
+async def test_vpn_profiles_from_the_summary_with_dial_in_and_live_status(db_session) -> None:
+    """客戶實機 12-17：上限 200 個設定檔（以前只讀 1～32）；撥入設定檔的類型與對端取撥入設定（撥出欄位只是預設值）；
+    4.4.x 的總表有即時連線狀態。撥入設定裡的帳密與 PSK 不可以進資料庫。"""
+    r = await _router(db_session)
+    fake = FakeVigor()
+    summary = (FX / "real_2962_vpn_list.txt").read_text().replace(
+        " 150    ???                                   Disable    ---",
+        " 150    far-site                              Enable     ---")
+    fake.override["vpn list"] = summary
+    in1 = (FX / "real_2952_vpn_list_1_in.txt").read_text()
+    in3 = (FX / "real_2952_vpn_list_3_in.txt").read_text()
+    for i, name, st, d in ((1, "site-a", "Disable", "Dial-In"), (2, "site-b", "Enable", "Dial-In"),
+                           (3, "site-c", "Enable", "Dial-In"), (4, "Form_Branch(2135)", "Enable", "Dial-In"),
+                           (150, "far-site", "Enable", "Dial-Out")):
+        fake.override[f"vpn list {i} com"] = _vpn_com(name, st, d)
+        fake.override[f"vpn list {i} net"] = _vpn_net(f"192.168.{i % 250}.0")
+    fake.override["vpn list 1 in"] = in1
+    fake.override["vpn list 2 in"] = in3
+    fake.override["vpn list 3 in"] = in3.replace("ISDN PPTP IPsec", "IPsec")
+    fake.override["vpn list 4 in"] = in3.replace("ISDN PPTP IPsec", "L2TP")
+    fake.override["vpn list 150 out"] = f"DrayTek> vpn list 150 out\n{VPN1['out']}DrayTek> "
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    assert r.dataset_status["vpn"]["status"] == "ok"
+    ts = {t.name.rsplit("/", 1)[1]: t for t in (await db_session.execute(
+        select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars()}
+    assert sorted(ts, key=int) == ["1", "2", "3", "4", "150"]           # 150 號也讀到了
+    # 只讀用到的：沒有逐一讀 200 個 com；撥入設定檔不讀撥出設定
+    assert "vpn list 5 com" not in fake.sent and "vpn list 2 out" not in fake.sent
+    assert "vpn list 150 in" not in fake.sent and "vpn list 150 out" in fake.sent
+    assert (ts["1"].remote_name, ts["1"].b_endpoint, ts["1"].status) == ("site-a", "203.0.113.44", "offline")
+    assert ts["2"].type == "other"                    # 允許多種（PPTP、IPsec）：不猜
+    assert ts["3"].type == "ipsec_ikev1" and ts["4"].type == "l2tp"
+    assert ts["2"].status == "active" and "Online" in (ts["2"].description or "")
+    assert ts["150"].type == "ipsec_ikev1" and ts["150"].b_endpoint == "203.0.113.9"
+    assert ts["150"].status == "offline"              # 啟用但總表說沒連上
+    # 帳密與 PSK 不進資料庫
+    for t in ts.values():
+        blob = " ".join(str(getattr(t, c.key)) for c in VPNTunnel.__table__.columns)
+        assert "fake-" not in blob
+    assert "fake-" not in str(r.dataset_status)
+
+
+async def test_vpn_summary_unrecognised_falls_back_to_profiles_1_to_32(db_session) -> None:
+    r = await _router(db_session)
+    fake = FakeVigor()
+    fake.override["vpn list"] = "DrayTek> vpn list\nsomething else\nDrayTek> "
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    assert "vpn list 32 com" in fake.sent and "vpn list 33 com" not in fake.sent
+    t = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars().one()
+    assert t.remote_name == "branch-hq"

@@ -11051,7 +11051,7 @@
       "host_key_changed": "金鑰改變"
     },
     "model_fw": "型號 / 韌體",
-    "vpn_note": "站對站 VPN 以 LAN-to-LAN 設定檔建立通道（在 VPN 通道頁與拓樸圖）；狀態代表設定檔是否啟用，不是即時連線狀態。",
+    "vpn_note": "站對站 VPN 以 LAN-to-LAN 設定檔建立通道（在 VPN 通道頁與拓樸圖）。4.4.x 韌體的狀態是路由器回報的即時連線狀態；3.9.x 沒有提供，狀態只代表設定檔是否啟用。",
     "pull_what": "要讀取的資料",
     "vpn": "站對站 VPN",
     "ports_hint": "手冊沒有 port status 的輸出範例：只有認得出表頭時才會有資料，否則資料集標示「格式未知」。",
@@ -11094,7 +11094,9 @@
     "wan_ip": "WAN 位址",
     "acs_devices_hint": "上一次同步存下來的 ACS 清冊。對應裝置以序號、再以唯一的名稱比對 jt-ipam 的裝置，有歧義時不自動對應。",
     "diag_model": "型號 {model}，韌體 {firmware}",
-    "diag_summary": "{total} 項中有 {ok} 項可讀取"
+    "diag_summary": "{total} 項中有 {ok} 項可讀取",
+    "syslog_note": "採集方式：jt-ipam 會依每台的同步間隔（預設 15 分鐘）定時用 SSH 登入路由器並送查詢指令。每個指令都會出現在路由器的系統記錄裡（例如「[SSH] vpn list 1 com」），有把 Vigor 的記錄轉送到記錄伺服器的話，可以用這個 SSH 帳號或 jt-ipam 的來源位址過濾。每次同步約 10 個指令，另外每個使用中的 VPN 設定檔再加 3 個（雙向的 4 個）。",
+    "interval_hint": "每次同步都會在路由器的系統記錄留下 SSH 登入與查詢指令；間隔越短記錄越多。"
   },
   "server_cert": {
     "title": "本站 SSL 憑證",

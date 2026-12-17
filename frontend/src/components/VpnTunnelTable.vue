@@ -53,7 +53,11 @@ function iconBtn(icon: any, tip: string, type: "primary" | "error", disabled: bo
 
 const cols = computed<DataTableColumns<VPNTunnel>>(() => autoSort([
   // 欄寬給下限：沒設時手機寬度下名稱欄分到最少，「hq-branch-xxxx」被擠成一行一兩個字
-  { title: t("common.name"), key: "name", minWidth: 160, render: (r) => links.vpn(r.id, r.name) },
+  // 遠端名稱（例如 DrayTek 設定檔名稱）放在通道名稱下面：「2952 hq/l2l/1」本身看不出連到哪（客戶 12-16）
+  { title: t("common.name"), key: "name", minWidth: 160, render: (r) => (r.remote_name
+    ? h("div", { class: "vpn-name" }, [links.vpn(r.id, r.name),
+      h("div", { class: "vpn-remote", "data-testid": "vpn-remote-name" }, r.remote_name)])
+    : links.vpn(r.id, r.name)) },
   { title: t("cols.type"), key: "type", width: 120, render: (r) => typeLabel(r.type) },
   { title: t("common.status"), key: "status", width: 100, render: (r) => statusLabel(r.status) },
   {
@@ -241,6 +245,7 @@ async function remove(r: VPNTunnel) {
 </template>
 
 <style scoped>
+:deep(.vpn-remote) { font-size: 12px; opacity: .7; margin-top: 2px; }
 :deep(.vpn-peered) {
   color: #18a058;
   font-weight: 600;

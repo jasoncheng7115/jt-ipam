@@ -1,0 +1,14 @@
+DrayTek> vpn list 3 in
+% Dial-In Settings
+
+% Allow Dial-in Type    : ISDN PPTP IPsec
+% Specify CLID/Number/IP: off
+% Username              : fake-user-not-real
+% Password              : fake-pass-not-real
+% VJ Compression        : on
+% Pre-Shared Key        :
+% IPsec Security Method : AH DES 3DES AES
+% Callback Function     : off
+% Callback Number       : off
+% Callback Budget       : 0
+DrayTek> 

@@ -60,9 +60,12 @@ COMMANDS: dict[str, str] = {
     # Port Redirection 的埠號、協定與服務名稱以這張表為準（showall 的 R 列埠號在實機上位元組顛倒，客戶 12-16）
     "nat_portmap": "srv nat portmap table",
     "wan": "wan status",
+    # LAN-to-LAN 設定檔總表：用到哪幾個、啟用與否、4.4.x 另有即時連線狀態（客戶 12-17）
+    "vpn_list": "vpn list",
 }
-_VPN_CMD = re.compile(r"vpn list ([1-9]|[12][0-9]|3[0-2]) (com|out|net)")
-VPN_PROFILES = range(1, 33)            # LAN-to-LAN 設定檔 1～32（手冊）
+# 設定檔編號 1～200（客戶實機 12-17：「Max. LAN_to_LAN profiles: 200」）；撥入設定 `in` 也是唯讀
+_VPN_CMD = re.compile(r"vpn list ([1-9]|[1-9][0-9]|1[0-9][0-9]|200) (com|out|in|net)")
+VPN_PROFILES = range(1, 33)            # 讀不到總表時退回逐一讀 1～32（手冊）
 
 CONNECT_TIMEOUT = 20.0
 COMMAND_TIMEOUT = 30.0
@@ -408,27 +411,58 @@ def _net(kv: dict[str, str], ip_key: str, mask_key: str) -> str | None:
         return ip
 
 
+def _dial_in_type(allowed: str | None) -> str | None:
+    """撥入設定的「Allow Dial-in Type」（例如 `ISDN PPTP IPsec`）：去掉 ISDN 後只剩一種才當成類型，多種就不猜。"""
+    kinds = [k for k in (allowed or "").split() if k.lower() != "isdn"]
+    return kinds[0] if len(kinds) == 1 else None
+
+
 async def read_vpn_profiles(run: Runner) -> tuple[list[dict[str, Any]], bool]:
-    """(使用中的設定檔, 全部讀完整了沒)。只對使用中的設定檔再讀撥出與網路設定（`out` 的帳密欄在解析時就丟掉）。"""
+    """(使用中的設定檔, 全部讀完整了沒)。
+
+    先讀總表（`vpn list`，上限 200 個）挑出用到的設定檔；總表認不得時退回逐一讀 1～32 的 `com`。每個設定檔再依撥號方向
+    讀撥出（`out`）或撥入（`in`）設定與網路設定：撥入設定檔的撥出欄位只是沒用到的預設值，類型與對端要看撥入設定
+    （客戶實機 12-17）。帳號、密碼、PSK 在解析時就丟掉。"""
     out: list[dict[str, Any]] = []
     complete = True
-    for i in VPN_PROFILES:
+    summary = cli.parse_vpn_list(await run(COMMANDS["vpn_list"]))
+    if summary.complete:
+        candidates = [(p["index"], p) for p in summary.data["profiles"] if p["name"] or p["enabled"]]
+    else:
+        candidates = [(i, None) for i in VPN_PROFILES]
+    for i, row in candidates:
         com = cli.parse_kv(await run(f"vpn list {i} com"))
         if not com.complete:
             complete = False
             continue
-        if not _profile_in_use(com.data):
+        if row is None and not _profile_in_use(com.data):
             continue
-        prof: dict[str, Any] = {"index": i, "name": com.data.get("Profile Name"),
+        direction = (com.data.get("Call Direction") or "").strip()
+        prof: dict[str, Any] = {"index": i, "name": com.data.get("Profile Name") or (row or {}).get("name"),
                                 "enabled": (com.data.get("Profile Status") or "").lower() == "enable",
-                                "direction": com.data.get("Call Direction")}
-        dial = cli.parse_kv(await run(f"vpn list {i} out"))
+                                "direction": direction, "online": (row or {}).get("online")}
+        dial_in = direction.lower() == "dial-in"
+        dial_out = direction.lower() != "dial-in"            # Dial-Out、Both、或不知道
+        reads = []
+        if dial_out:
+            reads.append(("out", cli.parse_kv(await run(f"vpn list {i} out"))))
+        if dial_in or direction.lower() == "both":
+            reads.append(("in", cli.parse_kv(await run(f"vpn list {i} in"))))
         net = cli.parse_kv(await run(f"vpn list {i} net"))
-        if not (dial.complete and net.complete):
+        if not (net.complete and all(r.complete for _k, r in reads)):
             complete = False
-        d, n = (dial.data or {}) if dial.complete else {}, (net.data or {}) if net.complete else {}
-        peer = (d.get("Server IP/Host Name for VPN") or d.get("Server IP/Host Name") or "").strip() or None
-        prof.update({"server_type": d.get("Type of Server"), "peer": peer,
+        got = {k: ((r.data or {}) if r.complete else {}) for k, r in reads}
+        d, di = got.get("out", {}), got.get("in", {})
+        n = (net.data or {}) if net.complete else {}
+        if dial_in:
+            server_type = _dial_in_type(di.get("Allow Dial-in Type"))
+            specified = (di.get("Specify CLID/Number/IP") or "").strip().lower() == "on"
+            peer = (di.get("Allow Dial-in from") or "").strip() if specified else ""
+            prof["allowed_types"] = (di.get("Allow Dial-in Type") or "").strip() or None
+        else:
+            server_type = d.get("Type of Server")
+            peer = (d.get("Server IP/Host Name for VPN") or d.get("Server IP/Host Name") or "").strip()
+        prof.update({"server_type": server_type, "peer": peer or None,
                      "remote_network": _net(n, "Remote Network IP", "Remote Network Mask"),
                      "local_network": _net(n, "Local Network IP", "Local Network Mask")})
         out.append(prof)
@@ -457,14 +491,21 @@ async def apply_vpn(session: AsyncSession, r: DrayTekRouter, profiles: list[dict
             session.add(t)
         t.type = vpn_type(p.get("server_type"))
         t.source_origin = origin
-        t.status = "active" if p["enabled"] else "offline"
+        # 4.4.x 的總表有即時連線狀態：啟用而且連著才算 active；3.9.x 沒有，只能看設定檔是否啟用
+        live = p.get("online")
+        t.status = "active" if p["enabled"] and (live is None or live) else "offline"
         t.a_endpoint = wan_ip or r.host
         t.b_endpoint = (p.get("peer") or "")[:255] or None
         t.remote_name = (p.get("name") or "").strip()[:255] or None
         t.a_device_id = dev
         nets = " → ".join(x for x in (p.get("local_network"), p.get("remote_network")) if x)
+        live_txt = ("；設定檔狀態，非即時連線狀態" if live is None
+                    else "；路由器回報的連線狀態：" + ("Online" if live else "未連線"))
+        extra = "".join(x for x in (
+            f"；{p['direction']}" if p.get("direction") else "",
+            f"；允許撥入：{p['allowed_types']}" if p.get("allowed_types") else "") if x)
         t.description = (f"DrayTek LAN-to-LAN {p['index']}「{p.get('name') or ''}」"
-                         + (f"：{nets}" if nets else "") + "；設定檔狀態，非即時連線狀態")[:1000]
+                         + (f"：{nets}" if nets else "") + extra + live_txt)[:1000]
     if complete:                                       # 讀不完整時不刪（可能只是那幾個設定檔沒讀到）
         for t in (await session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == origin))).scalars().all():
             if t.name not in seen:

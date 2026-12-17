@@ -22,6 +22,7 @@ import importlib.util
 import ipaddress
 import json
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -257,10 +258,17 @@ def stage(bundle: dict[str, Any]) -> str:
     return sid
 
 
-def staged_summary(sid: str) -> dict[str, Any]:
-    if len(sid) != 32 or not all(ch in "0123456789abcdef" for ch in sid):
+def _stage_path(sid: str) -> Path:
+    """暫存區裡的這次上傳：只收 32 個十六進位字元，正規化後一定要落在暫存區底下（CodeQL #69 / #70）。"""
+    base = os.path.normpath(str(STAGE_DIR))
+    full = os.path.normpath(os.path.join(base, sid))
+    if not re.fullmatch(r"[0-9a-f]{32}", sid) or not full.startswith(base + os.sep):
         raise ServerTlsError("找不到這次上傳（可能已過期，請重新上傳）", code="tls_stage_not_found")
-    p = STAGE_DIR / sid / "summary.json"
+    return Path(full)
+
+
+def staged_summary(sid: str) -> dict[str, Any]:
+    p = _stage_path(sid) / "summary.json"
     try:
         return dict(json.loads(p.read_text(encoding="utf-8")))
     except (OSError, ValueError) as exc:
@@ -269,7 +277,7 @@ def staged_summary(sid: str) -> dict[str, Any]:
 
 def discard(sid: str) -> None:
     staged_summary(sid)
-    shutil.rmtree(STAGE_DIR / sid, ignore_errors=True)
+    shutil.rmtree(_stage_path(sid), ignore_errors=True)
 
 
 def read_status() -> dict[str, Any]:

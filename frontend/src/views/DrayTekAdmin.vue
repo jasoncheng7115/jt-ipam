@@ -427,7 +427,10 @@ onMounted(() => { void refresh().then(loadList); void loadSubnetOptions(); });
         <template #tab>
           <span class="tab-label"><n-icon :size="16"><FirewallIcon /></n-icon>{{ t("router_int.tab_routers") }}</span>
         </template>
-        <n-alert type="info" :bordered="false" style="margin-bottom: 12px">{{ t("draytek.intro") }}</n-alert>
+        <n-alert type="info" :bordered="false" style="margin-bottom: 12px">
+          {{ t("draytek.intro") }}
+          <div style="margin-top: 6px" data-testid="draytek-syslog-note">{{ t("draytek.syslog_note") }}</div>
+        </n-alert>
         <n-space style="margin-bottom: 12px">
           <n-button @click="refresh" :loading="loading">
             <template #icon><n-icon><RefreshIcon /></n-icon></template>
@@ -555,7 +558,7 @@ onMounted(() => { void refresh().then(loadList); void loadSubnetOptions(); });
             <n-checkbox v-for="k in SYNC_KEYS" :key="k" v-model:checked="rForm[k]">{{ syncLabel(k) }}</n-checkbox>
           </n-space>
         </n-form-item>
-        <n-form-item :label="t('adguard_admin.sync_interval')">
+        <n-form-item :label="t('adguard_admin.sync_interval')" :feedback="t('draytek.interval_hint')">
           <n-input-number v-model:value="rForm.sync_interval_seconds" :min="300" :max="86400" />
         </n-form-item>
         <n-form-item :label="t('common.enable')"><n-switch v-model:value="rForm.enabled" /></n-form-item>

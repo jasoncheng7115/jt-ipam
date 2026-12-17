@@ -79,7 +79,8 @@ onMounted(load);
             <span class="mono dim"> {{ data.tunnel.a_endpoint || "" }}</span>
           </n-descriptions-item>
           <n-descriptions-item :label="t('vpn_detail.side_b')">
-            <component :is="() => (data!.b_device ? links.device(data!.b_device.id, data!.b_device.name) : '—')" />
+            <component :is="() => (data!.b_device ? links.device(data!.b_device.id, data!.b_device.name)
+              : (data!.tunnel.remote_name || '—'))" />
             <span class="mono dim"> {{ data.tunnel.b_endpoint || "" }}</span>
           </n-descriptions-item>
           <n-descriptions-item :label="t('vpn_detail.encryption')">{{ data.tunnel.encryption_algo || "—" }}</n-descriptions-item>

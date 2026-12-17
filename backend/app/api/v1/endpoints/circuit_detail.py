@@ -628,7 +628,8 @@ async def vpn_detail(
                              "provider": prov.name if prov else None})
     return {
         "tunnel": {"id": str(t.id), "name": t.name, "type": t.type, "status": t.status,
-                   "a_endpoint": t.a_endpoint, "b_endpoint": t.b_endpoint, "encryption_algo": t.encryption_algo,
+                   "a_endpoint": t.a_endpoint, "b_endpoint": t.b_endpoint, "remote_name": t.remote_name,
+                   "encryption_algo": t.encryption_algo,
                    "auth_algo": t.auth_algo, "pairing_method": t.pairing_method, "description": t.description,
                    "source_origin": t.source_origin},
         "a_device": await _dev(t.a_device_id),

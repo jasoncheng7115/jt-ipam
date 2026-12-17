@@ -390,6 +390,41 @@ def parse_nat_portmap_table(text: str) -> ParseResult:
     return ParseResult("ok", out)
 
 
+# ─────────────────── vpn list（總表）───────────────────
+# 客戶實機 12-17：上限 200 個設定檔（手冊範例只到 32）。4.4.x 是「Index Profile Active Status」，Status 是即時連線
+# （Online / ---）；3.9.x 是「Index Profile Status」，只有啟用與否。名稱 `???` 是沒用到的設定格。
+_VL_ROW4 = re.compile(r"^\s*(\d+)\s+(.+?)\s+(Enable|Disable)\s+(\S+)\s*$", re.I)
+_VL_ROW3 = re.compile(r"^\s*(\d+)\s+(.+?)\s+(Enable|Disable)\s*$", re.I)
+
+
+def parse_vpn_list(text: str) -> ParseResult:
+    """`vpn list`：{max, profiles: [{index, name（沒用到是 None）, enabled, online（3.9.x 沒有這欄是 None）}]}。
+
+    列數少於上限＝分頁沒讀完或被截斷，不當成完整清單。"""
+    lines, bad = _check(text)
+    if bad:
+        return bad
+    hdr = next((ln for ln in lines if re.match(r"^\s*Index\s+Profile\b", ln)), None)
+    if hdr is None:
+        return ParseResult("format_unknown", error="no vpn list header")
+    live = "Active" in hdr
+    mx = next((int(m.group(1)) for ln in lines if (m := re.search(r"Max\. LAN_to_LAN profiles:\s*(\d+)", ln))), None)
+    profiles = []
+    for ln in lines:
+        m = (_VL_ROW4 if live else _VL_ROW3).match(ln)
+        if not m:
+            continue
+        name = m.group(2).strip()
+        profiles.append({"index": int(m.group(1)), "name": None if name in ("???", "") else name,
+                         "enabled": m.group(3).lower() == "enable",
+                         "online": (m.group(4).lower() == "online") if live else None})
+    if not profiles:
+        return ParseResult("format_unknown", error="no profiles")
+    if mx is not None and len(profiles) < mx:
+        return ParseResult("incomplete", error=f"{len(profiles)} of {mx} profiles")
+    return ParseResult("ok", {"max": mx or len(profiles), "profiles": profiles})
+
+
 # ─────────────────── wan status ───────────────────
 def parse_wan_status(text: str) -> ParseResult:
     lines, bad = _check(text)

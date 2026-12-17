@@ -1,0 +1,16 @@
+DrayTek> vpn list 1 in
+% Dial-In Settings
+
+% Allow Dial-in Type    : ISDN
+% Specify CLID/Number/IP: on
+% Allow Dial-in from    : 203.0.113.44
+% Allow Dial-in Peer ID :
+% Username              : fake-user-not-real
+% Password              : fake-pass-not-real
+% VJ Compression        : on
+% Pre-Shared Key        : fake-psk-not-real
+% IPsec Security Method : AH DES 3DES AES
+% Callback Function     : off
+% Callback Number       : off
+% Callback Budget       : 0
+DrayTek> 

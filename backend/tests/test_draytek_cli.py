@@ -278,3 +278,36 @@ def test_showall_ports_are_byte_swapped_on_real_routers():
     rows = {d["index"]: d for d in cli.parse_nat_showall(_fx("real_2952_srv_nat_showall.txt")).data}
     swap = lambda p: ((p & 0xFF) << 8) | (p >> 8)   # noqa: E731
     assert swap(rows["R01"]["wan_port"]) == 25 and swap(rows["R09"]["private_port"]) == 8080
+
+
+# ── 客戶實機 12-17：vpn list 總表（上限 200 個）與撥入設定 ──
+def test_vpn_list_4x_has_live_status():
+    r = cli.parse_vpn_list(_fx("real_2962_vpn_list.txt"))
+    assert r.status == "ok", r.error
+    assert r.data["max"] == 200 and len(r.data["profiles"]) == 200
+    first = r.data["profiles"][:5]
+    assert [(p["index"], p["name"], p["enabled"], p["online"]) for p in first] == [
+        (1, "site-a", False, False), (2, "site-b", True, True), (3, "site-c", True, True),
+        (4, "Form_Branch(2135)", True, True), (5, None, False, False)]
+
+
+def test_vpn_list_3x_has_no_live_status():
+    r = cli.parse_vpn_list(_fx("real_2952_vpn_list.txt"))
+    assert r.status == "ok", r.error
+    assert [(p["index"], p["name"], p["enabled"], p["online"]) for p in r.data["profiles"][:5]] == [
+        (1, "site-m", False, None), (2, "site-p", False, None), (3, "site-b", False, None),
+        (4, "tobranch", False, None), (5, None, False, None)]
+
+
+def test_vpn_list_cut_short_is_not_complete():
+    text = _fx("real_2962_vpn_list.txt")
+    cut = "\n".join(ln for ln in text.splitlines() if not ln.startswith(" 1") or len(ln.split()[0]) < 3)
+    assert cli.parse_vpn_list(cut).status == "incomplete"      # 少了 100 號以後：不可當成完整清單
+
+
+def test_dial_in_settings_drop_credentials():
+    r = cli.parse_kv(_fx("real_2952_vpn_list_1_in.txt"))
+    assert r.status == "ok"
+    assert r.data["Allow Dial-in Type"] == "ISDN" and r.data["Allow Dial-in from"] == "203.0.113.44"
+    assert not any("fake" in v for v in r.data.values())
+    assert not any(k in r.data for k in ("Username", "Password", "Pre-Shared Key"))

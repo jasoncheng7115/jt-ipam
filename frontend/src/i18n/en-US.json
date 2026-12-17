@@ -11051,7 +11051,7 @@
       "host_key_changed": "Key changed"
     },
     "model_fw": "Model / firmware",
-    "vpn_note": "Site-to-site VPN tunnels are built from LAN-to-LAN profiles (VPN tunnels page and topology); the status means the profile is enabled, not a live connection state.",
+    "vpn_note": "Site-to-site VPN tunnels come from the LAN-to-LAN profiles (VPN tunnels page and topology). On firmware 4.4.x the status is the live connection state the router reports; 3.9.x does not report it, so there the status only means the profile is enabled.",
     "pull_what": "Data to read",
     "vpn": "Site-to-site VPN",
     "ports_hint": "The manual has no sample output for port status: data appears only when the header is recognised, otherwise the dataset is marked \"format unknown\".",
@@ -11094,7 +11094,9 @@
     "wan_ip": "WAN address",
     "acs_devices_hint": "The ACS inventory from the last sync. Linked devices are matched by serial, then by a unique name; ambiguous matches are not linked.",
     "diag_model": "Model {model}, firmware {firmware}",
-    "diag_summary": "{ok} of {total} readable"
+    "diag_summary": "{ok} of {total} readable",
+    "syslog_note": "How collection works: jt-ipam logs in to each router over SSH at its sync interval (15 minutes by default) and sends query commands. Every command appears in the router's system log (for example \"[SSH] vpn list 1 com\"); if the Vigor log is forwarded to a log server, filter by this SSH account or by jt-ipam's source address. A sync sends about 10 commands, plus 3 for each LAN-to-LAN profile in use (4 for a two-way profile).",
+    "interval_hint": "Every sync leaves the SSH login and its query commands in the router's system log; a shorter interval means more log lines."
   },
   "server_cert": {
     "title": "Server SSL certificate",

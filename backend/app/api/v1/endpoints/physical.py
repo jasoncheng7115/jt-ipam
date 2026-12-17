@@ -1433,6 +1433,8 @@ class VPNTunnelRead(StrictModel):
     b_device_id: uuid.UUID | None
     a_endpoint: str | None
     b_endpoint: str | None
+    # 遠端站點名稱（例如 DrayTek LAN-to-LAN 設定檔名稱；0257）
+    remote_name: str | None = None
     encryption_algo: str | None
     auth_algo: str | None
     description: str | None
