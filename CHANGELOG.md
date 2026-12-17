@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.30] - 2026-12-17
 
 ### Added
 - **Saved topology layouts, personal and site-wide** (customer request: "save the layout I arranged and make it the default, so I do not have to rearrange it every time"; migration 0258):

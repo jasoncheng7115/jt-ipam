@@ -4,7 +4,7 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
-## [Unreleased]
+## [1.0.30] - 2026-12-17
 
 ### 新增
 - **拓樸版面可以儲存，個人與全站都有**（客戶需求：「拉好的版面可以存並設預設，才不用每次打開都要重新排」；migration 0258）：

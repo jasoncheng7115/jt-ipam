@@ -44,7 +44,8 @@ test("PFX 匯出先問密碼、走 POST，下載的檔案用那個密碼打得�
     await page.goto("/certificates");
     const row = page.locator("tr", { hasText: name }).first();
     await row.getByLabel("憑證資訊 / 檔案").click();
-    await page.getByRole("button", { name: "下載" }).first().click();
+    // 完全比對：表格裡沒有版本的憑證那顆停用按鈕叫「尚無版本可下載」，部分比對會點到它
+    await page.getByRole("button", { name: "下載", exact: true }).first().click();
     await page.locator(".n-dropdown-option", { hasText: "PFX" }).click();
 
     const dlg = page.locator(".n-modal").filter({ hasText: "PFX 匯出密碼" });
