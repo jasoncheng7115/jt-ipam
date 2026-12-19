@@ -122,10 +122,11 @@ class CLISession:
 
     async def __aenter__(self) -> CLISession:
         from app.services.ssh_tunnel import (
-            COMPACT_SSH_ALGS,
+            KEX_PROFILES,
             SSHHostKeyMismatch,
             SSHTunnelError,
             guard_ssh_target,
+            kex_order,
             pinned_connect_options,
         )
         r = self.r
@@ -134,14 +135,28 @@ class CLISession:
         await self._lock.acquire()
         try:
             await guard_ssh_target(r.host, r.port)
-            async with asyncio.timeout(CONNECT_TIMEOUT):
-                self._conn = await asyncssh.connect(
-                    r.host, port=r.port, username=r.username, password=_password(r),
-                    # 精簡清單：DraySSH 收到太長的 KEXINIT 就不回應（客戶 2026-12-15）
-                    client_keys=None, agent_path=None, **COMPACT_SSH_ALGS, **pinned_connect_options(r.host_key))
-                self._proc = await self._conn.create_process(term_type="vt100", term_size=(250, 60),
-                                                             encoding="utf-8", errors="replace")
-                await self._read_until_prompt(CONNECT_TIMEOUT)
+            # 精簡清單：DraySSH 收到太長的 KEXINIT 就不回應（客戶 2026-12-15）。有些韌體不是 group1 優先就卡在
+            # 金鑰交換（PuTTY 黑畫面）：逾時就換 group1 優先再試一次，成功的那種記在 login 狀態，下次先用
+            order = kex_order(((r.dataset_status or {}).get("login") or {}).get("kex"))
+            for i, name in enumerate(order):
+                try:
+                    async with asyncio.timeout(CONNECT_TIMEOUT):
+                        self._conn = await asyncssh.connect(
+                            r.host, port=r.port, username=r.username, password=_password(r),
+                            client_keys=None, agent_path=None, **KEX_PROFILES[name],
+                            **pinned_connect_options(r.host_key))
+                        self._proc = await self._conn.create_process(term_type="vt100", term_size=(250, 60),
+                                                                     encoding="utf-8", errors="replace")
+                        await self._read_until_prompt(CONNECT_TIMEOUT)
+                except TimeoutError:
+                    if self._conn is not None:
+                        self._conn.close()
+                        self._conn = None
+                    if i == len(order) - 1:
+                        raise
+                    continue
+                self._remember_kex(name)
+                break
         except SSHHostKeyMismatch as exc:
             await self._abort()
             raise DrayTekError("主機金鑰和核對過的不一樣：已停止採集，請確認設備是否更換", code="draytek_host_key_changed",
@@ -163,6 +178,14 @@ class CLISession:
             await self._abort()
             raise
         return self
+
+    def _remember_kex(self, name: str) -> None:
+        st = dict(self.r.dataset_status or {})
+        login = dict(st.get("login") or {})
+        if login.get("kex") != name:
+            login["kex"] = name
+            st["login"] = login
+            self.r.dataset_status = st
 
     async def __aexit__(self, *exc: object) -> None:
         await self._abort()
@@ -411,6 +434,21 @@ def _net(kv: dict[str, str], ip_key: str, mask_key: str) -> str | None:
         return ip
 
 
+_HOSTNAME = re.compile(r"^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z][A-Za-z0-9-]{0,62}$")
+
+
+def _peer(v: str | None) -> str | None:
+    """對端位址只收合法的 IP 或主機名稱。客戶 12-18：2962 的 CLI 把 198.51.100.221 印成
+    `198.51.100.2200000000000000000`（網頁上是 .221），砍掉後面的 0 會得到錯的 .220，所以認不得就不存、不猜。"""
+    s = (v or "").strip()
+    if not s:
+        return None
+    ip = cli._ip(s)
+    if ip:
+        return ip
+    return s if _HOSTNAME.match(s) and not re.fullmatch(r"[\d.]+", s) else None
+
+
 def _dial_in_type(allowed: str | None) -> str | None:
     """撥入設定的「Allow Dial-in Type」（例如 `ISDN PPTP IPsec`）：去掉 ISDN 後只剩一種才當成類型，多種就不猜。"""
     kinds = [k for k in (allowed or "").split() if k.lower() != "isdn"]
@@ -457,11 +495,11 @@ async def read_vpn_profiles(run: Runner) -> tuple[list[dict[str, Any]], bool]:
         if dial_in:
             server_type = _dial_in_type(di.get("Allow Dial-in Type"))
             specified = (di.get("Specify CLID/Number/IP") or "").strip().lower() == "on"
-            peer = (di.get("Allow Dial-in from") or "").strip() if specified else ""
+            peer = _peer(di.get("Allow Dial-in from")) if specified else None
             prof["allowed_types"] = (di.get("Allow Dial-in Type") or "").strip() or None
         else:
             server_type = d.get("Type of Server")
-            peer = (d.get("Server IP/Host Name for VPN") or d.get("Server IP/Host Name") or "").strip()
+            peer = _peer(d.get("Server IP/Host Name for VPN") or d.get("Server IP/Host Name"))
         prof.update({"server_type": server_type, "peer": peer or None,
                      "remote_network": _net(n, "Remote Network IP", "Remote Network Mask"),
                      "local_network": _net(n, "Local Network IP", "Local Network Mask")})
@@ -497,6 +535,8 @@ async def apply_vpn(session: AsyncSession, r: DrayTekRouter, profiles: list[dict
         t.a_endpoint = wan_ip or r.host
         t.b_endpoint = (p.get("peer") or "")[:255] or None
         t.remote_name = (p.get("name") or "").strip()[:255] or None
+        t.a_networks = [p["local_network"]] if p.get("local_network") else None
+        t.b_networks = [p["remote_network"]] if p.get("remote_network") else None
         t.a_device_id = dev
         nets = " → ".join(x for x in (p.get("local_network"), p.get("remote_network")) if x)
         live_txt = ("；設定檔狀態，非即時連線狀態" if live is None
@@ -568,7 +608,8 @@ async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dic
         _mark(status, "vpn", None, count=counts["vpn"], state="ok" if complete else "partial",
               error=None if complete else "some LAN-to-LAN profiles could not be read")
 
-    status["login"] = {"status": "ok", "at": datetime.now(UTC).isoformat()}
+    kex = (status.get("login") or {}).get("kex")          # 這台要用哪種金鑰交換順序（CLISession 記的），保留
+    status["login"] = {"status": "ok", "at": datetime.now(UTC).isoformat(), **({"kex": kex} if kex else {})}
     r.dataset_status = status
     r.last_sync_at = datetime.now(UTC)
     failed = {k: v for k, v in status.items() if k != "login" and v.get("status") not in ("ok",)}
@@ -581,7 +622,9 @@ async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dic
 def _login_failed(r: DrayTekRouter, exc: DrayTekError) -> None:
     status = dict(r.dataset_status or {})
     state = {"draytek_auth_failed": "denied", "draytek_host_key_changed": "host_key_changed"}.get(exc.code or "", "error")
-    status["login"] = {"status": state, "at": datetime.now(UTC).isoformat(), "error": str(exc)[:200]}
+    kex = (status.get("login") or {}).get("kex")
+    status["login"] = {"status": state, "at": datetime.now(UTC).isoformat(), "error": str(exc)[:200],
+                       **({"kex": kex} if kex else {})}
     r.dataset_status = status
     r.last_sync_at = datetime.now(UTC)
     r.last_error = str(exc)[:500]

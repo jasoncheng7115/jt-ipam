@@ -3100,7 +3100,8 @@
     "capacity_basis_ph": "例：電気設備コンサルタント 2026-10 承認",
     "outlet_used_by": "接続中の電源",
     "cable_filter_rack": "ラックで絞り込み",
-    "cable_filter_nolabel": "ラベル未入力のみ"
+    "cable_filter_nolabel": "ラベル未入力のみ",
+    "pair_subnet": "ネットワーク照合（ベストエフォート）"
   },
   "migration": {
     "title": "phpIPAM 移行",
@@ -10331,7 +10332,12 @@
     "contacts_hint": "この VPN の連絡先（例：相手先企業の窓口）",
     "carriers": "どの回線を通るか",
     "carriers_hint": "VPN のエンドポイントが回線に関連付けた WAN アドレスまたはその範囲内にあるとき自動で表示します。エンドポイントが名前の場合や、回線に WAN アドレスが未関連付けの場合は表示されません。",
-    "carriers_empty": "この VPN を通す回線は見つかりません"
+    "carriers_empty": "この VPN を通す回線は見つかりません",
+    "networks_a": "ローカルネットワーク",
+    "networks_b": "リモートネットワーク",
+    "pairing_wireguard_pubkey": "WireGuard 公開鍵の照合（確実）",
+    "pairing_ipsec_endpoint": "エンドポイントアドレスの照合（ベストエフォート）",
+    "pairing_subnet_match": "両端のネットワークの照合（ベストエフォート）"
   },
   "domains": {
     "page_hint": "登録しているドメイン、レジストラ、有効期限、ネームサーバーと DNS のホスティング先を管理します。有効期限、ネームサーバー、レジストラは RDAP で 1 日に 1 回ほど自動取得します。RDAP のない TLD（例：.io、.jp）は有効期限を手入力してください。期限の 30、14、7、1 日前と当日に管理者へ通知します。",

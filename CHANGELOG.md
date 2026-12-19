@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Fixed
+- **Site-to-site VPN: the two ends are paired by their networks too** (customer, two Vigor 2962): the dial-in end could not read the peer address from the router (see the garbled address below), so only one side found the other. A tunnel whose local and remote networks are exactly the other tunnel's remote and local networks is now paired with it ("network match", best effort; migration 0259 stores the networks). It only fills in what public keys or endpoint addresses could not pair, skips 0.0.0.0/0, and pairs nothing when more than one tunnel matches. The VPN detail page shows both ends' networks and the pairing method in words.
+- **DrayTek Vigor: SSH that hangs in the key exchange is retried with Diffie-Hellman group 1 first** (user report: newer PuTTY shows a black screen on some Vigor firmware until group 1 is moved to the top of its list). When the login or "Fetch host key" times out, jt-ipam tries once more with group 1 first and remembers per router which order worked; routers that work with the default order keep it, so they are not moved to the weaker group 1. Wrong passwords and host key changes are not retried. The page waits up to 75 seconds for the host key.
+- **DrayTek Vigor: a garbled peer address was stored as is** (customer, Vigor 2962): the CLI printed a dial-in profile's remote gateway 198.51.100.221 as `198.51.100.2200000000000000000`, and the VPN pages showed that. The peer is now kept only when it is a valid IP address or host name; anything else is left empty (and not used for pairing) rather than guessed, since cutting the zeros would give the wrong .220. The same check applies to the dial-out server.
+- **Site-to-site VPN pairing finds a router on any of its WAN addresses** (customer question: when both Vigors of a site-to-site VPN are added, are the two ends recognised as one tunnel?). They are: a tunnel is paired when its peer address is a known address of another router, and for a DrayTek dial-in profile the peer is now the remote gateway it accepts (1.0.30). The known addresses of a Vigor now include every WAN address, not only the first online one, so a VPN that runs over WAN2 is paired too.
+
 ## [1.0.30] - 2026-12-17
 
 ### Added

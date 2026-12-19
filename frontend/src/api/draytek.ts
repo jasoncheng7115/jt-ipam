@@ -129,10 +129,10 @@ const BASE = "/api/v1/draytek";
 export async function listDrayTek(): Promise<Paginated<DrayTekRouter>> {
   return (await apiClient.get<Paginated<DrayTekRouter>>(BASE, { params: { page: 1, page_size: 200 } })).data;
 }
-// 後端給路由器 30 秒（DrayOS 的舊式金鑰交換慢）；前端要等得更久，連不到或逾時的原因才送得到畫面，
-// 不然一律變成「連線失敗」（客戶 2026-12-14）
+// 後端給路由器 30 秒（DrayOS 的舊式金鑰交換慢），逾時再用 group1 優先試一次（有些韌體不然就卡住）＝最多 60 秒；
+// 前端要等得更久，連不到或逾時的原因才送得到畫面，不然一律變成「連線失敗」（客戶 2026-12-14）
 export async function fetchDrayTekHostKey(host: string, port: number): Promise<HostKey> {
-  return (await apiClient.post<HostKey>(`${BASE}/host-key`, { host, port }, { timeout: 60_000 })).data;
+  return (await apiClient.post<HostKey>(`${BASE}/host-key`, { host, port }, { timeout: 75_000 })).data;
 }
 export async function createDrayTek(p: DrayTekRouterWrite): Promise<DrayTekRouter> {
   return (await apiClient.post<DrayTekRouter>(BASE, p)).data;

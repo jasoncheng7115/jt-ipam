@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import ipaddress
 import uuid
 from typing import Any
 from urllib.parse import urlsplit
@@ -115,6 +116,11 @@ async def _known_addresses(session: AsyncSession) -> dict[str, uuid.UUID]:
         dev = await resolve_device_for(session, api_url=f"ssh://{dt.host}", name=dt.name)
         if dev and dt.host:
             out.setdefault(dt.host.lower(), dev)
+        # 每個 WAN 的位址都算這台：VPN 不一定走第一個 WAN，對方指定的可能是 WAN2（客戶 12-17 問兩點互連怎麼認）
+        for w in (dt.wan_status or []) if dev else []:
+            ip = str(w.get("ip") or "").strip().lower()
+            if ip:
+                out.setdefault(ip, dev)
     for r in (await session.execute(select(MikroTikRouter))).scalars().all():
         host = url_host(r.api_url)
         dev = r.device_id or await resolve_device_for(session, api_url=r.api_url, name=r.name)
@@ -156,7 +162,50 @@ async def link_ipsec_peers(session: AsyncSession) -> int:
     return linked
 
 
+def _nets(v: list[str] | None) -> frozenset[str] | None:
+    """網段集合（正規化；主機位址寫法收成網段）。空的、或含 0.0.0.0/0、::/0（全流量）不拿來比。"""
+    out = set()
+    for x in v or []:
+        try:
+            n = ipaddress.ip_network(str(x).strip(), strict=False)
+        except ValueError:
+            continue
+        if n.prefixlen == 0:
+            return None
+        out.add(str(n))
+    return frozenset(out) or None
+
+
+async def link_subnet_peers(session: AsyncSession) -> int:
+    """網段配對（best-effort）：A 的本端 / 遠端網段＝B 的遠端 / 本端，而且只有一個候選，就是同一條通道的兩端。
+
+    只補別的方法配不起來的（公鑰、端點比對優先）。客戶 12-18：DrayTek CLI 把撥入端的遠端閘道印壞，撥入端
+    拿不到對方位址，網段卻兩邊剛好相反。好幾個分點用同一組網段時有歧義，不猜。"""
+    from app.models.physical import VPNTunnel
+
+    tunnels = list((await session.execute(
+        select(VPNTunnel).where(VPNTunnel.a_device_id.isnot(None),
+                                VPNTunnel.a_networks.isnot(None), VPNTunnel.b_networks.isnot(None)))).scalars().all())
+    keyed = [(t, _nets(t.a_networks), _nets(t.b_networks)) for t in tunnels]
+    linked = 0
+    for t, local, remote in keyed:
+        if t.b_device_id is not None and t.pairing_method != "subnet_match":
+            continue                                   # 已用更可靠的方法配好
+        peers = {o.a_device_id for o, ol, orr in keyed
+                 if o.a_device_id != t.a_device_id and local and remote and ol == remote and orr == local}
+        peer = next(iter(peers)) if len(peers) == 1 else None
+        if peer is not None and t.b_device_id != peer:
+            t.b_device_id, t.pairing_method = peer, "subnet_match"
+            linked += 1
+        elif peer is None and t.pairing_method == "subnet_match":
+            t.b_device_id = t.pairing_method = None
+            linked += 1
+    return linked
+
+
 async def link_peers(session: AsyncSession) -> int:
-    """兩種配對都跑一次（各整合同步 VPN 之後呼叫；整張表一起看，跨廠牌也配得到）。"""
+    """各種配對都跑一次（各整合同步 VPN 之後呼叫；整張表一起看，跨廠牌也配得到）。可靠的先跑，網段比對最後補。"""
     await session.flush()
-    return await link_wireguard_peers(session) + await link_ipsec_peers(session)
+    n = await link_wireguard_peers(session) + await link_ipsec_peers(session)
+    await session.flush()
+    return n + await link_subnet_peers(session)

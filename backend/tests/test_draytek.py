@@ -10,6 +10,9 @@ Server IP/Host Name for VPN）。實機驗證之前，整合在畫面上標 Beta
 from __future__ import annotations
 
 import asyncio
+import re
+
+import asyncssh
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -388,11 +391,17 @@ async def test_host_key_fetch_waits_long_enough_for_slow_routers(client, auth_he
 
     async def fake_fetch(host: str, port: int = 22, timeout: float = 0, **_kw: Any) -> dict[str, str]:
         seen["timeout"] = timeout
+        seen["tries"] = seen.get("tries", 0) + 1
         raise ssh_tunnel.SSHTunnelError("x", code="ssh_kex_timeout", seconds=f"{timeout:.0f}", host=host, port=port)
     monkeypatch.setattr(ssh_tunnel, "fetch_host_key", fake_fetch)
     r = await client.post("/api/v1/draytek/host-key", headers=auth_headers, json={"host": "192.0.2.1", "port": 22})
     assert r.status_code == 502 and r.json()["detail"]["code"] == "ssh_kex_timeout"
     assert seen["timeout"] >= 30
+    # 逾時會換 group1 優先再試一次（PuTTY 黑畫面那種韌體）：兩次加起來仍要在前端的等候內
+    assert seen["tries"] == 2
+    ts = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "draytek.ts").read_text()
+    m = re.search(r"fetchDrayTekHostKey[\s\S]*?timeout:\s*([\d_]+)", ts)
+    assert m and int(m.group(1).replace("_", "")) > seen["timeout"] * 2 * 1000
 
 
 async def test_unrecognised_layout_keeps_the_raw_output_for_the_admin(db_session) -> None:
@@ -572,3 +581,169 @@ async def test_vpn_summary_unrecognised_falls_back_to_profiles_1_to_32(db_sessio
     assert "vpn list 32 com" in fake.sent and "vpn list 33 com" not in fake.sent
     t = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars().one()
     assert t.remote_name == "branch-hq"
+
+
+async def test_two_vigors_of_one_site_to_site_tunnel_are_paired(db_session) -> None:
+    """客戶 12-17：A 點、B 點兩台 Vigor 都加進來，要認得出是同一條 VPN。A 是撥入設定檔、指定遠端閘道＝B 的 WAN；
+    B 是撥出設定檔、伺服器＝A 的 WAN。兩邊的本端 WAN 跟對端位址互相對上 → 兩條通道都連到對方的裝置。"""
+    from app.models.device import Device
+    a = await _router(db_session)
+    b = await _router(db_session)
+    db_session.add_all([Device(name=a.name, type="router"), Device(name=b.name, type="router")])   # 路由器在 jt-ipam 的裝置
+    a.wan_status = [{"name": "WAN1", "state": "Online", "online": True, "ip": "198.51.100.76", "gateway": None,
+                     "mode": None}]
+    b.wan_status = [{"name": "WAN1", "state": "Online", "online": True, "ip": "203.0.113.221", "gateway": None,
+                     "mode": None}]
+    await db_session.flush()
+    await svc.apply_vpn(db_session, a, [{
+        "index": 3, "name": "to-branch", "enabled": True, "direction": "Dial-In", "online": True,
+        "server_type": "IPsec", "peer": "203.0.113.221", "allowed_types": "IPsec",
+        "remote_network": "192.168.14.0/24", "local_network": "10.0.0.0/8"}], complete=True)
+    await svc.apply_vpn(db_session, b, [{
+        "index": 1, "name": "to-hq", "enabled": True, "direction": "Dial-Out", "online": True,
+        "server_type": "IPsec", "peer": "198.51.100.76",
+        "remote_network": "10.0.0.0/8", "local_network": "192.168.14.0/24"}], complete=True)
+    await db_session.flush()
+    ta = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{a.id}"))).scalars().one()
+    tb = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{b.id}"))).scalars().one()
+    assert ta.a_device_id and tb.a_device_id and ta.a_device_id != tb.a_device_id
+    assert ta.b_device_id == tb.a_device_id and tb.b_device_id == ta.a_device_id
+    assert ta.pairing_method == tb.pairing_method == "ipsec_endpoint"
+
+
+async def test_pairing_finds_the_peer_on_any_of_its_wan_addresses(db_session) -> None:
+    """多 WAN：B 的 VPN 走 WAN2，A 指定的遠端閘道是 B 的 WAN2。B 的通道本端只記一個位址，配對要看 B 全部的 WAN。"""
+    from app.models.device import Device
+    a = await _router(db_session)
+    b = await _router(db_session)
+    db_session.add_all([Device(name=a.name, type="router"), Device(name=b.name, type="router")])
+    a.wan_status = [{"name": "WAN1", "online": True, "ip": "198.51.100.76"}]
+    b.wan_status = [{"name": "WAN1", "online": True, "ip": "203.0.113.221"},
+                    {"name": "WAN2", "online": True, "ip": "203.0.113.50"}]
+    await db_session.flush()
+    await svc.apply_vpn(db_session, a, [{
+        "index": 3, "name": "to-b", "enabled": True, "direction": "Dial-In", "online": True,
+        "server_type": "IPsec", "peer": "203.0.113.50"}], complete=True)
+    await svc.apply_vpn(db_session, b, [{
+        "index": 1, "name": "to-a", "enabled": True, "direction": "Dial-Out", "online": True,
+        "server_type": "IPsec", "peer": "198.51.100.76"}], complete=True)
+    await db_session.flush()
+    ta = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{a.id}"))).scalars().one()
+    tb = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{b.id}"))).scalars().one()
+    assert ta.b_device_id == tb.a_device_id and tb.b_device_id == ta.a_device_id
+
+
+async def test_garbled_peer_address_is_not_stored(db_session) -> None:
+    """客戶 12-18（2962 的 to-branch）：CLI 的「Allow Dial-in from」印成 `198.51.100.2200000000000000000`，網頁上是 .221。
+    不合法的位址不存（顯示「—」、也不拿去配對），不去猜正確值；撥出的伺服器欄位同理。"""
+    r = await _router(db_session)
+    fake = FakeVigor()
+    fake.override["vpn list"] = (FX / "real_2952_vpn_list.txt").read_text().replace(
+        " 3      site-b          Disable", " 3      site-b          Enable ")
+    fake.override["vpn list 3 com"] = _vpn_com("site-b", "Enable", "Dial-In")
+    fake.override["vpn list 3 net"] = _vpn_net("192.168.14.0")
+    fake.override["vpn list 3 in"] = (FX / "real_2952_vpn_list_1_in.txt").read_text().replace(
+        "203.0.113.44", "198.51.100.2200000000000000000")
+    fake.override["vpn list 4 com"] = _vpn_com("tobranch", "Enable", "Dial-Out")
+    fake.override["vpn list 4 net"] = _vpn_net("192.168.15.0")
+    fake.override["vpn list 4 out"] = f"DrayTek> vpn list 4 out\n{VPN1['out']}DrayTek> ".replace(
+        "203.0.113.9", "203.0.113.90000000000000")
+    fake.override["vpn list 1 com"] = _vpn_com("site-m", "Disable", "Dial-In")
+    fake.override["vpn list 1 net"] = _vpn_net("192.168.16.0")
+    fake.override["vpn list 1 in"] = (FX / "real_2952_vpn_list_1_in.txt").read_text()
+    fake.override["vpn list 2 com"] = _vpn_com("site-p", "Disable", "Dial-Out")
+    fake.override["vpn list 2 net"] = _vpn_net("192.168.17.0")
+    fake.override["vpn list 2 out"] = f"DrayTek> vpn list 2 out\n{VPN1['out']}DrayTek> ".replace(
+        "203.0.113.9", "vpn.example.net")
+    await svc.sync_with(db_session, r, fake)
+    await db_session.flush()
+    ts = {t.name.rsplit("/", 1)[1]: t for t in (await db_session.execute(
+        select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars()}
+    assert ts["3"].b_endpoint is None and ts["4"].b_endpoint is None
+    assert ts["1"].b_endpoint == "203.0.113.44" and ts["2"].b_endpoint == "vpn.example.net"   # 合法的照存
+
+
+# ── 金鑰交換順序：有些 Vigor 不是 group1 優先就卡住（黑畫面；ublink 技術文件「PuTTY 連 Vigor SSH 22」）──
+def _real_host_key() -> str:
+    import asyncssh as _ssh
+    return _ssh.generate_private_key("ssh-ed25519").export_public_key("openssh").decode().strip()
+
+
+class _FakeProc:
+    def __init__(self) -> None:
+        self.stdin = type("W", (), {"write": lambda self, s: None})()
+        self.stdout = self
+        self._sent = False
+
+    async def read(self, n: int) -> str:
+        if self._sent:
+            await asyncio.sleep(3600)
+        self._sent = True
+        return "DrayTek> "
+
+
+class _FakeConn:
+    async def create_process(self, **kw):  # noqa: ANN003
+        return _FakeProc()
+
+    def close(self) -> None:
+        pass
+
+
+def _hangs_unless_group1_first(calls: list[str]):
+    async def connect(host, **kw):  # noqa: ANN001, ANN003
+        first = kw["kex_algs"][0]
+        calls.append(first)
+        if first != "diffie-hellman-group1-sha1":
+            await asyncio.sleep(3600)                      # 卡在金鑰交換（黑畫面）
+        return _FakeConn()
+    return connect
+
+
+async def test_kex_hang_falls_back_to_group1_first_and_remembers(db_session, monkeypatch) -> None:
+    r = await _router(db_session, host_key=_real_host_key())
+    calls: list[str] = []
+    monkeypatch.setattr(svc.asyncssh, "connect", _hangs_unless_group1_first(calls))
+    monkeypatch.setattr(svc, "CONNECT_TIMEOUT", 0.3)
+    async with svc.CLISession(r) as s:
+        assert s is not None
+    assert calls == ["curve25519-sha256", "diffie-hellman-group1-sha1"]
+    assert r.dataset_status["login"]["kex"] == "group1_first"
+    # 下一次直接用 group1 優先，不再先卡一次
+    calls.clear()
+    async with svc.CLISession(r):
+        pass
+    assert calls == ["diffie-hellman-group1-sha1"]
+
+
+async def test_kex_fallback_is_not_used_for_wrong_password(db_session, monkeypatch) -> None:
+    r = await _router(db_session, host_key=_real_host_key())
+    calls: list[str] = []
+
+    async def denied(host, **kw):  # noqa: ANN001, ANN003
+        calls.append(kw["kex_algs"][0])
+        raise svc.asyncssh.PermissionDenied("bad password")
+    monkeypatch.setattr(svc.asyncssh, "connect", denied)
+    with pytest.raises(svc.DrayTekError) as e:
+        async with svc.CLISession(r):
+            pass
+    assert e.value.code == "draytek_auth_failed" and len(calls) == 1      # 帳密錯就是錯，不換順序重試
+
+
+async def test_host_key_fetch_falls_back_to_group1_first(monkeypatch) -> None:
+    from app.services import ssh_tunnel as st
+    calls: list[str] = []
+
+    async def get_key(host, **kw):  # noqa: ANN001, ANN003
+        calls.append(kw["kex_algs"][0])
+        if kw["kex_algs"][0] != "diffie-hellman-group1-sha1":
+            await asyncio.sleep(3600)
+        return asyncssh.import_public_key(_real_host_key())
+    monkeypatch.setattr(st.asyncssh, "get_server_host_key", get_key)
+
+    async def no_guard(*a, **k):  # noqa: ANN002, ANN003
+        return None
+    monkeypatch.setattr(st, "guard_ssh_target", no_guard)
+    info = await st.fetch_host_key_with_fallback("192.0.2.10", 22, timeout=0.3)
+    assert calls == ["curve25519-sha256", "diffie-hellman-group1-sha1"]
+    assert info["key_type"] == "ssh-ed25519" and info["kex"] == "group1_first"

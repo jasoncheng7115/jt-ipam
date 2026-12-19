@@ -68,7 +68,8 @@ const cols = computed<DataTableColumns<VPNTunnel>>(() => autoSort([
         const badge = h(NTag, {
           size: "tiny", type: reliable ? "success" : "warning", bordered: false,
           style: "margin-left:8px",
-        }, () => reliable ? t("physical.pair_reliable") : t("physical.pair_besteffort"));
+        }, () => reliable ? t("physical.pair_reliable")
+          : r.pairing_method === "subnet_match" ? t("physical.pair_subnet") : t("physical.pair_besteffort"));
         return h("span", { class: "vpn-peered" }, [
           `${r.a_device_name} ⇄ ${r.b_device_name}`, badge,
         ]);

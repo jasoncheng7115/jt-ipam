@@ -258,7 +258,7 @@ async def list_acs_devices(
 
 # ─────────────────── SSH 路由器 ───────────────────
 #: 取得主機金鑰時給設備的時間（秒）；前端的等候要比這長
-HOST_KEY_TIMEOUT = 30.0
+HOST_KEY_TIMEOUT = 30.0          # 每種金鑰交換順序各給這麼久；最多試兩種＝60 秒，前端等 75 秒（api/draytek.ts）
 
 @router.post("/host-key")
 async def fetch_host_key(
@@ -269,13 +269,14 @@ async def fetch_host_key(
 
     公鑰本身不是機密，但這是從 jt-ipam 主動連出去的動作 → 記稽核（誰、連哪裡、拿到哪個指紋）。
     """
-    from app.services.ssh_tunnel import COMPACT_SSH_ALGS, SSHTunnelError
-    from app.services.ssh_tunnel import fetch_host_key as _fetch
+    from app.services.ssh_tunnel import SSHTunnelError
+    from app.services.ssh_tunnel import fetch_host_key_with_fallback as _fetch
     try:
         # DrayOS 的金鑰交換（DSA＋diffie-hellman-group1/14-sha1）在慢的機型上要好幾秒；15 秒做不完時
         # 前端只看得到「連線失敗」（客戶 2026-12-14）。給 30 秒，前端等得更久（api/draytek.ts）
         # DraySSH 收到太長的 KEXINIT 就不回應（客戶 2026-12-15）：用精簡清單
-        info = await _fetch(payload.host, payload.port, timeout=HOST_KEY_TIMEOUT, algs=COMPACT_SSH_ALGS)
+        # 有些韌體不是 group1 優先就卡住（PuTTY 黑畫面）：逾時會換 group1 優先再試一次，兩次加起來要在前端等候內
+        info = await _fetch(payload.host, payload.port, timeout=HOST_KEY_TIMEOUT)
     except SSHTunnelError as exc:
         raise HTTPException(502, detail=detail_of(exc, "ssh_tunnel_error")) from exc
     await append_audit(

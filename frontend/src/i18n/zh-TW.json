@@ -3100,7 +3100,8 @@
     "capacity_basis_ph": "例如：機電顧問 2026-10 核定",
     "outlet_used_by": "接著的電源",
     "cable_filter_rack": "篩選機櫃",
-    "cable_filter_nolabel": "只看未填線標"
+    "cable_filter_nolabel": "只看未填線標",
+    "pair_subnet": "網段比對(best-effort)"
   },
   "migration": {
     "title": "phpIPAM 一鍵遷移",
@@ -10331,7 +10332,12 @@
     "contacts_hint": "這條 VPN 的聯絡人（例如對端公司的窗口）",
     "carriers": "跑在哪條電路上",
     "carriers_hint": "VPN 端點落在電路關聯的 WAN 位址或位址段裡時自動列出；端點是名稱、或電路還沒關聯 WAN 位址時不會出現。",
-    "carriers_empty": "找不到承載這條 VPN 的電路"
+    "carriers_empty": "找不到承載這條 VPN 的電路",
+    "networks_a": "本端網段",
+    "networks_b": "遠端網段",
+    "pairing_wireguard_pubkey": "WireGuard 公鑰比對（可靠）",
+    "pairing_ipsec_endpoint": "端點位址比對（best-effort）",
+    "pairing_subnet_match": "兩端網段比對（best-effort）"
   },
   "domains": {
     "page_hint": "註冊了哪些網域、在哪家註冊商、何時到期、NS 與 DNS 託管在哪。到期日、NS、註冊商每天自動用 RDAP 查一次；查不到的頂級網域（例如 .io、.jp）請手填到期日。到期前 30、14、7、1 天與到期當天通知管理員。",

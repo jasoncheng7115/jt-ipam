@@ -73,7 +73,9 @@ onMounted(load);
         </n-space>
         <n-descriptions label-placement="left" :column="2" size="small" bordered>
           <n-descriptions-item :label="t('cols.type')">{{ data.tunnel.type }}</n-descriptions-item>
-          <n-descriptions-item :label="t('vpn_detail.pairing')">{{ data.tunnel.pairing_method || "—" }}</n-descriptions-item>
+          <n-descriptions-item :label="t('vpn_detail.pairing')">{{ data.tunnel.pairing_method
+            ? (te(`vpn_detail.pairing_${data.tunnel.pairing_method}`) ? t(`vpn_detail.pairing_${data.tunnel.pairing_method}`)
+              : data.tunnel.pairing_method) : "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('vpn_detail.side_a')">
             <component :is="() => (data!.a_device ? links.device(data!.a_device.id, data!.a_device.name) : '—')" />
             <span class="mono dim"> {{ data.tunnel.a_endpoint || "" }}</span>
@@ -82,6 +84,12 @@ onMounted(load);
             <component :is="() => (data!.b_device ? links.device(data!.b_device.id, data!.b_device.name)
               : (data!.tunnel.remote_name || '—'))" />
             <span class="mono dim"> {{ data.tunnel.b_endpoint || "" }}</span>
+          </n-descriptions-item>
+          <n-descriptions-item :label="t('vpn_detail.networks_a')">
+            <span class="mono">{{ (data.tunnel.a_networks || []).join(", ") || "—" }}</span>
+          </n-descriptions-item>
+          <n-descriptions-item :label="t('vpn_detail.networks_b')">
+            <span class="mono">{{ (data.tunnel.b_networks || []).join(", ") || "—" }}</span>
           </n-descriptions-item>
           <n-descriptions-item :label="t('vpn_detail.encryption')">{{ data.tunnel.encryption_algo || "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('vpn_detail.auth')">{{ data.tunnel.auth_algo || "—" }}</n-descriptions-item>

@@ -496,7 +496,8 @@ export const Advanced = {
 
 export interface VpnDetail {
   tunnel: { id: string; name: string; type: string; status: string; a_endpoint: string | null; b_endpoint: string | null;
-            remote_name?: string | null; encryption_algo: string | null; auth_algo: string | null; pairing_method: string | null;
+            remote_name?: string | null; a_networks?: string[] | null; b_networks?: string[] | null;
+            encryption_algo: string | null; auth_algo: string | null; pairing_method: string | null;
             description: string | null; source_origin: string | null };
   a_device: { id: string; name: string } | null;
   b_device: { id: string; name: string } | null;
@@ -748,6 +749,8 @@ export interface VPNTunnel {
   a_endpoint: string | null; b_endpoint: string | null;
   /** 遠端站點名稱（例如 DrayTek LAN-to-LAN 設定檔名稱） */
   remote_name?: string | null;
+  /** 本端 / 遠端網段 */
+  a_networks?: string[] | null; b_networks?: string[] | null;
   encryption_algo: string | null; auth_algo: string | null; description: string | null;
   pairing_method?: string | null; a_device_name?: string | null; b_device_name?: string | null;
   peered?: boolean;

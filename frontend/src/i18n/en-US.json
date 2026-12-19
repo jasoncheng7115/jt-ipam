@@ -3100,7 +3100,8 @@
     "capacity_basis_ph": "e.g. approved by the electrical consultant, 2026-10",
     "outlet_used_by": "Powered supply",
     "cable_filter_rack": "Filter by rack",
-    "cable_filter_nolabel": "Only without a label"
+    "cable_filter_nolabel": "Only without a label",
+    "pair_subnet": "Network match (best effort)"
   },
   "migration": {
     "title": "phpIPAM migration",
@@ -10331,7 +10332,12 @@
     "contacts_hint": "Contacts for this VPN (for example the peer company's contact)",
     "carriers": "Runs on circuit",
     "carriers_hint": "Listed when a VPN endpoint is a circuit's linked WAN address or inside its block; endpoints given as names, or circuits without linked WAN addresses, do not show.",
-    "carriers_empty": "No circuit found that carries this VPN"
+    "carriers_empty": "No circuit found that carries this VPN",
+    "networks_a": "Local networks",
+    "networks_b": "Remote networks",
+    "pairing_wireguard_pubkey": "WireGuard public keys (reliable)",
+    "pairing_ipsec_endpoint": "Endpoint addresses (best effort)",
+    "pairing_subnet_match": "Networks of both ends (best effort)"
   },
   "domains": {
     "page_hint": "Which domains are registered, at which registrar, when they expire, and where the nameservers and DNS are hosted. Expiry, nameservers and registrar are looked up by RDAP about once a day; for TLDs without RDAP (for example .io, .jp) enter the expiry date by hand. Admins are notified 30, 14, 7 and 1 days before expiry and on the day.",

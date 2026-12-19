@@ -57,6 +57,23 @@ COMPACT_SSH_ALGS: dict[str, list[str]] = {
 }
 
 
+# 同一份精簡清單、只把 diffie-hellman-group1-sha1 移到最前面：有些 Vigor 韌體宣稱支援較新的金鑰交換，
+# 真的用上時卻卡住不回應（新版 PuTTY 連上去是黑畫面，ublink「PuTTY 連 Vigor SSH 22」把 Group 1 移到最上面就好）。
+# 只在預設順序逾時時才改用，並記住哪台要這樣（不讓每台都降到 1024 位元的 group1）。
+GROUP1_FIRST_SSH_ALGS: dict[str, list[str]] = {
+    **COMPACT_SSH_ALGS,
+    "kex_algs": ["diffie-hellman-group1-sha1"]
+                + [k for k in COMPACT_SSH_ALGS["kex_algs"] if k != "diffie-hellman-group1-sha1"],
+}
+KEX_PROFILES: dict[str, dict[str, list[str]]] = {"compact": COMPACT_SSH_ALGS, "group1_first": GROUP1_FIRST_SSH_ALGS}
+
+
+def kex_order(prefer: str | None) -> list[str]:
+    """先試記住的那種（預設 compact），逾時再試另一種。"""
+    first = prefer if prefer in KEX_PROFILES else "compact"
+    return [first] + [k for k in KEX_PROFILES if k != first]
+
+
 def host_key_fetch_args(server_host_key_algs: str | list[str] | None = None,
                         algs: dict | None = None) -> dict[str, object]:
     """`asyncssh.get_server_host_key` 要的相容參數。
@@ -315,3 +332,20 @@ async def open_tunnel(cfg: TunnelConfig) -> AsyncIterator[int]:
                              code="ssh_connect_timeout", seconds=cfg.timeout) from exc
     except asyncssh.Error as exc:
         raise SSHTunnelError(f"asyncssh error: {exc}") from exc
+
+
+async def fetch_host_key_with_fallback(host: str, port: int = 22, timeout: float = TunnelConfig.timeout,
+                                       prefer: str | None = None) -> dict[str, str]:
+    """`fetch_host_key` 用精簡清單；金鑰交換逾時就改用 group1 優先再試一次。回傳多一個 `kex`（成功的那種）。"""
+    last: SSHTunnelError | None = None
+    for name in kex_order(prefer):
+        try:
+            info = await fetch_host_key(host, port, timeout=timeout, algs=KEX_PROFILES[name])
+        except SSHTunnelError as exc:
+            if exc.code != "ssh_kex_timeout":
+                raise
+            last = exc
+            continue
+        return {**info, "kex": name}
+    assert last is not None
+    raise last
