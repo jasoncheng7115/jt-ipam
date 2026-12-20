@@ -769,6 +769,7 @@ async def sync_fdb(
             for r in (await session.execute(
                 select(FDBEntry).where(FDBEntry.device_id == d.id))).scalars().all()
         }
+        seen_keys: set[tuple[str, str | None, int | None]] = set()
         for entry in data.get("ports_fdb") or []:
             mac = entry.get("mac_address")
             if not mac:
@@ -776,16 +777,24 @@ async def sync_fdb(
             mac = _norm_fdb_mac(mac)
             if mac is None:
                 continue
-            vlan = entry.get("vlan_id")
-            try:
-                raw_vid = int(vlan) if vlan is not None else None
-            except (ValueError, TypeError):
-                raw_vid = None
-            # 用對照表還原真正 VLAN 號；對不到就存 None（不存誤導的 row id）
-            vlan_int = vlanmap.get(raw_vid) if raw_vid is not None else None
-            if vlan_int is None and not vlanmap and raw_vid is not None:
-                # 完全沒有 vlan 對照（API 不支援）時，退回原值以免整段沒資料
-                vlan_int = raw_vid
+            if "vlan" in entry:
+                # GitHub issue #65：LibreNMS 26.11.0 起 FDB 改成 `vlan`，直接是 dot1q VLAN 號（不再是內部 row id）
+                try:
+                    v = int(entry["vlan"]) if entry["vlan"] is not None else None
+                except (ValueError, TypeError):
+                    v = None
+                vlan_int = v if v is not None and 1 <= v <= 4094 else None
+            else:
+                vlan = entry.get("vlan_id")
+                try:
+                    raw_vid = int(vlan) if vlan is not None else None
+                except (ValueError, TypeError):
+                    raw_vid = None
+                # 用對照表還原真正 VLAN 號；對不到就存 None（不存誤導的 row id）
+                vlan_int = vlanmap.get(raw_vid) if raw_vid is not None else None
+                if vlan_int is None and not vlanmap and raw_vid is not None:
+                    # 完全沒有 vlan 對照（API 不支援）時，退回原值以免整段沒資料
+                    vlan_int = raw_vid
             port_name = entry.get("ifName") or entry.get("port_name")
             if not port_name and entry.get("port_id") is not None:
                 try:
@@ -794,6 +803,7 @@ async def sync_fdb(
                     port_name = None
             seen += 1
             key = (mac, port_name, vlan_int)
+            seen_keys.add(key)
             existing = known.get(key)
             first_at, last_at = _fdb_times(entry, now)
             if existing is None:
@@ -814,6 +824,13 @@ async def sync_fdb(
                 if existing.first_seen_at is not None and first_at < _aware(existing.first_seen_at):
                     existing.first_seen_at = first_at
                 updated += 1
+        # issue #65 留下的：讀不到 VLAN 時寫進來的「VLAN 為空」記錄，跟有 VLAN 號的同一個 MAC＋埠並存。
+        # 這輪同一個 MAC＋埠有帶 VLAN 號、而且這輪沒再看到空 VLAN 的那筆 → 刪掉（只看這台裝置）
+        with_vlan = {(m, pn) for (m, pn, v) in seen_keys if v is not None}
+        for (m, pn, v), row in list(known.items()):
+            if v is None and (m, pn) in with_vlan and (m, pn, None) not in seen_keys and row.id is not None:
+                await session.delete(row)
+                del known[(m, pn, v)]
     return seen, inserted, updated
 
 
