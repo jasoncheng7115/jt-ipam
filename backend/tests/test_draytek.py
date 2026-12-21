@@ -74,9 +74,10 @@ class FakeVigor:
 
 
 async def _router(db, **kw: Any) -> DrayTekRouter:
+    host = kw.pop("host", "10.100.10.1")
     fields: dict[str, Any] = {"host_key": "ssh-ed25519 AAAA", "ssh_ack_by": "admin", "ssh_ack_at": datetime.now(UTC),
                               "ssh_ack_version": SSH_WARNING_VERSION, **kw}
-    r = DrayTekRouter(name=f"vigor-{uuid.uuid4().hex[:6]}", host="10.100.10.1", username="admin",
+    r = DrayTekRouter(name=f"vigor-{uuid.uuid4().hex[:6]}", host=host, username="admin",
                       password_enc=b"x", password_nonce=b"x", **fields)
     db.add(r)
     await db.flush()
@@ -747,3 +748,51 @@ async def test_host_key_fetch_falls_back_to_group1_first(monkeypatch) -> None:
     info = await st.fetch_host_key_with_fallback("192.0.2.10", 22, timeout=0.3)
     assert calls == ["curve25519-sha256", "diffie-hellman-group1-sha1"]
     assert info["key_type"] == "ssh-ed25519" and info["kex"] == "group1_first"
+
+
+# ── 路由器在 jt-ipam 沒有裝置時自動建立（客戶 12-21：新加的分店 VPN 一條都配不起來）──
+async def test_sync_creates_the_router_device_when_missing(db_session) -> None:
+    from app.models.device import Device
+    ips = await _subnet(db_session)
+    r = await _router(db_session, host="10.100.10.10")       # 管理位址剛好有 IP 記錄、還沒連裝置
+    await svc.sync_with(db_session, r, FakeVigor())
+    await db_session.flush()
+    dev = (await db_session.execute(select(Device).where(Device.name == r.name))).scalars().one()
+    assert (dev.type, dev.vendor, dev.model) == ("router", "DrayTek", "Vigor2927Vac")
+    await db_session.refresh(ips["10.100.10.10"])
+    assert ips["10.100.10.10"].device_id == dev.id
+    t = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars().one()
+    assert t.a_device_id == dev.id                            # VPN 有本端裝置了，才配得起來
+    # 再同步一次不會多建
+    await svc.sync_with(db_session, r, FakeVigor())
+    await db_session.flush()
+    assert len((await db_session.execute(select(Device).where(Device.name == r.name))).scalars().all()) == 1
+
+
+async def test_sync_reuses_an_existing_device_and_keeps_its_fields(db_session) -> None:
+    from app.models.device import Device
+    r = await _router(db_session)
+    dev = Device(name=r.name, type="firewall", vendor="Our vendor note")
+    db_session.add(dev)
+    await db_session.flush()
+    await svc.sync_with(db_session, r, FakeVigor())
+    await db_session.flush()
+    assert len((await db_session.execute(select(Device).where(Device.name == r.name))).scalars().all()) == 1
+    await db_session.refresh(dev)
+    assert (dev.type, dev.vendor) == ("firewall", "Our vendor note")      # 使用者填的不改
+    assert dev.model == "Vigor2927Vac"                                     # 空著的補上
+
+
+async def test_sync_uses_the_device_linked_to_the_management_ip(db_session) -> None:
+    from app.models.device import Device
+    ips = await _subnet(db_session)
+    other = Device(name=f"hq-router-{uuid.uuid4().hex[:4]}", type="router")
+    db_session.add(other)
+    await db_session.flush()
+    ips["10.100.10.11"].device_id = other.id
+    r = await _router(db_session, host="10.100.10.11")
+    await svc.sync_with(db_session, r, FakeVigor())
+    await db_session.flush()
+    assert (await db_session.execute(select(Device).where(Device.name == r.name))).scalars().first() is None
+    t = (await db_session.execute(select(VPNTunnel).where(VPNTunnel.source_origin == f"draytek:{r.id}"))).scalars().one()
+    assert t.a_device_id == other.id

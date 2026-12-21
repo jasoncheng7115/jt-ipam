@@ -31,10 +31,11 @@ from datetime import UTC, datetime
 from typing import Any
 
 import asyncssh
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decrypt_secret, encrypt_secret
+from app.core.sqlin import in_values
 from app.core.ui_error import UiError
 from app.models.draytek import SSH_WARNING_VERSION, DrayTekPort, DrayTekRouter, DrayTekVLAN
 from app.services import draytek_cli as cli
@@ -554,6 +555,43 @@ async def apply_vpn(session: AsyncSession, r: DrayTekRouter, profiles: list[dict
     return len(seen)
 
 
+# ─────────────────── 路由器在 jt-ipam 的裝置 ───────────────────
+async def ensure_router_device(session: AsyncSession, r: DrayTekRouter) -> uuid.UUID:
+    """這台 Vigor 在 jt-ipam 的裝置：管理位址的 IP 記錄連到的裝置 → 同名（或名稱就是位址）的裝置 → 都沒有就新建。
+
+    客戶 12-21：新加的分店與總部沒有建裝置，VPN 通道沒有本端裝置，一條都配不起來、拓樸也畫不出來。
+    新建的是 type router、vendor DrayTek，型號序號取 sys version；既有裝置只補空著的欄位，使用者填的不改。
+    管理位址有 IP 記錄、還沒連裝置時順手連上（只在剛好一筆時，重疊網段分不出是誰的就不連）。"""
+    from app.models.address import IPAddress
+    from app.models.device import Device
+    from app.services.vpn_pairing import resolve_device_for
+
+    scope = _scope(r)
+    stmt = select(IPAddress).where(func.host(IPAddress.ip) == r.host)
+    if scope:
+        stmt = stmt.where(in_values(IPAddress.subnet_id, scope))
+    cands = (await session.execute(stmt.limit(2))).scalars().all()
+    ipa = cands[0] if len(cands) == 1 else None
+
+    dev_id = await resolve_device_for(session, api_url=f"ssh://{r.host}", name=r.name)
+    dev = await session.get(Device, dev_id) if dev_id else None
+    if dev is None:
+        dev = Device(name=r.name, type="router", type_source="draytek", vendor="DrayTek",
+                     model=r.model, serial=r.serial)
+        session.add(dev)
+        await session.flush()
+    else:
+        if not dev.vendor:
+            dev.vendor = "DrayTek"
+        if not dev.model and r.model:
+            dev.model = r.model
+        if not dev.serial and r.serial:
+            dev.serial = r.serial
+    if ipa is not None and ipa.device_id is None:
+        ipa.device_id = dev.id
+    return dev.id
+
+
 # ─────────────────── 主流程 ───────────────────
 async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dict[str, Any]:
     """用一個已登入的 runner 跑所有啟用的資料集；每個資料集各自判斷完整性、各自寫入或保留舊資料。"""
@@ -579,6 +617,8 @@ async def sync_with(session: AsyncSession, r: DrayTekRouter, run: Runner) -> dic
     wan = await _dataset("wan", cli.parse_wan_status, None)
     if wan.complete:
         r.wan_status = wan.data
+    # VPN 配對與拓樸都要這台的裝置（型號序號上面剛讀到）
+    await ensure_router_device(session, r)
     if r.sync_ports:
         await _dataset("ports", cli.parse_port_status, lambda rows: apply_ports(session, r, rows))
     if r.sync_vlans:
