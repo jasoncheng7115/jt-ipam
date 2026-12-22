@@ -812,7 +812,7 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
     matched_ids: set[uuid.UUID] = set()
     future: list[timedelta] = []          # 換算後落在未來的盤點時間（時區設錯的徵兆）
 
-    seen = matched = 0
+    seen = 0
     from app.services.hostname_reports import HostnameRun, enabled_peers
     hn_run = HostnameRun(session, source="ocs", origin=f"ocs:{server.id}",
                          peers=await enabled_peers(session, OcsServer))
@@ -835,19 +835,17 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
         # 網卡各查一次 IP、再各查一次裝置（5,000 台一輪上萬次查詢，2026-09-30 大量資料測試）
         buf: list[tuple[Any, dict[str, Any]]] = []
 
-        async def _flush_page() -> int:
+        async def _flush_page() -> None:
             if not buf:
-                return 0
+                return
             keep = await _prefetch(session, [c for _i, c in buf], ip_ids_by_mac, addr_of)
-            n = 0
             for cid, comp in buf:
-                n += (await _apply_computer(
+                await _apply_computer(
                     session, server, comp, ip_ids_by_mac, now,
                     ocs_id=cid if isinstance(cid, int) else None, hn_run=hn_run,
-                    addr_of=addr_of, matched_ids=matched_ids, future=future))["matched"]
+                    addr_of=addr_of, matched_ids=matched_ids, future=future)
             buf.clear()
             del keep
-            return n
 
         if v3:
             from app.services import ocs_v3
@@ -857,7 +855,7 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
             for cid, comp in inv.computers():
                 buf.append((cid, comp))
                 if len(buf) >= _PAGE:
-                    matched += await _flush_page()
+                    await _flush_page()
         elif use_incremental:
             since = max(0, int(server.last_incremental_epoch) - _INCREMENTAL_OVERLAP)
             ids = await _incremental_ids(client, base, hdr, server.verify_tls, since)
@@ -868,14 +866,14 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
                 seen += 1
                 buf.append((cid, comp))
                 if len(buf) >= _PAGE:
-                    matched += await _flush_page()
+                    await _flush_page()
         else:
             async for _cid, comp in _iter_full(client, base, hdr, server.verify_tls):
                 seen += 1
                 buf.append((_cid, comp))
                 if len(buf) >= _PAGE:
-                    matched += await _flush_page()
-        matched += await _flush_page()
+                    await _flush_page()
+        await _flush_page()
 
     # 記下偵測到的能力（清單/版本頁顯示）；用能力字串，不假裝知道確切小版號
     server.detected_version = "3.x" if v3 else ("2.11+" if incremental else "2.10")
@@ -907,7 +905,7 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
     server.last_success_at = now
     server.last_error = (f"hostname cleanup skipped: {hn['breaker']}" if hn["breaker"] else None)
     server.last_cost = {
-        "mode": mode, "computers": seen, "matched_ips": matched,
+        "mode": mode, "computers": seen, "matched_ips": len(matched_ids),
         "seconds": round(time.monotonic() - t0, 2),
     }
     if inv is not None and inv.deferred:

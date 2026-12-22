@@ -14,3 +14,4 @@
 # pnpm 沒有指令列的忽略選項：Node 套件的豁免要同時寫進 frontend/package.json 的
 # `pnpm.auditConfig.ignoreGhsas`，並在這裡登記（tests/test_audit_allowlist.py 會檢查兩邊一致、沒有過期）。
 
+CVE-2026-137940  2027-01-31  Pillow <= 13.0.0（GHSA-rr9w-vmjp-9cg9，ImageMath 對 INT32_MIN 除以 -1 會讓程序崩潰）沒有修補版本。要呼叫 ImageMath 的整數除法或取餘數才會觸發；jt-ipam、fpdf2 與 Pillow 其他模組都沒有用到 ImageMath（PDF 匯出，以及 FreeRDP 畫面比對只用 Image、ImageChops）。Pillow 出修補版就升級並刪掉這一行

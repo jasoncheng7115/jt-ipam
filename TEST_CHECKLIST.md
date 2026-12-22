@@ -2938,6 +2938,8 @@ happy path of "an upload succeeded" is not enough.
   web interface URL and requires credentials; switching the version clears the inventory the integration wrote;
   an integration set to 2.x against a 3.x server says so instead of "404"; the last-error column wraps a long URL
   and stays inside the table
+- [ ] **OCS sync count**: `matched_ips` in the sync log equals the number of IP records with OCS data from that server, also when
+  cards report IPv4 and IPv6 rows (`tests/test_ocs_integration.py::test_full_sync_pages_and_applies`)
 - [ ] **OCS 3.x on a real server**: `bash scripts/ocs-test-target/run.sh` starts the official 3.1.0 backend, one 2.x
   agent report and one real 3.x agent; run `tests/test_ocs3_real.py` with the line it prints (a view-only account
   matches both computers; wrong password `ocs_auth_required`, no permission `ocs_v3_forbidden`, 2.x setting

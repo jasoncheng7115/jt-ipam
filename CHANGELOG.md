@@ -24,6 +24,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **DrayTek Vigor: a garbled peer address was stored as is** (customer, Vigor 2962): the CLI printed a dial-in profile's remote gateway 198.51.100.221 as `198.51.100.2200000000000000000`, and the VPN pages showed that. The peer is now kept only when it is a valid IP address or host name; anything else is left empty (and not used for pairing) rather than guessed, since cutting the zeros would give the wrong .220. The same check applies to the dial-out server.
 - **Site-to-site VPN pairing finds a router on any of its WAN addresses** (customer question: when both Vigors of a site-to-site VPN are added, are the two ends recognised as one tunnel?). They are: a tunnel is paired when its peer address is a known address of another router, and for a DrayTek dial-in profile the peer is now the remote gateway it accepts (1.0.30). The known addresses of a Vigor now include every WAN address, not only the first online one, so a VPN that runs over WAN2 is paired too.
 - **OCS page: a long error message ran out of the table on one line** (customer screenshot): long URLs in the last-error column now wrap, and the name, URL and error columns keep a readable width.
+- **OCS sync log counted a network card once per address row**: a card with an IPv4 and an IPv6 row counted twice in `matched_ips` (last sync cost and log). It now counts the matched IP records.
 
 ## [1.0.30] - 2026-12-17
 

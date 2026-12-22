@@ -2197,6 +2197,8 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **OCS 3.x**（`tests/test_ocs_v3.py`、`e2e/ocs-v3.spec.ts`）：「OCS 版本」選 3.x 時不顯示時區、多出網頁介面網址、
   帳號密碼必填；換版本會清掉這個整合寫入的盤點資料；整合設成 2.x 但對方是 3.x 時要講明，不可以只丟「404」；
   最後錯誤欄的長網址會換行、不超出表格
+- [ ] **OCS 同步筆數**：同步日誌的 `matched_ips` 等於這台 OCS 寫了資料的 IP 記錄數，網卡同時回報 IPv4、IPv6 兩列時也一樣
+  （`tests/test_ocs_integration.py::test_full_sync_pages_and_applies`）
 - [ ] **OCS 3.x 真機**：`bash scripts/ocs-test-target/run.sh` 起官方 3.1.0 後端、一筆 2.x 代理的回報與一台真的 3.x 代理，
   照印出的那行跑 `tests/test_ocs3_real.py`（唯讀帳號兩台都對得到；錯密碼 `ocs_auth_required`、沒有權限
   `ocs_v3_forbidden`、設成 2.x `ocs_is_v3`）；`run.sh down` 收掉

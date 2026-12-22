@@ -537,7 +537,9 @@ async def test_full_sync_pages_and_applies(monkeypatch, db_session) -> None:
     recent = (datetime.now(UTC) - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
     page = {"1": {"hardware": {"NAME": "host-x", "OSNAME": "Linux",
                               "OSCOMMENTS": "Ubuntu 24.04 LTS", "LASTDATE": recent},
-                  "networks": [{"MACADDR": "aa:bb:cc:00:00:41", "VIRTUALDEV": 0}],
+                  # 同一張網卡的 IPv4、IPv6 是兩列；matched_ips 算的是 IP，不是列數
+                  "networks": [{"MACADDR": "aa:bb:cc:00:00:41", "VIRTUALDEV": 0, "IPADDRESS": ip}
+                               for ip in ("198.51.100.41", "fe80::41")],
                   "bios": [{"SSN": "SN-1", "SMODEL": "M", "SMANUFACTURER": "V"}]}}
 
     class _C2:
