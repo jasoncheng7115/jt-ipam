@@ -517,6 +517,15 @@ async def _run() -> int:
             await session.rollback()
             log.error("capacity/security alerts failed: %s", exc)
 
+        # ── Cloudflare Tunnel 中斷／恢復（每輪一次）──
+        try:
+            from app.services.tunnel_alert import check_tunnels
+            await check_tunnels(session)
+            await session.commit()
+        except Exception as exc:
+            await session.rollback()
+            log.error("tunnel alerts failed: %s", exc)
+
         # ── 疑似暴力破解（每輪一次）──
         # 單一使用者忘記密碼被鎖不是資安事件；**多個帳號同時處於鎖定中**才是形狀。
         try:
@@ -1286,16 +1295,17 @@ async def _run() -> int:
             log.error("anomaly scheduled scan failed: %s", exc)
 
         # ── 外部 DNS 解析（2026-10-19）── 對外網域底下的名稱，照設定的間隔問外部解析器與權威伺服器。
-        # 沒設定解析器或對外網域就什麼都不做。一輪有名稱上限、每筆查詢 3 秒逾時、併發有上限，
+        # 沒設定解析器、或沒有名稱可查（對外網域、整合的公開 DNS）就什麼都不做。一輪有名稱上限、每筆查詢 3 秒逾時、併發有上限，
         # 不會把這支排程拖過 TimeoutStartSec。
         try:
             from datetime import datetime as _dt
 
             from app.services import external_dns as _xdns
+            from app.services.public_dns import public_names as _public_names
             from app.services.schedule import due as _due
 
             xcfg = await _xdns.get_settings(session)
-            if _xdns.configured(xcfg):
+            if _xdns.configured(xcfg, await _public_names(session)):
                 xlast_raw = (await _xdns.get_state(session)).get("last_run_at")
                 xlast = _dt.fromisoformat(xlast_raw) if xlast_raw else None
                 if _due(xlast, [], frequency="interval", interval_minutes=xcfg["interval_hours"] * 60):

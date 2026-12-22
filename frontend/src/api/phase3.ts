@@ -307,6 +307,8 @@ export interface AnomalyReport {
   rogue_dhcp: any[];
   external_exposure: any[];
   dangling_dns: any[];
+  /** 公開 DNS（Cloudflare）的設定問題 */
+  public_dns?: Record<string, any>[];
   duplicate_ip_records: any[];
   suspicious_changes: any[];
   fw_rule_rot: any[];

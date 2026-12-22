@@ -24,7 +24,7 @@ READMES = [ROOT / "README.md", ROOT / "README_zh-TW.md", ROOT / "README_ja.md"]
 #: 整合選單的鍵 → 文件上一定要出現的產品名稱（新增整合時，test_integration_presence 的 MENU_KEYS 會多一個鍵，
 #: 這裡沒有對照就會失敗 → 逼著把名稱寫進來，接著下面的測試就會檢查文件有沒有寫）
 PRODUCT_NAMES: dict[str, list[str]] = {
-    "dns": ["PowerDNS", "BIND", "Unbound", "Windows DNS", "Univention", "Technitium"],
+    "dns": ["PowerDNS", "BIND", "Unbound", "Windows DNS", "Univention", "Technitium", "Cloudflare"],
     "adguard": ["AdGuard"], "librenms": ["LibreNMS"], "opnsense": ["OPNsense"], "pfsense": ["pfSense"],
     "fortigate": ["FortiGate"], "paloalto": ["Palo Alto"], "sophos": ["Sophos"], "vyos": ["VyOS"], "openwrt": ["OpenWrt"], "draytek": ["DrayTek"], "checkpoint": ["Check Point"], "mikrotik": ["MikroTik"],
     "snmp": ["SNMP"],

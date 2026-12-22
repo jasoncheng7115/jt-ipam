@@ -18,6 +18,7 @@ import {
 } from "@/api/integrations";
 import { useRoute } from "vue-router";
 import { fmtDateTime } from "@/utils/datetime";
+import CloudflareTokenHelp from "@/components/CloudflareTokenHelp.vue";
 import { columnsWidth, fitWidth, textWidth, COL_PAD_DENSE } from "@/utils/fitColumns";
 import { listSubnets } from "@/api/subnets";
 import {
@@ -30,6 +31,11 @@ import ExportButton from "@/components/ExportButton.vue";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
 import { withExportValue } from "@/utils/tableExport";
 const { t } = useI18n();
+// Cloudflare token 選用的權限（名稱照 Cloudflare 後台的寫法）
+const CF_FEATURES = ["tunnel", "access", "zone_settings", "zone_certs"] as const;
+const CF_PERMS: Record<(typeof CF_FEATURES)[number], string> = {
+  tunnel: "Account / Cloudflare Tunnel / Read", access: "Account / Access: Apps and Policies / Read",
+  zone_settings: "Zone / Zone Settings / Read", zone_certs: "Zone / SSL and Certificates / Read" };
 
 const { visibleKeys: dnsVis, setVisible: dnsSet, reset: dnsReset,
   order: dnsOrder, setOrder: dnsSetOrder, orderColumns: dnsOrderCols } = useColumnPrefs(
@@ -104,14 +110,17 @@ const typeOpts = [
   { label: t("dns_admin.type_windows_dns"),      value: "windows_dns" },
   { label: t("dns_admin.type_univention_ucs"),   value: "univention_ucs" },
   { label: t("dns_admin.type_technitium"),       value: "technitium" },
+  { label: t("dns_admin.type_cloudflare"),       value: "cloudflare" },
 ];
 
 // 不同 type 該顯示哪些憑證欄位
-const showApiKey   = computed(() => ["powerdns", "unbound_opnsense", "technitium"].includes(form.value.type));
+const showApiKey   = computed(() => ["powerdns", "unbound_opnsense", "technitium", "cloudflare"].includes(form.value.type));
 const showApiSecret = computed(() => form.value.type === "unbound_opnsense");
 const showTsig     = computed(() => form.value.type === "bind9");
 const showPassword = computed(() => ["windows_dns", "univention_ucs"].includes(form.value.type));
 const showApiUrl   = computed(() => ["powerdns", "unbound_opnsense", "univention_ucs", "technitium"].includes(form.value.type));
+// 公開 DNS：不跟內部 DNS 放同一個比對群組，紀錄也不拿來比對內部 IP（沒有範圍可限定）
+const isPublicDns = computed(() => form.value.type === "cloudflare");
 const showServerAddr = computed(() => ["bind9", "windows_dns"].includes(form.value.type));
 const showUsername = computed(() => ["windows_dns", "univention_ucs"].includes(form.value.type));
 // Windows DNS：WinRM HTTPS 常是自簽憑證（客戶 2026-10-08 回報 CERTIFICATE_VERIFY_FAILED）；走 HTTP 時沒有憑證可驗
@@ -148,7 +157,7 @@ function openEdit(r: DNSServer) {
       const extra = JSON.parse(r.extra_config) as {
         username?: string; verify_tls?: boolean; zones?: string[]; use_ssl?: boolean; winrm_port?: number;
       };
-      if (Array.isArray(extra.zones)) form.value.zones = [...extra.zones];
+      if (Array.isArray(extra.zones)) f.zones = [...extra.zones];
       if (typeof extra.username === "string") f.username = extra.username;
       if (typeof extra.verify_tls === "boolean") f.verify_tls = extra.verify_tls;
       if (typeof extra.use_ssl === "boolean") f.winrm_https = extra.use_ssl;
@@ -164,13 +173,18 @@ async function submit() {
   if (showUsername.value && !form.value.username.trim()) {
     msg.error(t("dns_admin.error_username_required")); return;
   }
+  // 公開 DNS 只靠 token：新增、或從別種類型改過來時都要貼一份新的
+  const wasPublic = rows.value.find((x) => x.id === editingId.value)?.type === "cloudflare";
+  if (isPublicDns.value && !wasPublic && !form.value.api_key.trim()) {
+    msg.error(t("errors.cloudflare_incomplete")); return;
+  }
   const payload: any = {
     name: form.value.name,
     type: form.value.type,
     enabled: form.value.enabled,
     sync_interval_seconds: form.value.sync_interval_seconds,
-    scope_subnet_ids: form.value.scope_subnet_ids,
-    compare_group_id: form.value.compare_group_id || null,
+    scope_subnet_ids: isPublicDns.value ? [] : form.value.scope_subnet_ids,
+    compare_group_id: isPublicDns.value ? null : form.value.compare_group_id || null,
   };
   if (showApiUrl.value && form.value.api_url) payload.api_url = form.value.api_url;
   if (showServerAddr.value && form.value.server_address) payload.server_address = form.value.server_address;
@@ -214,6 +228,25 @@ async function test(id: string) {
                     { duration: 12000, closable: true });
       }
       if (s.can_modify) msg.info(t("dns_admin.technitium_can_modify"), { duration: 8000 });
+      return;
+    }
+    // Cloudflare：token 可以只給部分 zone，講出讀得到哪些；沒有 DNS 讀取權限或不使用 Cloudflare 名稱伺服器的另外列
+    if (rows.value.find((x) => x.id === id)?.type === "cloudflare") {
+      const names = (s.zone_names as string[] | undefined) ?? [];
+      const n = Number(s.zones ?? 0);
+      msg.success(t("dns_admin.cloudflare_test_ok", { n, zones: names.join(", ") + (n > names.length ? "…" : "") }),
+                  { duration: 8000 });
+      const warn = { duration: 12000, closable: true };
+      const bad = (s.unreadable_zones as string[] | undefined) ?? [];
+      if (bad.length) msg.warning(t("dns_admin.cloudflare_unreadable", { n: bad.length, zones: bad.slice(0, 5).join(", ") }), warn);
+      const skipped = (s.skipped_zones as string[] | undefined) ?? [];
+      // 選用的權限：讀得到的合成一句，讀不到的列出要加哪幾項
+      const feats = (s.features ?? {}) as Record<string, { ok?: boolean; count?: number }>;
+      const has = CF_FEATURES.filter((k) => feats[k]?.ok).map((k) => t(`dns_admin.cloudflare_has_${k}`, { n: feats[k].count ?? 0 }));
+      const lacks = CF_FEATURES.filter((k) => feats[k] && !feats[k].ok).map((k) => t("cf_tunnel.item_reason", { item: t(`dns_admin.cloudflare_lack_${k}`), reason: CF_PERMS[k] }));
+      if (has.length) msg.info(t("dns_admin.cloudflare_optional_ok", { list: has.join(t("cf_tunnel.list_sep")) }), warn);
+      if (lacks.length) msg.info(t("dns_admin.cloudflare_optional_no", { list: lacks.join(t("cf_tunnel.list_sep")) }), warn);
+      if (skipped.length) msg.info(t("dns_admin.cloudflare_skipped", { n: skipped.length, zones: skipped.slice(0, 5).join(", ") }), warn);
       return;
     }
     msg.success(t("librenms_admin.test_ok"));
@@ -279,7 +312,7 @@ const cols = computed<DataTableColumns<DNSServer>>(() =>
 const groups = ref<DNSCompareGroup[]>([]);
 const groupOptions = computed(() => groups.value.map((g) => ({ label: g.name, value: g.id })));
 // 成員選單標出軟體類型：不同軟體可以混搭，但 Unbound 只能和 Unbound 同組（後端會擋，這裡先讓人看得出來）
-const serverOptions = computed(() => rows.value.map((r) => ({
+const serverOptions = computed(() => rows.value.filter((r) => r.type !== "cloudflare").map((r) => ({
   // 類型名稱本身可能帶括號（Univention UCS (UDM REST API)），用「·」分隔才不會括號套括號
   label: `${r.name} · ${t("dns_admin.type_" + r.type)}`, value: r.id })));
 async function loadGroups() {
@@ -584,6 +617,7 @@ ucr set directory/manager/rest/authorized-groups/domain-admins="cn=Domain Admins
 systemctl restart univention-directory-manager-rest</pre>
           </div>
         </n-alert>
+        <CloudflareTokenHelp v-else-if="form.type === 'cloudflare'" />
         <n-alert v-else type="default" :bordered="false" :show-icon="true" style="margin-bottom: 12px">
           {{ t("dns_admin.help_" + form.type) }}
         </n-alert>
@@ -621,7 +655,7 @@ systemctl restart univention-directory-manager-rest</pre>
         </n-form-item>
 
         <n-form-item v-if="showApiKey"
-                     :label="form.type === 'powerdns' ? 'X-API-Key' : form.type === 'technitium' ? t('dns_admin.technitium_token') : 'OPNsense API key'">
+                     :label="form.type === 'powerdns' ? 'X-API-Key' : ['technitium', 'cloudflare'].includes(form.type) ? t('dns_admin.technitium_token') : 'OPNsense API key'">
           <n-input v-model:value="form.api_key" type="password" show-password-on="click" />
         </n-form-item>
         <n-form-item v-if="showApiSecret" label="OPNsense API secret">
@@ -651,7 +685,7 @@ systemctl restart univention-directory-manager-rest</pre>
           </n-space>
         </n-form-item>
 
-        <n-form-item :label="t('dns_admin.compare_group')">
+        <n-form-item v-if="!isPublicDns" :label="t('dns_admin.compare_group')">
           <n-space vertical :size="2" style="width: 100%">
             <n-select v-model:value="form.compare_group_id" :options="groupOptions" clearable
                       :placeholder="t('dns_admin.compare_group_none')" data-testid="dns-compare-group" />
@@ -664,14 +698,14 @@ systemctl restart univention-directory-manager-rest</pre>
         <n-form-item :label="t('librenms_admin.sync_interval')">
           <n-input-number v-model:value="form.sync_interval_seconds" :min="60" :max="86400" />
         </n-form-item>
-        <n-form-item :label="t('dns_admin.scope_subnets')">
+        <n-form-item v-if="!isPublicDns" :label="t('dns_admin.scope_subnets')">
           <div style="width: 100%">
             <n-select v-model:value="form.scope_subnet_ids" :options="subnetOptions"
                       multiple filterable clearable :placeholder="t('dns_admin.scope_all')" />
             <ScopeOverlapWarning :scope-empty="!form.scope_subnet_ids?.length" />
           </div>
         </n-form-item>
-        <div style="margin: -8px 0 4px">
+        <div v-if="!isPublicDns" style="margin: -8px 0 4px">
           <span style="font-size: 11px; opacity: .7">{{ t("dns_admin.scope_hint") }}</span>
         </div>
       </n-form>

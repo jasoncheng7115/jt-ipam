@@ -63,11 +63,17 @@ def _online(ident: dict[str, Any]) -> bool | None:
     return st.startswith("online")
 
 
+def _through(item: dict[str, Any]) -> str:
+    """從哪裡進來的：防火牆的名稱，或「Cloudflare Tunnel」加名稱。"""
+    name = str(item.get("firewall") or "—")
+    return f"Cloudflare Tunnel {name}" if item.get("via") == "tunnel" else name
+
+
 def _brief(item: dict[str, Any]) -> dict[str, Any]:
     ident = item.get("identity") or {}
     svc = item.get("service") or {}
     return {"ip": ident.get("ip"), "port": item.get("port"), "protocol": item.get("protocol"),
-            "name": item.get("name"), "firewall": item.get("firewall"), "hostname": ident.get("hostname"),
+            "name": item.get("name"), "firewall": _through(item) if item.get("firewall") else None, "hostname": ident.get("hostname"),
             "service": svc.get("name"), "level": svc.get("level"),
             "evidence": (svc.get("evidence") or [None])[0]}
 
@@ -92,7 +98,8 @@ def surface_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if svc.get("mismatch"):
             mismatch.append({**_brief(it), "mismatch": svc["mismatch"]})
         if not ident.get("registered"):
-            unregistered.append(_brief(it))
+            if ident.get("registered") is False:      # None＝不知道是哪一台（Tunnel 的目的對不到），不等於沒有登記
+                unregistered.append(_brief(it))
             continue
         ip = str(ident.get("ip") or "")
         if _online(ident) is False and ip not in seen_off:
@@ -107,7 +114,11 @@ def surface_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "total": len(items),
         "targets": len(targets),
         "by_via": dict(Counter(str(i.get("via") or "") for i in items)),
-        "by_firewall": dict(Counter(str(i.get("firewall") or "—") for i in items)),
+        "by_firewall": dict(Counter(_through(i) for i in items)),
+        # 不知道（token 讀不到 Access）的分開列，不要講成「不用登入」
+        "tunnel_no_access": [_brief(i) for i in items if i.get("via") == "tunnel" and i["tunnel"]["open_to_all"]],
+        "tunnel_access_unknown": [_brief(i) for i in items
+                                  if i.get("via") == "tunnel" and i["tunnel"]["open_to_all"] is None],
         "by_protocol": dict(Counter(str(i.get("protocol") or "any").upper() for i in items)),
         "unregistered": unregistered,
         "sensitive": sensitive,
@@ -156,6 +167,8 @@ def build_prompt(facts: dict[str, Any], items: list[dict[str, Any]]) -> str:
 - 每個服務標了證據等級：「已確認」是 IP 探測實際看到的；「依名稱」是規則名稱、主機名稱、FQDN 寫的；
   「依埠號推測」只是該連接埠與協定的常見用途，不是事實。依埠號推測的項目不可以列為主要風險，只能說「若是 X 則……」；
   名稱顯示其他用途時（例如 Jitsi、Videobridge、VPN）以名稱為準。
+- 來源是 tunnel 的是經過 Cloudflare Tunnel 發布的服務：防火牆上沒有對應的開口，要關閉或限制得在 Cloudflare 設定，
+  不要建議改防火牆規則；規則欄是公開的名稱。
 - 「名稱與實際服務不符」是值得優先查的發現（規則寫的用途和實際在跑的不一樣）。
 
 總覽：共 {facts['total']} 個對外開口、{facts['targets']} 個目標位址。
@@ -171,6 +184,10 @@ def build_prompt(facts: dict[str, Any], items: list[dict[str, Any]]) -> str:
 {block('只依埠號推測、未確認的敏感埠', facts['unverified'])}
 
 {block('指向未登錄主機', facts['unregistered'])}
+
+{block('經過 Tunnel 發布、不用登入就連得到（沒有 Cloudflare Access 保護）', facts['tunnel_no_access'])}
+
+{block('經過 Tunnel 發布、不知道要不要登入（讀不到 Cloudflare Access 的設定）', facts['tunnel_access_unknown'])}
 
 {block('目標已離線卻仍開著', facts['offline'])}
 

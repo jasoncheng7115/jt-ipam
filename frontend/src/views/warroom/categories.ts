@@ -3,6 +3,7 @@ const CAT_KEYS: Record<string, string> = {
   ip_conflicts: "anomaly.ip_conflicts", arp_flux: "anomaly.arp_flux", l2_subnet_bleed: "anomaly.l2_bleed",
   mac_drifts: "anomaly.mac_drifts", ghost_ips: "anomaly.ghost_ips", unauthorized_ips: "anomaly.unauthorized",
   rogue_dhcp: "anomaly.rogue_dhcp", external_exposure: "anomaly.exposure", dangling_dns: "anomaly.dangling_dns",
+  public_dns: "anomaly.public_dns", dns_compare_mismatch: "anomaly.dns_compare_mismatch",
   duplicate_ip_records: "anomaly.dup_ip", suspicious_changes: "anomaly.changes", fw_rule_rot: "anomaly.fw_rot",
   mac_flapping: "anomaly.mac_flapping", identity_changes: "anomaly.identity_changes", k8s_conflicts: "anomaly.k8s_conflicts",
 };

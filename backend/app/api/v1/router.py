@@ -24,6 +24,7 @@ from app.api.v1.endpoints import (
     checkpoint_gaia,
     circuit_detail,
     client_diag,
+    cloudflare,
     custom_fields,
     customers,
     dashboard,
@@ -191,6 +192,7 @@ api_v1_router.include_router(agent_trust.router)
 api_v1_router.include_router(cert_agents.router)
 api_v1_router.include_router(cert_push.router)
 api_v1_router.include_router(dns.router)
+api_v1_router.include_router(cloudflare.router)
 api_v1_router.include_router(librenms.router)
 # 外部 DNS 解析（/system/dns-resolvers 與 /anomalies/attack-surface/external-dns）
 api_v1_router.include_router(external_dns_ep.router)

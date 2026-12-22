@@ -46,6 +46,8 @@ class AnomalyReport:
     rogue_dhcp: list[dict[str, Any]] = field(default_factory=list)
     external_exposure: list[dict[str, Any]] = field(default_factory=list)
     dangling_dns: list[dict[str, Any]] = field(default_factory=list)
+    #: 公開 DNS（Cloudflare）的設定問題（2026-12-23；services/public_dns_audit）
+    public_dns: list[dict[str, Any]] = field(default_factory=list)
     duplicate_ip_records: list[dict[str, Any]] = field(default_factory=list)
     suspicious_changes: list[dict[str, Any]] = field(default_factory=list)
     fw_rule_rot: list[dict[str, Any]] = field(default_factory=list)
@@ -86,6 +88,7 @@ class AnomalyReport:
             "rogue_dhcp": self.rogue_dhcp,
             "external_exposure": self.external_exposure,
             "dangling_dns": self.dangling_dns,
+            "public_dns": self.public_dns,
             "dns_compare_mismatch": self.dns_compare_mismatch,
             "duplicate_ip_records": self.duplicate_ip_records,
             "suspicious_changes": self.suspicious_changes,
@@ -99,7 +102,7 @@ class AnomalyReport:
                 + len(self.suspicious_changes) + len(self.stale_device_links) + len(self.k8s_conflicts)
                 + len(self.mac_flapping) + len(self.identity_changes)
                 + len(self.arp_flux) + len(self.l2_subnet_bleed)
-                + len(self.dns_compare_mismatch)
+                + len(self.dns_compare_mismatch) + len(self.public_dns)
             ),
         }
 
@@ -1643,9 +1646,10 @@ async def detect_external_exposure(session: AsyncSession) -> list[dict[str, Any]
     這裡全部是算得出來的事實，所以放異常偵測而不是 AI 巡檢：可以直接講「這台對外開著」，
     不必加「可能」。
 
-    曝險來源有兩種，都取自同步結果：
+    曝險來源有三種，都取自同步結果：
       NAT     ── `nat_translations` 裡未停用、且目標指到某個 IP 的規則
       防火牆規則 ── WAN 介面上 action=pass、direction=in 且目的地是某個內部 IP 的規則
+      Tunnel ── 經過 Cloudflare Tunnel 發布到這台的服務（防火牆上看不到開口，2026-12-23）
 
     每個位址只報一次，取最嚴重的一種：
       exposed_archived    子網路已歸檔，門卻還開著 —— 退役沒退乾淨
@@ -1719,6 +1723,14 @@ async def detect_external_exposure(session: AsyncSession) -> list[dict[str, Any]
                       f"{proto}/{r.destination_port}" if r.destination_port else proto,
                       {"source": "firewall_rule", "name": r.description,
                        "type": "pass", "interface": r.interface})
+
+    from app.services.cloudflare_tunnel import load as load_tunnels
+    from app.services.cloudflare_tunnel import opens
+    for t in await load_tunnels(session):
+        for x in t.services:
+            if x.target is not None and opens(x):
+                _note(x.target.ip_id, f"tcp/{x.port}" if x.port else "tcp",
+                      {"source": "cloudflare", "name": x.hostname, "type": "tunnel", "interface": t.name})
 
     out: list[dict[str, Any]] = []
     if exposures:
@@ -1810,6 +1822,23 @@ async def detect_external_exposure(session: AsyncSession) -> list[dict[str, Any]
 
 
 
+#: 新出現的對外開放服務列在清單上多久
+NEW_EXPOSURE_HOURS = 24
+
+
+async def _exposure_origins(session: AsyncSession) -> set[str]:
+    """目前接著的來源：會給 NAT／規則的整合，以及讀得到 Tunnel 的 Cloudflare。沒有任何開口的也要算 ——
+    不然它的第一個開口會被當成「剛接進來」而不報。"""
+    from app.models.dns import PUBLIC_DNS_TYPES, DNSServer
+    from app.services.nat_sources import instance_names
+    out = {str(i) for i in await instance_names(session)}
+    for sid, st in (await session.execute(select(DNSServer.id, DNSServer.feature_status).where(
+            DNSServer.type.in_(PUBLIC_DNS_TYPES), DNSServer.enabled.is_(True)))).all():
+        if ((st or {}).get("tunnel") or {}).get("ok"):
+            out.add(f"cf:{sid}")
+    return out
+
+
 async def detect_new_exposure(
     session: AsyncSession, *, surface: Any = None,
 ) -> list[dict[str, Any]]:
@@ -1821,40 +1850,87 @@ async def detect_new_exposure(
 
     ⚠️ **第一次執行只建立基準、不報任何東西**：沒有基準時站上每一個既有的對外服務
     都會是「新增」，那會在啟用的當下送出幾十則通知，然後這個功能就被關掉了。
+
+    發現之後列 `NEW_EXPOSURE_HOURS` 小時（通知由 `_item_fingerprint` 去重，不會重複發）：
+    只列一輪的話，收到通知點進來時已經不在清單上了。
+
+    2026-12-23：清單的位址在 `identity.ip`，這裡以前讀最上層的 `ip`，所以基準一直是空的、
+    從來沒有報過任何東西。`v`＝基準的格式版本，舊的（空的）基準要當成第一次執行。
+
+    **剛接進來的來源也一樣**（`origins`）：新增一台防火牆、或 Cloudflare 的 token 剛補上 Tunnel 權限時，
+    它上面既有的開口是「剛看到」而不是「剛開的」。某個來源接上後的 `NEW_EXPOSURE_HOURS` 內只記錄、不報；
+    但同一個開口在別的（早就在看的）來源也新出現的照報。
     """
     from sqlalchemy.orm.attributes import flag_modified
 
     from app.models.system_setting import SystemSetting
 
     if surface is None:
-        from app.services.fw_lookup import attack_surface as surface  # type: ignore[assignment]
+        from app.services.fw_lookup import attack_surface
 
-    items = await surface(session)
-    seen_now = {
-        f"{it.get('ip')}|{it.get('port')}|{it.get('proto') or it.get('protocol') or ''}": it
-        for it in items if it.get("ip")
-    }
+        async def surface(s: AsyncSession) -> list[dict[str, Any]]:
+            return await attack_surface(s, limit=None, nat_limit=None)   # 截斷的清單會讓後面的時有時無
 
+    seen_now: dict[str, list[dict[str, Any]]] = {}
+    for it in await surface(session):
+        ident = it.get("identity") or {}
+        if ident.get("ip"):
+            ip = str(ident["ip"]).split("/")[0]
+            proto = str(it.get("protocol") or "any").lower()
+            seen_now.setdefault(f"{ip}|{it.get('port') or ''}|{proto}", []).append(it)
+        elif it.get("via") == "tunnel":            # 對不到主機的（目的是 localhost）用公開的名稱認
+            seen_now.setdefault(f"name:{it.get('name')}|{it.get('port') or ''}|tcp", []).append(it)
+
+    now = datetime.now(UTC)
+    since = (now - timedelta(hours=NEW_EXPOSURE_HOURS)).isoformat()
     row = await session.get(SystemSetting, "attack_surface_baseline")
-    first_run = row is None or not isinstance(row.value, dict) or not row.value.get("keys")
-    known = set((row.value or {}).get("keys") or []) if row is not None else set()
+    stored = row.value if row is not None and isinstance(row.value, dict) else {}
+    first_run = stored.get("v") != 2 or not isinstance(stored.get("keys"), dict)
+    known: dict[str, str | None] = {} if first_run else stored["keys"]
+    had = stored.get("origins")
+    known_origins: dict[str, str | None] = had if not first_run and isinstance(had, dict) else {}
+    settled = first_run or not isinstance(had, dict)      # 還沒記過來源：現在看得到的都當成早就在看的
+    present = await _exposure_origins(session) | {str(i["origin"]) for v in seen_now.values() for i in v if i.get("origin")}
+    origins = {o: known_origins[o] if o in known_origins else (None if settled else now.isoformat())
+               for o in sorted(present)}
+
+    def established(it: dict[str, Any]) -> bool:
+        at = origins.get(str(it.get("origin") or ""))
+        return at is None or at < since
+
+    keys = {k: known[k] if k in known else (
+        now.isoformat() if not first_run and any(established(i) for i in v) else None)
+        for k, v in sorted(seen_now.items())}
 
     if row is None:
         row = SystemSetting(key="attack_surface_baseline", value={})
         session.add(row)
-    row.value = {"keys": sorted(seen_now)}
+    row.value = {"v": 2, "keys": keys, "origins": origins}
     flag_modified(row, "value")
     await session.flush()
 
-    if first_run:
-        return []
-
-    out: list[dict[str, Any]] = []
-    for key, it in seen_now.items():
-        if key in known:
+    by_ip: dict[str, dict[str, Any]] = {}
+    for key, first_seen in keys.items():
+        if not first_seen or first_seen < since:
             continue
-        out.append({**it, "kind": "exposed_new"})
-    return out
+        openings = seen_now[key]
+        ident, (ip, port, proto) = openings[0]["identity"], key.rsplit("|", 2)
+        rec = by_ip.setdefault(ip, {
+            "kind": "exposed_new", "ip_address_id": ident.get("ip_id"), "ip": ident.get("ip"),
+            "hostname": ident.get("hostname"), "owner": None, "effective_status": ident.get("status"),
+            "subnet": ident.get("subnet"), "monitored": ident.get("wazuh") is not None,
+            "ports": [], "rules": [], "names": [], **({} if ident.get("ip") else {
+                "name": openings[0].get("name"), "names": [openings[0].get("name")]})})
+        rec["ports"].append(f"{proto}/{port}" if port else proto)
+        for it in openings:
+            rec["rules"].append({"source": it.get("source"), "name": it.get("name"), "type": it.get("via"),
+                                 "interface": None, "firewall": it.get("firewall")})
+            for n in it.get("public_names") or []:
+                if n["name"] not in rec["names"]:
+                    rec["names"].append(n["name"])
+    for rec in by_ip.values():
+        rec["port"] = ",".join(rec["ports"])     # 通知去重：同一個 IP 又開了別的埠要再通知一次
+    return list(by_ip.values())
 
 
 async def detect_dangling_dns(session: AsyncSession) -> list[dict[str, Any]]:
@@ -1868,8 +1944,11 @@ async def detect_dangling_dns(session: AsyncSession) -> list[dict[str, Any]]:
 
     （「DNS 指向已離線主機」是另一條，在對外曝險裡：那是位址存在但機器不在；
     這裡是位址根本沒登記。）
+
+    公開 DNS（Cloudflare）不在這裡看：指向代管服務或防火牆的公網位址是正常的，不會登記在 IPAM。
+    那邊的問題在 `detect_public_dns`。
     """
-    from app.models.dns import DNSRecord, DNSServer, DNSZone
+    from app.models.dns import PUBLIC_DNS_TYPES, DNSRecord, DNSServer, DNSZone
     from app.models.dns_compare_group import DNSCompareGroup
     from app.services.dns_compare import merge_key
 
@@ -1881,7 +1960,7 @@ async def detect_dangling_dns(session: AsyncSession) -> list[dict[str, Any]]:
         .join(DNSZone, DNSRecord.zone_id == DNSZone.id)
         .join(DNSServer, DNSZone.server_id == DNSServer.id)
         .outerjoin(DNSCompareGroup, DNSCompareGroup.id == DNSServer.compare_group_id)
-        .where(func.upper(DNSRecord.type).in_(("A", "AAAA")))
+        .where(func.upper(DNSRecord.type).in_(("A", "AAAA")), DNSServer.type.not_in(PUBLIC_DNS_TYPES))
     )).all()
     if not rows:
         return []
@@ -1908,6 +1987,12 @@ async def detect_dangling_dns(session: AsyncSession) -> list[dict[str, Any]]:
         item["server"] = ", ".join(sorted(item.pop("_servers")))
         out.append(item)
     return out
+
+
+async def detect_public_dns(session: AsyncSession) -> list[dict[str, Any]]:
+    """公開 DNS（Cloudflare）的設定問題：內部位址、來源站曝光、懸空的 CNAME、郵件驗證。"""
+    from app.services.public_dns_audit import findings
+    return await findings(session)
 
 
 async def detect_dns_compare_mismatch(session: AsyncSession) -> list[dict[str, Any]]:
@@ -2332,6 +2417,7 @@ async def run_detection(
         external_exposure=[*await detect_external_exposure(session),
                            *await detect_new_exposure(session)],
         dangling_dns=await detect_dangling_dns(session),
+        public_dns=await detect_public_dns(session),
         dns_compare_mismatch=await detect_dns_compare_mismatch(session),
         duplicate_ip_records=await detect_duplicate_ip_records(session),
         suspicious_changes=await detect_suspicious_changes(session),
@@ -2376,6 +2462,7 @@ _NOTIFY_CATEGORIES: tuple[tuple[str, str, str, str], ...] = (
     ("rogue_dhcp", "非法 DHCP 伺服器", "anomaly.rogue_dhcp", "rogue_dhcp"),
     ("external_exposure", "對外曝險", "anomaly.exposure", "external_exposure"),
     ("dangling_dns", "懸空 DNS", "anomaly.dangling_dns", "dangling_dns"),
+    ("public_dns", "公開 DNS 設定", "anomaly.public_dns", "public_dns"),
     ("duplicate_ip_records", "重複的 IP 紀錄", "anomaly.dup_ip", "duplicate_ip_records"),
     ("suspicious_changes", "可疑的變更", "anomaly.changes", "suspicious_changes"),
     ("fw_rule_rot", "防火牆規則劣化", "anomaly.fw_rot", "fw_rule_rot"),

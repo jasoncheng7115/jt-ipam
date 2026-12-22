@@ -180,12 +180,13 @@ async def build_topology(
     include_l3: bool = True,
     include_fdb: bool = True,
     include_vms: bool = False,
+    include_tunnels: bool = False,
     online_only: bool = False,
     max_devices: int | None = None,
     scope_limited: bool = False,
 ) -> dict[str, Any]:
     """`scope_limited`：只被授權部分物件的帳號（沒有萬用讀取）。2026-10-09 以前這種帳號整張圖都看不到
-    （403）；現在只畫看得到的裝置與子網路、兩端都看得到的連線。VPN 通道與虛擬機是全域基礎設施資料
+    （403）；現在只畫看得到的裝置與子網路、兩端都看得到的連線。VPN 通道、虛擬機與 Cloudflare Tunnel 是全域基礎設施資料
     （REST 上也只給有全域讀取的人），這種帳號一律不畫，回應的 `hidden_layers` 寫明少了哪些。"""
     nodes: dict[str, dict[str, Any]] = {}
     edges: list[dict[str, Any]] = []
@@ -196,7 +197,9 @@ async def build_topology(
             hidden_layers.append("vpn")
         if include_vms:
             hidden_layers.append("vms")
-        include_vpn = include_vms = False
+        if include_tunnels:
+            hidden_layers.append("tunnels")
+        include_vpn = include_vms = include_tunnels = False
 
     # RBAC：可見的 device / subnet id（None = 全部可見，admin/wildcard）
     vis_dev: set[uuid.UUID] | None = None
@@ -957,6 +960,12 @@ async def build_topology(
                     "status": vm.status,
                 }})
 
+    # ── Cloudflare Tunnel：不經過防火牆的對外發布 ──
+    if include_tunnels:
+        from app.services.topology_cloudflare import add_tunnels
+        await add_tunnels(session, nodes, edges, visible_device_ids=visible_device_ids, subnet_filter=subnet_filter,
+                          filtered=subnet_filter is not None or location_id is not None)
+
     # ── 節點細節加值：rack/location 名稱、管理 IP、LibreNMS 撈回的 os/hardware/版本/狀態 ──
     if device_objs:
         dev_uuids = [d.id for d in device_objs.values()]
@@ -1033,4 +1042,5 @@ async def build_topology(
         edges = [e for e in edges if e["data"].get("source") in nodes and e["data"].get("target") in nodes]
         return {"nodes": list(nodes.values()), "edges": edges, "scope": "limited",
                 "hidden_layers": hidden_layers}
-    return {"nodes": list(nodes.values()), "edges": edges}
+    from app.services.topology_cloudflare import any_tunnel
+    return {"nodes": list(nodes.values()), "edges": edges, "has_tunnels": await any_tunnel(session)}

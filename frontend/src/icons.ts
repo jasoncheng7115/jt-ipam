@@ -271,6 +271,7 @@ export const IntegrationsIcon = PlugTypeA;
 export const ServiceIcon = Cube;
 export const DnsIcon = Globe;
 export const LibreNMSIcon = Cloud;
+export const CloudflareIcon = Cloud;
 export const FirewallIcon = Shield;
 export const WazuhIcon = ShieldAlert;
 export const ScanAgentsIcon = Antenna;

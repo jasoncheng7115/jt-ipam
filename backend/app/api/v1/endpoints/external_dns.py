@@ -21,6 +21,7 @@ from app.core.db import get_session
 from app.core.ui_error import ui_detail
 from app.schemas.base import StrictModel
 from app.services import external_dns as svc
+from app.services.public_dns import public_names
 
 admin_router = APIRouter(prefix="/system", tags=["system"], dependencies=[Depends(require_admin)])
 router = APIRouter(prefix="/anomalies/attack-surface/external-dns", tags=["anomalies"])
@@ -111,8 +112,8 @@ async def run_external_dns(user: CurrentUser, request: Request,
         BackgroundTask.kind == TASK_KIND, BackgroundTask.status.in_(("pending", "running"))).limit(1))  # bounded: 兩個狀態
     if running:
         raise HTTPException(409, detail=ui_detail("ext_dns_running", "外部 DNS 查詢正在執行"))
-    if not svc.configured(await svc.get_settings(session)):
-        raise HTTPException(422, detail=ui_detail("ext_dns_not_configured", "尚未設定外部解析器與對外網域"))
+    if not svc.configured(await svc.get_settings(session), await public_names(session)):
+        raise HTTPException(422, detail=ui_detail("ext_dns_not_configured", "尚未設定外部解析器，或沒有對外網域可查"))
     actor = str(user.id)
     actor_ip = request.client.host if request.client else None
     actor_ua = request.headers.get("user-agent")

@@ -25,6 +25,8 @@ class IntegrationOwnAddress(Base, UUIDPrimaryKeyMixin):
     source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     instance_name: Mapped[str | None] = mapped_column(Text)
     address: Mapped[str] = mapped_column(INET, nullable=False, index=True)
+    #: 位址所在介面的名稱（小寫；代號、顯示名稱、實體介面都收），對得上 NAT 規則的來源介面；整合沒提供時為 null
+    interfaces: Mapped[list[str] | None] = mapped_column(JSONB)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     __table_args__ = (UniqueConstraint("source_type", "source_id", "address", name="uq_integration_own_addresses"),)

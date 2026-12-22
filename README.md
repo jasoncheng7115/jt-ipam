@@ -11,7 +11,7 @@
 
 **🌐 [Project site / 專案介紹網站 →](https://jasoncheng7115.github.io/jt-ipam/?lang=en)**
 
-> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, DrayTek Vigor, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
+> A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, DrayTek Vigor, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Cloudflare (Beta), Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
 >
 > By Jason Tools Co., Ltd. · License: AGPL-3.0 · 繁體中文: [README_zh-TW.md](README_zh-TW.md) · 日本語: [README_ja.md](README_ja.md)
 
@@ -21,7 +21,7 @@
 
 Familiar to phpIPAM users so they are productive from day one, but built from scratch on a modern stack (not based on phpIPAM's codebase). Deep integrations:
 
-- **DNS**: PowerDNS, BIND 9, OPNsense Unbound, Univention UCS, Microsoft Windows DNS, Technitium DNS Server (read-only: reads forward/reverse records and their consistency, never writes to the DNS server; Windows DNS over WinRM HTTP 5985 with forced NTLM encryption by default, or HTTPS 5986)
+- **DNS**: PowerDNS, BIND 9, OPNsense Unbound, Univention UCS, Microsoft Windows DNS, Technitium DNS Server (read-only: reads forward/reverse records and their consistency, never writes to the DNS server; Windows DNS over WinRM HTTP 5985 with forced NTLM encryption by default, or HTTPS 5986); public DNS: **Cloudflare** (Beta, read-only API token) lists the public names of each internet-facing opening, whether they are proxied and their origin, finds leaked origins, names that may be taken over and domains without SPF or DMARC, and shows the services published through **Cloudflare Tunnel** with the internal hosts behind them, which names require a **Cloudflare Access** sign-in, when certificates expire and the history of public DNS changes
 - **LibreNMS**: device sync, ARP / FDB harvesting, online-status reconciliation, auto-onboarding to monitoring
 - **SNMP collection (scan agents)**: for networks without LibreNMS, the scan agent responsible for a subnet reads the network devices you assign to it over read-only SNMP v2c/v3 (credentials managed centrally, never returned by the API): router ARP tables fill MACs the agent cannot see across a router, switch MAC tables (Q-BRIDGE / BRIDGE-MIB, Cisco per VLAN) locate hosts on switch ports, LLDP / CDP neighbors draw switch links in the topology, and interfaces become device ports. The agent installer adds the net-snmp client tools (`snmp` / `net-snmp-utils` / `net-snmp-tools`)
 - **Zabbix**: read-only complement on the monitoring side, providing host-to-IP mapping, availability as an extra evidence source for effective status, maintenance windows, and a **monitoring coverage gap** (addresses IPAM has a hostname for that Zabbix is not watching). ARP/FDB stay with LibreNMS; they are not part of Zabbix's built-in data

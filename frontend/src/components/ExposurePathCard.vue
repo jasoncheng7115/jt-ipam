@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * IP 詳細頁「對外路徑」（客戶許願清單 2026-10-28）：網際網路 → WAN IP → 防火牆 → [手動插入] → 交換器埠 → 內部主機。
+ * 經過 Cloudflare Tunnel 發布的服務不經過 WAN 位址與防火牆的 NAT，另外一條：網際網路 → Cloudflare → Tunnel → cloudflared 主機。
  * 系統推出來的段落（虛線框以外）跟著資料走；手動插入的 WAF、負載平衡器…可以加、調順序、刪除（要子網路修改權）。
- * 沒有任何轉發到 / 從這個 IP 出去的 NAT 時整張卡片不出現；沒有全域讀取的帳號不打這支 API。
+ * 沒有任何轉發到 / 從這個 IP 出去的 NAT、也沒有 Tunnel 送到它時整張卡片不出現；沒有全域讀取的帳號不打這支 API。
  */
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -24,8 +25,12 @@ interface Hop {
   circuits?: { id: string; cid: string }[]; nat?: { id: string; name: string; protocol: string };
   address_id?: string | null; is_interface?: boolean; hostname?: string | null; vendor?: string | null;
   unresolved?: boolean;
+  /** Cloudflare 那一段：外面用哪些名稱連、要不要先通過 Access 登入（null＝不知道） */
+  names?: string[]; access?: boolean | null;
+  /** Tunnel 那一段 */
+  status?: string; up?: boolean | null;
 }
-interface PathData { paths: { nat_id: string; nat_name: string; protocol: string; hops: Hop[];
+interface PathData { paths: { id: string; via: string; nat_id: string | null; nat_name: string; protocol: string; hops: Hop[];
                               editable_address_id: string | null }[];
                      manual_hops: Hop[]; can_edit: boolean }
 
@@ -112,7 +117,7 @@ onMounted(load);
     </n-space>
     <div class="hint" style="margin-bottom: 10px">{{ t("exposure.hint") }}</div>
 
-    <div v-for="p in data.paths" :key="p.nat_id" class="path" data-testid="exposure-path-row">
+    <div v-for="p in data.paths" :key="p.id" class="path" data-testid="exposure-path-row">
       <template v-for="(h, i) in p.hops" :key="i">
         <span v-if="i" class="arrow" aria-hidden="true">→</span>
         <div class="hop" :class="[`k-${h.kind}`, { manual: !h.auto }]">
@@ -138,6 +143,22 @@ onMounted(load);
           <template v-else-if="h.kind === 'switch' && h.auto">
             <div class="main">{{ h.label }}</div>
             <div class="sub mono">{{ h.port }}<span v-if="h.vlan"> · VLAN {{ h.vlan }}</span></div>
+          </template>
+          <!-- Cloudflare：外面用的名稱 -->
+          <template v-else-if="h.kind === 'cloudflare'">
+            <div v-for="n in (h.names || []).slice(0, 5)" :key="n" class="main">{{ n }}</div>
+            <div v-if="(h.names || []).length > 5" class="sub">+{{ (h.names || []).length - 5 }}</div>
+            <div v-if="h.access != null" class="sub" data-testid="exposure-cf-access">{{ t(h.access ? "exposure.cf_access" : "exposure.cf_no_access") }}</div>
+          </template>
+          <!-- Tunnel -->
+          <template v-else-if="h.kind === 'tunnel'">
+            <div class="main">{{ h.label }}</div>
+            <div class="sub" :class="{ bad: h.up === false }">{{ te(`cf_tunnel.status_${h.status}`) ? t(`cf_tunnel.status_${h.status}`) : h.status }}</div>
+          </template>
+          <!-- 執行 cloudflared 的主機 -->
+          <template v-else-if="h.kind === 'cloudflared'">
+            <div class="main mono"><a v-if="h.address_id" href="#" @click.prevent="go('address-detail', h.address_id)">{{ h.label }}</a></div>
+            <div v-if="h.hostname" class="sub">{{ h.hostname }}</div>
           </template>
           <!-- 內部主機 -->
           <template v-else-if="h.kind === 'target'">
@@ -221,6 +242,8 @@ onMounted(load);
        border: 1px solid var(--n-border-color, rgba(128,128,128,.25)); background: rgba(128,128,128,.06); }
 .hop.manual { border-style: dashed; border-color: rgba(24,160,88,.6); }
 .hop.k-internet { background: rgba(59,130,246,.08); }
+.hop.k-cloudflare, .hop.k-tunnel { border-color: rgba(243,128,32,.55); background: rgba(243,128,32,.07); }
+.sub.bad { color: #d03050; opacity: 1; }
 .hop.k-target { border-color: rgba(24,160,88,.5); }
 .kind { font-size: 11.5px; opacity: .65; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
 .tag-manual { font-size: 10.5px; padding: 0 5px; border-radius: 4px; background: rgba(24,160,88,.15); color: #18a058; }

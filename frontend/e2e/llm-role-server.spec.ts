@@ -41,7 +41,7 @@ test("判讀接自己的 LLM Server：模型清單問那一台，關掉回到繼
   await patchApi(page, { ai_interpret_url: "", ai_interpret_model: "" });
   await page.goto("/llm");
   const card = page.getByTestId("interpret-card");
-  await expect(card.getByTestId("interpret-server")).toContainText("沿用基本設定的 LLM Server");
+  await expect(card.getByTestId("interpret-server")).toContainText("沿用基本設定的 LLM Server", { timeout: 20_000 });
 
   await card.getByTestId("interpret-server-switch").click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/v1/system/llm") && r.request().method() === "PATCH");

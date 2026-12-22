@@ -107,8 +107,36 @@ def librenms_addrs(addresses: Any, ports: Any, *, up_devices: set[int]) -> list[
     return _dedupe(out)
 
 
+#: 各廠牌介面資料裡的（介面名稱欄位, 位址欄位）。名稱全部留下：同步 NAT 時有的存代號（wan）、有的存顯示名稱（WAN2）
+_IFACE_KEYS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "opnsense": (("identifier", "description", "device"), ("addr4", "addr6")),
+    "pfsense": (("name", "descr", "hwif"), ("ipaddr", "ipaddrv6")),
+    "fortigate": (("name", "alias"), ("ip",)),
+    "mikrotik": (("interface", "actual-interface"), ("address",)),
+}
+
+
+def iface_names(vendor: str, data: Any) -> dict[str, list[str]]:
+    """位址 → 它所在介面的名稱（小寫）。有好幾個公網位址的防火牆，靠這個分得出 NAT 規則是對哪個位址開的。"""
+    names, addrs = _IFACE_KEYS[vendor]
+    rows = data.get("data") if isinstance(data, dict) else data
+    out: dict[str, list[str]] = {}
+    for it in rows if isinstance(rows, list) else []:
+        if not isinstance(it, dict):
+            continue
+        labels = _dedupe(str(it.get(k) or "").strip().lower() for k in names)
+        raw: list[Any] = [it.get(k) for k in addrs]
+        for k in ("ipv4", "ipv6", "secondaryip"):
+            for a in it.get(k) if isinstance(it.get(k), list) else []:
+                raw.append((a.get("ipaddr") or a.get("ip")) if isinstance(a, dict) else a)
+        for ip in _dedupe(_clean(x) for x in raw):
+            out[ip] = _dedupe([*out.get(ip, []), *labels])
+    return out
+
+
 async def stamp(session: AsyncSession, source: str, addrs: Iterable[str], *, scope_ids: Any,
-                instance: tuple[Any, str | None] | None = None) -> dict[str, int]:
+                instance: tuple[Any, str | None] | None = None,
+                ifaces: dict[str, list[str]] | None = None) -> dict[str, int]:
     """對得到唯一 IP 記錄的蓋上 `arp_seen[source]`（現在）；不建新記錄。
 
     `instance`＝(整合 id, 名稱)：同時記下這台設備自己有哪些位址（integration_own_addresses），
@@ -122,12 +150,12 @@ async def stamp(session: AsyncSession, source: str, addrs: Iterable[str], *, sco
         batch.add(ip, evidence=source)
     matched = sum(1 for found, _e in await batch.flush() if found)
     if instance is not None:
-        await record_own(session, source.split(":", 1)[-1], instance[0], instance[1], addrs)
+        await record_own(session, source.split(":", 1)[-1], instance[0], instance[1], addrs, ifaces)
     return {"seen": seen, "matched": matched}
 
 
 async def record_own(session: AsyncSession, source: str, source_id: Any, name: str | None,
-                     addrs: Iterable[str]) -> None:
+                     addrs: Iterable[str], ifaces: dict[str, list[str]] | None = None) -> None:
     """這一輪完整讀到的自身位址：新的加入、還在的更新時間、不見的刪掉（只在讀取成功時呼叫）。"""
     from datetime import UTC, datetime
 
@@ -140,11 +168,12 @@ async def record_own(session: AsyncSession, source: str, source_id: Any, name: s
     now = datetime.now(UTC)
     if want:
         stmt = insert(IntegrationOwnAddress).values([
-            {"source_type": source, "source_id": source_id, "instance_name": name, "address": a, "last_seen_at": now}
+            {"source_type": source, "source_id": source_id, "instance_name": name, "address": a, "last_seen_at": now,
+             "interfaces": (ifaces or {}).get(a)}
             for a in want])
         await session.execute(stmt.on_conflict_do_update(
             constraint="uq_integration_own_addresses",
-            set_={"last_seen_at": stmt.excluded.last_seen_at, "instance_name": stmt.excluded.instance_name}))
+            set_={k: stmt.excluded[k] for k in ("last_seen_at", "instance_name", "interfaces")}))
     q = delete(IntegrationOwnAddress).where(IntegrationOwnAddress.source_type == source,
                                             IntegrationOwnAddress.source_id == source_id)
     if want:

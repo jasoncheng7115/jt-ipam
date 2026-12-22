@@ -48,6 +48,14 @@ from app.models.checkpoint import (
     CheckPointServer,
 )
 from app.models.checkpoint_gaia import CheckPointDhcpSubnet, CheckPointGaiaTarget
+from app.models.cloudflare import (
+    CfAccessApp,
+    CfTunnel,
+    CfTunnelIngress,
+    CfTunnelRoute,
+    CfZoneSecurity,
+    DNSPublicChange,
+)
 from app.models.custom_field import CustomFieldDefinition
 from app.models.customer import Customer
 from app.models.device import Device
@@ -96,6 +104,7 @@ from app.models.migration_mapping import PhpIPAMMigrationMapping
 from app.models.mikrotik import MikroTikAddressList, MikroTikNeighbor, MikroTikRouter, MikroTikRule
 from app.models.nat import NATTranslation
 from app.models.notification import Notification, WebhookSubscription
+from app.models.ocs import OcsServer
 from app.models.openstack import OpenStackInstance, OpenStackPort, OpenStackSubnet
 from app.models.openwrt import OpenWrtIPSet, OpenWrtRouter, OpenWrtRule
 from app.models.oui import OUIVendor
@@ -172,6 +181,11 @@ __all__ = [
     "CertPushTarget",
     "CertVersion",
     "Certificate",
+    "CfAccessApp",
+    "CfTunnel",
+    "CfTunnelIngress",
+    "CfTunnelRoute",
+    "CfZoneSecurity",
     "ChangePlan",
     "ChangePlanRevision",
     "ChangeTask",
@@ -188,6 +202,7 @@ __all__ = [
     "DHCPPoolRange",
     "DNSCompareGroup",
     "DNSCompareGroupDiff",
+    "DNSPublicChange",
     "DNSRecord",
     "DNSServer",
     "DNSZone",
@@ -255,6 +270,7 @@ __all__ = [
     "OPNsenseFirewall",
     "OPNsenseRuleLabel",
     "OPNsenseSyncedAlias",
+    "OcsServer",
     "OpenStackInstance",
     "OpenStackPort",
     "OpenStackSubnet",

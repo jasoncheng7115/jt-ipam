@@ -182,6 +182,8 @@ class Index:
             return self.agents.get(parts[2])
         if parts[0] == "scan_load" and len(parts) >= 2:
             return self.agents.get(parts[1])
+        if parts[0] == "tunnel" and len(parts) >= 3:      # Cloudflare 整合在維護；主機的在 tunnel_alert 判斷
+            return self.integrations.get(("dns", parts[1])) or self.integrations.get(("dns", None))
         if parts[0] == "dhcp" and len(parts) >= 5:
             wid = self.integrations.get((parts[1], parts[2])) or self.integrations.get((parts[1], None))
             if wid:
@@ -394,7 +396,7 @@ async def record_suppression(session: AsyncSession, idx: Index, wid: uuid.UUID, 
 
 #: 狀態類告警 key 的前綴 → 通知事件（記錄被靜音的是哪一類）
 KEY_EVENT = {"integration": "integration.sync_failed", "agent": "agent.offline", "scan_load": "agent.overloaded",
-             "dhcp": "dhcp.pool_exhausted"}
+             "dhcp": "dhcp.pool_exhausted", "tunnel": "tunnel.down"}
 
 
 async def muted_key(session: AsyncSession, key: str, *, label: str | None = None) -> bool:

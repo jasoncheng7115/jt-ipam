@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, ringPositions, segmentsFor, placeSaved } from "../topologyLayout";
+import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, ringPositions, segmentsFor, placeSaved, tunnelLayer } from "../topologyLayout";
 
 describe("主機歸屬哪一台交換器（接入群組）", () => {
   it("直連的埠優先；兩邊都學到的另一條只算待確認，不當成雙接", () => {
@@ -181,5 +181,28 @@ describe("placeSaved（套用儲存的版面，客戶 2026-12-16）", () => {
 
   it("版面裡的節點一個都不在畫面上 → 不套用（回空的，維持自動排版）", () => {
     expect(placeSaved(saved, [{ id: "z", neighbours: [] }]).size).toBe(0);
+  });
+});
+
+describe("Cloudflare Tunnel 那一層", () => {
+  it("在整張圖上方：Cloudflare、tunnel、只有 tunnel 連得到的位址，由上往下", () => {
+    const p = tunnelLayer(-200, [{ id: "a", label: "a", xs: [0, 100] }], [{ id: "h", label: "h", tunnels: ["a"] }]);
+    expect(p.get("a")!.x).toBe(50);
+    expect(p.get("cloudflare")!.y).toBeLessThan(p.get("a")!.y);
+    expect(p.get("a")!.y).toBeLessThan(p.get("h")!.y);
+    expect(p.get("h")!.y).toBeLessThan(-200);
+  });
+  it("連到同一處的幾條 tunnel 不互疊，底下的位址也不互疊", () => {
+    const tunnels = Array.from({ length: 5 }, (_, i) => ({ id: `t${i}`, label: `t${i}`, xs: [0] }));
+    const targets = Array.from({ length: 30 }, (_, i) => ({ id: `h${i}`, label: `h${i}`, tunnels: [`t${i % 3}`] }));
+    const p = [...tunnelLayer(0, tunnels, targets).values()];
+    expect(p).toHaveLength(5 + 30 + 1);
+    for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) {
+      expect(Math.abs(p[i].x - p[j].x) >= 100 || Math.abs(p[i].y - p[j].y) >= 60).toBe(true);
+    }
+  });
+  it("沒有 tunnel 就不放任何東西；什麼都沒連到的 tunnel 也有位置", () => {
+    expect(tunnelLayer(0, [], []).size).toBe(0);
+    expect(tunnelLayer(0, [{ id: "a", label: "a", xs: [] }], []).get("a")).toEqual({ x: 0, y: -150 });
   });
 });

@@ -66,6 +66,12 @@ CATEGORY: dict[str, str] = {
     "dns_servers": "core",
     "dns_zones": "core",
     "dns_records": "core",
+    "cf_tunnels": "core",                  # Cloudflare Tunnel：使用者指定的「cloudflared 跑在哪台」在這裡
+    "cf_tunnel_ingress": "synced",
+    "cf_tunnel_routes": "synced",
+    "cf_access_apps": "synced",
+    "cf_zone_security": "synced",
+    "dns_public_changes": "operational",    # 公開 DNS 異動的歷史
     "dns_compare_groups": "core",          # 比對群組設定（成員是 dns_servers.compare_group_id）
     "dns_compare_group_diffs": "synced",   # 比對結果：下一輪同步就重算
     "integration_own_addresses": "synced",  # 整合回報的設備自身位址：下一輪同步就重抓

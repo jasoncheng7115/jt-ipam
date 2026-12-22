@@ -36,6 +36,10 @@ const bare = { found: true, ip: "198.51.100.77", address: {}, monitoring: {}, co
 
 const full = {
   ...bare,
+  public_names: [
+    { name: "www.example.com", proxied: true, address: "203.0.113.5", ambiguous: true, via: "nat", ports: ["tcp/443"], server: "cf" },
+    { name: "vpn.example.com", proxied: false, address: "198.51.100.77", ambiguous: false, via: "direct", ports: [], server: "cf" },
+  ],
   conflicts: [
     { code: "names", params: { n: 2, names: ["db01", "web01"] } },
     { code: "reservation_mac", params: { reserved: "00:11:22:99:99:99", current: "00:11:22:33:44:77" } },
@@ -110,7 +114,7 @@ describe("每一段的文字", () => {
   it("段落順序與畫面一致", () => {
     expect(all.map((s) => s.key)).toEqual([
       "identity", "agents", "probe", "virt", "dhcp", "switch", "fw_evidence", "last_seen",
-      "fw_refs", "dhcp_rogue", "anomalies", "ai_findings", "console",
+      "public_names", "fw_refs", "dhcp_rogue", "anomalies", "ai_findings", "console",
     ]);
   });
 
@@ -134,6 +138,9 @@ describe("每一段的文字", () => {
     expect(text).toContain("access-sw-1 · Gi1/0/7 · VLAN 10");
     expect(text).toContain("ARP 表（MikroTik）");
     expect(text).toContain("DHCP 租約（pfSense）");
+    // 網際網路上的名稱：經過 NAT 的寫公網位址與埠、分不出來的標「可能」；直接指到這台的不寫 NAT
+    expect(text).toContain("www.example.com · 經過 Cloudflare 代理 · 經由 203.0.113.5 的 NAT · tcp/443 · 可能 · cf");
+    expect(text).toContain("vpn.example.com · 直接連到來源站 · 198.51.100.77 · cf");
     expect(text).toContain("h-win11");
     expect(text).toContain("allow-win11");
     expect(text).toContain("198.51.100.254");

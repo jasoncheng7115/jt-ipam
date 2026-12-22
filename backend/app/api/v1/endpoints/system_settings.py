@@ -1291,6 +1291,11 @@ async def list_ollama_models(
             "llm_models_unreachable", f"{type(exc).__name__}: {exc}",
             reason=f"{type(exc).__name__}: {exc}"[:200])}
     if resp.status_code != 200:
+        # 供應商選錯時直接講要改哪個設定，不是只丟一個 404（客戶 2026-12-15）
+        err = await ai_mod.upstream_error(replace(cfg, embedding_base_url=None), resp.status_code, resp.text)
+        if isinstance(err, ai_mod.AIOtherProvider):
+            code = ("ai_embedding_server_other_kind" if role == "embedding" and cfg.url != base.url else err.code)
+            return {"models": [], "error_detail": ui_detail(code, str(err), reason=str(err)[:200])}
         return {"models": [], "error_detail": ui_detail(
             "llm_models_http", f"HTTP {resp.status_code}: {resp.text[:200]}",
             status=resp.status_code, body=resp.text[:200])}

@@ -1083,6 +1083,19 @@ sudo systemctl daemon-reload &amp;&amp; sudo systemctl restart jt-ipam-backend</
         </p>
       </article>
 
+      <article class="qa" id="qa-llm-wrong-provider">
+        <h3>
+          <span class="zh">LLM 伺服器回 404，或 AI 功能說供應商設錯了</span>
+          <span class="en">The LLM server answers 404, or AI features say the provider is wrong</span>
+          <span class="ja">LLM サーバーが 404 を返す、または AI 機能が提供元の誤りを示す</span>
+        </h3>
+        <p>
+          <span class="zh">Ollama 與 OpenAI 相容服務（LiteLLM、vLLM、llama.cpp、LM Studio 等）的 API 路徑不同，「LLM 供應商」選錯時，每個功能都會得到 404。jt-ipam 收到 404 時會確認對方其實是哪一種，並直接說要改成哪個選項：到「管理 → LLM / AI」改「LLM 供應商」，接 OpenAI 相容端點時需要的話一起填 API 金鑰。嵌入模型接在另一台時，那台要跟「LLM 供應商」是同一種。如果供應商沒有選錯，訊息會維持伺服器的原文，通常是模型名稱不存在，請重新載入模型清單後再選一次。</span>
+          <span class="en">Ollama and OpenAI-compatible services (LiteLLM, vLLM, llama.cpp, LM Studio and others) use different API paths, so with the wrong "LLM provider" every feature gets a 404. On a 404 jt-ipam checks what the server really is and says which option to choose: change "LLM provider" under Admin → LLM / AI, and enter the API key if an OpenAI-compatible server needs one. When the embedding model runs on another server, that server must be the kind set under "LLM provider". If the provider is right, the message keeps the server's own words; usually the model name does not exist, so reload the model list and choose again.</span>
+          <span class="ja">Ollama と OpenAI 互換サービス（LiteLLM、vLLM、llama.cpp、LM Studio など）は API のパスが異なるため、「LLM の提供元」を間違えるとすべての機能が 404 になります。jt-ipam は 404 を受けると相手が実際にどちらかを確認し、選ぶべき項目を表示します。「管理 → LLM / AI」で「LLM の提供元」を変更し、OpenAI 互換サーバーで必要なら API キーも入力してください。埋め込みモデルを別のサーバーで動かす場合、そのサーバーも「LLM の提供元」と同じ種類にします。提供元が正しければサーバーの原文がそのまま表示されます。多くはモデル名が存在しないためなので、モデル一覧を再読み込みして選び直してください。</span>
+        </p>
+      </article>
+
       <article class="qa" id="qa-arp-flux">
         <h3>
           <span class="zh">路由器日誌一直出現 <code>arp: ... moved from ... to ...</code>，異常偵測說 IP 衝突，其實是同一台主機</span>
@@ -1114,6 +1127,71 @@ sudo sysctl --system</code></pre>
           <span class="zh">jt-ipam 不會在伺服器之間同步紀錄，比對只用它已經拉回來的紀錄，所以每台成員都要拉取成功過。「資料不完整」的說明會寫出是哪一台：那台最近一次拉取失敗（到 DNS 頁看它的錯誤訊息）或從沒拉取過，修好後按它的「拉取」，群組會跟著重新比對。剛升級到這一版時，既有的紀錄要等下一輪拉取才有比對用的正規化欄位，在那之前也會顯示「資料不完整」，對每台成員按一次「拉取」即可。一整個 zone 只在部分成員上，最常見的原因是那幾台的帳號讀不到那個 zone：Technitium 逐個 zone 給權限，沒有權限的 zone 根本不會列出來（測試連線會列出讀不到的 zone）；BIND 9 要讀哪些 zone 是在伺服器設定的「Zone 清單（BIND9）」逐一列出，同一組的每台要列一樣的 zone。成員之間本來就只複寫部分 zone、或某台另外放了自己的 zone 時，在差異清單那一列按「不比對這個 zone」，或在群組設定的「不比對的 zone」列出來即可，存檔後馬上重新比對。「無法比對」表示 Unbound（OPNsense）和其他類型的伺服器在同一組：Unbound 只存主機覆寫、不是完整的 zone，只能和 Unbound 同組（其他軟體可以互相混搭，例如 Windows DNS 與 UCS）。差異一直停在「待確認」，表示沒有那筆的伺服器在寬限時間之後還沒重新拉取過：確認要等它下一次拉取（看它的拉取間隔），或直接按它的「拉取」。</span>
           <span class="en">jt-ipam does not sync records between the servers; the comparison uses only the records it has already pulled, so every member must have been pulled successfully. The "Incomplete data" hint names the server: its last pull failed (see its error on the DNS page) or it has never been pulled; fix it and click its Pull, and the group is compared again. Right after upgrading to this version, existing records get the normalized columns used for comparison only on the next pull, so groups show "Incomplete data" until then; click Pull once on each member. A whole zone present on only some members usually means the other members' accounts cannot read it: Technitium grants access per zone and does not list zones without permission at all (the connection test lists unreadable zones); for BIND 9 the zones to read are listed one by one under "Zones (BIND9)" in the server settings, so every member of a group needs the same list. When the servers replicate only some zones, or one of them also holds zones of its own, click "Stop comparing this zone" on that row of the difference list, or list them under "Zones not compared" in the group settings; the group is compared again when you save. A difference that stays "Pending" means the server missing it has not been pulled since the grace period ended: it is confirmed at that server's next pull (see its pull interval), or click its Pull. "Cannot compare" means Unbound (OPNsense) shares a group with another type: Unbound holds host overrides rather than full zones, so it can only be grouped with Unbound (other products can be mixed, for example Windows DNS and UCS).</span>
           <span class="ja">jt-ipam はサーバー間でレコードを同期せず、比較には取得済みのレコードだけを使うため、すべてのメンバーが一度は取得に成功している必要があります。「データ不足」の説明に該当サーバーが表示されます。直近の取得に失敗した（DNS ページでエラーを確認）か、まだ取得していないサーバーです。直して「取得」を押せばグループも再比較されます。このバージョンへアップグレードした直後は、既存レコードの比較用の正規化列が次の取得まで埋まらないため「データ不足」と表示されます。各メンバーで一度「取得」を押してください。ゾーン全体が一部のメンバーにしかない場合、多くはほかのメンバーのアカウントがそのゾーンを読めないことが原因です。Technitium はゾーンごとに権限を与え、権限のないゾーンは一覧にすら出ません（接続テストで読めないゾーンを表示します）。BIND 9 は読み取るゾーンをサーバー設定の「ゾーン（BIND9）」に 1 つずつ列挙するため、同じグループのサーバーには同じゾーンを列挙してください。一部のゾーンだけを複製している場合や、あるサーバーに独自のゾーンがある場合は、違いの一覧のその行で「このゾーンを比較しない」を押すか、グループ設定の「比較しないゾーン」に入れてください。保存するとすぐに再比較します。違いが「確認待ち」のままの場合、ないサーバーが猶予時間後にまだ取得し直されていません。そのサーバーの次の取得で確定します（取得間隔を確認）。すぐ確認したいときはそのサーバーの「取得」を押してください。「比較できません」は Unbound（OPNsense）とほかの種類のサーバーが同じグループにあることを示します。Unbound はホストオーバーライドのみで完全なゾーンではないため、Unbound 同士でしかグループにできません（ほかの製品は混在できます。例：Windows DNS と UCS）。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-cloudflare-token">
+        <h3>
+          <span class="zh">Cloudflare 測試連線失敗，或網域比預期少</span>
+          <span class="en">The Cloudflare connection test fails, or lists fewer zones than expected</span>
+          <span class="ja">Cloudflare の接続テストが失敗する、またはドメインが想定より少ない</span>
+        </h3>
+        <p>
+          <span class="zh">訊息是「token 不對」時，token 貼錯、過期或已撤銷；貼的如果是 Global API Key 也會這樣，jt-ipam 只接受 API token。「看不到任何網域」表示建立 token 時沒有給 Zone / Zone / Read，或「Zone Resources」沒有選到網域。「讀不到 DNS 紀錄」表示少了 Zone / DNS / Read。測試結果另外列出兩種網域：看得到但讀不到紀錄的（補權限），以及名稱伺服器還沒指到 Cloudflare、或已經移走的（不同步，因為外面實際使用的不是這裡的紀錄）。權限改好後不用換 token，按「拉取」就會補上。</span>
+          <span class="en">"Invalid token" means the token was pasted wrongly, has expired or was revoked; a Global API Key gives the same result, because jt-ipam accepts API tokens only. "Cannot see any zone" means the token lacks Zone / Zone / Read, or no zone was chosen under "Zone Resources". "Cannot read DNS records" means Zone / DNS / Read is missing. The test also lists two kinds of zones: visible but unreadable ones (add the permission), and ones whose nameservers do not point to Cloudflare yet or no longer do (not synced, because the internet does not use these records). After fixing the permissions the token stays the same; click Pull.</span>
+          <span class="ja">「トークンが正しくない」は、貼り付けの誤り、期限切れ、取り消し済みのいずれかです。Global API Key を貼った場合も同じで、jt-ipam は API トークンだけを受け付けます。「ゾーンが 1 つも見えない」は、Zone / Zone / Read がないか、「Zone Resources」でゾーンを選んでいない場合です。「DNS レコードを読めない」は Zone / DNS / Read の不足です。テスト結果には 2 種類のドメインも表示します。見えるがレコードを読めないもの（権限を追加）と、ネームサーバーがまだ Cloudflare を指していない、または移転済みのもの（外部で実際に使われるレコードではないため同期しません）です。権限を直した後もトークンはそのままで、「取得」を押せば反映されます。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-public-names-missing">
+        <h3>
+          <span class="zh">Cloudflare 上有這個名稱，「對外開放服務」的開口卻沒有列出它</span>
+          <span class="en">A name exists on Cloudflare, but the opening in "Exposed services" does not list it</span>
+          <span class="ja">Cloudflare に名前があるのに「公開されているサービス」の公開口に表示されない</span>
+        </h3>
+        <p>
+          <span class="zh">公開 DNS 指向的是防火牆的公網位址，要經過 NAT 才對得到主機，所以需要三件事：防火牆整合有同步 NAT 規則；jt-ipam 知道那個公網位址是哪台防火牆的哪個介面（防火牆整合下一次同步後才有介面資訊，剛升級時先按一次同步）；名稱在那個埠上連得到。經過代理的名稱只走 Cloudflare 支援的 HTTP 與 HTTPS 埠（例如 80、443、8080、8443），其他埠與 UDP 的開口不會列出它，這是正確的結果。防火牆前面還有一層 NAT（公網位址在電信業者的數據機上）時對不起來：到「管理 → 系統設定」的「DNS 解析器」卡片，在公網網段登記那個位址，外部解析的歸屬就會正確，但對到哪一條轉發規則仍要自行判斷。</span>
+          <span class="en">Public DNS points at the public address of the firewall, and the host is only known through NAT, so three things are needed: the firewall integration syncs its NAT rules; jt-ipam knows which firewall and interface own that public address (interfaces are recorded from the next firewall sync, so run one sync right after upgrading); and the name can be reached on that port. Proxied names only use the HTTP and HTTPS ports Cloudflare supports (such as 80, 443, 8080 and 8443), so openings on other ports or UDP do not list them, which is correct. When another NAT sits in front of the firewall (the public address is on the ISP's modem), the match is not possible: add the address to the public ranges in the "DNS resolvers" card under Admin → System Settings so that ownership is right, but which forwarding rule is used still has to be judged by hand.</span>
+          <span class="ja">公開 DNS が指すのはファイアウォールの公開アドレスで、ホストは NAT を経て初めて分かるため、次の 3 つが必要です。ファイアウォール連携が NAT ルールを同期していること、その公開アドレスがどのファイアウォールのどのインターフェースかを jt-ipam が把握していること（インターフェースは次のファイアウォール同期で記録されるので、アップグレード直後は一度同期してください）、その名前がそのポートで届くことです。プロキシ経由の名前は Cloudflare が対応する HTTP と HTTPS のポート（80、443、8080、8443 など）だけを使うため、ほかのポートや UDP の公開口には表示されません。これは正しい結果です。ファイアウォールの前にもう 1 段 NAT がある（公開アドレスが通信事業者のモデムにある）場合は対応付けできません。「管理 → システム設定」の「DNS リゾルバー」カードの公開範囲にそのアドレスを登録すると帰属は正しくなりますが、どの転送ルールを通るかは手動で判断してください。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-cloudflare-tunnel">
+        <h3>
+          <span class="zh">Cloudflare Tunnel 沒有出現，或服務對不到內部主機</span>
+          <span class="en">Cloudflare tunnels do not appear, or their services have no internal host</span>
+          <span class="ja">Cloudflare Tunnel が表示されない、またはサービスの内部ホストが分からない</span>
+        </h3>
+        <p>
+          <span class="zh">Tunnel 沒有出現時，先到「管理 → 外部系統整合 → DNS」編輯 Cloudflare 那台，按「測試連線」：寫著「這個 token 讀不到」就到 Cloudflare 編輯同一個 token，加上 Account / Cloudflare Tunnel / Read，再同步一次，token 不用換。服務寫成 <code>localhost</code> 或容器名稱時，要知道 cloudflared 跑在哪台：在「對外開放服務」的 Cloudflare Tunnel 頁籤按那條 Tunnel 的「指定 cloudflared 所在主機」。服務寫的是內部名稱時，用已經同步的內部 DNS 與 IP 記錄的主機名稱去對，兩邊都沒有就對不到。「讀不到服務清單」表示設定寫在 cloudflared 那台的 <code>config.yml</code>，要等它連線才讀得到。出現「不認得的連線位址」時，先確認那是不是自己的線路：是的話到「管理 → 系統設定」的「DNS 解析器」卡片把它登記成公網網段；不是的話，Tunnel 的 token 可能已經外流，請到 Cloudflare 重新產生。</span>
+          <span class="en">If no tunnels appear, edit the Cloudflare server under "Admin → External integrations → DNS" and click "Test connection": when it says this token cannot read them, edit the same token on Cloudflare, add Account / Cloudflare Tunnel / Read and sync again; the token itself does not change. When a service is written as <code>localhost</code> or a container name, jt-ipam has to know where cloudflared runs: on the Cloudflare Tunnel tab of "Exposed services", use "Set the host running cloudflared" for that tunnel. Services written with an internal name are looked up in the synced internal DNS and in the host names of IP records; with neither there is no match. "The services of this tunnel cannot be read" means the settings are in <code>config.yml</code> on the cloudflared host and can only be read while it is connected. When "Unknown origin address" appears, first check whether it is one of your lines: if so, register it as a public range in the "DNS resolvers" card under "Admin → System Settings"; if not, the tunnel token may have leaked, so generate a new one on Cloudflare.</span>
+          <span class="ja">Tunnel が表示されないときは、「管理 → 外部システム連携 → DNS」で Cloudflare のサーバーを編集し、「接続テスト」を押します。「このトークンでは読み取れません」と出たら、Cloudflare で同じトークンを編集して Account / Cloudflare Tunnel / Read を追加し、同期し直してください。トークン自体は変わりません。サービスが <code>localhost</code> やコンテナー名で書かれている場合は、cloudflared のホストが必要です。「公開されているサービス」の Cloudflare Tunnel タブで、その Tunnel の「cloudflared のホストを指定」を使います。内部の名前で書かれたサービスは、同期済みの内部 DNS と IP レコードのホスト名で照合し、どちらにもなければ特定できません。「サービス一覧は読めません」は、設定が cloudflared のホストの <code>config.yml</code> にあり、接続中しか読めないという意味です。「不明な接続元」が出たら、まず自社の回線か確認します。自社のものなら「管理 → システム設定」の「DNS リゾルバー」カードに公開範囲として登録し、違う場合は Tunnel のトークンが漏れた可能性があるので、Cloudflare で作り直してください。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-cloudflare-optional">
+        <h3>
+          <span class="zh">Cloudflare 的登入、加密或憑證寫著「讀不到」</span>
+          <span class="en">Cloudflare sign-in, encryption or certificates say they cannot be read</span>
+          <span class="ja">Cloudflare のログイン、暗号化、証明書が「読み取り不可」と表示される</span>
+        </h3>
+        <p>
+          <span class="zh">這幾項各需要一個選用的權限：登入是 Account / Access: Apps and Policies / Read，加密設定是 Zone / Zone Settings / Read，憑證是 Zone / SSL and Certificates / Read。到 Cloudflare 的「My Profile → API Tokens」編輯同一個 token 加上去，再按一次「拉取」，token 不用換。加了還是讀不到時，檢查 token 的「Account Resources」與「Zone Resources」有沒有包含那個帳號與網域。網域超過 60 個時分幾輪讀完，剛接上的站台要多等幾次同步。</span>
+          <span class="en">Each of these needs an optional permission: Account / Access: Apps and Policies / Read for sign-in, Zone / Zone Settings / Read for encryption and Zone / SSL and Certificates / Read for certificates. Edit the same token under "My Profile → API Tokens" on Cloudflare, add them and click Pull again; the token does not change. If it still cannot be read, check that "Account Resources" and "Zone Resources" of the token include that account and zone. With more than 60 zones the data is read over several syncs, so a new site has to wait for a few of them.</span>
+          <span class="ja">それぞれに任意の権限が 1 つ必要です。ログインは Account / Access: Apps and Policies / Read、暗号化の設定は Zone / Zone Settings / Read、証明書は Zone / SSL and Certificates / Read です。Cloudflare の「My Profile → API Tokens」で同じトークンを編集して追加し、もう一度「取得」を押してください。トークンは変わりません。それでも読めない場合は、トークンの「Account Resources」と「Zone Resources」にそのアカウントとドメインが含まれているか確認します。ドメインが 60 を超えると数回の同期に分けて読み取るため、接続した直後は少し待つ必要があります。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-cloudflare-access-ineffective">
+        <h3>
+          <span class="zh">已經設定 Cloudflare Access，jt-ipam 卻說「有設定但擋不到」或「設定成略過登入」</span>
+          <span class="en">Cloudflare Access is set up, but jt-ipam says "Set but not effective" or "Sign-in bypassed"</span>
+          <span class="ja">Cloudflare Access を設定したのに「設定済みだが無効」や「ログインを省略」と表示される</span>
+        </h3>
+        <p>
+          <span class="zh">「有設定但擋不到」：這個名稱在 Cloudflare 上是灰色雲朵（沒有經過代理），連線直接到來源站，不會經過 Access，把它改成經過代理（橘色雲朵）就會生效。「設定成略過登入」：應用程式裡有一條 Bypass 政策套用在所有人身上，Cloudflare 會先看 Bypass，後面的 Allow 都不會用到；只想讓某些來源略過時，把 Everyone 換成那些來源的 IP 範圍。用無痕視窗打開那個名稱就看得出來：沒有出現 Cloudflare 的登入畫面，就是沒有擋到。改完之後下一次同步狀態就會更新。</span>
+          <span class="en">"Set but not effective": the name has a grey cloud on Cloudflare (it is not proxied), so connections go straight to the origin and never pass through Access; switch it to proxied (orange cloud). "Sign-in bypassed": the application has a Bypass policy that applies to everyone, and Cloudflare evaluates Bypass first, so the Allow policies are never used; to let only some sources through, replace Everyone with their IP ranges. Opening the name in a private window shows it: without the Cloudflare sign-in page nothing is protected. The state is updated at the next sync.</span>
+          <span class="ja">「設定済みだが無効」は、その名前が Cloudflare でグレーの雲（プロキシを通らない）になっており、接続がオリジンへ直接届いて Access を通らない状態です。プロキシ経由（オレンジ色の雲）に変えると有効になります。「ログインを省略」は、アプリケーションに全員が対象の Bypass ポリシーがある状態です。Cloudflare は Bypass を先に評価するため、Allow ポリシーは使われません。一部の接続元だけ省略したい場合は、Everyone をその IP 範囲に置き換えてください。プライベートウィンドウでその名前を開き、Cloudflare のログイン画面が出なければ保護されていません。変更後、次の同期で状態が更新されます。</span>
         </p>
       </article>
 

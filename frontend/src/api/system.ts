@@ -514,6 +514,10 @@ export interface EmbeddingCheck {
   dim: number | null;
   expected: number;
   error: string | null;
+  /** 有代碼時顯示 errors.<code>（供應商選錯之類，要講出改哪個設定） */
+  error_code?: string | null;
+  /** 模型原本輸出更長，請它直接輸出資料庫要的維度 */
+  shortened?: boolean;
 }
 
 /** 實際取一次向量，確認嵌入模型的維度與資料庫欄位相符。 */
@@ -535,6 +539,7 @@ export interface ThinkingCheck {
   seconds: number;
   rejected_params: string[];
   error: string | null;
+  error_code?: string | null;
 }
 
 export async function checkThinking(): Promise<ThinkingCheck[]> {

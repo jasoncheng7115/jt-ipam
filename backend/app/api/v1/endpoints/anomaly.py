@@ -43,6 +43,7 @@ async def scan(
             "rogue_dhcp": len(report.rogue_dhcp),
             "external_exposure": len(report.external_exposure),
             "dangling_dns": len(report.dangling_dns),
+            "public_dns": len(report.public_dns),
             "duplicate_ip_records": len(report.duplicate_ip_records),
             "suspicious_changes": len(report.suspicious_changes),
             "fw_rule_rot": len(report.fw_rule_rot),

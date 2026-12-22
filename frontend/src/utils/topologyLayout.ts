@@ -248,3 +248,49 @@ export function placeSaved(saved: Record<string, [number, number]>,
   }
   return out;
 }
+
+/**
+ * Cloudflare Tunnel 那一層：整張圖的上方（外網在上，跟閘道那一排同一個方向）。
+ *   最上面  Cloudflare
+ *   中間    tunnel 一排，靠近它連到的東西的上方；太近就往右推開，不互疊
+ *   下面    只有 tunnel 連得到、圖上沒有別的地方可放的服務位址（IPAM 裡沒有裝置），排在自己那條 tunnel 底下
+ * `top`＝其餘節點的上緣；`xs`＝這條 tunnel 連到的、已經排好的節點的 x。
+ */
+export function tunnelLayer(top: number, tunnels: { id: string; label: string; xs: number[] }[],
+                            targets: { id: string; label: string; tunnels: string[] }[]): Map<string, Pt> {
+  const out = new Map<string, Pt>();
+  if (!tunnels.length) return out;
+  const DX = 140, DY = 105, GAP = 60, PER_ROW = 4;
+  const own = new Map<string, { id: string; label: string }[]>(tunnels.map((t) => [t.id, []]));
+  for (const x of [...targets].sort((a, b) => a.label.localeCompare(b.label))) {
+    const home = x.tunnels.find((id) => own.has(id));
+    if (home) own.get(home)!.push(x);
+  }
+  const cols = tunnels.map((t) => {
+    const kids = own.get(t.id)!;
+    return { t, kids, w: Math.max(1, Math.min(PER_ROW, kids.length)) * DX,
+             want: t.xs.length ? t.xs.reduce((a, b) => a + b, 0) / t.xs.length : 0 };
+  }).sort((a, b) => a.want - b.want || a.t.label.localeCompare(b.t.label));
+  // 由左到右放；推開之後整排平移，讓平均位移為 0（不會整排偏到右邊）
+  let edge = -Infinity;
+  const xsOut = cols.map((c) => {
+    const x = Math.max(c.want, edge + c.w / 2);
+    edge = x + c.w / 2 + GAP;
+    return x;
+  });
+  const shift = cols.reduce((a, c, i) => a + c.want - xsOut[i], 0) / cols.length;
+  const rows = Math.max(...cols.map((c) => Math.ceil(c.kids.length / PER_ROW)));
+  const tunnelY = top - 150 - rows * DY;
+  cols.forEach((c, i) => {
+    const x = xsOut[i] + shift;
+    out.set(c.t.id, { x, y: tunnelY });
+    c.kids.forEach((k, j) => {
+      const row = Math.floor(j / PER_ROW);
+      const inRow = Math.min(PER_ROW, c.kids.length - row * PER_ROW);
+      out.set(k.id, { x: x + ((j % PER_ROW) - (inRow - 1) / 2) * DX, y: tunnelY + (row + 1) * DY + 15 });
+    });
+  });
+  const all = cols.map((_, i) => xsOut[i] + shift);
+  out.set("cloudflare", { x: (Math.min(...all) + Math.max(...all)) / 2, y: tunnelY - 140 });
+  return out;
+}

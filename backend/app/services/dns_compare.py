@@ -30,7 +30,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sqlin import in_values
-from app.models.dns import DNSRecord, DNSServer, DNSZone
+from app.models.dns import PUBLIC_DNS_TYPES, DNSRecord, DNSServer, DNSZone
 from app.models.dns_compare_group import DNSCompareGroup, DNSCompareGroupDiff
 
 EVENT_MISMATCH = "dns.compare_mismatch"
@@ -229,11 +229,13 @@ async def record_filter(session: AsyncSession, group: Any) -> RecordFilter:
 
 
 def incompatible_types(types: list[str]) -> list[str]:
-    """同一組裡不能放在一起的伺服器類型（空清單＝可以）。Unbound 只能和 Unbound 同組。"""
-    kinds = {t in OVERRIDE_ONLY_TYPES for t in types}
-    if len(kinds) <= 1:
-        return []
-    return sorted({t for t in types if t in OVERRIDE_ONLY_TYPES})
+    """同一組裡不能放在一起的伺服器類型（空清單＝可以）。Unbound 只能和 Unbound 同組；
+    公開 DNS（Cloudflare）與內部 DNS 的內容本來就不同（split-horizon），也不能混在一組。"""
+    for special in (PUBLIC_DNS_TYPES, OVERRIDE_ONLY_TYPES):
+        inside = {t for t in types if t in special}
+        if inside and len(inside) < len(set(types)):
+            return sorted(inside)
+    return []
 
 
 def is_locator_zone(zone: str) -> bool:

@@ -213,6 +213,12 @@ async def full_ip_context(session: AsyncSession, user: Any, ip: str) -> list[str
 
     # 其它 NAT 曝露：同一台被開了幾個對外口
     if ipa is not None:
+        from app.services.public_dns import names_for_host
+        pub = await safe("public_dns", names_for_host(session, ip, ipa.id))
+        for p in (pub or [])[:5]:
+            lines.append(f"網際網路上的名稱: <data>{fence(p['name'])}</data>"
+                         + (f"（經過 Cloudflare Tunnel <data>{fence(p['tunnel'])}</data>，防火牆上沒有開口）"
+                            if p["via"] == "tunnel" else "（經過 Cloudflare 代理）" if p["proxied"] else ""))
         nats = await safe("nat", session.execute(
             select(NATTranslation).where(NATTranslation.dst_ip_id == ipa.id,
                                          NATTranslation.disabled.is_(False)).limit(5)))

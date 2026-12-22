@@ -1686,6 +1686,213 @@ Every reader of pools (list flag, pool usage, ARP auto-create, grid underline, I
 - [ ] Technitium and Check Point: excluded addresses show "DHCP excluded" too
 - [ ] Deleting the integration removes its exclusions
 
+## 7b3h. Cloudflare (public DNS, Tunnel, Access, certificates, DNS changes): **Beta; whenever this integration, DNS pulls, exposed services, the tunnel layer of the topology, the external DNS status, the public DNS anomaly category, the DNS rules of IP change assessment or Domains change**
+
+Read only; nothing is changed at Cloudflare. Public records are not compared with IPAM and are not used as host names.
+
+Automated: `backend/tests/test_cloudflare_dns.py` (fake API server: the token only goes in the header, paging, error classes and messages without the token,
+one wait on a rate limit, no half list after a failure, only active zones, record formats, paused zones, the pull, existing data kept when the token fails),
+`test_public_dns.py` (CNAME chains, proxied ports, internal addresses, public names behind NAT, external status, findings, comparison group refusal, change assessment, K8s, AI tools, dossier and triage),
+`test_cloudflare_edge_cases.py` (another account, a dead token, not read for too long, two integrations seeing the same tunnel, IPv6, rotation at the limits, applications with the same name, certificates being replaced, exceptions of the findings),
+`test_model_registry.py`, `test_new_exposure.py`, `test_dns_sync_stale.py`, `test_iface_evidence.py`;
+`frontend/e2e/cloudflare.spec.ts` (the full flow against the simulated API in `scripts/cloudflare-test-target/`: create, connection test, pull, the pages, three languages, phone width).
+
+### Connection and token
+
+- [ ] **Add**: Admin → External integrations → DNS → Add, type Cloudflare: the connection settings are only the name and the API token (plus enabled and sync interval), and the help lists the permissions;
+  no username, TSIG, zones or comparison group; saving without a token → "Cloudflare needs an API token"
+- [ ] **Real account (the user pastes the token in the web page, never in a chat)**: "Zone / Zone / Read" + "Zone / DNS / Read" → Test connection reports the number and names of the domains
+- [ ] Token with Zone:Read only → it sees the domains but cannot read DNS records; token limited to some zones → only those are synced; no "Zone Resources" selected → it cannot see any domain
+- [ ] Mistyped, expired or revoked token → "API token is invalid" with Cloudflare's own text; **the token never appears in an error message, log or audit entry**
+- [ ] Backend cannot get out (443 blocked) → "cannot reach Cloudflare" with the underlying reason; `api_url` set through the API to an internal login page → "not a Cloudflare API reply";
+  `api_url` on a loopback address → blocked by the outbound connection policy (the form has no such field; it always uses `api.cloudflare.com`)
+- [ ] Rate limit (429): one wait and retry, then this run fails; it does not wait a minute per zone
+- [ ] Editing shows an empty token field, never the value; saving it empty keeps the token; the audit log records create, edit and delete without the token
+- [ ] Changing an existing PowerDNS entry to Cloudflare → the old API URL is dropped and the token is never sent to the old server
+- [ ] Changing the Cloudflare entry to an internal DNS type → tunnels, Access applications and zone encryption data are removed at once, the DNS change history stays; the audit log says which type it was and which it is now
+- [ ] A token of another account in the same entry → after the next sync the tunnels and applications of the old account are gone; **nothing is removed when the account list was only partly read**
+- [ ] After the token is revoked → tunnels, sign-in, and encryption and certificates all say "not readable" instead of staying at the last good state
+
+### Pull
+
+- [ ] All active zones arrive; **zones whose name servers do not point to Cloudflare yet (pending), have moved away (moved) or are internal are not synced**, and Test connection lists them
+- [ ] Paused zone: records arrive, none marked as proxied
+- [ ] A, AAAA, CNAME, MX, NS, SRV, TXT and CAA are present; "automatic" TTL shows 300; comments arrive; MX is "priority host", SRV is "priority weight port host"
+- [ ] Turn the cloud from orange to grey, change a comment or value, delete a record at Cloudflare → the next sync follows; deleted records disappear
+- [ ] Remove a whole zone at Cloudflare → the zone and its records disappear here; **zones deleted on other DNS sources (PowerDNS, Technitium, Windows DNS…) disappear too**
+- [ ] Token revoked, connection lost halfway, or the server suddenly reports no zones → no existing record is lost and the last error says why
+- [ ] A TXT longer than 255 characters (DKIM) does not fail the sync; identical records are stored once
+- [ ] A zone with more than ten thousand records: the sync finishes, memory stays bounded, the DNS records page pages normally
+- [ ] Public records never become a host name source, are not in the "DNS only" consistency list and are not "dangling DNS"
+
+### DNS records page
+
+- [ ] Public records show "Proxied"; the type filter has CNAME, MX, TXT and CAA; filter by server, search and lookup by IP find them; exports match the screen
+- [ ] Cloudflare cannot be chosen as a comparison group member; forcing it through the API → "public and internal DNS cannot share a comparison group"
+- [ ] With CAA selected in a comparison group, an internal DNS that has CAA records pulls successfully (the whole pull used to fail)
+- [ ] Edit a BIND9 DNS service: its zones are still there, and saving without changes does not empty them
+
+### Exposed services
+
+- [ ] A public name points to the firewall's public address and the firewall forwards that port → the row's "Public names" lists it
+- [ ] **Several WANs**: two WANs with one public address each and a NAT on WAN2 → only names pointing to the WAN2 address; when the integration reports no interfaces the names are marked "maybe" with an explanation
+- [ ] Proxied names: listed on ports such as 443 and 8443, not on 22 or 3389, not for UDP; the same name without the proxy is listed
+- [ ] Redirect rules on the LAN interface list no public names; disabled NAT does not count; a pass rule and the NAT for the same opening both show the names
+- [ ] A host that uses a public address itself (no NAT) is listed directly
+- [ ] FQDN tab: how it is published, origin, external status; a name that reaches several hosts lists them all; names that are only on the public DNS and match no opening are listed;
+  with too many names the "only part is listed" notice appears; CSV and other exports contain the new columns; no horizontal overflow at phone width
+- [ ] Disable the Cloudflare entry → all public names disappear; enable it → they return
+
+### External DNS status
+
+- [ ] Resolvers only, no public domains → names on the public DNS are queried automatically; no resolver → the page says where to set it
+- [ ] Proxied, origin is ours and has an opening → "Proxied"; origin is ours without an opening → "no path"; origin is not ours → "not ours"
+- [ ] Names for which Cloudflare returns different addresses each time are not "mismatch"; a CNAME to a hosted service → "not ours"
+- [ ] Wildcard names (`*.example.com`) are not queried
+
+### Anomaly detection (public DNS settings)
+
+- [ ] Public records pointing to 10.x, 172.16.x, 192.168.x, 100.64.x or fd00:: → "public record points to an internal address"; public addresses are not reported
+- [ ] One origin with one proxied and one unproxied name → one "origin address leaked" row listing all unproxied names; all proxied or none proxied → nothing; one more name does not notify again
+- [ ] CNAME to a name that does not exist, confirmed by every resolver → "CNAME target does not exist"; one resolver timing out → nothing; proxied names, records starting with `_` (DKIM, ACME) and targets that exist without an A record → nothing
+- [ ] More names than one round of external DNS resolution allows → all are looked up over several rounds, names not yet due keep their last answer, and the total on the page counts every name
+- [ ] MX without SPF, without DMARC, and SPF with `+all` give one entry each; an MX of `0 .` (no mail) gives none; a subdomain uses the DMARC policy of its parent, and a missing DMARC is not reported when the parent domain is not synced; SPF split into two strings is understood
+- [ ] The notification matrix has "Anomaly: public DNS settings" in three languages; the same finding notifies once; the war room has an icon and a name for it
+- [ ] The exported columns match the screen; explanations in three languages
+
+### Newly exposed services (fixed here)
+
+- [ ] **No notification on the first run after the upgrade** (the baseline is rebuilt); then add a NAT rule → notified in the next run and listed for 24 hours, so the notification link shows it
+- [ ] Another port on the same host → notified again; no change → not repeated; a NAT that is removed and added again counts as new
+- [ ] Sites with more openings than the normal list limit do not get repeated notifications because of truncation, and tunnel services are not pushed out by a long NAT list
+
+### IP change assessment
+
+- [ ] Assess an address a public record points to: the name and TTL are listed and it says to change it at Cloudflare; for a proxied name it says to change the origin
+- [ ] Assess an internal host behind NAT: the public names are listed, public DNS does not change, verify from outside afterwards
+- [ ] A user without permission for that DNS sees that part of the result is hidden, not the names
+- [ ] Results for other DNS sources are unchanged
+
+### Cloudflare Tunnel
+
+Automated: `backend/tests/test_cloudflare_tunnel.py` (paging, service URL parsing, sync and retention, missing permission, matching hosts and firewalls),
+`test_cloudflare_tunnel_ui.py` (list, setting the host, topology layer, limited accounts, AI tools),
+`test_cloudflare_tunnel_use.py` (exposed services, inbound paths, anomalies, notifications, maintenance, IP change assessment),
+`frontend/src/utils/__tests__/cloudflareTunnels.test.ts`, and the Tunnel test in `frontend/e2e/cloudflare.spec.ts`.
+
+Permission and sync
+
+- [ ] Token without "Account / Cloudflare Tunnel / Read" → DNS still syncs and the last error is empty; the "Cloudflare Tunnel" tab names the missing permission; Test connection says tunnels cannot be read
+- [ ] Add the permission and sync → the tunnels appear; take it away again → what was read stays and the page says it could not be read this time
+- [ ] **Real account**: all services of tunnels created in the dashboard (remote config) are read; for tunnels configured in a file (local config) whatever can be read while connected is shown, otherwise "the service list cannot be read", never "no services"
+- [ ] A token that sees several accounts but may read only some → the readable ones are listed and the others are named
+- [ ] Delete a tunnel at Cloudflare → gone after the next sync; the host set for other tunnels is kept
+- [ ] The Cloudflare audit log shows no read of a tunnel's secret (`/token`) by jt-ipam
+- [ ] More than one page of tunnels (over 50) → all are listed
+- [ ] More than 200 tunnels → services and connections of 200 are read per run, the next run starts with those read longest ago, and after a few runs all are there
+- [ ] Two integrations whose tokens see the same tunnel → listed once; the host set for it counts on both sides and is cleared on both; an outage notifies once, and disabling one integration does not notify again
+
+"Cloudflare Tunnel" tab
+
+- [ ] Colours and texts of the five states (healthy, degraded, down, never connected, unknown); number of services, attention, host running cloudflared, connected, last sync
+- [ ] Expand a tunnel: services, routes and connections fit the visible width at 1280 px and on a phone without scrolling the table sideways; there is a gap between the internal address and the host name
+- [ ] Service `localhost` → the host running cloudflared; an IP → its IP record; a host name → that host; **the same address in two subnets → "cannot tell which host"**, no guess
+- [ ] Setting the host running cloudflared: administrators only, audited, clearing it returns to automatic, a sync does not overwrite it
+- [ ] Origin certificate not verified, names without a service and unknown connection addresses are marked; search finds service names, internal addresses, hosts and networks; exports match the screen
+- [ ] The "Sign-in" column follows the Access applications; cloudflared checking the login itself counts as sign-in required; when Access cannot be read it says "Not readable", never "No sign-in"
+
+Exposed services, inbound paths, topology
+
+- [ ] Services behind a tunnel are listed under Exposed services; a host with both a NAT and a tunnel lists both; they disappear when the integration is disabled
+- [ ] Inbound path: public name → Cloudflare → host running cloudflared → internal service, with one more hop when the service is on another host
+- [ ] Topology: **sites without tunnels do not see the "Cloudflare Tunnel" checkbox or legend**; on other sites it is off by default; with a subnet or location filter only tunnels that reach something on the map stay
+- [ ] Click a tunnel node: status, services, connection addresses; Cloudflare is at the top; a tunnel that is down is drawn as offline; positions survive saving the layout and reloading
+- [ ] Accounts with a limited scope do not get the layer and the page says a layer is hidden
+
+Anomalies, notifications, assessment
+
+- [ ] One entry each for: a name pointing to a tunnel that does not exist, a tunnel without that service, a tunnel that is down, an unknown connection address, a cloudflared more than a year old; a tunnel that is down is one entry, not one per name
+- [ ] **Stop cloudflared** → one "Cloudflare Tunnel down" notification after two consecutive syncs, listing the unreachable names; start it → "is back"; tunnels that never connected or publish nothing do not notify
+- [ ] Stop the jt-ipam sync for more than a day → the tunnel shows "Unknown"; one that was down does not notify "is back", a healthy one does not notify "down"; after the sync resumes the real state is used
+- [ ] Maintenance window on the host running cloudflared → no notification during it
+- [ ] Move to a new line (the public address changes) → "unknown connection address" appears; register the new address as ours (firewall interface or IPAM) → it disappears
+- [ ] cloudflared connects over IPv6 while jt-ipam only knows our public IPv4 addresses → not called unknown; each family is judged only when we know an address of it
+- [ ] IP change assessment: change the address of a host behind a tunnel → the service to change in the tunnel is listed; a new address outside the routes → the route is listed; the host running cloudflared → the names that go down with it
+- [ ] Ask the AI "which services go through Cloudflare Tunnel" and "how is wiki reached from outside" → the answers match the pages
+
+### Sign-in (Cloudflare Access)
+
+Automated: `backend/tests/test_cloudflare_security.py` (reading, judging policies, wildcards and paths, names that are not proxied, missing permission, stale data, findings, changes, API permissions, AI tool),
+`frontend/src/utils/__tests__/cloudflareAccess.test.ts`, `cloudflareZones.test.ts`,
+and the "encryption, certificates and DNS changes" and Tunnel tests in `frontend/e2e/cloudflare.spec.ts`.
+
+- [ ] Token without "Account / Access: Apps and Policies / Read" → DNS and tunnels work as before; the "Sign-in" column says "Not readable" and a notice on the page names the permission; Test connection lists it among the optional data it cannot read
+- [ ] Add the permission and sync → the column shows the real state; take it away → the old state stays with a notice that it could not be read this time
+- [ ] An account that never enabled Zero Trust → treated as having no applications, not as an error
+- [ ] **Real account**: an application that allows an email domain → "Sign-in required"; opening the same name in a private window really shows the sign-in page
+- [ ] Bypass + Everyone → "Sign-in bypassed"; Allow + Everyone → "Anyone can sign in"; Allow + Everyone with a requirement (country, device) → "Sign-in required"; Service Auth → "Service tokens only"
+- [ ] A Block for everyone before an Allow Everyone → "Sign-in required" and no finding
+- [ ] An application that only protects `app.example.com/admin` → "Some paths only", with the path in the tooltip; the whole site protected and one path bypassed → "Sign-in required" with the exception in the tooltip
+- [ ] An application on `*.example.com` covers `a.example.com` but not `example.com` or `b.a.example.com`; an application that names the host wins over the wildcard
+- [ ] A name with a grey cloud and an application → "Set but not effective"; back to the orange cloud → right again after the next sync
+- [ ] Bookmarks and WARP-only applications do not count as protection
+- [ ] Two applications with the same name (both "Wiki"), one strict and one open → judged separately, and the finding names the open one
+- [ ] No sync for more than a day → the sign-in state says "Not readable" instead of repeating the old "Sign-in required"
+- [ ] The IP view, the FQDN view, the Tunnel tab and the path from the internet in IP details agree on the sign-in state of a name; so do the exports
+- [ ] A token that sees several accounts but reads Access in only some → the others are named and their services say "Not readable"
+
+### Encryption and certificates
+
+- [ ] Remove either of the two permissions → only that part says it cannot be read; without both → the tab names the two permissions instead of an empty table
+- [ ] The five encryption modes (off, flexible, full, full strict, SSL-only origin pull) have the right text and tooltip; off → "No encryption" (also for zones with tunnels only: the visitor side is clear text); flexible with proxied names that reach an origin → "Origin not encrypted", not for zones with tunnels only
+- [ ] Minimum TLS 1.0 / 1.1 has a hint, 1.2 and later has none
+- [ ] Expand a zone: type, covered names, issuer, status and expiry of every certificate; on a **real account** compare with "Edge Certificates" in Cloudflare
+- [ ] 14 days or less left and nothing newer → "Certificate expiring"; a renewed one already issued (both present) → not reported; an expired one says "Expired", not a negative number of days
+- [ ] A certificate being replaced (the old one waits for deletion but is still served) → its names still count as covered, no "Names without a certificate"
+- [ ] A two-level name (`a.b.example.com`) without its own certificate → "Names without a certificate"; names that point to hosted services (Pages, another SaaS) are not reported
+- [ ] More than 60 zones → 60 per run, the next run starts with the ones not read for longest, and after a few runs all are present; the read time is shown as it is; data not read for more than 7 days is not used for findings
+- [ ] Paused zones are not read; a zone seen by two integrations is listed once
+
+### DNS changes
+
+- [ ] The first sync (also when first enabled after an upgrade) records nothing; a site that already synced before the upgrade only lists real changes on its first sync afterwards
+- [ ] Add, delete, change a value or switch the cloud from orange to grey at Cloudflare → one row each; an A record with a new address is one "Changed", not a removal plus an addition; TTL or comment changes do not count
+- [ ] A name with several values of which one changes → one row with all values before and after; no change → no new row
+- [ ] A whole zone added or removed → one "whole zone" row with the number of records, not hundreds of rows
+- [ ] A failed read or a connection cut halfway → no changes recorded
+- [ ] "Public DNS changed" notification: one per sync with the first five names, and the link opens the "DNS changes" tab; it can be switched off in the notification matrix
+- [ ] `_acme-challenge` records are listed without notifying; a name that already changed three times or more within seven days (dynamic DNS) is still recorded but no longer notifies
+- [ ] Search finds names, old values and new values; `%` and `_` are ordinary characters; paging is right; the export follows the search and says so when only the latest rows are exported
+- [ ] Rows older than 90 days are removed; deleting the Cloudflare entry removes its changes; disabling it hides them
+- [ ] Changes in PowerDNS and other internal DNS servers never appear here
+
+### Findings for Access, certificates and origins
+
+- [ ] SSH, RDP, VNC, SMB, WinRM or Proxmox published by a tunnel without sign-in → "Remote admin without sign-in"; gone after adding Access; not reported when Access cannot be read
+- [ ] One finding each for bypassed sign-in and for allowing everyone, with the application and the public names it covers; one more name does not notify again
+- [ ] An application that names a host which is not proxied → "Name Access cannot protect"; only a `*.example.com` application with VPN or mail names that are deliberately not proxied → not reported
+- [ ] All names proxied while a firewall rule lets any source reach the origin → "Cloudflare can be bypassed"; rule limited to the Cloudflare ranges, or any name on that opening not proxied → not reported
+- [ ] Every finding has its explanation in three languages; exports match the page
+
+### Other pages
+
+- [ ] Ask the AI "which services are reachable from outside without sign-in", "when does the certificate of example.com expire" and "what changed in public DNS recently" → the answers match the pages; what cannot be read is said to be unreadable
+- [ ] The "Encryption and certificates" and "DNS changes" tabs: absent on sites without Cloudflare; no sideways overflow at phone width; look once in three languages; the addresses (`?tab=zones`, `?tab=changes`) open the right tab
+- [ ] "From public DNS" when adding on the Domains page: only domains not yet recorded; no reverse zones; the button is not shown to users who may not create domains
+- [ ] "Names on the internet" in IP details, AI triage, and the AI question "which names reach 192.0.2.10 from outside" give the same names
+- [ ] The AI tool list stays below 50,000 characters; the DNS tools return `proxied`
+- [ ] The Kubernetes Ingress name check only looks at internal DNS; the same name on the public DNS is not a mismatch
+- [ ] Global search finds public records and shows their source
+
+### Permissions, transfer, upgrade
+
+- [ ] Ordinary users: DNS records and exposed services follow the existing permissions; settings, test and sync need an administrator; calling the API directly is 403 as well
+- [ ] Accounts without global read: the tunnel, encryption and DNS change APIs all return 403 and the page shows no empty shells
+- [ ] System export / import: the Cloudflare entry moves with its token, Access applications, zone encryption data and DNS change history, and Test connection works on the new machine; an unencrypted export contains no token
+- [ ] Upgrade (1.0.30 → this version): migrations 0262, 0263 and 0264 finish, existing DNS servers and records are unchanged, firewall addresses carry interfaces after the first sync; `alembic downgrade` removes the Cloudflare entry and its token, and upgrading again works
+- [ ] Run the fresh-install and the upgrade containers once each; `doctor` shows no new warnings
+- [ ] Look once in Chinese, English and Japanese: form help, test results, error messages, anomaly category, export headers
+
 ## 7b4. RustDesk Server (open source): **whenever this integration, the RustDesk agent or the IP detail change**
 
 - [ ] **OS source** (`tests/test_os_sources_rustdesk_wazuh.py`): the last entry of the OS precedence on the name / ARP
@@ -2744,6 +2951,17 @@ happy path of "an upload succeeded" is not enough.
   is being called); a base URL already ending in `/v1` is not doubled; chat and semantic search both work.
   Switching back to Ollama restores the `/api/tags` list. `select value from system_settings where key='llm'`
   must show **no plaintext key**, only `api_key_enc`; the settings page never returns the key itself.
+- [ ] **Wrong LLM provider** (`tests/test_llm_wrong_provider.py`, `e2e/llm-wrong-provider.spec.ts`): provider Ollama with the URL of a LiteLLM or vLLM server → load models, **Check
+  dimension**, **Thinking check**, AI chat and AI interpretation all say this is an OpenAI-compatible service and which option to choose; the other way round too.
+  Look at it once in each language.
+  - Right provider, wrong model name: the server's own words stay, never "wrong provider" (Ollama also answers 404 for a missing model)
+  - LiteLLM without a key (`/v1/models` answers 401) is recognised; the request that checks for the other API carries no `Authorization` (see the server's access log)
+  - A separate embedding URL with the other kind of API: the message is about the embedding server, not the chat server
+- [ ] **Embedding model asked for shorter vectors** (`tests/test_embedding_dimensions.py`): choose Qwen3-Embedding on an OpenAI-compatible server → **Check dimension**
+  is green and says the model normally returns longer vectors; a reindex reports `failed: 0` and semantic search finds things. For a model that already returns 768 the
+  requests in the server log have no `dimensions`; a model that cannot shorten still reports the mismatch; Ollama is never asked to shorten
+- [ ] **Backend restart time** (`tests/test_backend_graceful_shutdown.py`): with an SSH console and an AI chat open and at least one agent long polling, run
+  `systemctl restart jt-ipam-backend` → it stops within about 10 seconds and `journalctl -u jt-ipam-backend` shows no `State 'stop-sigterm' timed out` (one python3 helper process being killed is normal); agents and consoles reconnect. Try direct TLS mode once too
 - [ ] **Embedding dimension** (Admin → LLM / AI): the **Check dimension** button reports the model's actual
   dimension against the column size. After changing the embedding model, a reindex must report
   `failed: 0`, and if it reports `0 indexed` the failure count and reason must be visible, never a bare

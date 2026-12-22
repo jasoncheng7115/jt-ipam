@@ -19,6 +19,9 @@ class DNSRecordOp:
     type: str
     value: str
     ttl: int = 3600
+    #: Cloudflare 才有：是否經過代理（橘色雲朵）、紀錄備註
+    proxied: bool | None = None
+    comment: str | None = None
 
 
 @dataclass

@@ -1834,6 +1834,7 @@ ANOMALY_EVENTS: tuple[str, ...] = (
     "anomaly.rogue_dhcp",
     "anomaly.external_exposure",
     "anomaly.dangling_dns",
+    "anomaly.public_dns",
     "anomaly.duplicate_ip_records",
     "anomaly.k8s_conflicts",
     "anomaly.suspicious_changes",
@@ -1870,6 +1871,8 @@ NOTIFY_EVENTS: tuple[tuple[str, bool, bool], ...] = (
     ("identify.done", True, False),            # 自己發起的 IP 探測完成／失敗（只通知發起人）
     ("system.health", True, False),            # 系統檢查未通過／恢復
     ("dhcp.pool_exhausted", True, False),      # DHCP 集區快用完／回到門檻以下
+    ("tunnel.down", True, False),              # Cloudflare Tunnel 中斷／恢復（services/tunnel_alert）
+    ("public_dns.changed", True, False),       # 公開 DNS 的紀錄有異動（services/public_dns_changes，2026-12-23）
     ("external_dns.changed", True, False),     # 對外網域在外部 DNS 的解析變了（外部 DNS 解析，2026-10-19）
     ("jump_host.key_changed", True, True),     # 跳板主機金鑰改變（資安事件，預設連 Email 都開）
     ("cert.fetch_failed", True, False),        # 憑證來源抓取失敗／恢復

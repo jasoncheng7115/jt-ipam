@@ -469,9 +469,11 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     保守原則同規則劣化：**只列明確可判定的**——
     - NAT port forward（生效中）：目標經 dst_ip_id 連結，或本來就懸空（那本身是警訊）。
     - WAN 介面上、目的為單一 IP 的放行規則（pfSense JSONB＋OPNsense 規則表）。
+    - 經過 Cloudflare Tunnel 發布的服務（2026-12-23）：防火牆上看不到開口，只有這裡看得到。
     - 目的是別名／any／網段的規則**不列**：展開猜測會產生假清單，假清單比沒有更危險
       （稽核拿去簽名的東西不能有猜的成分）。FortiGate 欄位語意逐一驗證後再納入。
     """
+    from app.core.sqlin import in_values
     from app.models.address import IPAddress
     from app.models.customer import Customer
     from app.models.firewall import OPNsenseFirewall
@@ -480,11 +482,21 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     from app.models.pfsense import PfSenseFirewall
     from app.models.subnet import Subnet
     from app.models.wazuh import WazuhAgent
+    from app.services.public_dns import attach_to_surface, nat_public_side
 
     items: list[dict[str, Any]] = []
 
+    idents: dict[tuple[str | None, Any], dict[str, Any]] = {}
+
     async def identity(ip_str: str | None, ip_id: Any = None) -> dict[str, Any]:
-        """目標的 IPAM 身分。未登錄不是省略，是警訊 —— 對外開口指向不明主機。"""
+        """目標的 IPAM 身分（同一台只查一次；回傳副本，每一列各自補名稱）。"""
+        key = (None, ip_id) if ip_id is not None else (ip_str, None)
+        if key not in idents:
+            idents[key] = await _identity(ip_str, ip_id)
+        return dict(idents[key])
+
+    async def _identity(ip_str: str | None, ip_id: Any) -> dict[str, Any]:
+        """未登錄不是省略，是警訊 —— 對外開口指向不明主機。"""
         ipa = None
         if ip_id is not None:
             ipa = await session.get(IPAddress, ip_id)
@@ -517,7 +529,11 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
         NATTranslation.type == "port_forward", NATTranslation.disabled.is_(False))
     if nat_limit is not None:
         nat_stmt = nat_stmt.limit(nat_limit)
-    for n in (await session.execute(nat_stmt)).scalars().all():
+    nats = (await session.execute(nat_stmt)).scalars().all()
+    ext_ips = {i: ip for i, ip in (await session.execute(
+        select(IPAddress.id, func.host(IPAddress.ip))
+        .where(in_values(IPAddress.id, {n.src_ip_id for n in nats if n.src_ip_id})))).all()}
+    for n in nats:
         ident = await identity(None, n.dst_ip_id) if n.dst_ip_id else {"registered": False}
         # 目標 IP 與埠**都**不明（如 OPNsense 的 Anti-Lockout 自動規則）→ 不可判定，
         # 列出來只是一排「? 未登錄」噪音（使用者回饋）；未登錄但有埠的仍要列——懸空轉發是警訊。
@@ -529,7 +545,8 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
             "firewall": inst_names.get(inst) if inst else None,
             "name": n.name, "protocol": n.protocol,
             "port": n.dst_port, "descr": (n.description or "")[:120],
-            "identity": ident,
+            "identity": ident, "origin": str(inst) if inst else None,
+            "_nat": nat_public_side(n, kind, ext_ips.get(n.src_ip_id)),   # 對外那一側（配公開 DNS 的名稱用）
         })
 
     # ── WAN 放行規則、目的為單一 IP ──
@@ -566,7 +583,7 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
                 "name": (r.get("descr") or str(r.get("tracker") or ""))[:120],
                 "protocol": r.get("protocol"), "port": str(r.get("destination_port") or ""),
                 "descr": (r.get("descr") or "")[:120], "src": _src_text(r.get("source")),
-                "identity": await identity(target),
+                "identity": await identity(target), "origin": str(fw.id),
                 "_dup": ("pfsense", fw.name, str(r.get("interface") or ""), str(r.get("ipprotocol") or ""),
                          str(r.get("protocol") or "").lower(), _src_text(r.get("source")),
                          str(r.get("source_port") or ""), target, str(r.get("destination_port") or "")),
@@ -590,7 +607,7 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
             "name": (r.description or "")[:120],
             "protocol": r.protocol, "port": str(getattr(r, "destination_port", "") or ""),
             "descr": (r.description or "")[:120], "src": r.source_net, "sequence": r.sequence,
-            "identity": await identity(target),
+            "identity": await identity(target), "origin": str(r.firewall_id),
             "_dup": ("opnsense", r.firewall_id, str(r.interface or ""), str(r.direction or ""),
                      str((r.raw or {}).get("ipprotocol") or ""), str(r.protocol or "").lower(),
                      str(r.source_net or ""), str(r.source_port or ""), target, str(r.destination_port or "")),
@@ -599,7 +616,11 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     items = _merge_duplicate_rules(items)
     if limit is not None:
         items = items[:limit]
+    # 上限只管 NAT 與規則：兩邊各佔名額的話，NAT 多的站台會擠掉 Tunnel 的服務，反過來也一樣
+    from app.services.cloudflare_tunnel import surface_rows
+    items += await surface_rows(session, identity)
     await _attach_fqdns(session, items)
+    await attach_to_surface(session, items)
     return items
 
 
@@ -648,7 +669,7 @@ async def _attach_fqdns(session: AsyncSession, items: list[dict[str, Any]]) -> N
     """
     from app.models.dns import DNSRecord, DNSZone
 
-    ips = {str(it["identity"].get("ip")) for it in items if it["identity"].get("ip")}
+    ips = {str(it["identity"].get("ip")) for it in items if it["identity"].get("ip") and it.get("via") != "tunnel"}
     if not ips:
         return
 
@@ -701,7 +722,7 @@ async def _attach_fqdns(session: AsyncSession, items: list[dict[str, Any]]) -> N
 
     for it in items:
         ip = it["identity"].get("ip")
-        if ip:
+        if ip and it.get("via") != "tunnel":       # 指向內部位址的名稱走不到 tunnel
             it["identity"]["fqdns"] = sorted(by_ip.get(str(ip), ()))
 
 

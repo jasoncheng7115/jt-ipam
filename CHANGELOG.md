@@ -7,6 +7,26 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 ## [Unreleased]
 
 ### Added
+- **Cloudflare integration (public DNS, Beta; read only)** (user request: pull external DNS; migration 0262). Add a server under "Admin → External integrations → DNS", choose Cloudflare and paste an API token (it only needs "Zone / Zone / Read" and "Zone / DNS / Read"). jt-ipam only reads and never changes anything at Cloudflare:
+  - **DNS records** lists the public records (A, AAAA, CNAME, MX, NS, SRV, TXT, CAA), their comments and whether they are **proxied** (orange cloud). Public records are not compared with IPAM, are not used as host names, and cannot share a comparison group with internal DNS.
+  - **Exposed services** shows which public names reach each opening: public name → public address of the firewall → NAT → internal host. With several public addresses the interface decides; when it cannot be decided the name is marked "maybe". Proxied names only count for the ports Cloudflare forwards.
+  - **FQDN tab** lists every public name with how it is published (direct, proxied by Cloudflare, pointing to an external service), its origin and its external DNS status. Names on the public DNS are checked even when no public domains are configured, and proxied names are no longer reported as "not ours".
+  - **Anomaly detection: public DNS settings** (new category, can notify): public names pointing to internal addresses, origin addresses leaked by names that are not proxied, CNAMEs pointing to a service that no longer resolves, domains that receive mail without SPF or DMARC, SPF that allows everyone.
+  - **IP change assessment** lists the records and origins to change at Cloudflare, and the public names behind NAT to verify from outside afterwards.
+  - **Domains** can add missing domains "from public DNS"; IP details and AI answers include the names on the internet.
+- **Cloudflare Tunnel (Beta; read only)** (user request: tunnels too, together with the topology map; migration 0263). cloudflared connects out to Cloudflare from the inside, so the firewall has no opening and NAT and rules alone do not show these services. They are read with the same token when it also has "Account / Cloudflare Tunnel / Read"; without it public DNS keeps working:
+  - **"Cloudflare Tunnel" tab** (Exposed services page): the status of each tunnel, the services it publishes and the internal host each one goes to, the connected cloudflared instances with their versions, and the private network routes used by WARP. The host that runs cloudflared is worked out from its connection address or name; when it cannot be, an administrator can set it (stored in jt-ipam only).
+  - **Exposed services and inbound paths** count services published through a tunnel as exposed: public name → Cloudflare → host running cloudflared → internal service.
+  - **Topology** has a "Cloudflare Tunnel" layer with Cloudflare, the hosts running cloudflared, the internal hosts they reach and the routed subnets. It is off by default, and sites without tunnels do not see the option.
+  - **Anomaly detection** (public DNS settings category): names pointing to a tunnel that no longer exists, tunnels without a service for a name that points to them, tunnels without any connected cloudflared, a cloudflared connecting from an unknown public address (the tunnel key may have leaked), and outdated cloudflared versions.
+  - **Notifications**: new event "Cloudflare Tunnel down / back", sent after two consecutive reads and muted while the host running cloudflared is under maintenance.
+  - **IP change assessment** lists the service addresses and routes to change in the tunnel; when the assessed host runs cloudflared it lists the public names that go down with it.
+- **Cloudflare sign-in protection, certificates and DNS changes (Beta; read only)** (user request: other useful Cloudflare features; migration 0264). All three are optional permissions; a missing one only hides its own part, and the pages and "Test connection" say what to add:
+  - **Sign-in (Cloudflare Access)** (Account / Access: Apps and Policies / Read): every public name and tunnel service shows whether people outside have to sign in first, including settings that protect nothing (a policy that bypasses everyone, one that allows anyone, a name that is not proxied). What cannot be read is shown as "Not readable", never as "No sign-in".
+  - **"Encryption and certificates" tab** (Zone / Zone Settings / Read, Zone / SSL and Certificates / Read): for each zone whether the connection to the origin is encrypted, the minimum TLS version, when certificates expire and which names no certificate covers.
+  - **"DNS changes" tab**: every sync is compared with the previous one and lists the public names that were added, removed or pointed somewhere else. Kept for 90 days, searchable and exportable. A new event, "Public DNS changed", can send notifications; validation records for certificates and dynamic DNS names that change all the time are recorded without notifying.
+  - **Anomaly detection** (public DNS settings category) gains nine findings: a remote administration service published by a tunnel without sign-in, Access bypassing sign-in, Access allowing everyone, an Access application on a name that is not proxied, a domain whose encryption mode is off, clear text to the origin, a certificate that expires within 14 days with no replacement, names without a certificate, and a firewall that lets every source reach the origin directly (Cloudflare can be bypassed).
+  - **The path from the internet, AI triage and the AI chat** include the sign-in state; the AI chat can also answer when certificates expire and what changed in public DNS recently.
 - **OCS Inventory 3.x** (customer: after installing OCS 3.1.0 the integration only got "404 Not Found"; verified on a real 3.1.0 server). OCS 3.x is a rewrite without `/ocsapi/v1`, so an integration now has an **OCS version** (migration 0260; existing ones stay on 2.x):
   - **3.x** reads the backend API (port 8081 by default, not the web interface) with an OCS account; an account that is only in the built-in "user" group (read only) is enough. Computers from 3.x agents and from 2.x agents reporting to the legacy endpoint are both matched, with the same fields as before (host name, OS, serial, model, CPU, memory, disks, tag).
   - **"Test connection"** and the sync error say what is wrong: the server is 3.x but the integration is set to 2.x (or the other way round), the URL is the web interface instead of the backend API, the account may not read a resource, templates without a network section, credentials sent over plain http.
@@ -14,6 +34,11 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - An optional web interface URL makes "View in OCS" on the device page open the 3.x asset page.
 
 ### Changed
+- **A wrong LLM provider now says what to change**: with the provider set to Ollama while the server is LiteLLM or vLLM (or the other way round),
+  every feature only got a "404". AI chat, interpretation, the model list, "Check dimension" and "Thinking check" now say what the server is and which
+  "LLM provider" option to choose. The API key is never sent while checking for the other kind of API.
+- **Embedding models with longer vectors are asked for 768 dimensions** (OpenAI-compatible servers): models that support shortening, such as
+  Qwen3-Embedding, work with semantic search without being replaced; "Check dimension" says when shortening was requested. Requests to models that already return 768 are unchanged.
 - **Topology: several VPN tunnels between the same two routers are one line that shows them all** (customer: a branch has a main and a backup tunnel to the head office). The line used to take the first tunnel read and drop the rest, so with the main tunnel down the whole link looked offline. The line is now active when any tunnel is active, shows the type with "×2" when there are two tunnels, takes a missing endpoint address from the other end, and its panel lists every tunnel profile with its remote name and status, each opening its VPN page. The AI topology tool also gets the tunnel count.
 
 ### Fixed
@@ -25,6 +50,15 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **Site-to-site VPN pairing finds a router on any of its WAN addresses** (customer question: when both Vigors of a site-to-site VPN are added, are the two ends recognised as one tunnel?). They are: a tunnel is paired when its peer address is a known address of another router, and for a DrayTek dial-in profile the peer is now the remote gateway it accepts (1.0.30). The known addresses of a Vigor now include every WAN address, not only the first online one, so a VPN that runs over WAN2 is paired too.
 - **OCS page: a long error message ran out of the table on one line** (customer screenshot): long URLs in the last-error column now wrap, and the name, URL and error columns keep a readable width.
 - **OCS sync log counted a network card once per address row**: a card with an IPv4 and an IPv6 row counted twice in `matched_ips` (last sync cost and log). It now counts the matched IP records.
+- **"Newly exposed services" never reported anything**: the check read the wrong field, so its baseline was always empty. It now notifies and keeps the entry in the list for 24 hours. The first run after the upgrade only rebuilds the baseline, so existing services are not reported as new.
+- **Zones deleted on a DNS server stayed forever**: only zones that were read were processed, so a deleted zone and its records kept feeding host names, anomaly detection and comparison groups. A sync now removes them. When a server suddenly reports no zones at all nothing is removed, and the sync result says so.
+- **Selecting CAA in a comparison group made the whole DNS pull fail**: the type constraint in the database did not include CAA (migration 0262).
+- **Editing a BIND9 DNS service emptied its zone list**: the form now keeps the zones.
+- **War room: the anomaly category for DNS comparison had no name**: the label was added.
+- **The model list error on the LLM settings page was cut after 80 characters**, just before it said what to do. It is now shown in full above the field.
+- **Restarting the backend often waited 20 seconds and was then killed**: open consoles, AI chats and agent long polls never end by themselves. It now waits
+  10 seconds at most and then closes the audit log and connections properly.
+- **OCS inventory could not resolve its foreign key when only part of the models was loaded**: OCS is now in the model registry, with a guard test.
 
 ## [1.0.30] - 2026-12-17
 

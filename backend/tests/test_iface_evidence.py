@@ -210,3 +210,30 @@ async def test_librenms_sync_stamps_interfaces_of_up_devices(db_session, monkeyp
     out = await lib.sync_interface_ips(db_session, inst)
     assert out == {"seen": 1, "matched": 1}
     assert "iface:librenms" in gw.arp_seen
+
+
+# ── 介面名稱（2026-12-23：有好幾個公網位址的防火牆，要分得出 NAT 規則是對哪個位址開的）──
+
+@pytest.mark.parametrize(("vendor", "data", "expected"), [
+    ("opnsense", OPN, {"192.0.2.1": ["lan"], "198.51.100.2": ["opt3", "vlan20"]}),
+    ("pfsense", {"data": [{"name": "wan", "descr": "WAN", "hwif": "igb0", "ipaddr": "192.0.2.11"}]},
+     {"192.0.2.11": ["wan", "igb0"]}),
+    ("fortigate", [{"name": "port1", "alias": "Internet", "ip": "192.0.2.99 255.255.255.0",
+                    "secondaryip": [{"ip": "192.0.2.98 255.255.255.0"}]}],
+     {"192.0.2.99": ["port1", "internet"], "192.0.2.98": ["port1", "internet"]}),
+    ("mikrotik", [{"interface": "ether1", "actual-interface": "ether1", "address": "192.0.2.3/24"}],
+     {"192.0.2.3": ["ether1"]}),
+    ("opnsense", None, {}),
+])
+def test_interface_names(vendor, data, expected) -> None:
+    got = ie.iface_names(vendor, data)
+    assert {k: got[k] for k in expected} == expected
+
+
+async def test_interface_names_are_stored_and_replaced(db_session) -> None:
+    from app.models.external_dns import IntegrationOwnAddress
+    from sqlalchemy import select
+    sid = uuid.uuid4()
+    await ie.record_own(db_session, "opnsense", sid, "fw", ["192.0.2.1"], {"192.0.2.1": ["wan"]})
+    await ie.record_own(db_session, "opnsense", sid, "fw", ["192.0.2.1"], {"192.0.2.1": ["opt1", "wan2"]})
+    assert (await db_session.execute(select(IntegrationOwnAddress.interfaces))).scalars().all() == [["opt1", "wan2"]]

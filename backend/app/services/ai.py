@@ -69,6 +69,15 @@ class AIUpstream(AIError):
     code = "ai_upstream_error"
 
 
+class AIOtherProvider(AIUpstream):
+    """這台伺服器是另一種 API：供應商選錯了（客戶 2026-12-15：選 Ollama 卻填 LiteLLM 的網址，
+    `/v1/api/chat` 一律 404，畫面只有「HTTP 404」，看不出要改哪裡）。"""
+
+    def __init__(self, code: str, message: str) -> None:
+        self.code = code
+        super().__init__(message)
+
+
 class EmbeddingDimMismatch(AIError):
     """嵌入模型的輸出維度跟資料庫欄位不合（使用者 2026-10-13）。
 
@@ -95,6 +104,9 @@ _AI_PUBLIC: dict[str, str] = {
     "ai_unreachable": "連不上 LLM 伺服器",
     "ai_timeout": "LLM 伺服器沒有在時限內回覆",
     "ai_upstream_error": "LLM 伺服器回報錯誤",
+    "ai_server_is_openai": "這台 LLM 伺服器是 OpenAI 相容的服務，供應商卻設成 Ollama",
+    "ai_server_is_ollama": "這台 LLM 伺服器是 Ollama，供應商卻設成 OpenAI 相容端點",
+    "ai_embedding_server_other_kind": "嵌入模型那台伺服器跟設定的 LLM 供應商不是同一種",
 }
 
 
@@ -208,6 +220,50 @@ def auth_headers(provider: str, api_key: str | None) -> dict[str, str]:
     if provider == "openai" and api_key:
         h["Authorization"] = f"Bearer {api_key}"
     return h
+
+
+async def _speaks(url: str, provider: str, api_key: str | None) -> int | None:
+    """這個位址有沒有這種供應商的模型清單：讀得到回 200、要金鑰回 401／403，都不是回 None。"""
+    try:
+        resp = await safe_request("GET", models_url(url, provider), timeout=5.0,
+                                  headers=auth_headers(provider, api_key))
+    except (UnsafeOutboundURL, httpx.HTTPError):
+        return None
+    if resp.status_code in (401, 403):
+        return int(resp.status_code)
+    if resp.status_code != 200:
+        return None
+    try:
+        data = resp.json()
+    except ValueError:
+        return None                                    # 網頁伺服器對任何路徑都回 200 的 HTML
+    key = "data" if provider == "openai" else "models"
+    return 200 if isinstance(data, dict) and isinstance(data.get(key), list) else None
+
+
+async def other_provider(url: str, provider: str, api_key: str | None) -> str | None:
+    """404 之後問一次：這台其實是另一種供應商嗎？是就回它的名稱。
+
+    Ollama 找不到模型也回 404，所以自己的模型清單讀得到（或要金鑰）就不是選錯。
+    金鑰是給設定的那一種供應商的，問另一種時不送出去。
+    """
+    if await _speaks(url, provider, api_key) is not None:
+        return None
+    other = "ollama" if provider == "openai" else "openai"
+    return other if await _speaks(url, other, None) is not None else None
+
+
+async def upstream_error(cfg: Any, status: int, text: str, *, embedding: bool = False) -> AIUpstream:
+    """伺服器回了非 200：組出錯誤；404 而且是另一種供應商時直接講要改哪個設定。"""
+    embed_url = (getattr(cfg, "embedding_base_url", None) or cfg.url) if embedding else None
+    what = "" if embedding else " chat"
+    msg = f"{provider_label(cfg.provider)}{what} {status}: {(text or '')[:200]}"
+    if status == 404:
+        other = await other_provider(embed_url or cfg.url, cfg.provider, cfg.api_key)
+        if other:
+            separate = embedding and str(embed_url).rstrip("/") != str(cfg.url).rstrip("/")
+            return AIOtherProvider("ai_embedding_server_other_kind" if separate else f"ai_server_is_{other}", msg)
+    return AIUpstream(msg)
 
 
 def extract_reply(data: dict[str, Any], provider: str) -> dict[str, Any]:
@@ -655,10 +711,15 @@ def _answer_or_explain(data: dict[str, Any], *, max_tokens: Any) -> ChatText:
     return ChatText(content, truncated=finish == "length")
 
 
-def embedding_body(cfg: Any, provider: str, text_in: str) -> dict[str, Any]:
-    """Ollama 收 `prompt`，OpenAI 相容收 `input`。"""
+#: 要帶 `dimensions` 才會輸出資料庫要的維度的（請求網址, 模型）：記住才不必每次先拿一份太長的
+_SHORTEN_EMBEDDING: set[tuple[str, str]] = set()
+
+
+def embedding_body(cfg: Any, provider: str, text_in: str, dimensions: int | None = None) -> dict[str, Any]:
+    """Ollama 收 `prompt`，OpenAI 相容收 `input`。`dimensions` 只有 OpenAI 相容的端點認得。"""
     if provider == "openai":
-        return {"model": cfg.embedding_model, "input": text_in}
+        body = {"model": cfg.embedding_model, "input": text_in}
+        return {**body, "dimensions": dimensions} if dimensions else body
     return {"model": cfg.embedding_model, "prompt": text_in}
 
 
@@ -678,33 +739,61 @@ def extract_embedding(data: dict[str, Any], provider: str) -> list[float]:
 
 
 async def embed(session: AsyncSession, text_in: str) -> list[float]:
-    """呼叫 Ollama 的 embedding endpoint。設定取自 system_settings (DB)，fallback 到 env。"""
+    """呼叫嵌入模型的端點。設定取自 system_settings (DB)，fallback 到 env。
+
+    模型輸出太長、供應商又是 OpenAI 相容時，請它直接輸出資料庫要的維度（`dimensions`）：Qwen3-Embedding
+    這類模型支援截短，不支援的會拒絕整個請求，所以原本就對的模型不送這個參數（使用者 2026-12-15）。
+    """
     from app.services.system_config import get_llm_config
     cfg = await get_llm_config(session)
     if not cfg.enabled:
         raise AINotConfigured("LLM is disabled")
     # 嵌入模型可以在另一台（issue #33）；留空就沿用對話模型那個位址
     url = embedding_url(getattr(cfg, "embedding_base_url", None) or cfg.url, cfg.provider)
-    body = embedding_body(cfg, cfg.provider, text_in)
-    try:
-        resp = await safe_request(
-            "POST", url,
-            headers=auth_headers(cfg.provider, cfg.api_key),
-            json=body, timeout=cfg.timeout,
-        )
-    except UnsafeOutboundURL as exc:
-        raise AIBlocked(f"SSRF guard: {exc}") from exc
-    except httpx.HTTPError as exc:
-        raise AIUnreachable(f"transport: {transport_detail(exc)}") from exc
+    expected_dim = get_settings().embedding_dim
+
+    async def ask(dimensions: int | None) -> Any:
+        try:
+            return await safe_request(
+                "POST", url,
+                headers=auth_headers(cfg.provider, cfg.api_key),
+                json=embedding_body(cfg, cfg.provider, text_in, dimensions), timeout=cfg.timeout,
+            )
+        except UnsafeOutboundURL as exc:
+            raise AIBlocked(f"SSRF guard: {exc}") from exc
+        except httpx.HTTPError as exc:
+            raise AIUnreachable(f"transport: {transport_detail(exc)}") from exc
+
+    async def shortened() -> list[float] | None:
+        resp = await ask(expected_dim)
+        vec = extract_embedding(resp.json(), cfg.provider) if resp.status_code == 200 else []
+        return [float(x) for x in vec] if len(vec) == expected_dim else None
+
+    key = (url, cfg.embedding_model)
+    if key in _SHORTEN_EMBEDDING:
+        if (short := await shortened()) is not None:
+            return short
+        _SHORTEN_EMBEDDING.discard(key)                # 伺服器換了版本或模型：照沒問過的重來
+    resp = await ask(None)
     if resp.status_code != 200:
-        raise AIUpstream(f"{provider_label(cfg.provider)} {resp.status_code}: {resp.text[:200]}")
+        raise await upstream_error(cfg, resp.status_code, resp.text, embedding=True)
     vec = extract_embedding(resp.json(), cfg.provider)
     if not vec:
         raise AIUpstream(f"{provider_label(cfg.provider)} returned no embedding")
-    expected_dim = get_settings().embedding_dim
+    if len(vec) > expected_dim and cfg.provider == "openai" and (short := await shortened()) is not None:
+        _SHORTEN_EMBEDDING.add(key)
+        return short
     if len(vec) != expected_dim:
         raise EmbeddingDimMismatch(len(vec), expected_dim)
     return [float(x) for x in vec]
+
+
+async def _embedding_shortened(session: AsyncSession) -> bool:
+    """目前的嵌入模型是不是請它截短之後才對得上資料庫的維度。"""
+    from app.services.system_config import get_llm_config
+    cfg = await get_llm_config(session)
+    url = embedding_url(getattr(cfg, "embedding_base_url", None) or cfg.url, cfg.provider)
+    return (url, cfg.embedding_model) in _SHORTEN_EMBEDDING
 
 
 def _vector_literal(vec: list[float]) -> str:
@@ -807,8 +896,10 @@ async def probe_embedding(session: AsyncSession) -> dict[str, Any]:
         # 有拿到向量、只是維度不對：講出模型回幾維（畫面那句「模型回 N 維，資料庫要 M 維」）
         return {"ok": False, "dim": exc.got, "expected": expected, "error": None}
     except (AIError, AINotConfigured) as exc:
-        return {"ok": False, "dim": None, "expected": expected, "error": str(exc)[:300]}
-    return {"ok": len(vec) == expected, "dim": len(vec), "expected": expected, "error": None}
+        return {"ok": False, "dim": None, "expected": expected, "error": str(exc)[:300],
+                "error_code": exc.code if isinstance(exc, AIOtherProvider) else None}
+    return {"ok": len(vec) == expected, "dim": len(vec), "expected": expected, "error": None,
+            "shortened": await _embedding_shortened(session)}
 
 
 async def semantic_search(
@@ -1107,7 +1198,7 @@ async def chat(
         except httpx.HTTPError as exc:
             raise AIUnreachable(f"transport: {transport_detail(exc)}") from exc
         if resp.status_code != 200:
-            raise AIUpstream(f"{provider_label(cfg.provider)} chat {resp.status_code}: {resp.text[:200]}")
+            raise await upstream_error(cfg, resp.status_code, resp.text)
         data = resp.json()
         if _prompt_tokens(data):
             measured = (int(_prompt_tokens(data) or 0), sent_len)
@@ -1668,10 +1759,9 @@ async def chat_stream(
         try:
             async with _chat_stream(url, body, auth_headers(cfg.provider, cfg.api_key), cfg.timeout) as resp:
                 if resp.status_code != 200:
-                    detail = (await resp.aread()).decode("utf-8", "replace")[:200]
+                    detail = (await resp.aread()).decode("utf-8", "replace")
                     yield {"type": "error", **ai_error_event(
-                        None, admin=admin, code="ai_upstream_error",
-                        reason=f"{provider_label(cfg.provider)} chat {resp.status_code}: {detail}")}
+                        await upstream_error(cfg, resp.status_code, detail), admin=admin)}
                     return
                 async for line in resp.aiter_lines():
                     chunk = _stream_payload(line)
@@ -1962,6 +2052,10 @@ async def raw_chat(session: AsyncSession, prompt: str, timeout: float | None = N
                                             auth_headers(cfg.provider, cfg.api_key),
                                             cfg.provider)
         resp = await _post_dropping_rejected(url, body, auth_headers(cfg.provider, cfg.api_key), wait)
+    except _Rejected as exc:
+        if exc.status == 404:
+            raise await upstream_error(cfg, exc.status, exc.text) from exc
+        raise
     except UnsafeOutboundURL as exc:
         raise AIBlocked(f"SSRF guard: {exc}") from exc
     except httpx.ReadTimeout as exc:
@@ -1971,7 +2065,7 @@ async def raw_chat(session: AsyncSession, prompt: str, timeout: float | None = N
     except httpx.HTTPError as exc:
         raise AIUnreachable(f"transport: {transport_detail(exc)}") from exc
     if resp.status_code != 200:
-        raise AIUpstream(f"{provider_label(cfg.provider)} chat {resp.status_code}: {resp.text[:200]}")
+        raise await upstream_error(cfg, resp.status_code, resp.text)
     # 兩家結構不同：Ollama 是 message、OpenAI 是 choices[0].message
     return _answer_or_explain(resp.json(), max_tokens=body.get("max_tokens")
                               or (body.get("options") or {}).get("num_predict"))
@@ -2035,7 +2129,9 @@ async def probe_thinking(session: AsyncSession, model: str | None = None, role: 
         rejected.append("think")
     out["rejected_params"] = rejected
     if resp.status_code != 200:
-        out["error"] = f"{provider_label(cfg.provider)} chat {resp.status_code}: {(resp.text or '')[:200]}"
+        err = await upstream_error(cfg, resp.status_code, resp.text or "")
+        out["error"] = str(err)
+        out["error_code"] = err.code if isinstance(err, AIOtherProvider) else None
         return out
     data = resp.json() or {}
     msg = data.get("message") or ((data.get("choices") or [{}])[0] or {}).get("message") or {}

@@ -58,6 +58,8 @@ COVERED: set[tuple[str, str]] = {
     ("rustdesk_peers", "hostname"),
     ("vm_interfaces", "primary_ip"),
     # 各整合的連線位址（adapters_ipam._INTEGRATION_URLS）
+    # Cloudflare Tunnel 發布的服務（adapters_net._tunnels）；私有路由的 network 也讀
+    ("cf_tunnel_ingress", "host"), ("cf_tunnel_ingress", "hostname"), ("cf_tunnel_routes", "network"),
     ("adguard_instances", "api_url"), ("dns_servers", "api_url"), ("dns_servers", "server_address"),
     ("esxi_instances", "api_url"), ("esxi_instances", "extra_api_urls"),
     ("hyperv_instances", "host"), ("hyperv_instances", "extra_hosts"),

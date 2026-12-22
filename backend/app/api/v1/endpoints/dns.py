@@ -6,7 +6,7 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import String, func, select
+from sqlalchemy import String, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,6 +39,8 @@ from app.schemas.dns import (
 from app.services.dns import DNSAdapterError, get_adapter
 from app.services.dns.factory import explicit_winrm_transport
 from app.services.dns_sync import IPAM_RECORD_TYPES, pull_server
+from app.services.external_dns import OwnAddress, get_settings, own_address_map, owner_of
+from app.services.public_dns import internal_only, is_public
 
 router = APIRouter(prefix="/dns", tags=["dns"], dependencies=[Depends(require_global_read)])
 
@@ -74,6 +76,12 @@ async def _store_secret(
         existing.nonce = nonce
 
 
+def _require_token(server_type: str, api_key: str | None) -> None:
+    """公開 DNS 只靠 API token：沒給就不存，免得列表上多一台永遠同步失敗的服務。"""
+    if is_public(server_type) and not (api_key or "").strip():
+        raise HTTPException(422, detail=ui_detail("cloudflare_incomplete", "Cloudflare requires an API token"))
+
+
 # ─────────────────── DNS Servers CRUD ───────────────────
 
 
@@ -107,6 +115,7 @@ async def create_server(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> DNSServerRead:
+    _require_token(payload.type, payload.api_key)
     obj = DNSServer(
         name=payload.name,
         type=payload.type,
@@ -164,7 +173,24 @@ async def update_server(
     rotated: list[str] = []
     if payload.name is not None:
         obj.name = payload.name
+    type_change: dict[str, Any] = {}
     if payload.type is not None:
+        if payload.type != obj.type:
+            type_change = {"type": {"from": obj.type, "to": payload.type}}
+        if is_public(payload.type) != is_public(obj.type):
+            # API 網址與機密都是原本那台的：不清掉的話，新的 token 會送到舊伺服器、舊的金鑰會送到新伺服器
+            _require_token(payload.type, payload.api_key)
+            obj.api_url = None
+            await session.execute(delete(EncryptedSecret).where(
+                EncryptedSecret.object_type == "dns_server", EncryptedSecret.object_id == obj.id))
+            # 讀回來的資料也是原本那邊的：留著會被當成新的那邊的（公開的名稱變成內部 DNS、Tunnel 還在圖上）。
+            # 公開 DNS 的異動歷史留著，那是發生過的事
+            from app.models.cloudflare import CfAccessApp, CfTunnel
+            from app.services.integration_cleanup import forget_instance
+            for model in (CfTunnel, CfAccessApp, DNSZone):
+                await session.execute(delete(model).where(model.server_id == obj.id))
+            await forget_instance(session, source="dns", source_id=obj.id)
+            obj.feature_status = obj.last_sync_at = obj.last_error = None
         obj.type = payload.type
     if payload.api_url is not None:
         obj.api_url = str(payload.api_url).rstrip("/")
@@ -200,7 +226,7 @@ async def update_server(
         object_type="dns_server",
         object_id=str(obj.id),
         action="update",
-        diff={"rotated_secrets": rotated, **group_change},
+        diff={"rotated_secrets": rotated, **type_change, **group_change},
         request_id=getattr(request.state, "request_id", None),
     )
     try:
@@ -365,7 +391,12 @@ async def _recheck(session: AsyncSession, g: DNSCompareGroup) -> None:
     await session.refresh(g)
 
 
-def _raise_mixed_kinds() -> None:
+def _raise_mixed_kinds(bad: list[str]) -> None:
+    if any(is_public(t) for t in bad):
+        raise HTTPException(422, detail=ui_detail(
+            "dns_compare_group_public",
+            "Public DNS (Cloudflare) and internal DNS servers hold different records; "
+            "they cannot share a comparison group"))
     raise HTTPException(422, detail=ui_detail(
         "dns_compare_group_mixed_kinds",
         "Unbound (OPNsense) holds host overrides rather than full zones; it can only share a comparison group "
@@ -382,8 +413,8 @@ async def _check_group_kinds(session: AsyncSession, group_id: uuid.UUID | None, 
     if exclude_server_id is not None:
         q = q.where(DNSServer.id != exclude_server_id)
     others = list((await session.execute(q)).scalars().all())
-    if incompatible_types([*others, server_type]):
-        _raise_mixed_kinds()
+    if bad := incompatible_types([*others, server_type]):
+        _raise_mixed_kinds(bad)
 
 
 async def _set_members(session: AsyncSession, g: DNSCompareGroup, server_ids: list[uuid.UUID]) -> dict[str, list[str]]:
@@ -394,8 +425,8 @@ async def _set_members(session: AsyncSession, g: DNSCompareGroup, server_ids: li
     found = {sid for sid, _t in found_rows}
     if found != want:
         raise HTTPException(404, detail=ui_detail("dns_server_not_found", "DNS server not found"))
-    if incompatible_types([t for _sid, t in found_rows]):
-        _raise_mixed_kinds()
+    if bad := incompatible_types([t for _sid, t in found_rows]):
+        _raise_mixed_kinds(bad)
     current = set((await session.execute(select(DNSServer.id).where(DNSServer.compare_group_id == g.id))).scalars().all())
     for sid in current - want:
         (await session.get(DNSServer, sid)).compare_group_id = None  # type: ignore[union-attr]
@@ -636,7 +667,7 @@ async def list_records(
                 .where(func.host(_IPA.ip) == DNSRecord.value)
                 .correlate(DNSRecord).exists()
             )
-            s = s.where(DNSRecord.type.in_(("A", "AAAA")), ~ip_here)
+            s = s.where(DNSRecord.type.in_(("A", "AAAA")), ~ip_here, internal_only())
         if ip:
             ipx = ip.strip()
             conds = [(DNSRecord.type.in_(("A", "AAAA"))) & (DNSRecord.value == ipx)]
@@ -685,16 +716,20 @@ async def list_records(
     # zone → 來源 DNS 伺服器（名稱 / id）對照（來源欄顯示用）
     zone_ids = {r.zone_id for r in rows if r.zone_id}
     zone_to_srv: dict[uuid.UUID, tuple[uuid.UUID, str]] = {}
+    public_zones: set[uuid.UUID] = set()
     zone_to_group: dict[uuid.UUID, str | None] = {}
     if zone_ids:
-        for zid, sid, sname, gname in (await session.execute(
-            select(DNSZone.id, DNSServer.id, DNSServer.name, DNSCompareGroup.name)
+        for zid, sid, sname, stype, gname in (await session.execute(
+            select(DNSZone.id, DNSServer.id, DNSServer.name, DNSServer.type, DNSCompareGroup.name)
             .join(DNSServer, DNSServer.id == DNSZone.server_id)
             .outerjoin(DNSCompareGroup, DNSCompareGroup.id == DNSServer.compare_group_id)
             .where(in_values(DNSZone.id, zone_ids))
         )).all():
             zone_to_srv[zid] = (sid, sname)
             zone_to_group[zid] = gname
+            if is_public(stype):
+                public_zones.add(zid)
+    own, own_ranges = await _own_addresses(session) if public_zones else ({}, [])
     items = []
     for r in rows:
         out = DNSRecordRead.model_validate(r)
@@ -702,6 +737,11 @@ async def list_records(
         srv = zone_to_srv.get(r.zone_id)
         if srv:
             out.server_id, out.server_name = srv
+        if r.zone_id in public_zones:
+            out.public = True
+            if r.type in ("A", "AAAA"):
+                owner = owner_of(r.value, own, own_ranges)
+                out.target_owner = owner.label if owner else None
         if merge:
             out.servers = merged_servers.get(r.id) or ([srv[1]] if srv else [])
             out.compare_group_name = zone_to_group.get(r.zone_id)
@@ -742,7 +782,7 @@ async def record_type_counts(
             .where(func.host(_IPA.ip) == DNSRecord.value)
             .correlate(DNSRecord).exists()
         )
-        s = s.where(DNSRecord.type.in_(("A", "AAAA")), ~ip_here)
+        s = s.where(DNSRecord.type.in_(("A", "AAAA")), ~ip_here, internal_only())
     if ip:
         ipx = ip.strip()
         conds = [(DNSRecord.type.in_(("A", "AAAA"))) & (DNSRecord.value == ipx)]
@@ -752,6 +792,11 @@ async def record_type_counts(
         s = s.where(_or(*conds))
     rows = (await session.execute(s.group_by(DNSRecord.type).order_by(DNSRecord.type))).all()
     return [DNSRecordTypeCount(type=t, count=int(c)) for t, c in rows]
+
+
+async def _own_addresses(session: AsyncSession) -> tuple[dict[str, OwnAddress], list[str]]:
+    """我方公網位址：防火牆等整合回報的介面位址，加上系統設定裡的公網網段。"""
+    return await own_address_map(session), (await get_settings(session))["public_ranges"]
 
 
 def _merge_partition():  # type: ignore[no-untyped-def]
@@ -786,7 +831,8 @@ async def consistency_summary(
         await session.execute(
             select(DNSRecord.consistency_state, func.count())
             # 只看 IPAM 有對應的類型：比對群組另外存的 CNAME／MX…不是「IPAM 沒有」
-            .where(DNSRecord.type.in_(IPAM_RECORD_TYPES))
+            # 公開 DNS 也不跟 IPAM 對帳（值是公網位址或來源站，本來就不在 IPAM）
+            .where(DNSRecord.type.in_(IPAM_RECORD_TYPES), internal_only())
             .group_by(DNSRecord.consistency_state)
         )
     ).all()
@@ -805,7 +851,8 @@ async def list_inconsistent(
             select(DNSRecord, DNSZone, DNSServer)
             .join(DNSZone, DNSZone.id == DNSRecord.zone_id)
             .join(DNSServer, DNSServer.id == DNSZone.server_id)
-            .where(DNSRecord.consistency_state != "consistent", DNSRecord.type.in_(IPAM_RECORD_TYPES))
+            .where(DNSRecord.consistency_state != "consistent", DNSRecord.type.in_(IPAM_RECORD_TYPES),
+                   internal_only())
             .limit(limit)
         )
     ).all()

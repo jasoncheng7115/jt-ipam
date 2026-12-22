@@ -785,8 +785,9 @@ async def check_dns_consistency(
     """彙整 DNS 與 IPAM 資料一致性狀態（呼叫前需先跑 sync_server）：總數、各狀態、各 DNS 伺服器，
     以及最多 20 筆不一致的例子（與 GET /dns/consistency、/consistency/inconsistent 同一個範圍）。"""
     from app.models.dns import DNSServer, DNSZone
-    # 只看 IPAM 有對應的類型（與 GET /dns/consistency 一致）
-    ipam_types = DNSRecord.type.in_(("A", "AAAA", "PTR"))
+    from app.services.public_dns import internal_only
+    # 只看 IPAM 有對應的類型，公開 DNS 不對帳（與 GET /dns/consistency 一致）
+    ipam_types = and_(DNSRecord.type.in_(("A", "AAAA", "PTR")), internal_only())
     rows = (
         await session.execute(
             select(DNSRecord.consistency_state, func.count())
@@ -817,7 +818,7 @@ async def check_dns_consistency(
         } for r, zone, srv in examples],
         "note": ("States: consistent = DNS and IPAM agree; dns_only = the record exists in DNS but IPAM has no "
                  "matching address; ipam_only = IPAM has it but DNS has no record; mismatch = both exist but "
-                 "the name or address differs. Only A/AAAA/PTR records are compared."),
+                 "the name or address differs. Only A/AAAA/PTR records of internal DNS are compared."),
     }
 
 
@@ -1610,18 +1611,26 @@ async def recent_ip_changes(
 async def dns_lookup(session: AsyncSession, *, user: User, name: str) -> dict[str, Any]:
     """用名稱（hostname / FQDN 子字串）查 DNS 紀錄：每筆帶 TTL、所在 zone 與 DNS 伺服器、一致性、對應的 IPAM 位址。"""
     from app.models.dns import DNSServer, DNSZone
-    stmt = (select(DNSRecord, DNSZone.name, DNSServer.name)
+    stmt = (select(DNSRecord, DNSZone.name, DNSServer.name, DNSServer.type)
             .join(DNSZone, DNSZone.id == DNSRecord.zone_id).join(DNSServer, DNSServer.id == DNSZone.server_id)
             .where(DNSRecord.name.ilike(f"%{name}%")))
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(DNSRecord.name, DNSRecord.type).limit(50))).all()
-    ip_ids = {r.ipam_address_id for r, _z, _s in rows if r.ipam_address_id}
+    ip_ids = {r.ipam_address_id for r, *_ in rows if r.ipam_address_id}
     ips = {i: _inet_host(v) for i, v in (await session.execute(
         select(IPAddress.id, IPAddress.ip).where(in_values(IPAddress.id, ip_ids)))).all()} if ip_ids else {}
     return {**_page_meta(total, len(rows)), "count": total, "records": [{
         "name": r.name, "type": r.type, "value": r.value, "ttl": r.ttl, "zone": zone, "server": srv,
-        "consistency_state": r.consistency_state, "ipam_ip": ips.get(r.ipam_address_id),
-    } for r, zone, srv in rows]}
+        **_dns_public_fields(r, stype), "ipam_ip": ips.get(r.ipam_address_id),
+    } for r, zone, srv, stype in rows]}
+
+
+def _dns_public_fields(r: DNSRecord, server_type: str) -> dict[str, Any]:
+    """公開 DNS（Cloudflare）的紀錄不跟 IPAM 對帳：不給一致性，改給「經不經過代理」與備註。"""
+    from app.services.public_dns import is_public
+    if not is_public(server_type):
+        return {"consistency_state": r.consistency_state}
+    return {"public_dns": True, "proxied": r.proxied, "comment": r.comment}
 
 
 async def global_search(session: AsyncSession, *, user: User, q: str) -> dict[str, Any]:
@@ -2963,7 +2972,7 @@ async def get_topology(
     session: AsyncSession, *, user: User,
     subnet_cidr: str | None = None, include_l3: bool = True, include_vpn: bool = True, limit: int = 150,
 ) -> dict[str, Any]:
-    """網路拓樸（裝置 / 子網路 / VPN / 纜線 / FDB 推導的二層連線）：節點與邊。
+    """網路拓樸（裝置 / 子網路 / VPN / Cloudflare Tunnel / 纜線 / FDB 推導的二層連線）：節點與邊。
 
     2026-10-15 以前只回邊（而且少了狀態、證據、埠、VPN 端點），模型答不出「這台是什麼、IP 多少」。
     節點與邊各自最多 `limit` 筆，並受字元預算限制（AI 對話會把過長的結果從尾巴硬截）；
@@ -2979,6 +2988,7 @@ async def get_topology(
         subnet_ids = [sub.id]
     graph = await build_topology(
         session, user=user, subnet_ids=subnet_ids, include_l3=include_l3, include_vpn=include_vpn,
+        include_tunnels=include_vpn,
         scope_limited=not await has_global_read(session, user),
     )
     if graph.get("too_large"):
@@ -2986,10 +2996,11 @@ async def get_topology(
                 "hint": "Too many devices to draw at once; call again with subnet_cidr to narrow it down."}
     labels = {n["data"]["id"]: n["data"].get("label") for n in graph["nodes"]}
     node_keys = ("id", "label", "type", "vendor", "model", "ip", "status", "os", "hardware", "sw_version",
-                 "sysname", "rack", "location", "description", "host", "cluster", "endpoint", "tunnel", "vpn_type")
+                 "sysname", "rack", "location", "description", "host", "cluster", "endpoint", "tunnel", "vpn_type",
+                 "registered")
     edge_keys = ("kind", "label", "type", "status", "tunnel_count", "via", "evidence", "port", "peer_port", "source_port",
                  "target_port", "vlan", "direct", "port_mac_count", "bond", "a_endpoint", "b_endpoint", "ssid", "color",
-                 "distance_m", "protocol")
+                 "distance_m", "protocol", "services")
 
     def _keep(d: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
         return {k: d[k] for k in keys if d.get(k) not in (None, "")}
@@ -3029,7 +3040,7 @@ async def get_topology(
 
 
 async def list_dns_servers(session: AsyncSession, *, user: User, limit: int = 200) -> dict[str, Any]:
-    """DNS 伺服器/供應商清單（PowerDNS / BIND9 / UCS / OPNsense Unbound / Windows DNS / Technitium）：
+    """DNS 伺服器/供應商清單（PowerDNS / BIND9 / UCS / OPNsense Unbound / Windows DNS / Technitium / Cloudflare）：
     編輯畫面的設定（同步間隔、限定子網路、比對群組、非機密的連線設定）與它有哪些 zone。"""
     from app.models.dns import DNSServer, DNSZone
     from app.models.dns_compare_group import DNSCompareGroup
@@ -3084,13 +3095,14 @@ async def list_dns_records(
 ) -> dict[str, Any]:
     """List DNS records pulled from integrated servers — every type (A/AAAA/PTR/CNAME/MX/TXT/SRV/NS/SOA).
     Filter by name/value substring (name) and record type (rtype). missing_ip=true →
-    only A/AAAA records whose target IP has no matching address in IPAM. Each row carries ttl, zone,
+    only A/AAAA records of internal DNS whose target IP has no matching address in IPAM. Each row carries ttl, zone,
     source DNS server, has_ipam_ip (resolved by actual IP value) and consistency_state."""
     from sqlalchemy import or_ as _or
 
     from app.models.address import IPAddress as _IPA
     from app.models.dns import DNSRecord, DNSServer, DNSZone
-    stmt = (select(DNSRecord, DNSZone.name, DNSServer.name)
+    from app.services.public_dns import internal_only
+    stmt = (select(DNSRecord, DNSZone.name, DNSServer.name, DNSServer.type)
             .join(DNSZone, DNSZone.id == DNSRecord.zone_id).join(DNSServer, DNSServer.id == DNSZone.server_id))
     if name:
         pat = f"%{name.strip()}%"
@@ -3102,11 +3114,11 @@ async def list_dns_records(
             select(_IPA.id).where(func.host(_IPA.ip) == DNSRecord.value)
             .correlate(DNSRecord).exists()
         )
-        stmt = stmt.where(DNSRecord.type.in_(("A", "AAAA")), ~ip_here)
+        stmt = stmt.where(DNSRecord.type.in_(("A", "AAAA")), internal_only(), ~ip_here)
     total = await _count_rows(session, stmt)
     rows = list((await session.execute(
         stmt.order_by(DNSRecord.name, DNSRecord.type).limit(_clamp_limit(limit)))).all())
-    ip_vals = {r.value for r, _z, _s in rows if r.type in ("A", "AAAA") and r.value}
+    ip_vals = {r.value for r, *_ in rows if r.type in ("A", "AAAA") and r.value}
     have: set[str] = set()
     if ip_vals:
         for (host,) in (await session.execute(
@@ -3116,10 +3128,10 @@ async def list_dns_records(
     return {**_page_meta(total, len(rows)), "records": [{
         "name": r.name, "type": r.type, "value": r.value, "ttl": r.ttl,
         "zone": zone, "server": srv, "source": r.source,
-        "consistency_state": r.consistency_state,
+        **_dns_public_fields(r, stype),
         "has_ipam_ip": (r.value in have) if r.type in ("A", "AAAA") else None,
         "last_seen_at": _iso_ts(r.last_seen_at),
-    } for r, zone, srv in rows]}
+    } for r, zone, srv, stype in rows]}
 
 
 async def list_ip_requests(
@@ -3518,7 +3530,8 @@ async def list_attack_surface(
     if fqdn:
         want = fqdn.strip().rstrip(".").lower()
         items = [i for i in items
-                 if any(f.lower() == want for f in (i["identity"].get("fqdns") or []))]
+                 if any(f.lower() == want for f in (i["identity"].get("fqdns") or []))
+                 or any(p["name"] == want for p in i.get("public_names") or [])]
         scope = f"fqdn:{want}"
     elif ip:
         want_ip = ip.strip()
@@ -3538,6 +3551,8 @@ async def list_attack_surface(
             "registered": i["identity"].get("registered"),
             "hostname": i["identity"].get("hostname"),
             "fqdns": i["identity"].get("fqdns") or [],
+            # 公開 DNS（Cloudflare）上連得到這個開口的名稱；ambiguous＝防火牆有好幾個公網位址、分不出是哪一個
+            "public_names": i.get("public_names") or [],
             "port": i.get("port"), "protocol": i.get("protocol"),
             "via": i.get("via"), "source": i.get("source"),
             "firewall": i.get("firewall"), "name": i.get("name"), "descr": i.get("descr"),
@@ -3548,21 +3563,64 @@ async def list_attack_surface(
             "wazuh": i["identity"].get("wazuh"),
             "status": i["identity"].get("status"),
             "service": i.get("service"),
+            # 經過 Cloudflare Tunnel 發布的（via=tunnel；firewall 是 tunnel 的名稱）
+            "tunnel": i.get("tunnel"),
         } for i in shown],
         # 外部 DNS：這些名稱從網際網路上查到什麼、那個位址是誰的、跟內部一不一致（設定了才有，2026-10-19）
-        "external_dns": await _external_dns_for(session, shown),
+        "external_dns": await _external_dns_for(session, shown, fqdn),
+        # Cloudflare Tunnel 本身：連線端、跑在哪台、給 WARP 使用者的內部網段（沒有發布服務的 tunnel 在上面看不到）
+        **({"tunnels": await _tunnel_summary(session, n)} if scope == "all" else {}),
+        **({} if scope.startswith("ip:") else await _edge_summary(session, scope.partition("fqdn:")[2])),
     }
 
 
-async def _external_dns_for(session: AsyncSession, items: list[dict[str, Any]]) -> dict[str, Any] | None:
-    from app.services import external_dns as xdns
-    if not xdns.configured(await xdns.get_settings(session)):
-        return None
-    want = {str(f).lower().rstrip(".") for i in items for f in (i["identity"].get("fqdns") or [])}
-    if not want:
+async def _edge_summary(session: AsyncSession, name: str) -> dict[str, Any]:
+    """網域在 Cloudflare 的加密與憑證、公開 DNS 最近的異動；問單一名稱時只給它的。沒有 Cloudflare 就不出現。"""
+    from app.services.cloudflare_zone import load
+    from app.services.public_dns import public_names
+    from app.services.public_dns_changes import page
+    zones = await load(session, await public_names(session))
+    changes = await page(session, name=name or None, limit=20)
+    if not zones and not changes["total"] and not name:
         return {}
-    names = (await xdns.view(session))["names"]
-    return {f: {k: names[f][k] for k in ("status", "addresses", "owners", "checked_at")}
+    return {
+        "zones": [{"zone": z.zone, "encryption_to_origin": z.ssl_mode, "min_tls": z.min_tls_version,
+                   "settings_known": z.settings_known, "certificates_known": z.certs_known,
+                   "certificate_expires": z.expires_at, "names_expiring": z.expiring[:50],
+                   "names_without_certificate": z.uncovered[:50]}
+                  for z in zones if not name or name == z.zone or name.endswith(f".{z.zone}")],
+        "dns_changes": {"total": changes["total"], "keep_days": changes["keep_days"], "items": [
+            {k: c[k] for k in ("at", "name", "type", "change", "before", "after")} for c in changes["items"]]},
+    }
+
+
+async def _tunnel_summary(session: AsyncSession, limit: int) -> list[dict[str, Any]]:
+    from app.services.cloudflare_tunnel import load
+    return [{
+        "name": t.name, "status": t.status, "server": t.server, "config_source": t.config_source,
+        # false＝服務清單讀不到，不等於沒有發布服務
+        "services_known": t.config_ok, "services": sum(x.serves for x in t.services),
+        "runs_on": {"ip": t.host.ip, "hostname": t.host.hostname, "known_from": t.host_by} if t.host else None,
+        "connectors": [{"version": c.version, "public_ip": c.origin_ip, "firewall": c.firewall,
+                        "not_our_address": c.foreign, "since": c.since} for c in t.connectors],
+        "private_routes": [str(r.network) for r in t.routes],
+        # 名稱指到這條 tunnel，但沒有服務接它
+        "names_without_service": [x.name for x in t.names if t.config_ok and not t.serving(x.name)],
+    } for t in (await load(session))[:limit]]
+
+
+async def _external_dns_for(session: AsyncSession, items: list[dict[str, Any]],
+                            fqdn: str | None = None) -> dict[str, Any] | None:
+    from app.services import external_dns as xdns
+    want = {str(f).lower().rstrip(".") for i in items
+            for f in [*(i["identity"].get("fqdns") or []), *(p["name"] for p in i.get("public_names") or [])]}
+    if fqdn:      # 問的名稱不在防火牆開口上（走 Tunnel、代管服務）：公開 DNS 裡的資料照樣回答
+        want.add(fqdn.strip().rstrip(".").lower())
+    view = await xdns.view(session)
+    if not view["configured"] and not view["has_public_dns"]:
+        return None
+    names = view["names"]
+    return {f: {k: names[f][k] for k in ("status", "addresses", "owners", "checked_at", "public") if k in names[f]}
             for f in sorted(want) if f in names}
 
 
@@ -5073,6 +5131,7 @@ async def list_anomalies(
         "rogue_dhcp": _an.detect_rogue_dhcp,
         "external_exposure": _an.detect_external_exposure,
         "dangling_dns": _an.detect_dangling_dns,
+        "public_dns": _an.detect_public_dns,       # 2026-12-23：公開 DNS（Cloudflare）的設定問題
         "dns_compare_mismatch": _an.detect_dns_compare_mismatch,   # 2026-10-10：DNS 比對群組各台不一樣
         "duplicate_ip_records": _an.detect_duplicate_ip_records,
         "suspicious_changes": _an.detect_suspicious_changes,
@@ -5465,9 +5524,9 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "dns_lookup": {
         "fn": dns_lookup,
-        "description": ("Look up DNS records by hostname / FQDN substring (any record type): value, TTL, zone, "
-                        "DNS server, consistency state and the matching IPAM address. At most 50 rows; "
-                        "'total' / 'truncated' tell whether there are more."),
+        "description": ("Look up DNS records by hostname / FQDN substring (any type), internal and public "
+                        "(public_dns=true, Cloudflare), with zone, server and matching IPAM address. "
+                        "At most 50 rows."),
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}},
                        "required": ["name"]},
     },
@@ -5677,8 +5736,8 @@ TOOLS: dict[str, dict[str, Any]] = {
     "get_topology": {
         "fn": get_topology,
         "description": (
-            "Network topology: nodes (devices, subnets, VPN sites) and edges (cable, wireless, vpn, l3, l2, "
-            "l2_uplink, vm_host) with evidence and ports. Size-limited: if truncated, call again with "
+            "Network topology: nodes (devices, subnets, VPN sites, Cloudflare tunnels) and edges (cable, wireless, vpn, l3, "
+            "l2, l2_uplink, cf_*) with evidence and ports. Size-limited: if truncated, call again with "
             "subnet_cidr."),
         "parameters": {"type": "object", "properties": {
             "subnet_cidr": {"type": "string"},
@@ -5689,7 +5748,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_dns_servers": {
         "fn": list_dns_servers,
         "description": (
-            "DNS servers (PowerDNS, BIND9, UCS, Unbound, Windows DNS, Technitium) with settings (no secrets), "
+            "DNS servers (PowerDNS, BIND9, UCS, Unbound, Windows DNS, Technitium, Cloudflare) with settings (no secrets), "
             "compare group, zones, last sync and error."),
         "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
@@ -5747,7 +5806,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "properties": {
                 "kind": {"type": "string", "description":
                          "ip_conflicts | arp_flux | l2_subnet_bleed | mac_drifts | ghost_ips | unauthorized_ips | "
-                         "rogue_dhcp | external_exposure | dangling_dns | dns_compare_mismatch | duplicate_ip_records | suspicious_changes | "
+                         "rogue_dhcp | external_exposure | dangling_dns | public_dns | dns_compare_mismatch | duplicate_ip_records | suspicious_changes | "
                          "fw_rule_rot | arp_only_liveness | stale_device_links | mac_flapping | "
                          "identity_changes (device type or OS family changed) | k8s_conflicts (Kubernetes addresses that clash with IPAM)"},
                 "limit": {"type": "integer", "description": "max items per kind (default 20)"},
@@ -5809,13 +5868,14 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_attack_surface": {
         "fn": list_attack_surface,
         "description": (
-            "Externally reachable services (IP:port) with their IPAM identity and the DNS names resolving to "
-            "them. Ask by fqdn= or ip=. registered=false means IPAM does not know the host: report it as a "
-            "finding. external_dns (when set up) gives each FQDN's public answer, who owns that IP and a status "
-            "(consistent, not_public, foreign, mismatch, no_path, query_failed)."),
+            "Externally reachable services (IP:port) with IPAM identity, internal DNS names and public_names "
+            "(Cloudflare; proxied = behind its proxy; login = Access sign-in, null = unknown). via=tunnel = "
+            "Cloudflare Tunnel, no firewall opening. Also tunnels, zones (TLS, certificates), dns_changes. "
+            "Ask by fqdn= or ip=. registered=false = unknown to IPAM: "
+            "report it. external_dns: each name's public answer, IP owner and status."),
         "parameters": {"type": "object", "properties": {
-            "fqdn": {"type": "string", "description": "Restrict to services reachable via this FQDN"},
-            "ip": {"type": "string", "description": "Restrict to this address"},
+            "fqdn": {"type": "string"},
+            "ip": {"type": "string"},
             "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "get_customer_summary": {

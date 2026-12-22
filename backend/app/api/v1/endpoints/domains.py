@@ -174,6 +174,21 @@ async def create_domain(
     return _out(d)
 
 
+@router.get("/suggestions", dependencies=[Depends(require_admin)])
+async def suggest_domains(session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
+    """公開 DNS（Cloudflare）上有、這份清單還沒有的網域，拿去帶進批次新增。
+
+    已經在清單裡的網域底下的子網域 zone 不列：到期日看的是註冊的那個網域。
+    """
+    from app.models.dns import DNSZone
+    from app.services.public_dns import public_zone_ids
+    have = set((await session.execute(select(Domain.name))).scalars())
+    zones = {z.strip().rstrip(".").lower() for z in (await session.execute(
+        select(DNSZone.name).where(DNSZone.id.in_(public_zone_ids())))).scalars()}  # bounded: 子查詢
+    names = [z for z in sorted(zones) if not any(z == h or z.endswith("." + h) for h in have)]
+    return {"names": names[:500], "total": len(names)}
+
+
 @router.post("/bulk", dependencies=[Depends(require_admin)])
 async def bulk_create(
     payload: DomainBulk, user: CurrentUser, request: Request,

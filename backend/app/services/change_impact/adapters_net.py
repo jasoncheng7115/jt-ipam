@@ -39,6 +39,7 @@ def _addresses(ctx: Ctx) -> list[TargetAddr]:
 
 async def dns(ctx: Ctx) -> None:
     from app.services.dns_compare import merge_key
+    from app.services.public_dns import is_public
 
     srcs = ctx.sources_of("dns")
     if not srcs or not ctx.allowed("dns"):
@@ -56,7 +57,7 @@ async def dns(ctx: Ctx) -> None:
     for root in _addresses(ctx):
         rows = (await ctx.session.execute(text(f"""
             SELECT r.id, r.name, r.type, r.value, r.ttl, r.source, r.last_seen_at, z.name AS zone, z.server_id,
-                   r.name_norm, r.value_norm
+                   r.name_norm, r.value_norm, r.proxied
               FROM dns_records r JOIN dns_zones z ON z.id = r.zone_id
              WHERE r.type IN ('A', 'AAAA') AND {_CAST_INET.format(c="r.value")} = CAST(:ip AS inet)
         """), {"ip": root.ip_text})).all()  # noqa: S608 -- 片段是本檔常數
@@ -71,7 +72,7 @@ async def dns(ctx: Ctx) -> None:
             rel = rp[: -len(zn) - 1] if rp != zn else "@"
             ptr_rows += (await ctx.session.execute(text("""
                 SELECT r.id, r.name, r.type, r.value, r.ttl, r.source, r.last_seen_at, CAST(:zn AS text) AS zone,
-                       CAST(:sid AS uuid) AS server_id, r.name_norm, r.value_norm
+                       CAST(:sid AS uuid) AS server_id, r.name_norm, r.value_norm, r.proxied
                   FROM dns_records r WHERE r.zone_id = :zid AND r.type = 'PTR'
                    AND rtrim(lower(r.name), '.') IN (:rel, :full)
             """), {"zid": z.id, "zn": z.name, "sid": z.server_id, "rel": rel, "full": rp})).all()
@@ -91,7 +92,9 @@ async def dns(ctx: Ctx) -> None:
                                    integration_ref=src.ref, label=label[:300],
                                    payload={"name": fqdn, "type": r.type, "value": r.value, "ttl": r.ttl,
                                             "ttl_known": ttl_known, "zone": r.zone, "server": src.name,
-                                            "origin": r.source},
+                                            "origin": r.source,
+                                            **({"public": True, "proxied": r.proxied}
+                                               if is_public(types.get(r.server_id)) else {})},
                                    observed_at=r.last_seen_at, freshness=src.freshness))
             gid = groups.get(r.server_id, (None, None))[0]
             mk = merge_key(gid, r.server_id, r.name_norm, fqdn, r.type, r.value_norm, r.value)
@@ -99,6 +102,8 @@ async def dns(ctx: Ctx) -> None:
         for mk, items in merged.items():
             r, src, _key, _tk, fqdn, label = items[0]
             rule = "dns.ptr_record" if r.type == "PTR" else "dns.address_record"
+            if rule == "dns.address_record" and is_public(types.get(r.server_id)):
+                rule = "dns.public_origin" if r.proxied else "dns.public_record"
             known_ttls = [it[0].ttl for it in items if it[3]]
             ttl = max(known_ttls) if known_ttls else None
             servers = ", ".join(sorted(str(it[1].name) for it in items))
@@ -117,7 +122,87 @@ async def dns(ctx: Ctx) -> None:
         names = sorted(str(s.name) for s in uniq.values())
         ctx.gap("dns", "ttl_unknown", scope=next(iter(uniq.values())).ref, server=", ".join(names))
     await _cnames(ctx, srcs, a_names)
+    if any(is_public(types.get(s.id)) for s in srcs):
+        await _public_names(ctx, srcs)
+        await _tunnels(ctx, srcs)
     await _adguard(ctx, [s for s in srcs if s.kind == "adguard"])
+
+
+async def _public_names(ctx: Ctx, srcs: list[Any]) -> None:
+    """公開 DNS 上經過 NAT 連到根位址的名稱。NAT 本身由 nat 類別列出，看不到 NAT 的人也看不到這個。"""
+    from app.services.public_dns import names_for_host
+    if not ctx.allowed("nat"):
+        return
+    by_name = {s.name: s for s in srcs}
+    for root in _addresses(ctx):
+        for n in await names_for_host(ctx.session, root.ip_text, root.ip_id):
+            if n["via"] != "nat":
+                continue                     # 直接指向根位址的，上面的 DNS 記錄已經列了
+            src = by_name.get(n["server"])
+            ports = ", ".join(str(p) for p in n["ports"]) or None
+            key = ctx.add(Evidence(key=f"public_name:{n['name']}:{root.ip_id}", source_type="dns",
+                                   object_type="public_name", label=f"{n['name']} → {n['address']}"[:300],
+                                   payload={k: n[k] for k in ("name", "address", "proxied", "ambiguous", "ports")},
+                                   integration_ref=src.ref if src else None,
+                                   freshness=src.freshness if src else "unknown"))
+            ctx.find(Finding("dns.public_name", "public_name", f"{n['name']} → {n['address']}"[:300], [key],
+                             subject_key=f"public_name:{n['name']}", match_kind="exact",
+                             strength="inferred" if n["ambiguous"] else "explicit",
+                             params={"address": root.ip_text, "name": n["name"], "public_address": n["address"],
+                                     "ports": ports, "server": n["server"]}))
+
+
+async def _tunnels(ctx: Ctx, srcs: list[Any]) -> None:
+    """Cloudflare Tunnel 用到根位址的地方：發布的服務、cloudflared 自己、給 WARP 使用者的私有路由
+    （cf_tunnel_ingress 的 host 與 hostname、cf_tunnel_routes 的 network，由 cloudflare_tunnel.load 一起讀）。"""
+    from app.services.cloudflare_tunnel import load
+    by_id = {s.id: s for s in srcs}
+    new = ctx.scenario.new_aip
+    for t in await load(ctx.session):
+        src = by_id.get(t.server_id)
+        if src is None:
+            continue
+        ref = {"source_type": "dns", "integration_ref": src.ref, "freshness": src.freshness}
+        for root in _addresses(ctx):
+            if ctx.in_scope(src, root) is False:
+                continue
+            base = {"address": root.ip_text, "tunnel": t.name, "server": src.name}
+            for x in t.services:
+                literal = x.host == root.ip_text
+                if not x.serves or x.resolved_by == "tunnel_host" or not (
+                        literal or (x.target and x.target.ip_id == root.ip_id)):
+                    continue
+                if literal and x.target is not None and x.target.ip_id != root.ip_id:
+                    continue                 # 同一個位址有兩筆（重疊網段），已經確定是另一筆
+                name = (x.hostname or "*") + (x.path or "")
+                label = f"{name} → {x.service}"[:300]
+                key = ctx.add(Evidence(key=f"cf_ingress:{t.id}:{x.position}", object_type="cf_tunnel", label=label,
+                                       payload={"tunnel": t.name, "status": t.status, "hostname": x.hostname,
+                                                "path": x.path, "service": x.service, "published": x.published}, **ref))
+                ctx.find(Finding("dns.tunnel_service" if literal else "dns.tunnel_service_name", "cf_tunnel", label, [key],
+                                 subject_id=t.id, subject_key=f"cf_ingress:{t.id}:{name}", match_kind="exact",
+                                 strength=ctx.strength_for(src, root) if x.target else "inferred",
+                                 params={**base, "name": name, "service": x.service}))
+            if t.host is not None and t.host.ip_id == root.ip_id:
+                names = sorted({n for x in t.services for n in x.names} | {n.name for n in t.names})
+                key = ctx.add(Evidence(key=f"cf_tunnel:{t.id}", object_type="cf_tunnel", object_id=t.id, label=t.name,
+                                       payload={"status": t.status, "found_by": t.host_by, "names": names[:50],
+                                                "routes": [str(r.network) for r in t.routes][:50],
+                                                "connectors": len(t.connectors)}, **ref))
+                ctx.find(Finding("dns.tunnel_host", "cf_tunnel", t.name[:300], [key], subject_id=t.id, match_kind="exact",
+                                 strength="explicit" if t.host_by in ("manual", "connector") else None,
+                                 params={**base, "names": ", ".join(names[:10]) or None, "count": len(names)}))
+            for r in t.routes:
+                net = ipaddress.ip_network(str(r.network))
+                if root.aip not in net or (new in net if new is not None else net.num_addresses > 1):
+                    continue
+                label = f"{t.name}: {net}"[:300]
+                key = ctx.add(Evidence(key=f"cf_route:{r.id}", object_type="cf_tunnel", label=label,
+                                       payload={"network": str(net), "comment": r.comment,
+                                                "virtual_network": r.virtual_network}, **ref))
+                ctx.find(Finding("dns.tunnel_route", "cf_tunnel", label, [key], subject_id=t.id,
+                                 subject_key=f"cf_route:{t.id}:{net}", match_kind="range_contains",
+                                 strength=ctx.strength_for(src, root), params={**base, "network": str(net)}))
 
 
 def _fqdn_norm(name: str) -> str:

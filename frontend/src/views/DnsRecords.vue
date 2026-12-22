@@ -113,10 +113,15 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
   { title: t("dns_records.col_type"), key: "type", width: 80,
     render: (r) => h(NTag, { size: "small", bordered: false }, () => r.type) },
   { title: t("dns_records.col_value"), key: "value", minWidth: 200, ellipsis: { tooltip: true },
-    render: (r) => h("span", { style: "font-family: monospace" }, r.value) },
+    render: (r) => r.proxied || r.comment
+      ? h("span", { style: "display:inline-flex;align-items:center;gap:6px;max-width:100%" }, [
+          h("span", { style: "font-family: monospace;overflow:hidden;text-overflow:ellipsis" }, r.value),
+          r.proxied ? h(NTag, { size: "tiny", type: "success", bordered: false }, () => t("dns_records.proxied")) : null,
+          r.comment ? h("span", { style: "opacity:.65;font-size:12px" }, r.comment) : null])
+      : h("span", { style: "font-family: monospace" }, r.value) },
   { title: t("dns_records.col_has_ip"), key: "matched_ip_id", width: 150,
     // 有 IP → A/AAAA 卻沒有 IP（紅字）→ 其他型別（—）
-    sortValue: (r: DnsRecord) => (r.matched_ip_id ? 0 : (r.type === "A" || r.type === "AAAA") ? 1 : null),
+    sortValue: (r: DnsRecord) => (r.matched_ip_id || (r.public && r.target_owner) ? 0 : r.public ? 2 : (r.type === "A" || r.type === "AAAA") ? 1 : null),
     render: (r) => {
       if (r.matched_ip_id) {
         return h("a", {
@@ -124,13 +129,19 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
           onClick: () => router.push({ name: "address-detail", params: { id: r.matched_ip_id } }),
         }, "✓ " + t("dns_records.has_ip"));
       }
+      // 公開 DNS：值是公網位址，IPAM 通常沒有登錄；講它是我方哪裡（防火牆、公網網段），不是我方也照實說
+      if (r.public) {
+        if (r.type !== "A" && r.type !== "AAAA") return "—";
+        return r.target_owner ? h("span", null, r.target_owner)
+          : h("span", { style: "opacity:.7" }, t("surface.ext_not_ours"));
+      }
       // A/AAAA 沒對應 IP → 紅字提醒；其他型別顯示 —
       return (r.type === "A" || r.type === "AAAA")
         ? h("span", { style: "color: #d03050" }, "✗ " + t("dns_records.no_ip"))
         : "—";
     } },
   { title: t("dns_records.col_consistency"), key: "consistency_state", width: 120,
-    render: (r) => { const c = consistencyTag(r.consistency_state); return h(NTag, { size: "small", type: c.type, bordered: false }, () => c.label); } },
+    render: (r) => { if (r.public) return "—"; const c = consistencyTag(r.consistency_state); return h(NTag, { size: "small", type: c.type, bordered: false }, () => c.label); } },
   { title: "TTL", key: "ttl", width: 90 },
   { title: t("dns_records.col_source"), key: "source", minWidth: 170,
     render: (r) => {

@@ -11,7 +11,7 @@
 
 **🌐 [專案介紹網站 / Project site →](https://jasoncheng7115.github.io/jt-ipam/?lang=zh-TW)**
 
-> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
+> 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Cloudflare（Beta）、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
 >
 > 作者：Jason Tools Co., Ltd.（節省工具箱）｜授權：AGPL-3.0｜English: [README.md](README.md)｜日本語: [README_ja.md](README_ja.md)
 
@@ -21,7 +21,7 @@
 
 phpIPAM 老使用者幾乎零學習成本；以現代技術全新打造（非基於 phpIPAM 程式碼）。深度整合：
 
-- **DNS**：PowerDNS、BIND 9、OPNsense Unbound、Univention UCS、Microsoft Windows DNS、Technitium DNS Server（唯讀：讀取正反解紀錄與一致性，不會寫入 DNS 伺服器；Windows DNS 走 WinRM，預設強制 NTLM 加密的 HTTP 5985，也可走 HTTPS 5986）
+- **DNS**：PowerDNS、BIND 9、OPNsense Unbound、Univention UCS、Microsoft Windows DNS、Technitium DNS Server（唯讀：讀取正反解紀錄與一致性，不會寫入 DNS 伺服器；Windows DNS 走 WinRM，預設強制 NTLM 加密的 HTTP 5985，也可走 HTTPS 5986）；公開 DNS：**Cloudflare**（Beta，API token 唯讀），列出每個對外開口的公開名稱、有沒有經過代理與來源站，找出來源站外洩、可能被接管的名稱與缺少 SPF 或 DMARC 的網域，也列出經 **Cloudflare Tunnel** 發布的服務與後面的內部主機、哪些要先登入 **Cloudflare Access**、憑證到期日與公開 DNS 的異動歷史
 - **LibreNMS**：裝置同步、ARP / FDB 抓取、上線狀態互補、自動加入監控
 - **SNMP 收集（掃描代理）**：沒有 LibreNMS 的網路，由負責子網路的掃描代理以唯讀 SNMP v2c/v3 讀取你指派的網路設備（憑證集中管理、API 不回傳）：路由器的 ARP 表補上隔著路由器看不到的 MAC、交換器的 MAC 表（Q-BRIDGE / BRIDGE-MIB，Cisco 逐 VLAN）找出主機接在哪個埠、LLDP / CDP 鄰居在拓樸畫出交換器之間的連線、介面寫進裝置連接埠。代理安裝腳本會一併安裝 net-snmp 用戶端工具（`snmp` / `net-snmp-utils` / `net-snmp-tools`）
 - **Zabbix**：監控面的唯讀補充，涵蓋主機↔IP 對應、把存活狀態當作實際狀態的額外證據、維護狀態，以及**未監控的位址**（IPAM 有主機名稱、Zabbix 卻沒在看的位址）。ARP/FDB 仍以 LibreNMS 為主，那不在 Zabbix 的內建資料裡

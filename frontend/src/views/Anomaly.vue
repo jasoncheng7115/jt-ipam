@@ -168,7 +168,7 @@ async function doIgnore(ipId: string, category: string) {
 
 const CATEGORY_KEYS = [
   "ip_conflicts", "arp_flux", "l2_subnet_bleed", "mac_drifts", "ghost_ips", "unauthorized_ips", "rogue_dhcp",
-  "external_exposure", "dangling_dns", "dns_compare_mismatch", "duplicate_ip_records", "suspicious_changes",
+  "external_exposure", "dangling_dns", "public_dns", "dns_compare_mismatch", "duplicate_ip_records", "suspicious_changes",
   "fw_rule_rot",
   "arp_only_liveness",
   "stale_device_links",
@@ -184,7 +184,7 @@ const activeTab = ref(
   CATEGORY_KEYS.includes(String(route.query.tab)) ? String(route.query.tab) : "ip_conflicts");
 
 type CatKey = "ip_conflicts" | "arp_flux" | "l2_subnet_bleed" | "mac_drifts" | "ghost_ips" | "unauthorized_ips"
-  | "rogue_dhcp" | "external_exposure" | "dangling_dns" | "dns_compare_mismatch" | "duplicate_ip_records"
+  | "rogue_dhcp" | "external_exposure" | "dangling_dns" | "public_dns" | "dns_compare_mismatch" | "duplicate_ip_records"
   | "suspicious_changes"
   | "fw_rule_rot"
   | "arp_only_liveness"
@@ -203,6 +203,7 @@ const CATEGORIES: { key: CatKey; label: () => string }[] = [
   { key: "rogue_dhcp", label: () => t("anomaly.rogue_dhcp") },
   { key: "external_exposure", label: () => t("anomaly.exposure") },
   { key: "dangling_dns", label: () => t("anomaly.dangling_dns") },
+  { key: "public_dns", label: () => t("anomaly.public_dns") },
   // 2026-10-10：DNS 比對群組各台不一樣（持續超過寬限時間的才列）
   { key: "dns_compare_mismatch", label: () => t("anomaly.dns_compare_mismatch") },
   { key: "duplicate_ip_records", label: () => t("anomaly.dup_ip") },
@@ -237,7 +238,7 @@ const anyFindings = computed(() => {
   return !!r && (r.ip_conflicts.length + r.mac_drifts.length + r.ghost_ips.length
     + r.unauthorized_ips.length + (r.rogue_dhcp?.length ?? 0)
     + (r.external_exposure?.length ?? 0) + (r.dangling_dns?.length ?? 0)
-    + (r.dns_compare_mismatch?.length ?? 0)
+    + (r.public_dns?.length ?? 0) + (r.dns_compare_mismatch?.length ?? 0)
     + (r.duplicate_ip_records?.length ?? 0) + (r.suspicious_changes?.length ?? 0)
     + (r.fw_rule_rot?.length ?? 0)
     + (r.arp_only_liveness?.length ?? 0)
@@ -355,6 +356,8 @@ const CAT_KEYS: Record<CatKey, string[]> = {
                       "names", "owner", "rules", "ip_address_id"],
   // 同一個比對群組裡相同的紀錄合成一筆：server 會列出哪幾台都有，compare_group 是哪一組
   dangling_dns: ["name", "value", "live", "type", "zone", "server", "compare_group"],
+  // 公開 DNS 的設定問題：origin_exposed 一個來源站一列，names 是查得到來源站的那些名稱
+  public_dns: ["kind", "name", "type", "value", "names", "zone", "server", "detail"],
   // 哪一組、哪個 zone 的哪筆紀錄，哪幾台有、哪幾台沒有、從什麼時候開始
   dns_compare_mismatch: ["group", "zone", "name", "type", "value", "present_on", "missing_on", "first_seen_at"],
   duplicate_ip_records: ["ip", "live", "records"],
@@ -411,7 +414,7 @@ function pretty(k: string, val: any): string {
   // kind 是分類代碼（exposed_unmonitored…），要翻成看得懂的字，不能把 enum 直接印給人看
   // kind 橫跨三類（對外曝險 exp_*、可疑變更 chg_*、防火牆規則劣化 rotk_*），找得到才翻，找不到就原樣顯示
   if (k === "kind") {
-    for (const p of ["anomaly.exp_", "anomaly.chg_", "anomaly.rotk_", "anomaly.k8sk_"]) {
+    for (const p of ["anomaly.exp_", "anomaly.chg_", "anomaly.rotk_", "anomaly.k8sk_", "anomaly.pdnsk_"]) {
       const key = `${p}${val}`;
       if (te(key)) return t(key);
     }

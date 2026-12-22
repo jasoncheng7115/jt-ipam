@@ -154,4 +154,11 @@ async def get_adapter(session: AsyncSession, server: DNSServer) -> DNSAdapter:
         return TechnitiumDNSAdapter(api_url=server.api_url, token=token,
                                     verify_tls=bool(extra.get("verify_tls", True)))
 
+    if server.type == "cloudflare":
+        from app.services.dns.cloudflare import CloudflareDNSAdapter
+        token = await _load_secret(session, server, "api_key")
+        if not token:
+            raise DNSAdapterError("Cloudflare requires an API token", code="cloudflare_incomplete")
+        return CloudflareDNSAdapter(token=token, api_url=server.api_url)
+
     raise DNSAdapterError(f"Unknown DNS server type: {server.type}")

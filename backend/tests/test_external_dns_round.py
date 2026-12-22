@@ -165,7 +165,8 @@ async def test_ai_tool_carries_external_dns(db_session, admin_user, monkeypatch)
         return [item]
 
     async def view(session):
-        return {"names": {"www.example.com": {"status": "consistent", "addresses": ["203.0.113.10"],
+        return {"configured": bool((await ed.get_settings(session))["resolvers"]), "has_public_dns": False,
+                "names": {"www.example.com": {"status": "consistent", "addresses": ["203.0.113.10"],
                                               "owners": {"203.0.113.10": "fw-a（opnsense）"},
                                               "checked_at": None, "answers": []}}}
     monkeypatch.setattr("app.services.fw_lookup.attack_surface", surface)

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, HttpUrl, field_validator
 
 from app.schemas.base import StrictModel
 
-DNSServerType = Literal["powerdns", "bind9", "unbound_opnsense", "windows_dns", "univention_ucs", "technitium"]
+DNSServerType = Literal["powerdns", "bind9", "unbound_opnsense", "windows_dns", "univention_ucs", "technitium",
+                        "cloudflare"]
 
 
 class DNSServerCreate(StrictModel):
@@ -61,6 +62,8 @@ class DNSServerRead(StrictModel):
     compare_group_id: uuid.UUID | None = None
     last_sync_at: datetime | None
     last_error: str | None
+    #: 這個來源的各項選用資料讀不讀得到（Cloudflare：tunnel、access、zone_tls）；其他類型為 null
+    feature_status: dict[str, Any] | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -94,6 +97,13 @@ class DNSRecordRead(StrictModel):
     # merge=true 時：同一個比對群組裡相同的紀錄合併成這一筆，列出哪幾台都有
     servers: list[str] | None = None
     compare_group_name: str | None = None
+    #: 公開 DNS（Cloudflare）：網際網路看到的紀錄，不是內部 DNS
+    public: bool = False
+    #: 經過 Cloudflare 代理（橘色雲朵）；其他來源為 null
+    proxied: bool | None = None
+    comment: str | None = None
+    #: 公開 DNS 的 A／AAAA 指向我方哪個公網位址（防火牆名稱與介面）；不是我方的為 null
+    target_owner: str | None = None
 
 
 class DNSRecordTypeCount(StrictModel):

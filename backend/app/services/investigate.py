@@ -779,6 +779,12 @@ async def _sec_dns(c: _Ctx) -> list[dict[str, Any]]:
     ]
 
 
+async def _sec_public_names(c: _Ctx) -> list[dict[str, Any]]:
+    """網際網路上哪些名稱連得到這台（公開 DNS：直接指向它，或經過 NAT）。"""
+    from app.services.public_dns import names_for_host
+    return (await names_for_host(c.session, c.ip, c.ipa.id))[:MAX_ROWS]
+
+
 async def _sec_nat(c: _Ctx) -> list[dict[str, Any]]:
     """NAT：對外開了什麼（轉發目標是這個位址的規則）。
 
@@ -1016,7 +1022,8 @@ async def collect_dossier(
         out["dns"] = await _safe(c, "dns", _sec_dns) or []
         out["nat"] = await _safe(c, "nat", _sec_nat) or []
         out["firewall_rules"] = await _safe(c, "firewall_rules", _sec_firewall_rules) or []
-        for key, fn in (("firewall_refs", _sec_firewall_refs), ("dhcp_rogue", _sec_dhcp_rogue)):
+        for key, fn in (("public_names", _sec_public_names), ("firewall_refs", _sec_firewall_refs),
+                        ("dhcp_rogue", _sec_dhcp_rogue)):
             v = await _safe(c, key, fn)
             if v:
                 out[key] = v

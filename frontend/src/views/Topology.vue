@@ -24,7 +24,7 @@ import { NAlert,
   NTag,
 } from "naive-ui";
 import { NIcon } from "naive-ui";
-import { TopologyIcon, RefreshIcon, FitIcon, ExportIcon, DevicesIcon, MacIcon, SubnetsIcon } from "@/icons";
+import { TopologyIcon, RefreshIcon, FitIcon, ExportIcon, DevicesIcon, MacIcon, SubnetsIcon, CloudflareIcon, AddressesIcon } from "@/icons";
 import { useRouter } from "vue-router";
 import cytoscape from "cytoscape";
 import coseBilkent from "cytoscape-cose-bilkent";
@@ -37,7 +37,7 @@ import { saveBlob } from "@/utils/saveFile";
 import GraphMinimap from "@/components/GraphMinimap.vue";
 import TopologyLayoutMenu from "@/components/TopologyLayoutMenu.vue";
 import type { Positions } from "@/api/topology";
-import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, placeSaved, ringPositions, segmentsFor } from "@/utils/topologyLayout";
+import { assignOwners, deviceGroupLinks, gridPositions, multiHomed, nodeLabels, packRows, placeSaved, ringPositions, segmentsFor, tunnelLayer } from "@/utils/topologyLayout";
 
 cytoscape.use(coseBilkent as any);
 
@@ -52,6 +52,8 @@ const includeL3 = ref(true);
 const includeFdb = ref(false);
 // 虛擬機同樣預設不開：實機一次會多出上百顆節點。
 const includeVms = ref(false);
+// Cloudflare Tunnel：防火牆上沒有開口、卻從外網進得來的路。沒接 Cloudflare 時什麼都不會多，所以預設開
+const includeTunnels = ref(true);
 // 只留「有人登記過」的線。圖上同時有登記的與推導的，把兩者畫成一樣等於宣稱我們對
 // 它們有一樣的把握 —— 這個開關讓人一鍵看出「拿掉所有推測之後還剩什麼」。
 const assertedOnly = ref(false);
@@ -87,6 +89,7 @@ const loading = ref(false);
 const tooLarge = ref<{ devices: number; limit: number } | null>(null);
 // 只被授權部分物件的帳號：後端只回看得到的那一塊，畫面上講清楚少了什麼
 const scopeLimited = ref(false);
+const hasTunnels = ref(false);   // 沒有 tunnel 的站台不出現勾選框與圖例
 const selected = ref<Record<string, any> | null>(null);
 // 連線(edge)兩端資訊：name=裝置/子網路、ip、port=連接埠、endpoint=VPN 端點
 type EdgeEnd = { name: string | null; ip: string | null; port: string | null; endpoint: string | null };
@@ -127,6 +130,14 @@ const FIELD_LABELS = computed<Record<string, string>>(() => ({
   group_role: t("device_groups.role"),
   group_order: t("device_groups.order"),
   tunnel_count: t("topology.field_tunnel_count"),
+  connectors: t("topology.field_connectors"),
+  account: t("topology.field_account"),
+  service_count: t("topology.field_service_count"),
+  config_ok: t("topology.field_config"),
+  host_known: t("topology.field_cloudflared_host"),
+  registered: t("topology.field_registered"),
+  comment: t("topology.field_comment"),
+  virtual_network: t("topology.field_virtual_network"),
 }));
 const EVIDENCE_LABELS = computed<Record<string, string>>(() => ({
   asserted: t("topology.ev_asserted"),
@@ -142,6 +153,7 @@ const VIA_LABELS = computed<Record<string, string>>(() => ({
   fdb: t("topology.via_fdb"),
   virtualization: t("topology.via_virtualization"),
   neighbor: t("topology.via_neighbor"),
+  cloudflare: "Cloudflare",
 }));
 const TYPE_LABELS = computed<Record<string, string>>(() => ({
   router: t("topology.type_router"),
@@ -155,6 +167,10 @@ const TYPE_LABELS = computed<Record<string, string>>(() => ({
   other: t("topology.type_other"),
   subnet: t("topology.type_subnet"),
   vpn_site: t("topology.type_vpn_site"),
+  vm: t("topology.type_vm"),
+  cloudflare: t("topology.type_cloudflare"),
+  cf_tunnel: t("topology.type_cf_tunnel"),
+  cf_target: t("topology.type_cf_target"),
 }));
 const KIND_LABELS = computed<Record<string, string>>(() => ({
   cable: t("topology.kind_cable"),
@@ -165,6 +181,10 @@ const KIND_LABELS = computed<Record<string, string>>(() => ({
   l2_uplink: t("topology.kind_l2_uplink"),
   vm_host: t("topology.kind_vm_host"),
   device_group: t("device_groups.title"),
+  cf_uplink: t("topology.kind_cf_uplink"),
+  cf_host: t("topology.kind_cf_host"),
+  cf_service: t("topology.kind_cf_service"),
+  cf_route: t("topology.kind_cf_route"),
 }));
 // 內部欄位不顯示給使用者看
 const HIDDEN_FIELDS = new Set([
@@ -179,6 +199,8 @@ const HIDDEN_FIELDS = new Set([
   "group_id",
   // 同一對路由器之間的每一筆 VPN 設定：另外列成清單（vpnTunnels）
   "tunnels",
+  // Cloudflare Tunnel：發布的服務另外列成清單（cfServices）；其餘是內部值或另有一欄講同一件事
+  "services", "tunnel_uuid", "ip_uuid", "up",
 ]);
 
 // VPN 類型的顯示名稱（跟 VPN 通道清單同一套）
@@ -192,6 +214,19 @@ type VpnTunnelRow = { id: string; name: string; remote_name: string | null; type
 // 點的是 VPN 線：同一對路由器之間的每一筆設定（兩地有主線＋備援、兩端各一筆，客戶 12-21）
 const vpnTunnels = computed<VpnTunnelRow[]>(() =>
   selected.value?.kind === "vpn" && Array.isArray(selected.value.tunnels) ? selected.value.tunnels : []);
+/** 點的是 Cloudflare Tunnel 的線：這條線上發布的每一個服務（「名稱 → 內部網址」） */
+const cfServices = computed<string[]>(() =>
+  Array.isArray(selected.value?.services) ? (selected.value!.services as string[]) : []);
+const CF_TYPES = new Set(["cloudflare", "cf_tunnel", "cf_target"]);
+const TUNNEL_STATUSES = new Set(["healthy", "degraded", "down", "inactive", "unknown"]);
+const isCfElement = (d: Record<string, any> | null) =>
+  !!d && (d.type === "cf_tunnel" || d.type === "cloudflare" || String(d.kind ?? "").startsWith("cf_") && d.type !== "cf_target");
+function goTunnels() {
+  router.push({ name: "attack_surface", query: { tab: "tunnel" } });
+}
+function goIp() {
+  if (selected.value?.ip_uuid) router.push({ name: "address-detail", params: { id: String(selected.value.ip_uuid) } });
+}
 function goVpn(id: string) {
   router.push({ name: "vpn-detail", params: { id } });
 }
@@ -207,7 +242,11 @@ function displayValue(key: string, val: any): string {
   if (key === "evidence") return EVIDENCE_LABELS.value[String(val)] ?? String(val);
   if (key === "group_kind") return t(`device_groups.kind_${val}`);
   if (key === "group_role") return t(`device_groups.role_${val}`);
+  if (key === "config_ok") return val ? t("topology.cf_config_read") : t("topology.cf_config_unread");
+  if (key === "host_known") return val ? t("topology.cf_host_known") : t("topology.cf_host_unknown");
+  if (key === "registered") return val ? t("topology.cf_registered") : t("topology.cf_unregistered");
   if (key === "status") {
+    if (TUNNEL_STATUSES.has(String(val)) && isCfElement(selected.value)) return t(`cf_tunnel.status_${val}`);
     if (val === "up") return t("topology.status_up");
     if (val === "down") return t("topology.status_down");
     // LibreNMS 停用輪詢的裝置（2026-10-13）：狀態不再更新，不是「離線」
@@ -254,7 +293,7 @@ const selectedDeviceId = computed<string | null>(() => {
   const d = selected.value;
   if (!d || typeof d.id !== "string") return null;
   if (d.id.includes(":")) return null;            // subnet:/vpnsite:
-  if (d.type === "subnet" || d.type === "vpn_site") return null;
+  if (d.type === "subnet" || d.type === "vpn_site" || CF_TYPES.has(String(d.type)) || d.source) return null;
   return d.id;
 });
 const selectedSubnetId = computed<string | null>(() => {
@@ -308,11 +347,15 @@ const ICON_PATHS: Record<string, string> = {
   ipmi: '<rect x="5" y="5" width="14" height="14" rx="1.5"/><path d="M9 9h6v6H9zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
   vm: '<rect x="3" y="5" width="18" height="14" rx="1.5" stroke-dasharray="3 2"/><path d="M8 10l4 4 4-4"/>',
   vpn_site: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  cloudflare: '<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.7 4.7 0 0 0 7 18.5z"/>',
+  cf_tunnel: '<path d="M7.5 11.5h9a3.2 3.2 0 0 0 .4-6.4A4.8 4.8 0 0 0 7.7 4.3a3.7 3.7 0 0 0-.2 7.2zM12 12v8.5M9 17.5l3 3 3-3"/>',
+  cf_target: '<rect x="4" y="13" width="16" height="7.5" rx="1.2"/><path d="M8 16.8h.01M12 2.5V10M9 7.2l3 3 3-3"/>',
   other: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 12h6"/>',
 };
 const ICON_COLOURS: Record<string, string> = {
   router: "#4f46e5", switch: "#16a34a", firewall: "#dc2626", ap: "#2563eb", server: "#475569",
   storage: "#d97706", workstation: "#0284c7", ipmi: "#db2777", vm: "#7c3aed", vpn_site: "#9333ea", other: "#64748b",
+  cloudflare: "#ea580c", cf_tunnel: "#ea580c", cf_target: "#64748b",
 };
 const iconCache = new Map<string, string>();
 /** 子網路節點的寬度：照標籤實際字寬加左右各 12px（以前寫死 70px，203.0.113.0/24 這種會貼到邊框，10-23） */
@@ -347,6 +390,7 @@ const NODE_COLOURS: Record<string, string> = {
   ipmi: "#ec4899",
   other: "#9ca3af",
   subnet: "#0ea5e9",  // L3 subnet 節點 — 青藍色，跟 device 區分
+  cloudflare: "#ea580c", cf_tunnel: "#ea580c", cf_target: "#94a3b8",
   vpn_site: "#9333ea",  // site-to-site VPN 遠端站點 — 紫色（跟 vpn 邊一致）
 };
 
@@ -365,15 +409,17 @@ const endpointGroupTouched = ref(false);
 const LEGEND_GROUPS: Record<string, string[]> = {
   firewall: ["firewall"], router: ["router"], switch: ["switch"], ap: ["ap"],
   server: ["server", "storage", "workstation", "ipmi", "other"], vpn_site: ["vpn_site"], subnet: ["subnet"],
-  vm: ["vm"],
+  vm: ["vm"], cloudflare: ["cloudflare", "cf_tunnel", "cf_target"],
 };
 function isGroupOff(group: string): boolean {
   // 虛擬機比較特別：它不是「畫了再隱藏」，而是**根本沒抓進來**（實機一次會多出上百顆）。
   // 所以圖例上的狀態要看資料有沒有載入，否則使用者按了會覺得沒反應。
   if (group === "vm") return !includeVms.value;
+  if (group === "cloudflare") return !includeTunnels.value;
   return (LEGEND_GROUPS[group] || [group]).every((ty) => hiddenTypes.value.has(ty));
 }
 function toggleGroup(group: string) {
+  if (group === "cloudflare") { includeTunnels.value = !includeTunnels.value; return; }   // watch 會重抓
   if (group === "vm") {
     // 切換「要不要載入虛擬機」，watch 會重抓資料並重畫。
     // 先前這裡只把節點藏起來，但虛擬機根本還沒被抓進來 —— 按了什麼都不會發生。
@@ -432,6 +478,10 @@ const EDGE_STYLE: Record<string, { color: string; width: number; dash: string }>
   vpn: { color: "#9333ea", width: 4, dash: "10,5" },
   l3: { color: "#0ea5e9", width: 1.5, dash: "5,3" },
   device_group: { color: "#d9822b", width: 5, dash: "" },
+  cf_uplink: { color: "#ea580c", width: 3, dash: "" },
+  cf_host: { color: "#ea580c", width: 1.6, dash: "2,3" },
+  cf_service: { color: "#ea580c", width: 1.8, dash: "7,4" },
+  cf_route: { color: "#ea580c", width: 1.8, dash: "3,3" },
 };
 function dlBlob(blob: Blob, name: string) {
   saveBlob(name, blob, blob.type, { source: "topology", rows: cy ? cy.nodes().length : 0 });
@@ -460,6 +510,7 @@ function boxesOf(): { id: string; label: string; x: number; y: number; w: number
 }
 function edgeLook(e: any): { color: string; width: number; dash: string } {
   const kind = e.data("kind") as string;
+  if (kind === "cf_uplink" && ["down", "inactive"].includes(String(e.data("status")))) return { color: "#94a3b8", width: 2, dash: "4,4" };
   if (e.data("pending")) return { color: "#94a3b8", width: 1.6, dash: "6,4" };
   if (kind === "trunk") return { color: "#14b8a6", width: 2, dash: e.data("evidence") === "monitored" ? "" : "5,3" };
   if (kind === "l2" || kind === "l2_uplink") {
@@ -494,7 +545,8 @@ function exportSvg() {
       ? (e as any).segmentPoints?.() ?? [] : [];
     const path = [sp, ...pts, tp].map((p: any, k: number) => `${k ? "L" : "M"}${X(p.x)},${Y(p.y)}`).join(" ");
     s += `<path d="${path}" fill="none" stroke="${st.color}" stroke-width="${st.width}"${st.dash ? ` stroke-dasharray="${st.dash}"` : ""}/>`;
-    const lbl = e.data("kind") === "l2" || e.data("kind") === "l2_uplink" ? (e.data("label") || e.data("port")) : "";
+    const lbl = e.data("kind") === "l2" || e.data("kind") === "l2_uplink" ? (e.data("label") || e.data("port"))
+      : e.data("kind") === "cf_service" ? e.data("label") : "";
     if (lbl) s += `<text x="${(X(sp.x) + X(tp.x)) / 2}" y="${(Y(sp.y) + Y(tp.y)) / 2 - 4}" font-size="10" text-anchor="middle" fill="#0f766e">${escXml(lbl)}</text>`;
   });
   leaves.forEach((n: any) => {
@@ -534,7 +586,7 @@ function exportDrawio() {
     const st = edgeLook(e);
     if (!id[e.source().id()] || !id[e.target().id()]) return;
     const style = `endArrow=none;html=1;strokeColor=${st.color};strokeWidth=${st.width};${st.dash ? "dashed=1;" : ""}${e.data("kind") === "vpn" ? "edgeStyle=orthogonalEdgeStyle;" : ""}`;
-    cells.push(`<mxCell id="e${i}" value="${escXml(String(e.data("kind") === "l2_uplink" || e.data("backbone") ? (e.data("label") || e.data("port") || "") : ""))}" style="${style}" edge="1" parent="1" source="${id[e.source().id()]}" target="${id[e.target().id()]}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="e${i}" value="${escXml(String(["l2_uplink", "cf_service"].includes(e.data("kind")) || e.data("backbone") ? (e.data("label") || e.data("port") || "") : ""))}" style="${style}" edge="1" parent="1" source="${id[e.source().id()]}" target="${id[e.target().id()]}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
   });
   const xml = `<mxfile host="jt-ipam"><diagram name="IP topology"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1"><root>${cells.join("")}</root></mxGraphModel></diagram></mxfile>`;
   dlBlob(new Blob([xml], { type: "application/xml" }), "ip-topology.drawio");
@@ -566,11 +618,13 @@ async function refresh() {
       // 「以交換器為中心」與「只看存取層」都得有 FDB 才畫得出中心，不看勾選框
       includeFdb: m === "l3" ? false : m === "l2" || m === "switch" ? true : includeFdb.value,
       includeVms: includeVms.value,
+      includeTunnels: m === "l2" ? false : includeTunnels.value,
       onlineOnly: onlineOnly.value,
       subnetIds: subnetIds.value,
     });
     tooLarge.value = data.too_large ?? null;
     scopeLimited.value = data.scope === "limited";
+    if (!data.too_large) hasTunnels.value = !!data.has_tunnels;
     render(data);
   } catch {
     msg.error(t("errors.network"));
@@ -964,6 +1018,24 @@ function render(data: TopologyData) {
         },
       },
       {
+        // Cloudflare Tunnel（橘色）：tunnel → Cloudflare 實線；發布的服務虛線帶名稱；cloudflared 跑在哪台、私有路由用點線
+        selector: 'edge[kind ^= "cf_"]',
+        style: { "line-color": "#ea580c", width: 1.8, "line-style": "dashed", "line-dash-pattern": [7, 4],
+                 "font-size": 9, color: isDark() ? "#fdba74" : "#9a3412",
+                 "text-background-color": isDark() ? "#1f2937" : "#ffffff", "text-background-opacity": 0.85,
+                 "text-background-padding": "2px", "min-zoomed-font-size": 6 },
+      },
+      { selector: 'edge[kind = "cf_uplink"]', style: { width: 3, "line-style": "solid" } },
+      { selector: 'edge[kind = "cf_service"], edge[kind = "cf_route"]', style: { label: "data(label)" } },
+      { selector: 'edge[kind = "cf_host"], edge[kind = "cf_route"]', style: { "line-style": "dotted" } },
+      {
+        // 沒有連線的 tunnel：線與框都轉灰
+        selector: 'edge[kind = "cf_uplink"][status = "down"], edge[kind = "cf_uplink"][status = "inactive"]',
+        style: { "line-color": "#94a3b8", width: 2, "line-style": "dashed" },
+      },
+      { selector: 'node[type = "cf_tunnel"][status = "down"], node[type = "cf_tunnel"][status = "inactive"]',
+        style: { "border-style": "dashed", opacity: 0.6 } },
+      {
         selector: 'node[type = "subnet"]',
         style: {
           shape: "round-rectangle",
@@ -1141,10 +1213,11 @@ function render(data: TopologyData) {
       applyVisibility();
     }
   });
-  // 有 FDB 存取層邊的端點＝查得出位置的，預設放行（見 hiddenTypes 上方說明）
+  // 有 FDB 存取層邊的端點＝查得出位置的，預設放行（見 hiddenTypes 上方說明）。
+  // 經過 Cloudflare Tunnel 對外的主機也是：藏起來的話，那條線的另一端就不見了
   fdbPlaced.value = new Set(
     (data.edges ?? [])
-      .filter((e) => e.data.kind === "l2" || e.data.kind === "l2_uplink")
+      .filter((e) => e.data.kind === "l2" || e.data.kind === "l2_uplink" || String(e.data.kind).startsWith("cf_"))
       .flatMap((e) => [e.data.source, e.data.target]),
   );
   applyVisibility();   // 套用圖例的點暗（隱藏類別）狀態
@@ -1183,6 +1256,23 @@ function onLayoutApply(positions: Positions | null) {
   if (!cy) return;                   // 圖還沒畫好：render() 畫完會自己套
   if (positions) applySaved();
   else arrangeLayout();
+}
+
+const isCfNode = (n: any) => CF_TYPES.has(String(n.data("type")));
+
+/** Cloudflare Tunnel 排在其餘節點的上方（座標見 utils/topologyLayout.tunnelLayer）。其餘節點都排好之後才呼叫 */
+function placeTunnels() {
+  if (!cy) return;
+  const shown = cy.nodes().filter((n) => n.style("display") !== "none");
+  const tunnels = shown.filter((n) => n.data("type") === "cf_tunnel");
+  if (!tunnels.length) return;
+  const rest = shown.filter((n) => !isCfNode(n));
+  const pos = tunnelLayer(rest.length ? rest.boundingBox({}).y1 : 0,
+    tunnels.map((n) => ({ id: n.id(), label: String(n.data("label") ?? ""),
+      xs: n.openNeighborhood().nodes().filter((x: any) => !isCfNode(x) && x.style("display") !== "none").map((x: any) => x.position("x")) })),
+    shown.filter((n) => n.data("type") === "cf_target").map((n) => ({ id: n.id(), label: String(n.data("label") ?? ""),
+      tunnels: n.openNeighborhood().nodes().map((x: any) => x.id()) })));
+  cy.batch(() => { pos.forEach((p, id) => { cy!.getElementById(id).position(p); }); });
 }
 
 /** 有沒有存取層資料，決定 auto 模式要走哪一種版面。 */
@@ -1376,7 +1466,7 @@ function arrangeSwitchCentric() {
 
   // 其他網段（沒有交換器的框）與框外的節點：依框分組排在下方，一框一列
   const restY = nextY + 230;
-  const rest = cy.nodes().filter((n) => !placed.has(n.id()) && !n.isParent() && visible(n));
+  const rest = cy.nodes().filter((n) => !placed.has(n.id()) && !n.isParent() && visible(n) && !isCfNode(n));
   const byBox = new Map<string, any[]>();
   rest.forEach((n) => {
     const box = n.parent().nonempty() ? n.parent()[0].id() : "";
@@ -1397,6 +1487,7 @@ function arrangeSwitchCentric() {
     rowY += (maxRow + 1) * 110 + 140;
   }
 
+  placeTunnels();
   routeVpnOutside();
   // 接入群組的標題放在框的左上角：置中的話，交換器到群組那條線剛好壓在標題上
   cy.nodes('[type = "access"], [type = "unplaced"]').forEach((g) => {
@@ -1458,14 +1549,14 @@ function spreadSubnets() {
   if (!cy) return;
   const isSub = (n: any) => String(n.id()).startsWith("subnet:");
   const subs: any[] = cy.nodes().filter((n: any) => isSub(n) && n.style("display") !== "none").toArray();
-  if (!subs.length) return;
+  if (!subs.length) { placeTunnels(); return; }
   // 只排看得到的：被圖例或篩選藏起來的節點不可以佔位置（否則一團還是散得很開）
   const shown = (n: any) => n.style("display") !== "none";
   const home = new Map<string, string>();                   // 節點 → 它所屬的網段
   for (const sn of subs) {
     if (sn.isParent()) sn.descendants().forEach((d: any) => { if (!d.isParent() && shown(d)) home.set(d.id(), sn.id()); });
   }
-  const leaves = cy.nodes().filter((n: any) => !isSub(n) && !n.isParent() && shown(n));
+  const leaves = cy.nodes().filter((n: any) => !isSub(n) && !n.isParent() && shown(n) && !isCfNode(n));
   leaves.forEach((n: any) => {
     if (home.has(n.id())) return;
     const ss = n.openNeighborhood().nodes().filter((x: any) => isSub(x));
@@ -1542,13 +1633,14 @@ function spreadSubnets() {
       n.position(p);
     });
   });
+  placeTunnels();
   cy.fit(undefined, 40);
 }
 
 // 換檢視方式：上一種檢視的版面先不要套到新的圖上（版面選單載完新檢視的預設會再送來）
 watch(viewMode, () => { activePositions.value = null; });
 watch(subnetIds, () => { void refresh(); });
-watch([includeWireless, includeVpn, includeL3, includeFdb, includeVms, onlineOnly, viewMode], () => {
+watch([includeWireless, includeVpn, includeL3, includeFdb, includeVms, includeTunnels, onlineOnly, viewMode], () => {
   void refresh();
 });
 
@@ -1623,6 +1715,12 @@ onUnmounted(() => {
         <n-checkbox v-if="!modeDrivesSources" v-model:checked="includeVpn">{{ t("topology.vpn") }}</n-checkbox>
         <n-checkbox v-if="!modeDrivesSources" v-model:checked="includeL3">{{ t("topology.l3") }}</n-checkbox>
         <n-checkbox v-if="!modeDrivesSources" v-model:checked="includeFdb">{{ t("topology.fdb") }}</n-checkbox>
+        <n-tooltip v-if="hasTunnels && viewMode !== 'l2'" trigger="hover">
+          <template #trigger>
+            <n-checkbox v-model:checked="includeTunnels" data-testid="topology-tunnels">Cloudflare Tunnel</n-checkbox>
+          </template>
+          {{ t("topology.tunnels_hint") }}
+        </n-tooltip>
         <n-tooltip trigger="hover">
           <template #trigger>
             <n-checkbox v-model:checked="assertedOnly" @update:checked="applyVisibility">
@@ -1719,7 +1817,11 @@ onUnmounted(() => {
               <span :class="['vt-status', tn.status === 'active' ? 'vt-up' : 'vt-down']">{{ t(`circuits.status_${tn.status}`) }}</span>
             </div>
           </div>
-          <template v-if="selectedDeviceId || selectedSubnetId" #action>
+          <div v-if="cfServices.length" class="edge-ends" data-testid="topology-cf-services">
+            <div class="ee-title">{{ t("topology.cf_services") }}</div>
+            <div v-for="s in cfServices" :key="s" class="vt-row"><div class="vt-name">{{ s }}</div></div>
+          </div>
+          <template v-if="selectedDeviceId || selectedSubnetId || isCfElement(selected) || selected.ip_uuid" #action>
             <!-- 按鈕之間留 8px（以前第二顆貼著第一顆，10-23「靠太近」） -->
             <div class="detail-actions">
               <n-button v-if="selectedDeviceId" size="small" type="primary" ghost block @click="goDevice">
@@ -1728,7 +1830,13 @@ onUnmounted(() => {
               <n-button v-if="selectedDeviceId && selected?.mac" size="small" block @click="goMac">
                 <template #icon><n-icon :component="MacIcon" /></template>{{ t("topology.open_mac_history") }}
               </n-button>
-              <n-button v-else size="small" type="primary" ghost block @click="goSubnet">
+              <n-button v-if="isCfElement(selected)" size="small" type="primary" ghost block data-testid="topology-open-tunnels" @click="goTunnels">
+                <template #icon><n-icon :component="CloudflareIcon" /></template>{{ t("topology.open_tunnels") }}
+              </n-button>
+              <n-button v-if="selected.ip_uuid" size="small" type="primary" ghost block @click="goIp">
+                <template #icon><n-icon :component="AddressesIcon" /></template>{{ t("topology.open_ip") }}
+              </n-button>
+              <n-button v-if="selectedSubnetId" size="small" type="primary" ghost block @click="goSubnet">
                 <template #icon><n-icon :component="SubnetsIcon" /></template>{{ t("topology.open_subnet") }}
               </n-button>
             </div>
@@ -1745,6 +1853,7 @@ onUnmounted(() => {
       <!-- 雙接群組：兩台交換器各拉一條線到同一個框（10-23） -->
       <span class="lg"><svg width="30" height="14"><line x1="3" y1="0" x2="12" y2="8" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="3,2"/><line x1="27" y1="0" x2="18" y2="8" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="3,2"/><rect x="8" y="8" width="14" height="5" rx="1.5" fill="none" stroke="#14b8a6" stroke-dasharray="2,1.5"/></svg>{{ t("topology.legend_multi") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#9333ea" stroke-width="3" stroke-dasharray="8,4"/></svg>{{ t("topology.legend_vpn") }}</span>
+      <span v-if="hasTunnels && includeTunnels" class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#ea580c" stroke-width="2" stroke-dasharray="7,4"/></svg>{{ t("topology.kind_cf_service") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d9822b" stroke-width="5"/></svg>{{ t("device_groups.title") }}</span>
       <span class="lg muted">{{ t("topology.layered_hint") }}</span>
     </div>
@@ -1758,6 +1867,7 @@ onUnmounted(() => {
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#14b8a6" stroke-width="1.6" stroke-dasharray="5,3"/></svg>{{ t("topology.kind_l2_behind") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#0d9488" stroke-width="3.5"/></svg>{{ t("topology.kind_l2_uplink") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#a78bfa" stroke-width="1.2"/></svg>{{ t("topology.kind_vm_host") }}</span>
+      <span v-if="hasTunnels && includeTunnels" class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#ea580c" stroke-width="2" stroke-dasharray="7,4"/></svg>{{ t("topology.kind_cf_service") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#d9822b" stroke-width="5"/></svg>{{ t("device_groups.title") }}</span>
       <span class="lg lg-sep"></span>
       <span class="lg lg-head">{{ t("topology.legend_nodes") }}</span>
@@ -1768,6 +1878,7 @@ onUnmounted(() => {
       <span class="lg clickable" :class="{ off: isGroupOff('server') }" @click="toggleGroup('server')"><i class="dot" style="background:#9ca3af"></i>{{ t("topology.server_other") }}</span>
       <span class="lg clickable" :class="{ off: isGroupOff('vm') }" @click="toggleGroup('vm')"><i class="dot dot-rect" style="background:#8b5cf6"></i>{{ t("topology.type_vm") }}</span>
       <span class="lg clickable" :class="{ off: isGroupOff('vpn_site') }" @click="toggleGroup('vpn_site')"><svg width="14" height="14"><rect x="2" y="2" width="9" height="9" transform="rotate(45 7 7)" fill="#9333ea"/></svg>{{ t("topology.type_vpn_site") }}</span>
+      <span class="lg clickable" :class="{ off: isGroupOff('cloudflare') }" @click="toggleGroup('cloudflare')"><i class="dot dot-rect" style="background:#ea580c"></i>Cloudflare Tunnel</span>
       <span class="lg clickable" :class="{ off: isGroupOff('subnet') }" @click="toggleGroup('subnet')"><i class="dot dot-rect" style="background:#0ea5e9"></i>{{ t("topology.type_subnet") }}</span>
       <span class="lg"><svg width="26" height="10"><line x1="0" y1="5" x2="26" y2="5" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="1,3"/></svg>{{ t("topology.kind_inferred") }}</span>
       <span class="lg muted">{{ t("topology.toggle_hint") }}</span>

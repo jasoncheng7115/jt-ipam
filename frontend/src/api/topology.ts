@@ -38,6 +38,8 @@ export interface TopologyData {
   /** 只被授權部分物件的帳號：只畫看得到的裝置與子網路；hidden_layers 是沒畫的圖層（vpn、vms） */
   scope?: "limited";
   hidden_layers?: string[];
+  /** 這個站台有沒有 Cloudflare Tunnel（圖層沒勾也會回；受限帳號沒有這個欄位） */
+  has_tunnels?: boolean;
 }
 
 export async function getTopology(params: {
@@ -48,6 +50,7 @@ export async function getTopology(params: {
   includeL3?: boolean;
   includeFdb?: boolean;
   includeVms?: boolean;
+  includeTunnels?: boolean;
   onlineOnly?: boolean;
 } = {}): Promise<TopologyData> {
   const { data } = await apiClient.get<TopologyData>("/api/v1/topology", {
@@ -59,6 +62,7 @@ export async function getTopology(params: {
       include_l3: params.includeL3 ?? true,
       include_fdb: params.includeFdb ?? true,
       include_vms: params.includeVms ?? false,
+      include_tunnels: params.includeTunnels ?? false,
       online_only: params.onlineOnly ?? false,
     },
     paramsSerializer: { indexes: null },  // subnet_id 重複 key

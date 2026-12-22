@@ -20,11 +20,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sqlin import in_values
 from app.models.address import IPAddress
-from app.models.dns import DNSRecord, DNSServer, DNSZone
+from app.models.dns import PUBLIC_DNS_TYPES, DNSRecord, DNSServer, DNSZone
 from app.models.subnet import Subnet
 from app.services.dns import DNSAdapterError, get_adapter
-from app.services.dns.base import DNSRecordOp
+from app.services.dns.base import DNSAdapter, DNSRecordOp
 from app.services.dns_compare import normalize_name, normalize_value
+from app.services.public_dns_changes import ChangeRun, announce
 
 #: 某個 zone 讀到 0 筆（A/AAAA/PTR）、本地卻有這麼多筆以上：當成讀取有問題，不刪
 _log = logging.getLogger("jt_ipam.dns_sync")
@@ -181,8 +182,14 @@ IPAM_RECORD_TYPES = ("A", "AAAA", "PTR")
 
 
 async def _kept_types(session: AsyncSession, server: DNSServer) -> frozenset[str]:
-    """這台拉取時要存哪些類型：IPAM 那三種，加上它所在的比對群組勾的類型（SOA 永遠不存）。"""
+    """這台拉取時要存哪些類型：IPAM 那三種，加上它所在的比對群組勾的類型（SOA 永遠不存）。
+
+    公開 DNS（Cloudflare）例外：不進比對群組，常用類型全部存。"""
     keep = set(IPAM_RECORD_TYPES)
+    if server.type in PUBLIC_DNS_TYPES:
+        # 公開 DNS：CNAME（指向 Cloudflare Tunnel 或代管服務）、郵件與憑證授權紀錄都要看得到
+        from app.services.dns.cloudflare import RECORD_TYPES
+        return frozenset(keep | RECORD_TYPES)
     if server.compare_group_id is not None:
         from app.models.dns_compare_group import DNSCompareGroup
         from app.services.dns_compare import normalize_compare_types
@@ -190,6 +197,69 @@ async def _kept_types(session: AsyncSession, server: DNSServer) -> frozenset[str
                                      .where(DNSCompareGroup.id == server.compare_group_id))
         keep.update(normalize_compare_types(types))
     return frozenset(keep)
+
+
+async def _drop_gone_zones(session: AsyncSession, server: DNSServer, remote: set[str],
+                           problems: list[str], changes: ChangeRun) -> int:
+    """伺服器上已經沒有的 zone 整個刪掉（紀錄跟著刪）。以前只處理讀到的 zone，刪掉的 zone 永遠留著，
+    它的紀錄繼續餵給主機名稱、異常偵測、搜尋，比對群組也繼續拿它判定「一致」。
+
+    清單是空的、本地卻有不少紀錄：多半是權限或讀取有問題，不刪，記成問題（門檻同下面讀到 0 筆的 zone）。
+    zone 裡有 IPAM 推過去的紀錄也不刪（那是我方的資料，照舊標成 ipam_only 由人處理）。
+    """
+    local = {z.name: z for z in (await session.execute(
+        select(DNSZone).where(DNSZone.server_id == server.id))).scalars()}
+    gone = [z for n, z in local.items() if n not in remote]
+    if not gone:
+        return 0
+    if not remote:
+        kept = await session.scalar(select(func.count()).select_from(DNSRecord).where(
+            in_values(DNSRecord.zone_id, [z.id for z in gone]), DNSRecord.source == "from_dns_pulled"))
+        if (kept or 0) >= STALE_EMPTY_GUARD:
+            problems.append(f"empty zone list, kept {len(gone)} zones")
+            return 0
+    ours = set((await session.execute(select(DNSRecord.zone_id).where(
+        in_values(DNSRecord.zone_id, [z.id for z in gone]), DNSRecord.source == "from_ipam").distinct())).scalars())
+    drop = [z for z in gone if z.id not in ours]
+    counts = {z: n for z, n in (await session.execute(
+        select(DNSRecord.zone_id, func.count()).where(in_values(DNSRecord.zone_id, [z.id for z in drop]))
+        .group_by(DNSRecord.zone_id))).all()} if changes.active and drop else {}
+    for z in drop:
+        changes.zone_removed(z.name, counts.get(z.id, 0))
+        await session.delete(z)
+    await session.flush()
+    return len(drop)
+
+
+def _extras_unreadable(server: DNSServer, exc: DNSAdapterError) -> None:
+    """token 整個不能用了：Tunnel、Access、TLS 跟著讀不到，不可以繼續拿上一次的「讀得到」下結論。
+    連線逾時這種暫時的不動，讓它照時間過期（cloudflare.stale_before）。"""
+    code = getattr(exc, "code", None)
+    if server.type != "cloudflare" or not server.feature_status or code not in (
+            "cloudflare_invalid_token", "cloudflare_denied", "cloudflare_no_zones"):
+        return
+    now = datetime.now(UTC).isoformat()
+    server.feature_status = {k: {"ok": False, "code": code, "checked_at": now, "problems": []} for k in server.feature_status}
+
+
+async def _pull_cloudflare_extras(session: AsyncSession, server: DNSServer, adapter: DNSAdapter) -> None:
+    """Cloudflare 的選用功能（Tunnel、Access、網域的 TLS）：跟 DNS 用同一個 token。出錯只記狀況，不影響 DNS 同步。"""
+    from app.services.cloudflare_access import sync_access
+    from app.services.cloudflare_tunnel import sync_tunnels
+    from app.services.cloudflare_zone import sync_zones
+    status, name = dict(server.feature_status or {}), server.name
+    for feature, run in (
+            ("tunnel", lambda: sync_tunnels(session, server, adapter.client, adapter.accounts)),
+            ("access", lambda: sync_access(session, server, adapter.client, adapter.accounts)),
+            ("zone_tls", lambda: sync_zones(session, server, adapter.client, adapter.zone_ids))):
+        try:
+            async with session.begin_nested():
+                status[feature] = await run()
+        except Exception:
+            _log.exception("cloudflare %s sync failed for %s", feature, name)
+            status[feature] = {"ok": False, "code": "cloudflare_sync_failed", "problems": [],
+                               "checked_at": datetime.now(UTC).isoformat()}
+    server.feature_status = status
 
 
 async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int]:
@@ -211,6 +281,7 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
     except DNSAdapterError as exc:
         # 連不上 / 認證錯 = 硬失敗：寫 last_error 後往上拋，讓作業顯示「失敗」而非「成功 0」
         server.last_error = str(exc)
+        _extras_unreadable(server, exc)
         await session.commit()
         raise
 
@@ -218,6 +289,7 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
         zones_remote = await adapter.list_zones()
     except DNSAdapterError as exc:
         server.last_error = str(exc)
+        _extras_unreadable(server, exc)
         await session.commit()
         await adapter.close()
         raise
@@ -234,7 +306,12 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
         run_at = datetime.now(UTC)
         # 讀取失敗或結果可疑的 zone：它的記錄與名稱這一輪都不清（沒看到不代表伺服器上刪了）
         zone_problems: list[str] = []
+        # 公開 DNS 的名稱是服務名稱（www、mail…），不是哪一台主機的名字 → 不當成主機名稱來源
+        public = server.type in PUBLIC_DNS_TYPES
         summary.setdefault("removed_records", 0)
+        changes = ChangeRun.of(server, run_at)
+        summary["removed_zones"] = await _drop_gone_zones(session, server, {z.name for z in zones_remote},
+                                                          zone_problems, changes)
         for zinfo in zones_remote:
             summary["pulled_zones"] += 1
             zone = (
@@ -252,6 +329,7 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
                 )
                 session.add(zone)
                 await session.flush()
+            first_read = zone.last_sync_at is None
 
             try:
                 records = await adapter.list_records(zinfo.name)
@@ -268,6 +346,8 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
                 ).scalars().all()
             )
             local_keys = {(r.name, r.type, r.value): r for r in existing}
+            # 先記下原本的樣子：下面會直接改這些物件，改完再比就看不出代理狀態變了
+            before = [(r.name, r.type, r.value, bool(r.proxied)) for r in existing] if changes.active else []
             seen: set[tuple[str, str, str]] = set()
 
             for op in records:
@@ -277,11 +357,13 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
                 if (op.type or "").upper() not in keep_types:
                     continue
                 key = (op.name, op.type, op.value)
+                if key in seen:      # 同一輪回報兩次同樣的紀錄（截短後的長 TXT 也可能相同）：只存一筆
+                    continue
                 seen.add(key)
                 summary["pulled_records"] += 1
 
                 # 正解 A/AAAA → 先收集名稱，迴圈跑完再挑穩定的一個套用（見下方）
-                if zone.type == "forward" and op.type in ("A", "AAAA") and op.value and op.name:
+                if not public and zone.type == "forward" and op.type in ("A", "AAAA") and op.value and op.name:
                     is_apex = op.name.rstrip(".").lower() == zinfo.name.rstrip(".").lower()
                     (dns_apex_names if is_apex else dns_ip_names).setdefault(op.value, set()).add(op.name)
 
@@ -298,13 +380,16 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
                         consistency_state="dns_only",
                         last_seen_at=run_at,
                         name_norm=name_norm, value_norm=value_norm,
+                        proxied=op.proxied, comment=op.comment,
                     )
                     session.add(rec)
-                    if op.type in IPAM_RECORD_TYPES:      # 比對群組多存的類型不算「IPAM 沒有」
+                    if not public and op.type in IPAM_RECORD_TYPES:      # 比對群組多存的類型不算「IPAM 沒有」
                         summary["dns_only"] += 1
                 else:
                     rec.ttl = op.ttl
                     rec.last_seen_at = run_at
+                    if rec.proxied != op.proxied or rec.comment != op.comment:
+                        rec.proxied, rec.comment = op.proxied, op.comment
                     if rec.name_norm != name_norm or rec.value_norm != value_norm:
                         rec.name_norm, rec.value_norm = name_norm, value_norm
                     if rec.source == "from_ipam":
@@ -326,6 +411,11 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
             if gone and not seen and len(gone) >= STALE_EMPTY_GUARD:
                 zone_problems.append(f"{zinfo.name}: empty read, kept {len(gone)} records")
                 continue
+            if first_read:           # 新出現的網域整個算一筆，不要把裡面幾百筆紀錄都當成異動
+                changes.zone_added(zinfo.name, len(seen))
+            else:
+                changes.records(zinfo.name, before, [(op.name, op.type, op.value, bool(op.proxied)) for op in records
+                                                     if (op.type or "").upper() in keep_types])
             for rec in gone:
                 await session.delete(rec)
             summary["removed_records"] += len(gone)
@@ -382,12 +472,25 @@ async def pull_server(session: AsyncSession, server: DNSServer) -> dict[str, int
         if hn["breaker"]:
             zone_problems.append(f"hostname cleanup skipped: {hn['breaker']}")
 
+        if server.type == "cloudflare":
+            await _pull_cloudflare_extras(session, server, adapter)
+
+        summary["public_changes"] = await changes.save(session)
         server.last_sync_at = datetime.now(UTC)
         # 部分失敗要看得出來：以前最後一律設回 None，失敗的 zone 完全消失
         server.last_error = "; ".join(zone_problems) or None
         await session.commit()
     finally:
         await adapter.close()
+
+    if changes.items:
+        name = server.name
+        try:
+            await announce(session, changes, name)
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            _log.exception("public DNS change notification failed for %s", name)
 
     # 比對群組：這台同步完就比對它所在的組（用已同步的紀錄，不另外連 DNS）。比對出錯不影響同步本身
     if server.compare_group_id is not None:

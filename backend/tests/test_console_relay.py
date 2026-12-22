@@ -590,7 +590,7 @@ async def test_server_side_relay_moves_bytes_and_audits(db_session, fake_redis) 
 
 
 # ─────────────────── 長輪詢：代理掛斷後不可以替它領工作 ───────────────────
-async def test_jobs_long_poll_stops_claiming_once_the_agent_hangs_up(db_session) -> None:
+async def test_jobs_long_poll_stops_claiming_once_the_agent_hangs_up(db_session, monkeypatch) -> None:
     """代理重啟／斷線時，舊的長輪詢不可以再替它領工作（領走後回給死連線＝工作遺失，主控台乾等 15 秒）。
 
     要走**完整的 app**（含三層 BaseHTTPMiddleware）：`request.is_disconnected()` 在 BaseHTTPMiddleware 底下
@@ -599,8 +599,19 @@ async def test_jobs_long_poll_stops_claiming_once_the_agent_hangs_up(db_session)
     import hashlib
     from datetime import UTC, datetime, timedelta
 
+    from app.api.v1.endpoints import scan_agents as ep
     from app.main import create_app
     from app.models.agent_probe_job import STATUS_PENDING, AgentProbeJob
+
+    # 端點察覺斷線的時刻：不可以用固定秒數去猜，主機忙的時候登入代理就要好幾秒
+    noticed = asyncio.Event()
+    real_wait = ep._wait_disconnect
+
+    async def watched(request):
+        await real_wait(request)
+        noticed.set()
+
+    monkeypatch.setattr(ep, "_wait_disconnect", watched)
 
     agent = ScanAgent(name=f"hang-{uuid.uuid4().hex[:6]}", enroll_key_hash=hashlib.sha256(b"hangup-key").hexdigest())
     db_session.add(agent)
@@ -624,17 +635,18 @@ async def test_jobs_long_poll_stops_claiming_once_the_agent_hangs_up(db_session)
 
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
              "scheme": "http", "path": "/api/v1/scan-agents/jobs", "raw_path": b"/api/v1/scan-agents/jobs",
-             "query_string": b"wait=8", "root_path": "", "client": ("127.0.0.1", 50000),
+             "query_string": b"wait=20", "root_path": "", "client": ("127.0.0.1", 50000),
              "server": ("test", 80), "headers": [(b"host", b"test"), (b"x-agent-key", b"hangup-key")]}
-    started = time.monotonic()
     task = asyncio.create_task(app(scope, receive, send))
-    await asyncio.sleep(2.5)                              # 代理已經掛斷 1.5 秒
+    await asyncio.wait_for(noticed.wait(), timeout=60)    # 永遠收不到斷線訊號＝這裡逾時失敗
+    hung_up_at = time.monotonic()
     job = AgentProbeJob(agent_id=agent.id, kind="relay_open", status=STATUS_PENDING,
                         params={"sid": "0" * 32, "target": "192.0.2.1", "port": 22},
                         expires_at=datetime.now(UTC) + timedelta(seconds=30))
     db_session.add(job)
     await db_session.commit()
-    await asyncio.wait_for(task, timeout=15)
+    await asyncio.wait_for(task, timeout=40)
+    took = time.monotonic() - hung_up_at
     await db_session.refresh(job)
     assert job.status == STATUS_PENDING, "死掉的長輪詢把工作領走了"
-    assert time.monotonic() - started < 6, "代理掛斷後長輪詢還在等"
+    assert took < 12, "代理掛斷後長輪詢還在等"

@@ -43,6 +43,9 @@ export const Domains = {
   bulk: (names: string[]) =>
     apiClient.post<{ created: { id: string; name: string }[]; skipped: { value: string; reason: string }[] }>(
       "/api/v1/domains/bulk", { names }).then((r) => r.data),
+  /** 還沒建檔的網域名稱（來自已同步的公開 DNS） */
+  suggestions: () =>
+    apiClient.get<{ names: string[]; total: number }>("/api/v1/domains/suggestions").then((r) => r.data),
   update: (id: string, body: DomainFields) => apiClient.patch<Domain>(`/api/v1/domains/${id}`, body).then((r) => r.data),
   remove: (id: string) => apiClient.delete(`/api/v1/domains/${id}`),
   refresh: (id: string) => apiClient.post<Domain>(`/api/v1/domains/${id}/rdap`).then((r) => r.data),

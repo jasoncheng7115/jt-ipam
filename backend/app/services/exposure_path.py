@@ -1,4 +1,5 @@
 """對外路徑（客戶許願清單 2026-10-28）：網際網路 → WAN IP → 防火牆 → [手動插入的設備] → 交換器埠 → 內部主機。
+經過 Cloudflare Tunnel 發布的（2026-12-23）：網際網路 → Cloudflare → Tunnel → 跑 cloudflared 的主機 → [手動] → 交換器埠 → 內部主機。
 
 自動推的部分（每一段都是有資料才出現，推不出來就不畫，不猜）：
 - WAN IP 與外部埠：NAT 規則的外部位址（沒有位址時寫介面，例如 wan）；承載它的電路（電路關聯的 WAN 位址）
@@ -63,8 +64,37 @@ async def _target_hops(session: AsyncSession, target: IPAddress, port: str | Non
     return out
 
 
+async def _tunnel_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, Any]]:
+    """經過 Cloudflare Tunnel 連到這個 IP 的：同一條 tunnel、同一個內部埠一條路徑，名稱併在一起。"""
+    from app.services.cloudflare_tunnel import load, opens
+    groups: dict[tuple[uuid.UUID, int | None], dict[str, Any]] = {}
+    for t in await load(session):
+        for x in t.services:
+            if x.target is None or x.target.ip_id != ip.id or not opens(x):
+                continue
+            g = groups.setdefault((t.id, x.port), {"t": t, "names": [], "open": []})
+            g["open"].append(x.open_to_all)
+            g["names"] += [n + (x.path or "") for n in x.names or [x.hostname or "*"] if n + (x.path or "") not in g["names"]]
+    paths: list[dict[str, Any]] = []
+    manual = [{**h, "auto": False} for h in await manual_hops(session, ip.id)] if groups else []
+    for (tid, port), g in list(groups.items())[:MAX_PATHS]:
+        t = g["t"]
+        hops: list[dict[str, Any]] = [
+            {"kind": "internet", "label": None, "auto": True},
+            {"kind": "cloudflare", "label": "Cloudflare", "names": sorted(g["names"]), # 有一個不用登入就算不用；None＝token 讀不到 Access，不知道
+             "access": False if True in g["open"] else None if None in g["open"] else True, "auto": True},
+            {"kind": "tunnel", "label": t.name, "status": t.status, "up": t.up, "tunnel_id": str(tid), "auto": True}]
+        if t.host is not None and t.host.ip_id != ip.id:
+            hops.append({"kind": "cloudflared", "label": t.host.ip, "hostname": t.host.hostname,
+                         "address_id": str(t.host.ip_id), "auto": True})
+        hops += manual + await _target_hops(session, ip, _ports(port, None))
+        paths.append({"id": f"tunnel:{tid}:{port or ''}", "nat_id": None, "nat_name": t.name, "protocol": "tcp",
+                      "via": "tunnel", "hops": hops, "editable_address_id": str(ip.id)})
+    return paths
+
+
 async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, Any]]:
-    """這個 IP 參與的每一條對外轉發（它是內部目標，或它是外部位址）各畫一條路徑。停用的 NAT 不算。"""
+    """這個 IP 參與的每一條對外轉發（它是內部目標，或它是外部位址）與每一條 Tunnel 各畫一條路徑。停用的 NAT 不算。"""
     from app.mcp.tools import _firewall_name_map, _sync_origin
     from app.services.circuit_links import circuits_carrying
     nats = list((await session.execute(
@@ -73,8 +103,9 @@ async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, An
             NATTranslation.disabled.is_(False),
             NATTranslation.type.in_(("port_forward", "one_to_one")))   # bounded: 兩個常數
         .order_by(NATTranslation.name).limit(MAX_PATHS))).scalars())
+    tunnels = await _tunnel_paths(session, ip)
     if not nats:
-        return []
+        return tunnels
     fw_names = await _firewall_name_map(session)
     paths: list[dict[str, Any]] = []
     for n in nats:
@@ -97,6 +128,6 @@ async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, An
         else:
             hops.append({"kind": "target", "label": n.redirect_alias, "port": _ports(n.dst_port, n.dst_port_to),
                          "unresolved": True, "auto": True})
-        paths.append({"nat_id": str(n.id), "nat_name": n.name, "protocol": n.protocol, "hops": hops,
+        paths.append({"id": str(n.id), "via": "nat", "nat_id": str(n.id), "nat_name": n.name, "protocol": n.protocol, "hops": hops,
                       "editable_address_id": str(target.id) if target is not None else None})
-    return paths
+    return [*paths, *tunnels]

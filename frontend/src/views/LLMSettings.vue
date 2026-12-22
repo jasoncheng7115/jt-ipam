@@ -97,7 +97,7 @@ async function loadRoleModels(role: Role) {
     roleModels.value[role] = res.models;
     if (res.error_detail || res.error) roleModelsError.value[role] = srvText(res.error_detail, res.error ?? "");
   } catch (e: any) {
-    roleModelsError.value[role] = e?.response?.data?.detail ?? String(e);
+    roleModelsError.value[role] = apiErrMsg(e);
   } finally {
     roleModelsLoading.value[role] = false;
   }
@@ -198,7 +198,7 @@ async function loadModels() {
       modelsError.value = srvText(res.error_detail, res.error ?? "");
     }
   } catch (e: any) {
-    modelsError.value = e?.response?.data?.detail ?? String(e);
+    modelsError.value = apiErrMsg(e);
   } finally {
     modelsLoading.value = false;
   }
@@ -256,9 +256,13 @@ async function doCheckThinking() {
   catch (e) { msg.error(apiErrMsg(e)); }
   finally { thinkBusy.value = false; }
 }
+/** 檢查失敗的原因：有代碼的（供應商選錯）翻成要改哪個設定，其他的照伺服器的原文 */
+function checkError(r: { error: string | null; error_code?: string | null }, max: number): string {
+  return r.error_code ? t(`errors.${r.error_code}`) : String(r.error ?? "").slice(0, max);
+}
 function thinkLine(r: ThinkingCheck): string {
   const who = `${t(`llm_settings.think_role_${r.role}`)} ${r.model}`;
-  if (!r.ok) return t("llm_settings.think_failed", { who, err: String(r.error ?? "").slice(0, 160) });
+  if (!r.ok) return t("llm_settings.think_failed", { who, err: checkError(r, 160) });
   if (!r.thinking) return t("llm_settings.think_off", { who, sec: r.seconds });
   const why = r.reasoning_chars ? t("llm_settings.think_why_chars", { n: r.reasoning_chars })
     : r.think_tag ? t("llm_settings.think_why_tag") : t("llm_settings.think_why_empty");
@@ -460,14 +464,12 @@ onMounted(() => { void load(); void loadTools(); void loadSubnets(); });
             <template #icon><n-icon><RefreshIcon /></n-icon></template>
             {{ t("llm_settings.reload_list") }}
           </n-button>
-          <span v-if="modelsError" style="color: var(--err-color, #e88080); font-size: 11px;">
-            {{ t("llm_settings.ollama_unreachable", { err: modelsError.slice(0, 80) }) }}
-          </span>
           <n-button text size="tiny" :loading="thinkBusy" data-testid="think-check" @click="doCheckThinking">
             <template #icon><n-icon><RefreshIcon /></n-icon></template>
             {{ t("llm_settings.think_check") }}
           </n-button>
         </n-space>
+        <p v-if="modelsError" class="hint" style="color:#e88080; margin: 0 0 4px" data-testid="models-error">{{ modelsError }}</p>
         <n-select
           :value="llm.chat_model"
           :options="chatModelOptions"
@@ -522,10 +524,10 @@ onMounted(() => { void load(); void loadTools(); void loadSubnets(); });
              指向維度不合 —— 所以要能當場問一次、把實際維度講出來。 -->
         <p v-if="embedResult" class="hint" :style="embedResult.ok ? 'color:#18a058' : 'color:#e88080'">
           {{ embedResult.ok
-            ? t("llm_settings.embed_ok", { dim: embedResult.dim })
+            ? t(embedResult.shortened ? "llm_settings.embed_ok_shortened" : "llm_settings.embed_ok", { dim: embedResult.dim })
             : embedResult.dim
               ? t("llm_settings.embed_dim_mismatch", { dim: embedResult.dim, expected: embedResult.expected })
-              : t("llm_settings.embed_failed", { err: String(embedResult.error).slice(0, 120) }) }}
+              : t("llm_settings.embed_failed", { err: checkError(embedResult, 120) }) }}
         </p>
         <p class="hint">{{ t("llm_settings.embed_hint", { expected: embedResult?.expected ?? 768 }) }}</p>
         <!-- 換過模型之後，既有物件的向量還是空的 —— 沒有這顆按鈕，使用者無從讓
@@ -601,10 +603,8 @@ onMounted(() => { void load(); void loadTools(); void loadSubnets(); });
             <template #icon><n-icon><RefreshIcon /></n-icon></template>
             {{ t("llm_settings.reload_list") }}
           </n-button>
-          <span v-if="roleModelsError.interpret" style="color: var(--err-color, #e88080); font-size: 11px;">
-            {{ t("llm_settings.ollama_unreachable", { err: roleModelsError.interpret.slice(0, 80) }) }}
-          </span>
         </n-space>
+        <p v-if="roleModelsError.interpret" class="hint" style="color:#e88080; margin: 0 0 4px" data-testid="interpret-models-error">{{ roleModelsError.interpret }}</p>
         <n-select
           :value="llm.ai_interpret_model"
           :options="interpretModelOptions"
@@ -660,10 +660,8 @@ onMounted(() => { void load(); void loadTools(); void loadSubnets(); });
             <template #icon><n-icon><RefreshIcon /></n-icon></template>
             {{ t("llm_settings.reload_list") }}
           </n-button>
-          <span v-if="roleModelsError.audit" style="color: var(--err-color, #e88080); font-size: 11px;">
-            {{ t("llm_settings.ollama_unreachable", { err: roleModelsError.audit.slice(0, 80) }) }}
-          </span>
         </n-space>
+        <p v-if="roleModelsError.audit" class="hint" style="color:#e88080; margin: 0 0 4px" data-testid="audit-models-error">{{ roleModelsError.audit }}</p>
         <n-select
           :value="llm.ai_audit_model"
           :options="auditModelOptions"

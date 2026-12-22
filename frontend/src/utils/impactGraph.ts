@@ -212,6 +212,8 @@ export function subjectLink(n: { type: string; subject_id?: string | null; kind?
     case "ip_address": return id ? { name: "addresses", query: { open: id } } : null;
     case "subnet": return id ? { name: "subnet-detail", params: { id } } : null;
     case "dns_record": return { name: "dns" };
+    case "public_name": return { name: "attack_surface", query: { tab: "fqdn" } };
+    case "cf_tunnel": return { name: "attack_surface", query: { tab: "tunnel" } };
     case "virtual_machine": return { name: "virt" };
     case "integration": return n.kind && INTEGRATION_PAGE[n.kind] ? { name: INTEGRATION_PAGE[n.kind] } : null;
     case "librenms_device": return { name: "librenms" };

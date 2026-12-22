@@ -5,6 +5,7 @@
  * 用 fetch 而非 EventSource（後者不支援 POST，也帶不了 Authorization）。
  */
 import { apiClient } from "@/api/client";
+import type { CfLogin } from "@/api/cloudflare";
 import { getAccessToken } from "@/api/token";
 import { srvText } from "@/utils/wsError";
 
@@ -68,12 +69,22 @@ export interface ExternalDnsAnswer {
   resolver: string; rcode: string; a: string[]; aaaa: string[]; cname: string[];
   ttl: number | null; authoritative: boolean; error: string | null;
 }
+/** 公開 DNS（Cloudflare）上的紀錄：查到的是代理的位址時，來源站要看這裡 */
+export interface PublicDnsInfo {
+  server: string; zone: string; proxied: boolean; wildcard: boolean;
+  tunnel: string | null; tunnel_name?: string | null; external: string | null;
+  origin: string[]; origin_owners: Record<string, string | null>;
+  /** Cloudflare Access：從外面連要不要先登入；null＝不知道 */
+  login?: CfLogin | null;
+}
 export interface ExternalDnsName {
   status: string; addresses: string[]; owners: Record<string, string | null>;
-  answers: ExternalDnsAnswer[]; checked_at: string | null;
+  answers: ExternalDnsAnswer[]; checked_at: string | null; public?: PublicDnsInfo;
 }
 export interface ExternalDnsView {
   configured: boolean; public_domains: string[]; last_run_at: string | null;
+  /** 有整合公開 DNS：FQDN 頁籤多顯示對外方式與來源站 */
+  has_public_dns?: boolean; names_truncated?: boolean;
   last_summary: Record<string, unknown> | null; names: Record<string, ExternalDnsName>;
 }
 export async function getExternalDns(): Promise<ExternalDnsView> {

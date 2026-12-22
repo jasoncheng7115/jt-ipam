@@ -328,7 +328,7 @@ const ANOMALY_LABEL: Record<string, string> = {
   k8s_conflicts: "anomaly.k8s_conflicts",
   unauthorized_ips: "anomaly.unauthorized", rogue_dhcp: "anomaly.rogue_dhcp", external_exposure: "anomaly.exposure",
   dangling_dns: "anomaly.dangling_dns", duplicate_ip_records: "anomaly.dup_ip", suspicious_changes: "anomaly.changes",
-  fw_rule_rot: "anomaly.fw_rot",
+  fw_rule_rot: "anomaly.fw_rot", public_dns: "anomaly.public_dns",
 };
 
 function anomalyLines(d: D, h: SectionHelpers): string[] {
@@ -345,6 +345,19 @@ function anomalyLines(d: D, h: SectionHelpers): string[] {
 function aiLines(d: D, h: SectionHelpers): string[] {
   return ((d.ai_findings ?? []) as D[]).map((f) => join([
     `[${label(h, `ai_audit.sev_${f.severity}`, f.severity ?? "—")}] ${f.title ?? ""}`, h.fmt(f.at),
+  ]));
+}
+
+/** 網際網路上連得到這台的名稱（公開 DNS）：怎麼到的、哪些埠、紀錄裡的位址 */
+function publicNameLines(d: D, h: SectionHelpers): string[] {
+  return ((d.public_names ?? []) as D[]).map((p) => join([
+    p.name,
+    label(h, `surface.pub_${p.via === "tunnel" ? "tunnel" : p.proxied ? "proxied" : "direct"}`, ""),
+    p.via === "nat" ? h.t("investigate.pub_via_nat", { ip: p.address })
+      : p.via === "tunnel" ? h.t(`investigate.pub_via_tunnel${p.tunnel_up === false ? "_down" : ""}`, { name: p.tunnel }) : p.address,
+    (p.ports ?? []).join("、") || null,
+    p.ambiguous ? h.t("surface.pub_maybe") : null,
+    p.server,
   ]));
 }
 
@@ -393,6 +406,7 @@ export function midSections(d: D | null | undefined, h: SectionHelpers): InvSect
 export function tailSections(d: D | null | undefined, h: SectionHelpers): InvSection[] {
   if (!d?.found) return [];
   return [
+    make("public_names", h.t("investigate.sec_public_names"), publicNameLines(d, h), len(d.public_names)),
     make("fw_refs", h.t("investigate.sec_fw_refs"), fwRefLines(d, h)),
     make("dhcp_rogue", h.t("investigate.sec_dhcp_rogue"), rogueLines(d, h), len(d.dhcp_rogue)),
     make("anomalies", h.t("investigate.sec_anomalies"), anomalyLines(d, h), len(d.anomalies)),

@@ -178,6 +178,7 @@ export function formatSummary(kind: string, summary: any, t: T): string {
     const p: string[] = [];
     if (num(summary.pulled_zones)) p.push(`zones ${num(summary.pulled_zones)}`);
     if (num(summary.pulled_records)) p.push(`records ${num(summary.pulled_records)}`);
+    if (num(summary.removed_zones)) p.push(`zones ${t("tasks.summary.removed_n", { n: num(summary.removed_zones) })}`);
     if (num(summary.hostname_obs)) p.push(`hostname ${num(summary.hostname_obs)}`);
     if (num(summary.mismatches)) p.push(`mismatch ${num(summary.mismatches)}`);
     if (num(summary.dns_only)) p.push(`DNS-only ${num(summary.dns_only)}`);

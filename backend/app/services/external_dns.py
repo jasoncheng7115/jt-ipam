@@ -17,6 +17,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.services.public_dns import PublicName, public_names
+
 SETTINGS_KEY = "dns_resolvers"
 MAX_RESOLVERS = 10
 MAX_DOMAINS = 50
@@ -27,7 +29,7 @@ CONCURRENCY = 10
 AUTH_NS_MAX = 2
 
 #: 外部狀態（畫面翻譯：surface.ext_st_<值>）
-STATUSES = ("consistent", "not_public", "foreign", "mismatch", "no_path", "query_failed",
+STATUSES = ("consistent", "proxied", "not_public", "foreign", "mismatch", "no_path", "query_failed",
             "outside_domains", "not_checked")
 
 
@@ -281,13 +283,15 @@ def owner_of(ip: str, own: dict[str, OwnAddress], ranges: list[str]) -> OwnAddre
 
 
 def classify(answers: list[dict[str, Any]], *, own: dict[str, OwnAddress], ranges: list[str],
-             row_firewalls: set[str]) -> dict[str, Any]:
+             row_firewalls: set[str], public: PublicName | None = None) -> dict[str, Any]:
     """各解析器的答案 → 外部狀態、公網位址與它們屬於誰。
 
     - 遞迴解析器（不含權威）之間答案不同、或權威伺服器有位址且跟它們不同 → mismatch
     - 都沒有位址：都是 NXDOMAIN／NODATA → not_public；有逾時／錯誤而沒有任何成功 → query_failed
     - 位址都不是我方 → foreign（CDN／雲端，或懸空記錄 → 子網域接管風險）
     - 是我方某台防火牆的位址，但對外開放清單裡這個名稱沒有經過那台 → no_path
+    - `public`＝公開 DNS（Cloudflare）上的紀錄。經過代理時查到的是 Cloudflare 的位址，歸屬改看來源站：
+      來源站是我方、有開口 → proxied；沒有開口 → no_path；不是我方 → foreign。Tunnel 不需要開口 → proxied
     """
     if not answers:
         return {"status": "not_checked", "addresses": [], "owners": {}}
@@ -301,26 +305,45 @@ def classify(answers: list[dict[str, Any]], *, own: dict[str, OwnAddress], range
               for o in [owner_of(ip, own, ranges)]}
     if not ok:
         return {"status": "query_failed", "addresses": [], "owners": {}}
-    if len(sets) > 1 or (auth_sets and sets and any(s not in sets for s in auth_sets)):
+    # 經過代理的名稱：Cloudflare 每次回哪幾個位址都可能不同，不是「各地看到的不一樣」
+    rotating = public is not None and public.proxied and all(sets) and all(auth_sets)
+    if not rotating and (len(sets) > 1 or (auth_sets and sets and any(s not in sets for s in auth_sets))):
         return {"status": "mismatch", "addresses": addrs, "owners": owners}
     if not addrs:
         if auth_sets:     # 只有權威有答案（解析器快取了「不存在」）也算不一致
             return {"status": "mismatch", "addresses": sorted({x for s in auth_sets for x in s}), "owners": {}}
         return {"status": "not_public", "addresses": [], "owners": {}}
     mine = [owner_of(ip, own, ranges) for ip in addrs]
+    if public is not None and public.proxied and not any(mine):
+        return {"status": _proxied_status(public, own=own, ranges=ranges, row_firewalls=row_firewalls),
+                "addresses": addrs, "owners": owners}
     if not any(mine):
         return {"status": "foreign", "addresses": addrs, "owners": owners}
     fws = {o.firewall for o in mine if o and o.firewall}
-    if fws and row_firewalls and not (fws & row_firewalls):
+    # 公開 DNS 的名稱一定要有開口才到得了主機；內部名稱沒有防火牆資訊時不判
+    if fws and (row_firewalls or public is not None) and not (fws & row_firewalls):
         return {"status": "no_path", "addresses": addrs, "owners": owners}
     return {"status": "consistent", "addresses": addrs, "owners": owners}
+
+
+def _proxied_status(public: PublicName, *, own: dict[str, OwnAddress], ranges: list[str],
+                    row_firewalls: set[str]) -> str:
+    if public.tunnel:
+        return "proxied"
+    origin = [o for o in (owner_of(ip, own, ranges) for ip in public.addresses) if o]
+    if not origin:
+        return "foreign"
+    fws = {o.firewall for o in origin if o.firewall}
+    return "no_path" if fws and not (fws & row_firewalls) else "proxied"
 
 
 # ── 查詢一輪、存結果、找變動 ─────────────────────────────────────────────────
 
 STATE_KEY = "dns_resolvers_state"
-#: 一輪最多查幾個名稱（對外網域底下、對外開放清單裡有的名稱；實務上幾十到幾百個）
+#: 一輪最多查幾個名稱（實務上幾十到幾百個）。超過時先查對外開放清單上的，其餘輪流：最久沒查的先
 MAX_NAMES = 1000
+#: 頁面一次最多帶幾個公開 DNS 的名稱（超大的 zone 上萬筆；超過時 names_truncated＝true）
+MAX_VIEW_NAMES = 5000
 CHANGE_KEEP_DAYS = 90
 #: 自身位址算「防火牆」的來源：比對對外開放清單的防火牆欄（LibreNMS／SNMP 只代表「是我方的」）
 FIREWALL_SOURCES = ("opnsense", "pfsense", "fortigate", "mikrotik", "paloalto", "checkpoint", "sophos", "vyos", "openwrt", "draytek")
@@ -345,8 +368,9 @@ async def _set_state(session: AsyncSession, **kw: Any) -> None:
     await session.flush()
 
 
-def configured(settings: dict[str, Any]) -> bool:
-    return bool(settings["public_domains"]) and any(r["enabled"] for r in settings["resolvers"])
+def configured(settings: dict[str, Any], public: dict[str, PublicName] | None = None) -> bool:
+    """有解析器、也有東西可查：設了對外網域，或整合了公開 DNS（那上面的名稱本來就是公開的）。"""
+    return bool(settings["public_domains"] or public) and any(r["enabled"] for r in settings["resolvers"])
 
 
 async def surface_fqdns(session: AsyncSession) -> dict[str, set[str]]:
@@ -354,8 +378,11 @@ async def surface_fqdns(session: AsyncSession) -> dict[str, set[str]]:
     from app.services.fw_lookup import attack_surface
     out: dict[str, set[str]] = {}
     for it in await attack_surface(session, limit=None, nat_limit=None):
-        for f in (it.get("identity") or {}).get("fqdns") or []:
-            out.setdefault(str(f).lower().rstrip("."), set()).update([it["firewall"]] if it.get("firewall") else [])
+        names = [*((it.get("identity") or {}).get("fqdns") or []), *(p["name"] for p in it.get("public_names") or [])]
+        # 經過 Tunnel 的 `firewall` 是 tunnel 的名稱，不是防火牆：混進來會判成「防火牆上沒有開口」
+        fw = [it["firewall"]] if it.get("firewall") and it.get("via") != "tunnel" else []
+        for f in names:
+            out.setdefault(str(f).lower().rstrip("."), set()).update(fw)
     return out
 
 
@@ -383,24 +410,31 @@ async def run_round(session: AsyncSession) -> dict[str, Any]:
     """查一輪：對外網域底下的名稱 × 啟用的解析器（＋權威）。結果覆蓋舊的，公網位址變了就記錄並通知。"""
     from datetime import UTC, datetime, timedelta
 
-    from sqlalchemy import delete, select
+    from sqlalchemy import Text, delete, select
     from sqlalchemy.dialects.postgresql import insert
 
+    from app.core.sqlin import in_values
     from app.models.external_dns import ExternalDnsChange, ExternalDnsResult
 
     settings = await get_settings(session)
     started = datetime.now(UTC)
-    if not configured(settings):
+    public = {n: p for n, p in (await public_names(session)).items() if not p.wildcard}
+    if not configured(settings, public):
         await _set_state(session, last_run_at=started.isoformat(), last_summary={"skipped": "not_configured"})
         return {"skipped": "not_configured"}
-    names = sorted(n for n in await surface_fqdns(session) if in_public_domains(n, settings["public_domains"]))
-    truncated = len(names) > MAX_NAMES
-    names = names[:MAX_NAMES]
+    # 內部名稱只查對外網域底下的；公開 DNS 上的名稱本來就是公開的，全部都查
+    surface = set(await surface_fqdns(session))
+    wanted = {n for n in surface if in_public_domains(n, settings["public_domains"])} | set(public)
 
     prev: dict[str, list[dict[str, Any]]] = {}
+    checked: dict[str, datetime] = {}
     for r in (await session.execute(select(ExternalDnsResult))).scalars().all():
         prev.setdefault(r.fqdn, []).append({"rcode": r.rcode, "a": r.a, "aaaa": r.aaaa,
                                             "authoritative": r.authoritative})
+        checked[r.fqdn] = max(r.checked_at, checked.get(r.fqdn, r.checked_at))
+    epoch = datetime.min.replace(tzinfo=UTC)
+    names = sorted(wanted, key=lambda n: (n not in surface, checked.get(n, epoch), n))[:MAX_NAMES]
+    truncated = len(wanted) > MAX_NAMES
     sem = asyncio.Semaphore(CONCURRENCY)
 
     async def one(n: str) -> tuple[str, list[Answer]]:
@@ -424,16 +458,21 @@ async def run_round(session: AsyncSession) -> dict[str, Any]:
         new_rows = [x.as_dict() for x in answers]
         old_set, new_set = _recursive_addresses(prev.get(name, [])), _recursive_addresses(new_rows)
         # 第一次查到不算變動；這輪全部查不到（逾時等）也不算 —— 不然連不上外網就會報「全部變了」
-        if name in prev and old_set != new_set and any(x["rcode"] in ("NOERROR", "NXDOMAIN", "NODATA")
-                                                       for x in new_rows if not x["authoritative"]):
+        # 經過代理的名稱查到的是 Cloudflare 的位址，它自己會換；真正要看的是紀錄本身（來源站）
+        hidden = name in public and public[name].proxied
+        if name in prev and old_set != new_set and not hidden and any(
+                x["rcode"] in ("NOERROR", "NXDOMAIN", "NODATA") for x in new_rows if not x["authoritative"]):
             changes.append({"fqdn": name, "old": old_set, "new": new_set})
             session.add(ExternalDnsChange(fqdn=name, old=old_set, new=new_set, changed_at=started))
-    # 這輪沒查的（名稱不在清單了、解析器拿掉了）不留舊答案
-    await session.execute(delete(ExternalDnsResult).where(ExternalDnsResult.checked_at < started))
+    # 名稱不在清單了、或解析器拿掉了：不留舊答案。只是這輪沒輪到的，上一次的答案留著
+    if gone := prev.keys() - wanted:
+        await session.execute(delete(ExternalDnsResult).where(in_values(ExternalDnsResult.fqdn, gone, type_=Text())))
+    await session.execute(delete(ExternalDnsResult).where(
+        in_values(ExternalDnsResult.fqdn, names, type_=Text()), ExternalDnsResult.checked_at < started))
     await session.execute(delete(ExternalDnsChange).where(
         ExternalDnsChange.changed_at < started - timedelta(days=CHANGE_KEEP_DAYS)))
     summary = {"names": len(names), "queries": queries, "failed": failed, "changed": len(changes),
-               "truncated": truncated}
+               "truncated": truncated, "total": len(wanted)}
     await _set_state(session, last_run_at=started.isoformat(), last_summary=summary)
     if changes and settings["notify_on_change"]:
         from app.services.notification import notify_admins_event
@@ -452,6 +491,8 @@ async def view(session: AsyncSession) -> dict[str, Any]:
     from sqlalchemy import select
 
     from app.models.external_dns import ExternalDnsResult
+    from app.services.cloudflare_access import AccessIndex
+    from app.services.cloudflare_tunnel import load as load_tunnels
 
     settings = await get_settings(session)
     state = await get_state(session)
@@ -462,14 +503,30 @@ async def view(session: AsyncSession) -> dict[str, Any]:
             ExternalDnsResult.fqdn, ExternalDnsResult.authoritative, ExternalDnsResult.resolver))).scalars().all():
         rows.setdefault(r.fqdn, []).append(r)
     out: dict[str, Any] = {}
-    for name, fws in fqdns.items():
-        if not in_public_domains(name, settings["public_domains"]):
+    public = await public_names(session)
+    access = await AccessIndex.load(session)
+    truncated = len(public) > MAX_VIEW_NAMES
+    shown = dict(sorted(public.items())[:MAX_VIEW_NAMES])
+    tunnels = {t.tunnel_id: t for t in await load_tunnels(session, names=public)}
+    for name in {**fqdns, **shown}:
+        fws, pub = fqdns.get(name, set()), public.get(name)
+        if pub is None and not in_public_domains(name, settings["public_domains"]):
             out[name] = {"status": "outside_domains", "answers": [], "addresses": [], "owners": {}, "checked_at": None}
             continue
         ans = [{"resolver": r.resolver, "rcode": r.rcode, "a": r.a, "aaaa": r.aaaa, "cname": r.cname, "ttl": r.ttl,
                 "authoritative": r.authoritative, "error": r.error} for r in rows.get(name, [])]
-        cls = classify(ans, own=own, ranges=settings["public_ranges"], row_firewalls=fws)
+        cls = classify(ans, own=own, ranges=settings["public_ranges"], row_firewalls=fws, public=pub)
         checked = max((r.checked_at for r in rows.get(name, [])), default=None)
         out[name] = {**cls, "answers": ans, "checked_at": checked.isoformat() if checked else None}
-    return {"configured": configured(settings), "public_domains": settings["public_domains"],
+        if pub is not None:
+            owners = {ip: owner_of(ip, own, settings["public_ranges"]) for ip in pub.addresses}
+            out[name]["public"] = {
+                "server": pub.server, "zone": pub.zone, "proxied": pub.proxied, "wildcard": pub.wildcard,
+                "tunnel": pub.tunnel, "external": pub.external, "origin": pub.addresses,
+                "tunnel_name": tunnels[pub.tunnel].name if pub.tunnel in tunnels else None,
+                "tunnel_up": tunnels[pub.tunnel].up if pub.tunnel in tunnels else None,
+                "login": login.as_dict() if (login := access.for_name(pub)) else None,
+                "origin_owners": {ip: o.label if o else None for ip, o in owners.items()}}
+    return {"configured": configured(settings, public), "has_public_dns": bool(public), "names_truncated": truncated,
+            "public_domains": settings["public_domains"],
             "last_run_at": state.get("last_run_at"), "last_summary": state.get("last_summary"), "names": out}

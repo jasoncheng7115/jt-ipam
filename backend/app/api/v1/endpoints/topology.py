@@ -26,10 +26,11 @@ async def topology(
     include_l3: bool = Query(True),
     include_fdb: bool = Query(True, description="用 FDB 推導存取層與交換器骨幹"),
     include_vms: bool = Query(False, description="畫虛擬機與它所在的實體主機（預設關）"),
+    include_tunnels: bool = Query(False, description="畫 Cloudflare Tunnel 與它發布的服務（預設關）"),
     online_only: bool = Query(False, description="只畫上線的裝置"),
 ) -> dict[str, Any]:
     """拓樸圖。只被授權部分物件的帳號（2026-10-09 起）也看得到，但只有看得到的裝置、子網路與
-    兩端都看得到的連線；VPN 與虛擬機不畫（回應的 hidden_layers）。零權限帳號仍是 403。"""
+    兩端都看得到的連線；VPN、虛擬機與 Tunnel 不畫（回應的 hidden_layers）。零權限帳號仍是 403。"""
     from app.mcp.tools import has_global_read
     limited = not await has_global_read(session, _user)
     return await build_topology(
@@ -42,6 +43,7 @@ async def topology(
         include_l3=include_l3,
         include_fdb=include_fdb,
         include_vms=include_vms,
+        include_tunnels=include_tunnels,
         online_only=online_only,
         scope_limited=limited,
     )

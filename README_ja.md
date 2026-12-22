@@ -11,7 +11,7 @@
 
 **🌐 [プロジェクトサイト →](https://jasoncheng7115.github.io/jt-ipam/?lang=ja)**
 
-> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
+> 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Cloudflare（Beta）、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
 >
 > Jason Tools Co., Ltd. 提供 · ライセンス：AGPL-3.0 · English: [README.md](README.md) · 繁體中文: [README_zh-TW.md](README_zh-TW.md)
 
@@ -21,7 +21,7 @@
 
 phpIPAM の利用者がその日から使えるよう操作の流れを揃えつつ、現代的な技術スタックでゼロから作り直しています（phpIPAM のコードは使っていません）。連携が中核です。
 
-- **DNS**：PowerDNS、BIND 9、OPNsense Unbound、Univention UCS、Microsoft Windows DNS、Technitium DNS Server（読み取りのみ：正引き・逆引きのレコードと整合性を読み取り、DNS サーバーには書き込みません。Windows DNS は WinRM で、既定は NTLM 暗号化を強制した HTTP 5985、HTTPS 5986 も可）
+- **DNS**：PowerDNS、BIND 9、OPNsense Unbound、Univention UCS、Microsoft Windows DNS、Technitium DNS Server（読み取りのみ：正引き・逆引きのレコードと整合性を読み取り、DNS サーバーには書き込みません。Windows DNS は WinRM で、既定は NTLM 暗号化を強制した HTTP 5985、HTTPS 5986 も可）。公開 DNS は**Cloudflare**（Beta、読み取り専用の API トークン）に対応し、各公開口の公開名、プロキシ経由かどうか、オリジンを表示し、オリジンの露出、乗っ取られる恐れのある名前、SPF や DMARC のないドメインを見つけ、**Cloudflare Tunnel** 経由で公開しているサービスとその先の内部ホスト、**Cloudflare Access** のログインが必要な名前、証明書の有効期限、公開 DNS の変更履歴も表示します
 - **LibreNMS**：機器の同期、ARP / FDB の収集、死活状態の突き合わせ、監視への自動登録
 - **SNMP 収集（スキャンエージェント）**：LibreNMS のないネットワーク向けに、サブネットを担当するスキャンエージェントが、割り当てたネットワーク機器を読み取り専用の SNMP v2c/v3 で読みます（認証情報は一元管理し、API では返しません）。ルーターの ARP テーブルでルーター越しに見えない MAC を補い、スイッチの MAC テーブル（Q-BRIDGE / BRIDGE-MIB、Cisco は VLAN ごと）でホストの接続ポートを特定し、LLDP / CDP のネイバーでトポロジーにスイッチ間のリンクを描き、インターフェイスを機器ポートにします。エージェントのインストーラーは net-snmp のクライアントツール（`snmp` / `net-snmp-utils` / `net-snmp-tools`）も導入します
 - **Zabbix**：監視面を補う読み取り専用の連携です。ホストと IP の対応、実効状態の根拠としての死活、メンテナンス期間、そして**監視の抜け**（IPAM がホスト名を持っているのに Zabbix が見ていないアドレス）が分かります。ARP と FDB は Zabbix の標準データに含まれないため、引き続き LibreNMS が担当します

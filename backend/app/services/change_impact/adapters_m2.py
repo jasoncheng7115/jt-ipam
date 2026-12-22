@@ -492,6 +492,47 @@ async def services(ctx: Ctx, *, report_unmodeled: bool = True) -> None:
                          params={"service": svcs[sid].name}))
 
 
+async def public_names(ctx: Ctx) -> None:
+    """公開 DNS 上的哪些名稱會連不到（使用者 2026-12-23）：經過 NAT 或 Cloudflare Tunnel 連到這次會停的主機，
+    或那條 tunnel 的 cloudflared 就跑在會停的主機上。登錄服務是選用的，這個不用登錄就有。"""
+    from app.services.cloudflare_tunnel import load
+    from app.services.fw_lookup import attack_surface
+    from app.services.public_dns import public_names as read_names
+    hit = {uuid.UUID(r.split(":", 1)[1]): st for r, st in ctx.status.items() if r.startswith("ip:") and st != AVAILABLE}
+    if not hit:
+        return
+    known = await read_names(ctx.session)
+    if not known or not ctx.allowed("dns") or not ctx.allowed("nat"):
+        return
+    names: dict[str, list[tuple[str, uuid.UUID | None, str]]] = defaultdict(list)
+    for row in await attack_surface(ctx.session, limit=None, nat_limit=None):
+        raw = row["identity"].get("ip_id")
+        ip_id = uuid.UUID(str(raw)) if raw else None
+        via = f"Cloudflare Tunnel {row['tunnel']['name']}" if row["via"] == "tunnel" else "NAT"
+        for n in row.get("public_names") or []:
+            names[n["name"]].append((hit.get(ip_id, AVAILABLE) if ip_id else AVAILABLE, ip_id, via))
+    for t in await load(ctx.session, names=known):
+        if t.host is None or t.host.ip_id not in hit:
+            continue
+        # 同一條 tunnel 在別台也有 cloudflared：這台停了，連線會走另一台，但沒辦法確認那台連不連得到服務
+        st = UNKNOWN if len(t.connectors) > 1 else hit[t.host.ip_id]
+        for n in {n for x in t.services for n in x.names}:
+            names[n] = [(_worse(s, st), t.host.ip_id if s == AVAILABLE else i, f"Cloudflare Tunnel {t.name}")
+                        for s, i, _ in names.get(n) or [(AVAILABLE, None, "")]]
+    for name, rows in sorted(names.items()):
+        bad = [r for r in rows if r[0] != AVAILABLE]
+        if not bad:
+            continue
+        down = all(r[0] == UNAVAILABLE for r in rows)
+        via = ", ".join(sorted({r[2] for r in bad}))
+        key = ctx.add(Evidence(key=f"public_name:{name}", source_type="dns", object_type="public_name", label=name[:300],
+                               payload={"via": via, "hosts": sorted({str(r[1]) for r in bad if r[1]})},
+                               freshness="unknown"))
+        ctx.find(Finding("service.public_name_down" if down else "service.public_name_unverified", "public_name",
+                         name[:300], [key], subject_key=f"public_name:{name}", params={"name": name, "via": via},
+                         links=[(f"ip_address:{i}", "requires_service") for i in sorted({r[1] for r in bad if r[1]}, key=str)]))
+
+
 # ─────────────────── 改址、除役也要看服務 ───────────────────
 
 async def service_refs(ctx: Ctx) -> None:

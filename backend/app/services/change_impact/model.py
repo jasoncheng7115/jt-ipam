@@ -20,7 +20,8 @@ ENGINE_VERSION = "1"
 # 5：正式站台評估逐筆稽核後修正（2026-10-21）：追 CNAME 鏈、LXC 設定裡的靜態位址要改、
 #    沒綁固定位址的 Wazuh 代理只是參考
 # 6：電路的 WAN 位址關聯到 IPAM、租用設備除役要歸還、對外路徑上手動插入的設備（客戶許願清單，2026-10-29）
-RULES_VERSION = "6"
+# 8：Cloudflare Tunnel 的服務、連線主機與私有路由；維護時哪些公開名稱會連不到（2026-12-23）
+RULES_VERSION = "8"
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,17 @@ RULES: dict[str, Rule] = {
     "dns.ptr_record": _r("dns", "change_required", "low", "review", "explicit", "OLD_IP_PTR_RECORD"),
     # 經 CNAME（可能好幾層）指到舊位址的 A 記錄：別名本身不用改，但改完要一起驗證
     "dns.cname_chain": _r("dns", "reference_only", "low", "informational", "explicit", "DNS_CNAME_CHAIN"),
+    # 公開 DNS（Cloudflare）：改的是網際網路上的人連進來的位址；經過代理的，改的是 Cloudflare 去連的來源站
+    "dns.public_record": _r("dns", "change_required", "high", "review", "explicit", "PUBLIC_DNS_RECORD"),
+    "dns.public_origin": _r("dns", "change_required", "high", "review", "explicit", "PUBLIC_DNS_ORIGIN"),
+    # 經過 NAT 連到這台的公開名稱：DNS 不用改（指向防火牆），但 NAT 改完要一起驗證
+    "dns.public_name": _r("dns", "reference_only", "low", "informational", "explicit", "PUBLIC_NAME_VIA_NAT"),
+    # Cloudflare Tunnel：發布的服務直接寫著這個位址（要改）；用名稱指到這台（內部 DNS 改了就跟著走，要驗證）；
+    # cloudflared 跑在這台（停了整條 tunnel 就斷）；給 WARP 使用者的私有路由涵蓋舊位址、不含新位址
+    "dns.tunnel_service": _r("dns", "change_required", "high", "review", "explicit", "TUNNEL_SERVICE"),
+    "dns.tunnel_service_name": _r("dns", "reference_only", "low", "informational", "explicit", "TUNNEL_SERVICE_BY_NAME"),
+    "dns.tunnel_host": _r("dns", "potential_disruption", "high", "review", "inferred", "TUNNEL_HOST"),
+    "dns.tunnel_route": _r("dns", "change_required", "medium", "review", "explicit", "TUNNEL_ROUTE"),
     # AdGuard 的 DNS 改寫或用戶端設定有這個位址（從主機名稱觀測得知）
     "dns.adguard_entry": _r("dns", "change_required", "medium", "review", "explicit", "ADGUARD_ENTRY"),
     "dhcp.reservation": _r("dhcp", "change_required", "medium", "review", "explicit", "OLD_IP_DHCP_RESERVATION"),
@@ -173,6 +185,10 @@ RULES: dict[str, Rule] = {
                                         "SERVICE_REDUNDANCY_UNVERIFIED"),
     "service.dependencies_hold": _r("service", "reference_only", "info", "informational", "explicit",
                                     "SERVICE_DEPENDENCIES_HOLD"),
+    # 公開 DNS 上的名稱（經過 NAT 或 Cloudflare Tunnel）連到這次會停的主機
+    "service.public_name_down": _r("service", "modeled_disruption", "high", "review", "explicit", "PUBLIC_NAME_DOWN"),
+    "service.public_name_unverified": _r("service", "redundancy_unverified", "medium", "review", "explicit",
+                                         "PUBLIC_NAME_UNVERIFIED"),
     "service.cycle": _r("service", "unknown", "medium", "review", "explicit", "SERVICE_DEPENDENCY_CYCLE"),
 }
 

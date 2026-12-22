@@ -25,6 +25,8 @@ describe("taskSummary", () => {
                                  summary: { pulled_zones: 2, pulled_records: 10 } }, t);
     expect(out).toContain("zones 2");
     expect(out).toContain("records 10");
+    // DNS 伺服器上已經沒有的 zone 會清掉，要講出來
+    expect(formatSummary("dns.sync", { pulled_zones: 1, removed_zones: 2 }, t)).toContain('tasks.summary.removed_n:{"n":2}');
   });
 });
 

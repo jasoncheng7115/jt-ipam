@@ -1634,7 +1634,8 @@ async def sync_interface_ips(session: AsyncSession, fw: OPNsenseFirewall) -> dic
     data = await _api_get(fw, "/api/interfaces/overview/export")
     scope = list(fw.scope_subnet_ids) if fw.scope_subnet_ids else None
     return await iface_evidence.stamp(session, "iface:opnsense", iface_evidence.opnsense_addrs(data), scope_ids=scope,
-                                      instance=(fw.id, fw.name))
+                                      instance=(fw.id, fw.name),
+                                      ifaces=iface_evidence.iface_names("opnsense", data))
 
 
 async def sync_all_for_firewall(

@@ -40,7 +40,7 @@ export async function listDNSServers(): Promise<{ items: DNSServer[] }> {
   return data;
 }
 
-export type DNSServerType = "powerdns" | "bind9" | "unbound_opnsense" | "windows_dns" | "univention_ucs" | "technitium";
+export type DNSServerType = "powerdns" | "bind9" | "unbound_opnsense" | "windows_dns" | "univention_ucs" | "technitium" | "cloudflare";
 
 export interface DNSServerCreate {
   name: string;
@@ -716,6 +716,11 @@ export interface DnsRecord {
   server_id: string | null;       // 來源整合 DNS 伺服器
   server_name: string | null;
   last_seen_at: string | null;
+  /** 公開 DNS（Cloudflare）的紀錄：不跟 IPAM 比一致性；target_owner＝這個公網位址是我方哪裡 */
+  public?: boolean;
+  proxied?: boolean | null;
+  comment?: string | null;
+  target_owner?: string | null;
   /** merge=true：同一個比對群組裡相同的紀錄合成這一筆，哪幾台都有 */
   servers?: string[] | null;
   compare_group_name?: string | null;

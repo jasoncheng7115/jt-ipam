@@ -462,12 +462,15 @@ async def sync_interface_ips(session: AsyncSession, fw: FortiGateFirewall, vdoms
     """這台防火牆自己啟用中的介面位址（含 secondaryip）＝上線證據 iface:fortigate（services/iface_evidence）。"""
     from app.services import iface_evidence
     addrs: list[str] = []
+    ifaces: dict[str, list[str]] = {}
     for vdom in vdoms or [None]:  # type: ignore[list-item]
-        for a in iface_evidence.fortigate_addrs(_rows(await _api_get(fw, "/api/v2/cmdb/system/interface", vdom=vdom))):
+        rows = _rows(await _api_get(fw, "/api/v2/cmdb/system/interface", vdom=vdom))
+        ifaces.update(iface_evidence.iface_names("fortigate", rows))
+        for a in iface_evidence.fortigate_addrs(rows):
             if a not in addrs:
                 addrs.append(a)
     return (await iface_evidence.stamp(session, "iface:fortigate", addrs, scope_ids=_scope(fw),
-                                       instance=(fw.id, fw.name)))["matched"]
+                                       instance=(fw.id, fw.name), ifaces=ifaces))["matched"]
 
 
 async def sync_vpn(

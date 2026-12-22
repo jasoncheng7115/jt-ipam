@@ -106,10 +106,10 @@ async def _evidence(session: AsyncSession) -> dict[str, Any]:
         return section("empty")
     counts = dict.fromkeys(LEVELS, 0)
     for it in items:
-        if it.get("level") in counts:
-            counts[it["level"]] += 1
+        if it["service"]["level"] in counts:
+            counts[it["service"]["level"]] += 1
     return section("ok" if items else "empty", counts=counts, total=len(items),
-                   sensitive=sum(1 for it in items if it.get("sensitive")))
+                   sensitive=sum(1 for it in items if it["service"].get("sensitive")))
 
 
 async def build(session: AsyncSession, *, user: Any, cfg: dict[str, Any], page: int = 1,

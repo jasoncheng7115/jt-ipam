@@ -55,6 +55,10 @@ args=(
     --proxy-headers
     --forwarded-allow-ips "127.0.0.1"
     --no-server-header
+    # On stop, uvicorn waits for open connections without a limit, and a console, an AI
+    # chat or an agent's long poll never ends by itself: systemd then killed the backend
+    # with SIGKILL after TimeoutStopSec (20s). Ten seconds leaves time for the cleanup.
+    --timeout-graceful-shutdown 10
     # WebSocket keepalive. uvicorn defaults to pinging every 20s and dropping the
     # connection when no pong arrives within 20s -- and that default breaks file
     # uploads over the SFTP console on a slow uplink. The browser answers the ping

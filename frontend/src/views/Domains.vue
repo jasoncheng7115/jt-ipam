@@ -11,7 +11,7 @@ import {
   NButton, NCard, NDataTable, NIcon, NInput, NModal, NPopconfirm, NSpace, NTag, NTooltip, useMessage,
   type DataTableColumns,
 } from "naive-ui";
-import { CancelIcon, DeleteIcon, DomainIcon, EditIcon, PlusIcon, RefreshIcon, SaveIcon, SyncIcon } from "@/icons";
+import { CancelIcon, DeleteIcon, DnsIcon, DomainIcon, EditIcon, PlusIcon, RefreshIcon, SaveIcon, SyncIcon } from "@/icons";
 import { apiErrMsg } from "@/api/client";
 import { Domains, type Domain } from "@/api/domains";
 import { useAuthStore } from "@/stores/auth";
@@ -148,6 +148,19 @@ async function runLookups(ids: string[]) {
     if (bulk.done < ids.length) await sleep(800);
   }
 }
+// 已整合的公開 DNS（Cloudflare）上有、這裡還沒建檔的網域：帶進來給人看過再存
+const suggesting = ref(false);
+async function fillSuggestions() {
+  suggesting.value = true;
+  try {
+    const r = await Domains.suggestions();
+    const have = new Set(bulk.text.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean));
+    const add = r.names.filter((n) => !have.has(n));
+    if (!add.length) { msg.info(t("domains.suggest_none")); return; }
+    bulk.text = [bulk.text.trim(), ...add].filter(Boolean).join("\n");
+    msg.success(t("domains.suggest_added", { n: add.length }));
+  } catch (e) { msg.error(apiErrMsg(e)); } finally { suggesting.value = false; }
+}
 async function saveBulk() {
   const names = bulk.text.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
   if (!names.length) return;
@@ -212,6 +225,10 @@ onMounted(load);
     <n-modal v-model:show="bulk.show" preset="card" style="width: 520px; max-width: 95vw" :title="t('domains.bulk_add')"
              :mask-closable="!bulk.busy">
       <div class="hint" style="margin-bottom: 8px">{{ t("domains.bulk_hint") }}</div>
+      <n-button size="small" :loading="suggesting" :disabled="suggesting || bulk.busy" style="margin-bottom: 8px"
+                data-testid="domain-bulk-suggest" @click="fillSuggestions">
+        <template #icon><n-icon><DnsIcon /></n-icon></template>{{ t("domains.suggest") }}
+      </n-button>
       <n-input v-model:value="bulk.text" type="textarea" :autosize="{ minRows: 6, maxRows: 16 }"
                placeholder="example.com&#10;example.com.tw" data-testid="domain-bulk-text" />
       <div v-if="bulk.total" class="hint" style="margin-top: 8px">

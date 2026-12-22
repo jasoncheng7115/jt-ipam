@@ -947,6 +947,7 @@ def _int(ip: str) -> int:
 
 async def dns_answers(session: AsyncSession, hosts: set[str]) -> dict[str, set[str]]:
     """IPAM 同步進來的 DNS 記錄裡，這些名稱解析到哪些位址（A／AAAA，CNAME 往下追三層）。查不到的名稱不在結果裡。
+    公開 DNS（Cloudflare）不算：那裡是防火牆的公網位址，不是叢集的位址。
 
     名稱用同步時正規化好的 name_norm；舊資料還沒正規化的（NULL）當場補算。不做即時 DNS 查詢（同 FQDN 檢視）。
     """
@@ -955,6 +956,7 @@ async def dns_answers(session: AsyncSession, hosts: set[str]) -> dict[str, set[s
     from app.core.sqlin import in_values
     from app.models.dns import DNSRecord, DNSZone
     from app.services.dns_compare import normalize_name, normalize_value
+    from app.services.public_dns import internal_only
     if not hosts:
         return {}
     addr: dict[str, set[str]] = {}
@@ -969,12 +971,13 @@ async def dns_answers(session: AsyncSession, hosts: set[str]) -> dict[str, set[s
         rows = list((await session.execute(
             select(DNSRecord.name, DNSRecord.type, DNSRecord.value, DNSRecord.name_norm, DNSZone.name)
             .join(DNSZone, DNSZone.id == DNSRecord.zone_id)
-            .where(DNSRecord.type.in_(("A", "AAAA", "CNAME")), in_values(DNSRecord.name_norm, sorted(todo))))).all())
+            .where(DNSRecord.type.in_(("A", "AAAA", "CNAME")), internal_only(),
+                   in_values(DNSRecord.name_norm, sorted(todo))))).all())
         if null_rows is None:
             null_rows = list((await session.execute(
                 select(DNSRecord.name, DNSRecord.type, DNSRecord.value, DNSRecord.name_norm, DNSZone.name)
                 .join(DNSZone, DNSZone.id == DNSRecord.zone_id)
-                .where(DNSRecord.type.in_(("A", "AAAA", "CNAME")),
+                .where(DNSRecord.type.in_(("A", "AAAA", "CNAME")), internal_only(),
                        or_(DNSRecord.name_norm.is_(None), DNSRecord.name_norm == "")))).all())
         for name, rtype, value, norm, zone in rows + null_rows:
             fq = norm or normalize_name(name, zone)

@@ -98,3 +98,40 @@ async def test_an_empty_read_of_a_populated_zone_is_not_trusted(db_session, monk
     await dns_sync.pull_server(db_session, srv)
     assert len(await _records(db_session, srv)) == 7
     assert "empty read" in (srv.last_error or "")
+
+
+async def test_a_zone_removed_on_the_server_disappears(db_session, monkeypatch):
+    """以前只處理讀得到的 zone：伺服器上刪掉的 zone 與它的紀錄永遠留著，名稱、異常偵測、比對群組都繼續用（2026-12-22）。"""
+    from app.models.dns import DNSZone
+    ip, srv = await _setup(db_session)
+    keep = [DNSRecordOp(name="keep", type="A", value="198.51.100.1")]
+    _patch(monkeypatch, {"example.com": keep,
+                         "old.example": [DNSRecordOp(name="gone.old.example", type="A", value="198.51.100.139")]})
+    await dns_sync.pull_server(db_session, srv)
+    await db_session.refresh(ip)
+    assert ip.hostname == "gone.old.example"
+    _patch(monkeypatch, {"example.com": keep})
+    out = await dns_sync.pull_server(db_session, srv)
+    await db_session.refresh(ip)
+    assert out["removed_zones"] == 1 and await _records(db_session, srv) == {"keep"}
+    assert ip.hostname is None and srv.last_error is None
+    assert (await db_session.execute(select(DNSZone.name))).scalars().all() == ["example.com"]
+
+
+async def test_an_empty_zone_list_does_not_wipe_everything(db_session, monkeypatch):
+    _, srv = await _setup(db_session)
+    many = [DNSRecordOp(name=f"h{i}", type="A", value=f"198.51.100.{i}") for i in range(1, 9)]
+    _patch(monkeypatch, {"example.com": many})
+    await dns_sync.pull_server(db_session, srv)
+    _patch(monkeypatch, {})
+    out = await dns_sync.pull_server(db_session, srv)
+    assert out["removed_zones"] == 0 and len(await _records(db_session, srv)) == 8
+    assert "empty zone list" in (srv.last_error or "")
+
+
+async def test_the_same_record_reported_twice_is_stored_once(db_session, monkeypatch):
+    _, srv = await _setup(db_session)
+    r = DNSRecordOp(name="twice", type="A", value="198.51.100.9")
+    _patch(monkeypatch, {"example.com": [r, r]})
+    out = await dns_sync.pull_server(db_session, srv)
+    assert out["pulled_records"] == 1 and await _records(db_session, srv) == {"twice"}
