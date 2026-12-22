@@ -3,13 +3,19 @@ import type { Paginated } from "@/types";
 import type { MissingPage, MissingQuery } from "@/composables/useRemoteMissing";
 
 // OCS Inventory NG 整合。路徑帶 /api/v1 前綴（baseURL 為 /）。
-// 與其他整合最大不同：帳密選用（OCS REST 預設無驗證）。
+// 與其他整合最大不同：帳密選用（OCS 2.x 的 REST 預設無驗證；3.x 一定要登入）。
+
+/** v2 = OCS 2.x 的 /ocsapi/v1；v3 = OCS 3.x 的後端 API */
+export type OcsApiFamily = "v2" | "v3";
 
 export interface OcsServer {
   id: string;
   name: string;
   source_type: string;
+  api_family: OcsApiFamily;
   base_url: string | null;
+  /** OCS 3.x 網頁介面的網址，只用來做「在 OCS 檢視」連結 */
+  web_url: string | null;
   enabled: boolean;
   verify_tls: boolean;
   api_username: string | null;
@@ -33,7 +39,9 @@ export interface OcsServer {
 
 export interface OcsWrite {
   name: string;
+  api_family?: OcsApiFamily;
   base_url: string;
+  web_url?: string | null;
   enabled?: boolean;
   verify_tls?: boolean;
   api_username?: string | null;
@@ -59,6 +67,11 @@ export interface OcsDiagnosis {
   auth_required?: boolean;
   /** true = 這套 OCS 沒帶憑證也讀得到 → 該警告站台 */
   unauthenticated_access?: boolean;
+  api_family?: OcsApiFamily;
+  /** 3.x：有電腦在用、但沒有網卡區段的範本 → 台數 */
+  unsupported_templates?: Record<string, number>;
+  /** 3.x：帳密沒有加密就送出去 */
+  plain_http?: boolean;
 }
 
 export async function listOcs(): Promise<Paginated<OcsServer>> {

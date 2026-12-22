@@ -51,6 +51,9 @@ EV_MONITORED = "monitored"   # 第三方監控說的：LibreNMS、虛擬化平�
 EV_LEARNED = "learned"       # 被動學到：FDB、ARP
 EV_INFERRED = "inferred"     # 我們自己推的（名稱比對）
 
+#: VPN 邊的狀態：同一對裝置有好幾筆設定時取最好的那筆（有一條在線就是在線）
+_VPN_STATUS_RANK = {"active": 0, "offline": 1, "planned": 2, "decommissioned": 3}
+
 #: L3 邊的 via → 證據層級。一條邊可能有多個 via，取最有把握的那個。
 _VIA_EVIDENCE = {
     "ip": EV_ASSERTED,
@@ -403,8 +406,11 @@ async def build_topology(
                 }}
                 visible_device_ids.add(str(d.id))
 
-        seen_vpn_pairs: set[frozenset[str]] = set()
-        for t in tunnels:
+        # 同一對 device 只畫一條邊：對接的兩端各有一筆設定（A→B、B→A），兩地之間也常有主線＋備援好幾條。
+        # 以前留第一筆、其餘丟掉，主線離線時整條看成離線（客戶 12-21）；現在併成一條，列出每一筆
+        pair_edges: dict[frozenset[str], dict[str, Any]] = {}
+        pair_sides: dict[frozenset[str], dict[str, int]] = {}
+        for t in sorted(tunnels, key=lambda x: x.name or ""):
             a_id = str(t.a_device_id) if t.a_device_id else None
             b_id = str(t.b_device_id) if t.b_device_id else None
             a_vis = bool(a_id) and a_id in visible_device_ids
@@ -412,21 +418,30 @@ async def build_topology(
 
             # 1) 兩端都是已知 device 且都可見 → device↔device 邊
             if a_vis and b_vis:
-                # 對接的兩端各有一條 tunnel（A→B、B→A），同一對 device 只畫一條邊
                 pair = frozenset((a_id, b_id))
-                if pair in seen_vpn_pairs:
-                    continue
-                seen_vpn_pairs.add(pair)  # type: ignore[arg-type]
-                # 對接邊上標出「中間經過的 WAN 端點」：a_endpoint ↔ b_endpoint
-                # （WireGuard/IPsec/OpenVPN 的對外公網 IP / FQDN）
-                wan = " ↔ ".join(x for x in (t.a_endpoint, t.b_endpoint) if x)
-                edges.append({"data": {
-                    "id": f"vpn:{t.id}", "source": a_id, "target": b_id,
-                    "label": f"{t.type} · {wan}" if wan else t.type,
-                    "kind": "vpn", "type": t.type, "status": t.status,
-                    "evidence": EV_ASSERTED if "/" not in (t.name or "") else EV_MONITORED,
-                    "a_endpoint": t.a_endpoint, "b_endpoint": t.b_endpoint,
-                }})
+                ev = EV_ASSERTED if "/" not in (t.name or "") else EV_MONITORED
+                e = pair_edges.get(pair)  # type: ignore[call-overload]
+                if e is None:
+                    e = {"id": f"vpn:{t.id}", "source": a_id, "target": b_id,
+                         "kind": "vpn", "type": t.type, "status": t.status, "evidence": ev,
+                         "a_endpoint": None, "b_endpoint": None, "tunnels": []}
+                    pair_edges[pair] = e  # type: ignore[index]
+                    edges.append({"data": e})
+                # 端點照邊的方向放：這筆設定的本端是邊的 target 時，兩個位址對調
+                mine, theirs = ((t.a_endpoint, t.b_endpoint) if a_id == e["source"]
+                                else (t.b_endpoint, t.a_endpoint))
+                e["a_endpoint"] = e["a_endpoint"] or mine
+                e["b_endpoint"] = e["b_endpoint"] or theirs
+                if _VPN_STATUS_RANK.get(t.status, 9) < _VPN_STATUS_RANK.get(e["status"], 9):
+                    e["status"] = t.status
+                if ev == EV_MONITORED:
+                    e["evidence"] = ev
+                e["tunnels"].append({"id": str(t.id), "name": t.name, "remote_name": t.remote_name,
+                                     "type": t.type, "status": t.status})
+                # 實際的通道數：兩端各自的設定筆數取大的（一條通道兩端各一筆；撥入端一筆可接多條時取另一端）
+                sides = pair_sides.setdefault(pair, {})  # type: ignore[arg-type]
+                sides[a_id] = sides.get(a_id, 0) + 1  # type: ignore[index]
+                e["tunnel_count"] = max(sides.values())
                 continue
 
             # 2) 只有一端可見（對端是外部站點，或對端 device 被過濾掉）→ 畫成遠端站點節點
@@ -451,6 +466,10 @@ async def build_topology(
                 "label": t.type, "kind": "vpn", "type": t.type, "status": t.status,
                 "evidence": EV_ASSERTED if "/" not in (t.name or "") else EV_MONITORED,
             }})
+        # 對接邊的文字標「中間經過的 WAN 端點」（AI 工具與匯出讀這欄）
+        for e in pair_edges.values():
+            wan = " ↔ ".join(x for x in (e["a_endpoint"], e["b_endpoint"]) if x)
+            e["label"] = f"{e['type']} · {wan}" if wan else e["type"]
 
     # ── L3 子網路自動拓樸：多訊號推導 device↔subnet 鄰接（精確，不亂猜） ──
     #   (ip)   IPAddress.device_id 明確連結，且 IP 落在子網路

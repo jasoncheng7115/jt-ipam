@@ -2987,7 +2987,7 @@ async def get_topology(
     labels = {n["data"]["id"]: n["data"].get("label") for n in graph["nodes"]}
     node_keys = ("id", "label", "type", "vendor", "model", "ip", "status", "os", "hardware", "sw_version",
                  "sysname", "rack", "location", "description", "host", "cluster", "endpoint", "tunnel", "vpn_type")
-    edge_keys = ("kind", "label", "type", "status", "via", "evidence", "port", "peer_port", "source_port",
+    edge_keys = ("kind", "label", "type", "status", "tunnel_count", "via", "evidence", "port", "peer_port", "source_port",
                  "target_port", "vlan", "direct", "port_mac_count", "bond", "a_endpoint", "b_endpoint", "ssid", "color",
                  "distance_m", "protocol")
 
@@ -4245,15 +4245,17 @@ async def list_ocs_computers(
     """
     from datetime import UTC, datetime, timedelta
 
-    from sqlalchemy import cast, or_
+    from sqlalchemy import cast, literal_column, or_
 
     scope_ids, scope = await _scope_subnet(
         session, user=user, subnet_cidr=subnet_cidr, subnet_id=subnet_id)
     conds: list[Any] = [or_(IPAddress.ocs_id.isnot(None), IPAddress.last_seen_ocs.isnot(None))]
     if scope_ids is not None:
         conds.append(in_values(IPAddress.subnet_id, scope_ids))
-    # 一台電腦＝一個 OCS 電腦編號；沒有編號的舊資料一個 IP 當一台
-    key = func.coalesce(cast(IPAddress.ocs_id, String), cast(IPAddress.id, String))
+    # 一台電腦＝某一套 OCS 的一個電腦編號；沒有編號的舊資料一個 IP 當一台
+    # 常數寫成字面值：同一個運算式在 SELECT 與 GROUP BY 各綁一個參數時，PostgreSQL 認不出是同一個
+    key = func.coalesce(func.coalesce(cast(IPAddress.ocs_server_id, String), literal_column("''"))
+                        + literal_column("':'") + cast(IPAddress.ocs_id, String), cast(IPAddress.id, String))
     last = func.max(IPAddress.last_seen_ocs)
     grouped = select(key.label("k"), last.label("ls")).where(*conds).group_by(key)
     if stale_days is not None:
@@ -4266,7 +4268,7 @@ async def list_ocs_computers(
     if keys:
         for a in (await session.execute(select(IPAddress).where(
                 *conds, in_values(key, keys, type_=String())).order_by(IPAddress.ip))).scalars().all():
-            k = str(a.ocs_id) if a.ocs_id is not None else str(a.id)
+            k = f"{a.ocs_server_id or ''}:{a.ocs_id}" if a.ocs_id is not None else str(a.id)
             by_key.setdefault(k, []).append(a)
     cidrs = await _subnet_cidr_map(session, {a.subnet_id for lst in by_key.values() for a in lst})
 

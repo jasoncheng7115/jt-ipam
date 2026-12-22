@@ -1992,6 +1992,7 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **DrayTek 實機版型與原始輸出**（`tests/test_draytek_cli.py`、`tests/test_draytek.py`、樣本 `real_2952_*` / `real_2962_*`）：兩種逐行的 `port status` 都能解析（2-SFP / 2-RJ45 / WAN1 埠名、「1 Gbps」/「1000 Mbps」、「----」當空值），大寫表頭的 `show lan` 連同發放範圍都解析得到，VLAN、DHCP 照常；「格式未知」的資料集留下最多 8,000 字原始輸出，解析成功後清掉；DrayTek 頁點那個標籤會顯示原始輸出並可複製；實機：Vigor 2952 / 2962 同步後連接埠與 LAN 網段都進來
 - [ ] **拓樸版面儲存**（`tests/test_topology_layouts.py`、`src/utils/__tests__/topologyLayout.test.ts` 的 placeSaved、`e2e/topology-layouts.spec.ts`、migration 0258 升 / 降 / 升）：個人版面別人看不到、存取回 404；全站版面只有管理員能建立、修改、刪除，全站預設只有管理員能設、而且要是全站版面；自己的預設優先於全站預設，清掉後回到全站預設；刪版面時它的預設一起清掉；不同檢視方式各自一份清單；不合格輸入（檢視方式、空白或過長名稱、座標格式錯或太多）回 422，超過每種檢視上限回 `topology_layout_limit`；沒有任何可見範圍的帳號 403；建立、修改、設預設、刪除都有稽核；瀏覽器：設為我的預設的版面重新整理後自動套用，「儲存目前版面」送出的座標就是套用的那組；換到另一種檢視是自動排版；新節點排在連到的節點旁邊，別張圖的節點忽略
 - [ ] **DrayTek 路由器的裝置**（`tests/test_draytek.py` 的路由器裝置測試）：沒有裝置的路由器會自動建一台（路由器、DrayTek、型號取自 sys version），連到管理位址的 IP 記錄，VPN 通道的本端也是它；再同步不會重複建；既有同名裝置沿用、使用者填的欄位不改、只補空的；管理位址的 IP 記錄已連到裝置時用那台；實機：客戶分店與總部的通道同步後會配對
+- [ ] **同一對路由器之間有好幾條 VPN**（`tests/test_topology.py` 的合併測試、`e2e/topology-vpn-multi.spec.ts`）：拓樸上仍是一條線；只要有一條在線狀態就是「使用中」（全部離線才是離線）；線上和面板標題顯示類型加「×2」（條數取兩端設定筆數較多的一端）；缺的端點位址由另一端的設定補上；面板列出每一筆設定的遠端名稱與狀態，點下去開到該 VPN。
 - [ ] **LibreNMS FDB 的 `vlan` 欄位**（GitHub issue #65、`tests/test_librenms_fdb_vlan_field.py`）：26.11 以後的 `vlan` 就是 VLAN 號（同一個 MAC＋埠兩個 VLAN 仍是兩筆、不再經 row id 換算），舊的 `vlan_id` 照舊經 VLAN 表換算，0、超出範圍、null 是空值，同一組 MAC＋埠帶著 VLAN 回來時刪掉空 VLAN 的記錄；實機：LibreNMS 26.11 以後的站台同步後 FDB 重新有 VLAN 號
 - [ ] **VPN 用網段配對**（`tests/test_vpn_subnet_pairing.py`、migration 0259 升 / 降 / 升）：讀不到對方位址的撥入通道，跟網段剛好相反的那條配成一對（「subnet_match」），另一邊維持「ipsec_endpoint」；只對上一半、有兩個候選、0.0.0.0/0、同一台裝置都不配；主機位址寫法與順序會正規化；網段改了就取消配對；DrayTek 同步會存網段；VPN 詳細頁顯示兩端網段與文字的配對方式
 - [ ] **DrayTek SSH 金鑰交換改順序重試**（`tests/test_draytek.py` 的 kex 測試）：不是 group 1 優先就卡住的路由器，會用 group 1 優先再試一次並記住（下次直接用）；帳密錯誤不重試；「取得主機金鑰」同樣重試，每次 30 秒，畫面等 75 秒
@@ -2193,6 +2194,12 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
   `e2e/missing-agent-scope-filter.spec.ts`）：頁面有跟 Wazuh 一樣的頁籤（每台電腦一列 agent）；子網路範圍會限制 MAC 比對
   （空＝全域），「未裝 Agent 的 IP」只列已啟用整合的範圍聯集；清單可依區段/子網路/單位篩選，匯出跟著篩選走；
   舊版 agent（2.4.2 以前）把每張網卡都標成虛擬的容器，仍然對得到它的 IP
+- [ ] **OCS 3.x**（`tests/test_ocs_v3.py`、`e2e/ocs-v3.spec.ts`）：「OCS 版本」選 3.x 時不顯示時區、多出網頁介面網址、
+  帳號密碼必填；換版本會清掉這個整合寫入的盤點資料；整合設成 2.x 但對方是 3.x 時要講明，不可以只丟「404」；
+  最後錯誤欄的長網址會換行、不超出表格
+- [ ] **OCS 3.x 真機**：`bash scripts/ocs-test-target/run.sh` 起官方 3.1.0 後端、一筆 2.x 代理的回報與一台真的 3.x 代理，
+  照印出的那行跑 `tests/test_ocs3_real.py`（唯讀帳號兩台都對得到；錯密碼 `ocs_auth_required`、沒有權限
+  `ocs_v3_forbidden`、設成 2.x `ocs_is_v3`）；`run.sh down` 收掉
 - [ ] **主控台**：遠端主機結束 RDP/VNC 工作階段時主控台要講出來，還沒出現任何畫面就結束的 RDP 工作階段要列出
   伺服器端可能的原因（`tests/test_rdp_remote_ended.py`）；FreeRDP 引擎連線/斷線 20 次後不留下任何 `xfreerdp`/`Xvfb`
   （前後各看一次 `ps`）；裝不了 aardwolf 的環境，安裝腳本、RDP/VNC 錯誤訊息與系統設定都要講出 Python 版本並指向另一個引擎；

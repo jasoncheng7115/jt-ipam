@@ -13,6 +13,7 @@ describe("shortOcsAgent", () => {
     ["OCS-NG_windows_client_v2.3.1.0", "Windows 2.3.1.0"],
     ["OCS-NG_MacOSX_Agent_v2.9.1", "macOS 2.9.1"],
     ["OCS-NG_Android_agent_v2.7", "Android 2.7"],
+    ["3.1.0", "3.1.0"],   // 3.x 代理只回版本號，平台在作業系統欄
   ])("%s → %s", (raw, short) => {
     expect(shortOcsAgent(raw)).toBe(short);
   });

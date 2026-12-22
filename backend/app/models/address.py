@@ -82,6 +82,9 @@ class IPAddress(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     os_ocs: Mapped[str | None] = mapped_column(String(160))
     #: 對到的 OCS Inventory 電腦 systemid，供裝置明細「在 OCS 檢視」深連結。
     ocs_id: Mapped[int | None] = mapped_column(BigInteger)
+    #: 是哪一套 OCS 寫的（0260）：電腦編號只在同一套裡唯一；清過期資料也只清自己寫的。
+    ocs_server_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ocs_servers.id", ondelete="SET NULL"), index=True)
     #: OCS 資產標籤（accountinfo.TAG）。
     ocs_tag: Mapped[str | None] = mapped_column(String(128))
     #: OCS 代理版本（hardware.USERAGENT）。

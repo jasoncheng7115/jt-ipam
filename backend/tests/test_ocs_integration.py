@@ -224,12 +224,15 @@ async def _mk_ip(session, ip_str: str, mac: str, *, device_id=None):
     return obj
 
 
-def _server(**kw: Any) -> Any:
-    from types import SimpleNamespace
-    base = {"id": uuid.uuid4(), "name": "ocs", "source_type": "rest",
-            "base_url": "https://192.0.2.10", "sync_bios": True, "stale_after_days": 30, "timezone": "UTC"}
-    base.update(kw)
-    return SimpleNamespace(**base)
+async def _server(session: Any, **kw: Any) -> Any:
+    """真的 OcsServer 資料列：盤點資料記著是哪一套 OCS 寫的（外鍵，0260）。"""
+    from app.models.ocs import OcsServer
+    srv = OcsServer(**{"id": uuid.uuid4(), "name": f"ocs-{uuid.uuid4().hex[:8]}", "source_type": "rest",
+                       "base_url": "https://192.0.2.10", "api_family": "v2", "sync_bios": True,
+                       "stale_after_days": 30, "timezone": "UTC", **kw})
+    session.add(srv)
+    await session.flush()
+    return srv
 
 
 def _computer(name: str, mac: str, *, os_comments: str = "Windows 10 Pro",
@@ -253,7 +256,7 @@ async def test_apply_matches_existing_ip_by_mac_and_fills_identity(db_session) -
 
     now = datetime(2026, 9, 18, 12, 0, tzinfo=UTC)
     res = await svc._apply_computer(
-        db_session, _server(), _computer("pc-07", "aa:bb:cc:00:00:41"), idx, now)
+        db_session, await _server(db_session), _computer("pc-07", "aa:bb:cc:00:00:41"), idx, now)
     await db_session.flush()
 
     assert res["matched"] == 1
@@ -270,7 +273,7 @@ async def test_apply_never_creates_an_ip(db_session) -> None:
     from sqlalchemy import func, select
     before = (await db_session.execute(select(func.count()).select_from(IPAddress))).scalar()
     res = await svc._apply_computer(
-        db_session, _server(), _computer("ghost", "de:ad:be:ef:00:00"), {}, datetime.now(UTC))
+        db_session, await _server(db_session), _computer("ghost", "de:ad:be:ef:00:00"), {}, datetime.now(UTC))
     await db_session.flush()
     after = (await db_session.execute(select(func.count()).select_from(IPAddress))).scalar()
     assert res["matched"] == 0 and after == before
@@ -284,7 +287,7 @@ async def test_apply_skips_ambiguous_mac(db_session) -> None:
     b = await _mk_ip(db_session, "198.51.100.42", "aa:bb:cc:00:00:41")
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [a.id, b.id]}
     res = await svc._apply_computer(
-        db_session, _server(), _computer("dup", "aa:bb:cc:00:00:41"), idx, datetime.now(UTC))
+        db_session, await _server(db_session), _computer("dup", "aa:bb:cc:00:00:41"), idx, datetime.now(UTC))
     await db_session.flush()
     assert res["matched"] == 0
     await db_session.refresh(a)
@@ -303,7 +306,7 @@ async def test_stale_inventory_does_not_stamp_last_seen_or_overwrite_serial(db_s
     idx = {normalize_mac("aa:bb:cc:00:00:99"): [ip.id]}
 
     await svc._apply_computer(
-        db_session, _server(),
+        db_session, await _server(db_session),
         _computer("host-old", "aa:bb:cc:00:00:99", lastdate="2025-08-01 08:00:00",
                   serial="STALE-SERIAL"),
         idx, datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
@@ -326,7 +329,7 @@ async def test_serial_fills_only_empty_device_fields(db_session) -> None:
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
 
     await svc._apply_computer(
-        db_session, _server(), _computer("pc-07", "aa:bb:cc:00:00:41", serial="SN-PC001"),
+        db_session, await _server(db_session), _computer("pc-07", "aa:bb:cc:00:00:41", serial="SN-PC001"),
         idx, datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
     await db_session.flush()
     await db_session.refresh(dev)
@@ -347,7 +350,7 @@ async def test_serial_replaces_stored_dmi_placeholder(db_session) -> None:
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
     comp = _computer("pc-07", "aa:bb:cc:00:00:41", serial="SN-PC001")
     comp["bios"] = [{"SMANUFACTURER": "ASRock", "SMODEL": "X570D4I-2T", "SSN": "SN-PC001"}]
-    await svc._apply_computer(db_session, _server(), comp, idx,
+    await svc._apply_computer(db_session, await _server(db_session), comp, idx,
                              datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
     await db_session.flush()
     await db_session.refresh(dev)
@@ -368,7 +371,7 @@ async def test_placeholder_cleared_when_ocs_has_no_real_value(db_session) -> Non
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
     comp = _computer("pc-14", "aa:bb:cc:00:00:41")
     comp["bios"] = [{"SSN": "To Be Filled By O.E.M."}]   # OCS 的序號也是佔位
-    await svc._apply_computer(db_session, _server(), comp, idx,
+    await svc._apply_computer(db_session, await _server(db_session), comp, idx,
                              datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
     await db_session.flush()
     await db_session.refresh(dev)
@@ -386,7 +389,7 @@ async def test_ocs_hostname_does_not_override_a_manual_one(db_session) -> None:
 
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
     await svc._apply_computer(
-        db_session, _server(), _computer("ocs-name", "aa:bb:cc:00:00:41"),
+        db_session, await _server(db_session), _computer("ocs-name", "aa:bb:cc:00:00:41"),
         idx, datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
     await db_session.flush()
     await db_session.refresh(ip)
@@ -465,6 +468,10 @@ class _FakeResp:
         import json as _json
         return _json.dumps(self._payload).encode("utf-8")
 
+    @property
+    def is_success(self) -> bool:
+        return self.status_code < 400
+
     def raise_for_status(self):
         if self.status_code >= 400:
             import httpx
@@ -506,7 +513,7 @@ async def test_diagnose_uses_the_real_safe_request_signature(monkeypatch) -> Non
 
     srv = SimpleNamespace(
         id=uuid.uuid4(), name="ocs", source_type="rest",
-        base_url="https://192.0.2.10", verify_tls=False,
+        base_url="https://192.0.2.10", verify_tls=False, api_family="v2",
         api_username="jtipam", api_password_enc=None, api_password_nonce=None)
     out = await ocs.diagnose(srv)
 
@@ -550,13 +557,7 @@ async def test_full_sync_pages_and_applies(monkeypatch, db_session) -> None:
     monkeypatch.setattr(ocs, "safe_client", fake_client)
     monkeypatch.setattr(ocs, "safe_request", fake_request)
 
-    from types import SimpleNamespace
-    srv = SimpleNamespace(
-        id=uuid.uuid4(), name="ocs", source_type="rest", base_url="https://192.0.2.10",
-        verify_tls=False, api_username=None, api_password_enc=None, api_password_nonce=None,
-        sync_bios=True, stale_after_days=30, timezone="UTC", last_incremental_epoch=None,
-        detected_version=None, last_sync_at=None, last_success_at=None,
-        last_error="x", last_cost=None)
+    srv = await _server(db_session, verify_tls=False, last_error="x")
     summary = await ocs.sync_instance(db_session, srv)
     await db_session.flush()
 
@@ -767,13 +768,7 @@ async def test_ocs_fields_are_cleared_from_an_ip_that_no_longer_matches(monkeypa
 
     monkeypatch.setattr(ocs, "safe_client", lambda *a, **k: _C2())
     monkeypatch.setattr(ocs, "safe_request", fake_request)
-    from types import SimpleNamespace
-    srv = SimpleNamespace(
-        id=uuid.uuid4(), name="ocs", source_type="rest", base_url="https://192.0.2.10",
-        verify_tls=False, api_username=None, api_password_enc=None, api_password_nonce=None,
-        sync_bios=False, stale_after_days=3650, last_incremental_epoch=None, timezone="UTC",
-        detected_version=None, last_sync_at=None, last_success_at=None,
-        last_error=None, last_cost=None, scope_subnet_ids=None)
+    srv = await _server(db_session, verify_tls=False, sync_bios=False, stale_after_days=3650)
     await ocs.sync_instance(db_session, srv)
     await db_session.flush()
     await db_session.refresh(host)
@@ -794,9 +789,78 @@ async def test_a_stale_inventory_clears_the_ocs_os(db_session) -> None:
     await db_session.flush()
     idx = {normalize_mac("aa:bb:cc:00:00:98"): [ip.id]}
     await svc._apply_computer(
-        db_session, _server(),
+        db_session, await _server(db_session),
         _computer("host-old", "aa:bb:cc:00:00:98", lastdate="2025-08-01 08:00:00"),
         idx, datetime(2026, 9, 18, 12, 0, tzinfo=UTC))
     await db_session.flush()
     await db_session.refresh(ip)
     assert ip.os_ocs is None
+
+
+# ─────────── OCS 3.x 與「沒有 /ocsapi」的錯誤訊息（客戶 2026-12-22：整合頁只顯示一長串原始 404） ───────────
+
+
+def _fake_ocs(monkeypatch, *, api_check: tuple[int, Any], ocsapi: int = 404) -> list[tuple[str, dict]]:
+    """/ocsapi 一律回指定狀態碼、/api-check/ 回指定內容的 OCS；回傳記錄到的（網址, 標頭）。"""
+    import httpx
+
+    calls: list[tuple[str, dict]] = []
+
+    class _C:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *e): return False
+
+    async def fake_request(method, url, *, client=None, headers=None, verify=True, **extra):
+        calls.append((url, headers or {}))
+        code, body = api_check if url.endswith("/api-check/") else (ocsapi, None)
+        return httpx.Response(code, json=body, request=httpx.Request(method, url))
+
+    monkeypatch.setattr(svc, "safe_client", lambda *a, **k: _C())
+    monkeypatch.setattr(svc, "safe_request", fake_request)
+    return calls
+
+
+def _srv(**kw: Any) -> Any:
+    from types import SimpleNamespace
+    return SimpleNamespace(**{
+        "id": uuid.uuid4(), "name": "ocs", "source_type": "rest", "base_url": "http://192.0.2.10:8081",
+        "verify_tls": False, "api_username": "jtipam", "api_password_enc": None, "api_password_nonce": None,
+        "api_family": "v2", "web_url": None, "sync_bios": True, "stale_after_days": 30, "timezone": "UTC",
+        "last_incremental_epoch": None,
+        "detected_version": None, "last_sync_at": None, "last_success_at": None,
+        "last_error": None, "last_cost": None, **kw})
+
+
+@pytest.mark.anyio
+async def test_ocs3_is_named_instead_of_a_raw_404(monkeypatch, db_session) -> None:
+    """OCS 3.x 沒有 /ocsapi/v1：測試連線與同步都要講明是 3.x、API 類型選錯，不是丟一串 404 網址。"""
+    calls = _fake_ocs(monkeypatch, api_check=(200, {"message": "API is online!"}))
+    for run in (svc.diagnose(_srv()), svc.sync_instance(db_session, _srv())):
+        with pytest.raises(svc.OcsError) as e:
+            await run
+        assert e.value.code == "ocs_is_v3"
+        assert "3.x" in str(e.value)
+    # 辨識用的請求不需要、也不可以帶 2.x 的帳密
+    probes = [h for u, h in calls if u.endswith("/api-check/")]
+    assert probes and all("Authorization" not in h for h in probes)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("api_check", [(404, None), (200, {"status": "ok"}), (200, ["x"])])
+async def test_missing_rest_api_is_not_called_ocs3(monkeypatch, db_session, api_check) -> None:
+    """2.x 只是沒開 REST：照舊說 REST API 可能沒開，帶上狀態碼；不可誤報成 3.x。"""
+    _fake_ocs(monkeypatch, api_check=api_check)
+    for run in (svc.diagnose(_srv()), svc.sync_instance(db_session, _srv())):
+        with pytest.raises(svc.OcsError) as e:
+            await run
+        assert e.value.code == "ocs_rest_unavailable"
+    assert "HTTP 404" in str(e.value) and "developer.mozilla.org" not in str(e.value)
+
+
+@pytest.mark.anyio
+async def test_sync_says_when_the_credentials_are_refused(monkeypatch, db_session) -> None:
+    calls = _fake_ocs(monkeypatch, api_check=(404, None), ocsapi=401)
+    with pytest.raises(svc.OcsError) as e:
+        await svc.sync_instance(db_session, _srv())
+    assert e.value.code == "ocs_auth_required"
+    assert not [u for u, _ in calls if u.endswith("/api-check/")]

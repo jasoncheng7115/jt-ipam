@@ -20,7 +20,7 @@ from app.models.address import IPAddress
 #: 辨識結果：掃描代理定期 OS 偵測／IP 探測推導的
 IDENTITY_FIELDS = ("os_family", "os_guess", "device_kind", "device_model", "device_identified_at")
 #: OCS 盤點：OCS 是照 MAC 對到 IP 的，MAC 換了這些必然屬於上一台（增量同步之後不會再有完整比對來清它）
-OCS_FIELDS = ("os_ocs", "ocs_id", "ocs_tag", "ocs_agent", "ocs_notes", "ocs_hw", "last_seen_ocs")
+OCS_FIELDS = ("os_ocs", "ocs_id", "ocs_server_id", "ocs_tag", "ocs_agent", "ocs_notes", "ocs_hw", "last_seen_ocs")
 
 
 async def forget_device_identity(session: AsyncSession, *, ip: IPAddress, source: str,

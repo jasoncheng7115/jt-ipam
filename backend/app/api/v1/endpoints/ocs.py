@@ -62,6 +62,7 @@ async def create_server(
 ) -> OcsRead:
     data = payload.model_dump(exclude={"api_password"})
     data["base_url"] = str(data["base_url"]).rstrip("/")
+    data["web_url"] = str(data["web_url"]).rstrip("/") if data.get("web_url") else None
     # LASTDATE 是 OCS 主機的本地時間（issue #51）：沒指定就假設跟 jt-ipam 主機同一個時區
     data["timezone"] = data.get("timezone") or get_settings().app_timezone
     obj = OcsServer(source_type="rest", **data)
@@ -77,7 +78,7 @@ async def create_server(
         actor_ip=request.client.host if request.client else None,
         actor_user_agent=request.headers.get("user-agent"),
         object_type="ocs_server", object_id=str(obj.id), action="create",
-        diff={"name": obj.name, "base_url": obj.base_url},
+        diff={"name": obj.name, "base_url": obj.base_url, "api_family": obj.api_family},
         request_id=getattr(request.state, "request_id", None),
     )
     await session.commit()
@@ -94,8 +95,15 @@ async def update_server(
     data = payload.model_dump(exclude_unset=True)
     password = data.pop("api_password", None)
     clear = data.pop("clear_credentials", False)
+    family = data.get("api_family")
+    if family and family != obj.api_family:
+        # 換成另一代的 OCS：電腦編號整套不同，舊的盤點資料收回、增量游標歸零，下一次同步重新寫入
+        await svc.forget_computers(session, obj)
+        obj.last_incremental_epoch = obj.detected_version = None
     for k, v in data.items():
-        if k == "base_url" and v is not None:
+        if k == "api_family" and not v:
+            continue
+        if k in ("base_url", "web_url") and v is not None:
             v = str(v).rstrip("/")
         if k == "timezone" and not v:
             continue           # 不可以清成空的：沒有時區就無法換算 LASTDATE
@@ -127,6 +135,8 @@ async def delete_server(
     # 它寫進共用表的主機名稱／租約／固定分配／NAT／VPN 通道一併收回（沒有外鍵會跟著刪）
     from app.services.integration_cleanup import forget_instance
     await forget_instance(session, source="ocs", source_id=obj.id)
+    await svc.forget_computers(session, obj)
+    await session.flush()
     await session.delete(obj)
     await append_audit(
         session, actor_user_id=str(user.id),

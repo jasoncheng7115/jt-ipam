@@ -3,7 +3,7 @@
  * OCS Inventory NG 整合 —— 端點資產盤點來源（唯讀拉取，不會更動 OCS）。
  *
  * 這一頁有兩件事跟其他整合不同，都直接呈現在畫面上：
- * 1. **帳密選用** —— OCS 的 REST 預設無驗證。連線診斷會主動測「沒帶憑證連不連得上」，
+ * 1. **帳密選用（2.x）** —— OCS 2.x 的 REST 預設無驗證；3.x 一定要登入。連線診斷會主動測「沒帶憑證連不連得上」，
  *    連得上就跳一條紅色警告：這套 OCS 對任何能到達它的人都是開放的。
  * 2. **軟體區段預設關** —— 每台會從 ~2 KB 膨脹到 ~80 KB；先看規模再決定要不要開。
  */
@@ -19,7 +19,7 @@ import { useRouter } from "vue-router";
 import {
   listOcs, createOcs, updateOcs, deleteOcs, testOcs, syncOcs,
   listOcsAgents, listOcsMissingAgentsPage,
-  type OcsServer, type OcsDiagnosis, type OcsAgent, type OcsMissingAgent,
+  type OcsApiFamily, type OcsServer, type OcsDiagnosis, type OcsAgent, type OcsMissingAgent,
 } from "@/api/ocs";
 import {
   PlusIcon, EditIcon, DeleteIcon, RefreshIcon, SyncIcon, TestIcon,
@@ -53,10 +53,11 @@ const busy = ref<string>("");
 
 const diag = ref<OcsDiagnosis | null>(null);
 const diagOpen = ref(false);
+const diagTemplates = computed(() => Object.entries(diag.value?.unsupported_templates ?? {}));
 
 function blankForm() {
   return {
-    name: "", base_url: "", api_username: "", api_password: "",
+    name: "", api_family: "v2" as OcsApiFamily, base_url: "", web_url: "", api_username: "", api_password: "",
     enabled: true, verify_tls: true,
     sync_networks: true, sync_bios: true, sync_software: false,
     sync_interval_seconds: 3600, stale_after_days: 30,
@@ -66,6 +67,13 @@ function blankForm() {
   };
 }
 const form = ref(blankForm());
+// 2.x 與 3.x 的網址、驗證、資料格式都不同：讓使用者選，選錯時「測試連線」會講明對方是哪一種
+const isV3 = computed(() => form.value.api_family === "v3");
+const familyOptions = computed(() => [
+  { label: t("ocs.family_v2"), value: "v2" },
+  { label: t("ocs.family_v3"), value: "v3" },
+]);
+const familyChanged = computed(() => !!editing.value && editing.value.api_family !== form.value.api_family);
 // OCS 的 LASTDATE 沒有時區（issue #51）：列出瀏覽器認得的所有 IANA 時區，UTC 放最前面
 const tzOptions = computed(() => {
   let zones: string[] = [];
@@ -138,7 +146,7 @@ function openEdit(row: OcsServer) {
   editing.value = row;
   form.value = {
     ...blankForm(),
-    name: row.name, base_url: row.base_url ?? "",
+    name: row.name, api_family: row.api_family, base_url: row.base_url ?? "", web_url: row.web_url ?? "",
     api_username: row.api_username ?? "", api_password: "",
     enabled: row.enabled, verify_tls: row.verify_tls,
     sync_networks: row.sync_networks, sync_bios: row.sync_bios,
@@ -157,9 +165,14 @@ async function save() {
     msg.warning(t("ocs.name_url_required"));
     return;
   }
+  if (isV3.value && (!f.api_username.trim() || !(f.api_password || editing.value?.has_password))) {
+    msg.warning(t("ocs.v3_login_required"));
+    return;
+  }
   try {
     const payload: Record<string, unknown> = {
-      name: f.name.trim(), base_url: f.base_url.trim(),
+      name: f.name.trim(), api_family: f.api_family, base_url: f.base_url.trim(),
+      web_url: isV3.value ? f.web_url.trim() || null : null,
       enabled: f.enabled, verify_tls: f.verify_tls,
       api_username: f.api_username.trim() || null,
       sync_networks: f.sync_networks, sync_bios: f.sync_bios,
@@ -217,32 +230,39 @@ async function sync(row: OcsServer) {
   }
 }
 
+// 錯誤訊息常帶一長串網址（沒有空白可以斷行）：要能在任何地方折行，不可以撐出表格
+const WRAP_TAG = "white-space: normal; overflow-wrap: anywhere; height: auto; line-height: 1.45; padding: 2px 8px";
 const columns = computed<DataTableColumns<OcsServer>>(() => [
-  { title: t("cols.name"), key: "name" },
-  { title: "URL", key: "base_url" },
+  { title: t("cols.name"), key: "name", width: 110 },
+  { title: "URL", key: "base_url", width: 150, render: (r) => h("span", { style: "overflow-wrap: anywhere" }, r.base_url ?? "—") },
   {
-    title: t("cols.status"), key: "enabled",
+    title: t("cols.status"), key: "enabled", width: 90,
     render: (r) => h(NTag, { type: r.enabled ? "success" : "default", size: "small" },
       { default: () => (r.enabled ? t("common.enabled") : t("common.disabled")) }),
   },
   {
-    title: t("ocs.version"), key: "detected_version",
+    title: t("ocs.version"), key: "detected_version", width: 78,
     render: (r) => r.detected_version ?? "—",
   },
   {
-    title: t("cols.last_sync"), key: "last_sync_at",
+    title: t("cols.last_sync"), key: "last_sync_at", width: 160,
     render: (r) => (r.last_sync_at ? fmtDateTime(r.last_sync_at) : "—"),
   },
   {
-    title: t("cols.last_error"), key: "last_error",
+    title: t("cols.last_error"), key: "last_error", minWidth: 190,
     render: (r) => {
       // 換算後最後盤點時間落在未來：整合的時區多半設錯（issue #51）
       const fut = r.last_cost?.future_lastdate as { count: number; max_hours: number; timezone: string } | undefined;
       const warn = fut ? h(NTag, { type: "warning", size: "small", "data-testid": "ocs-tz-future",
-                                   style: "white-space: normal; height: auto; line-height: 1.45; padding: 2px 8px" },
+                                   style: WRAP_TAG },
         { default: () => t("ocs.tz_future", { count: fut.count, hours: fut.max_hours, tz: fut.timezone }) }) : null;
-      const err = r.last_error ? h(NTag, { type: "error", size: "small" }, { default: () => r.last_error }) : null;
-      return warn || err ? h(NSpace, { size: 4, vertical: true }, () => [warn, err].filter(Boolean)) : "—";
+      // OCS 3.x 的自訂範本少了網卡區段：那些電腦比對不到 IP
+      const names = Object.entries((r.last_cost?.unsupported_templates ?? {}) as Record<string, number>);
+      const tpl = names.length ? h(NTag, { type: "warning", size: "small", style: WRAP_TAG, "data-testid": "ocs-unsupported" },
+        { default: () => t("ocs.unsupported_templates", { list: templateList(names) }) }) : null;
+      const err = r.last_error ? h(NTag, { type: "error", size: "small", style: WRAP_TAG, "data-testid": "ocs-last-error" },
+        { default: () => r.last_error }) : null;
+      return warn || tpl || err ? h(NSpace, { size: 4, vertical: true }, () => [warn, tpl, err].filter(Boolean)) : "—";
     },
   },
   {
@@ -258,6 +278,10 @@ const columns = computed<DataTableColumns<OcsServer>>(() => [
     ]),
   },
 ]);
+
+function templateList(names: [string, number][]) {
+  return names.map(([n, c]) => `${n} (${c})`).join(", ");
+}
 
 // 操作欄用 icon 按鈕（tooltip 帶文字），與其他整合頁一致
 function iconAction(icon: any, label: string, onClick: () => void, type?: any) {
@@ -384,7 +408,7 @@ const missCols = computed<DataTableColumns<OcsMissingAgent>>(() =>
           {{ t("ocs.intro") }}
         </NAlert>
         <NDataTable :columns="columns" :data="rows" :loading="loading" :bordered="false"
-                    :row-key="(r: OcsServer) => r.id" :scroll-x="820" />
+                    :row-key="(r: OcsServer) => r.id" :scroll-x="950" />
       </NTabPane>
       <NTabPane name="agents">
         <template #tab>
@@ -437,15 +461,35 @@ const missCols = computed<DataTableColumns<OcsMissingAgent>>(() =>
       <NFormItem :label="t('cols.name')">
         <NInput v-model:value="form.name" :placeholder="t('ocs.name_ph')" data-testid="ocs-name" />
       </NFormItem>
-      <NFormItem label="URL">
-        <NInput v-model:value="form.base_url" placeholder="https://ocs.example.com" data-testid="ocs-base-url" />
+      <NFormItem :label="t('ocs.family')">
+        <div style="width: 100%">
+          <NSelect v-model:value="form.api_family" :options="familyOptions" data-testid="ocs-family" />
+          <div v-if="familyChanged" style="font-size: 11px; opacity: .7; margin-top: 2px">{{ t("ocs.family_changed") }}</div>
+        </div>
+      </NFormItem>
+      <NFormItem :label="isV3 ? t('ocs.api_url') : 'URL'">
+        <div style="width: 100%">
+          <NInput v-model:value="form.base_url" data-testid="ocs-base-url"
+                  :placeholder="isV3 ? 'https://ocs.example.com:8081' : 'https://ocs.example.com'" />
+          <div v-if="isV3" style="font-size: 11px; opacity: .7; margin-top: 2px">{{ t("ocs.api_url_hint") }}</div>
+        </div>
+      </NFormItem>
+      <NFormItem v-if="isV3" :label="t('ocs.web_url')">
+        <div style="width: 100%">
+          <NInput v-model:value="form.web_url" placeholder="https://ocs.example.com" data-testid="ocs-web-url" />
+          <div style="font-size: 11px; opacity: .7; margin-top: 2px">{{ t("ocs.web_url_hint") }}</div>
+        </div>
       </NFormItem>
       <NFormItem :label="t('ocs.username')">
-        <NInput v-model:value="form.api_username" :placeholder="t('ocs.auth_optional')" />
+        <div style="width: 100%">
+          <NInput v-model:value="form.api_username" :placeholder="isV3 ? '' : t('ocs.auth_optional')"
+                  data-testid="ocs-username" />
+          <div v-if="isV3" style="font-size: 11px; opacity: .7; margin-top: 2px">{{ t("ocs.v3_account_hint") }}</div>
+        </div>
       </NFormItem>
       <NFormItem :label="t('ocs.password')">
-        <NInput v-model:value="form.api_password" type="password" show-password-on="click"
-                :placeholder="editing?.has_password ? t('ocs.password_kept') : t('ocs.auth_optional')" />
+        <NInput v-model:value="form.api_password" type="password" show-password-on="click" data-testid="ocs-password"
+                :placeholder="editing?.has_password ? t('ocs.password_kept') : isV3 ? '' : t('ocs.auth_optional')" />
       </NFormItem>
       <NFormItem :label="t('ocs.verify_tls')">
         <NSwitch v-model:value="form.verify_tls" />
@@ -484,7 +528,7 @@ const missCols = computed<DataTableColumns<OcsMissingAgent>>(() =>
         <NInputNumber v-model:value="form.stale_after_days" :min="1" :max="3650"
                       style="width: 160px" />
       </NFormItem>
-      <NFormItem :label="t('ocs.timezone')">
+      <NFormItem v-if="!isV3" :label="t('ocs.timezone')">
         <div style="width: 100%">
           <NSelect v-model:value="form.timezone" :options="tzOptions" filterable :clearable="!editing"
                    :placeholder="t('ocs.timezone_ph')" data-testid="ocs-timezone" />
@@ -514,6 +558,12 @@ const missCols = computed<DataTableColumns<OcsMissingAgent>>(() =>
               style="margin-bottom: 12px">
         {{ t("ocs.warn_unauthenticated") }}
       </NAlert>
+      <NAlert v-if="diag.plain_http" type="warning" :show-icon="true" style="margin-bottom: 12px">
+        {{ t("ocs.warn_plain_http") }}
+      </NAlert>
+      <NAlert v-if="diagTemplates.length" type="warning" :show-icon="true" style="margin-bottom: 12px">
+        {{ t("ocs.unsupported_templates", { list: templateList(diagTemplates) }) }}
+      </NAlert>
       <NSpace vertical :size="6">
         <div>{{ t("ocs.diag_reachable") }}：
           <NTag :type="diag.reachable ? 'success' : 'error'" size="small">
@@ -521,7 +571,7 @@ const missCols = computed<DataTableColumns<OcsMissingAgent>>(() =>
           </NTag>
         </div>
         <div>{{ t("ocs.diag_count") }}：{{ diag.computer_count ?? "—" }}</div>
-        <div>{{ t("ocs.diag_incremental") }}：
+        <div v-if="diag.api_family !== 'v3'">{{ t("ocs.diag_incremental") }}：
           <NTag :type="diag.incremental ? 'success' : 'default'" size="small">
             {{ diag.incremental ? t("ocs.incremental_yes") : t("ocs.incremental_no") }}
           </NTag>

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 
 from app.models.address import IPAddress
 from app.models.device import Device
@@ -15,7 +14,7 @@ from app.models.section import Section
 from app.models.subnet import Subnet
 from sqlalchemy import event, select
 
-from tests.test_ocs_integration import _FakeResp
+from tests.test_ocs_integration import _FakeResp, _server
 
 N = 400
 
@@ -74,11 +73,8 @@ async def test_full_sync_does_not_query_per_computer(monkeypatch, db_session) ->
         return _FakeResp(200, pages[idx] if idx < len(pages) else {})
     monkeypatch.setattr(ocs, "safe_client", lambda *a, **k: _C())
     monkeypatch.setattr(ocs, "safe_request", fake_request)
-    srv = SimpleNamespace(
-        id=uuid.uuid4(), name="ocs", source_type="rest", base_url="https://192.0.2.10",
-        verify_tls=False, api_username=None, api_password_enc=None, api_password_nonce=None,
-        sync_bios=True, stale_after_days=30, timezone="UTC", last_incremental_epoch=None, detected_version=None,
-        last_sync_at=None, last_success_at=None, last_error=None, last_cost=None, scope_subnet_ids=None)
+    srv = await _server(db_session, verify_tls=False)
+    await db_session.flush()
 
     counts = []
     for _round in range(2):

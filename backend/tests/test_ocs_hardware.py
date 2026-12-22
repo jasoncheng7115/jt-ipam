@@ -16,6 +16,8 @@ from typing import Any
 import pytest
 from app.services import ocs as svc
 
+from tests.test_ocs_integration import _server
+
 # Windows 代理（2.11）：筆電、記憶體一條＋一筆空插槽陣列、磁碟型號在 NAME、MODEL 是裝置路徑
 WIN_LAPTOP: dict[str, Any] = {
     "hardware": {"NAME": "laptop-07", "OSNAME": "Microsoft Windows 10 Pro", "MEMORY": 16384,
@@ -168,14 +170,6 @@ async def _mk_ip(session, ip_str: str, mac: str, *, device_id=None):
     return obj
 
 
-def _server(**kw: Any) -> Any:
-    from types import SimpleNamespace
-    base = {"id": uuid.uuid4(), "name": "ocs", "source_type": "rest",
-            "base_url": "https://192.0.2.10", "sync_bios": True, "stale_after_days": 30, "timezone": "UTC"}
-    base.update(kw)
-    return SimpleNamespace(**base)
-
-
 def _with_nic(comp: dict[str, Any], mac: str) -> dict[str, Any]:
     return {**comp, "networks": [{"MACADDR": mac, "VIRTUALDEV": 0, "IPADDRESS": "198.51.100.41"}]}
 
@@ -187,7 +181,7 @@ async def test_apply_stores_the_hardware_summary_on_the_ip(db_session) -> None:
     from app.services.arp_precedence import normalize_mac
     ip = await _mk_ip(db_session, "198.51.100.41", "aa:bb:cc:00:00:41")
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
-    await svc._apply_computer(db_session, _server(), _with_nic(LINUX_SERVER, "aa:bb:cc:00:00:41"),
+    await svc._apply_computer(db_session, await _server(db_session), _with_nic(LINUX_SERVER, "aa:bb:cc:00:00:41"),
                              idx, NOW, ocs_id=53)
     await db_session.flush()
     await db_session.refresh(ip)
@@ -207,10 +201,10 @@ async def test_os_name_as_vendor_and_cpu_arch_as_model_are_replaced(db_session) 
     ip1 = await _mk_ip(db_session, "198.51.100.41", "aa:bb:cc:00:00:41", device_id=dev.id)
     ip2 = await _mk_ip(db_session, "198.51.100.42", "aa:bb:cc:00:00:42", device_id=other.id)
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip1.id], normalize_mac("aa:bb:cc:00:00:42"): [ip2.id]}
-    await svc._apply_computer(db_session, _server(), _with_nic(WIN_LAPTOP, "aa:bb:cc:00:00:41"), idx, NOW)
+    await svc._apply_computer(db_session, await _server(db_session), _with_nic(WIN_LAPTOP, "aa:bb:cc:00:00:41"), idx, NOW)
     comp2 = {**_with_nic(WIN_LAPTOP, "aa:bb:cc:00:00:42")}
     comp2["networks"][0]["IPADDRESS"] = "198.51.100.42"
-    await svc._apply_computer(db_session, _server(), comp2, idx, NOW)
+    await svc._apply_computer(db_session, await _server(db_session), comp2, idx, NOW)
     await db_session.flush()
     await db_session.refresh(dev)
     await db_session.refresh(other)
@@ -227,7 +221,7 @@ async def test_os_name_vendor_is_kept_when_ocs_has_nothing_better(db_session) ->
     ip = await _mk_ip(db_session, "198.51.100.41", "aa:bb:cc:00:00:41", device_id=dev.id)
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
     comp = _with_nic({**WIN_LAPTOP, "bios": []}, "aa:bb:cc:00:00:41")
-    await svc._apply_computer(db_session, _server(), comp, idx, NOW)
+    await svc._apply_computer(db_session, await _server(db_session), comp, idx, NOW)
     await db_session.flush()
     await db_session.refresh(dev)
     assert (dev.vendor, dev.model) == ("windows", "AMD x64")
@@ -238,7 +232,7 @@ async def test_unmatched_ip_loses_the_hardware_summary_too(db_session) -> None:
     ip.ocs_id = 53
     ip.ocs_hw = svc.hardware_summary(LINUX_SERVER)
     await db_session.flush()
-    cleared = await svc._clear_unmatched(db_session, _server(), set(), peers=1)
+    cleared = await svc._clear_unmatched(db_session, await _server(db_session), set(), peers=1)
     await db_session.flush()
     await db_session.refresh(ip)
     assert cleared == 1
@@ -254,7 +248,7 @@ async def test_incremental_sync_clears_the_old_address_of_a_moved_computer(db_se
     for ip, oid in ((old, 77), (new, 77), (other, 78)):
         ip.ocs_id, ip.os_ocs, ip.last_seen_ocs = oid, "Windows 11 Pro", NOW
     await db_session.flush()
-    cleared = await svc._clear_moved(db_session, _server(), {new.id}, peers=1)
+    cleared = await svc._clear_moved(db_session, await _server(db_session), {new.id}, peers=1)
     await db_session.flush()
     for ip in (old, new, other):
         await db_session.refresh(ip)
@@ -264,7 +258,7 @@ async def test_incremental_sync_clears_the_old_address_of_a_moved_computer(db_se
     # 好幾套 OCS 又沒設範圍：分不出是哪一套寫的，不清
     old.ocs_id = 77
     await db_session.flush()
-    assert await svc._clear_moved(db_session, _server(), {new.id}, peers=2) == 0
+    assert await svc._clear_moved(db_session, await _server(db_session), {new.id}, peers=2) == 0
 
 
 # ─────────────────── 裝置明細的 OCS 卡片 ───────────────────
@@ -313,7 +307,7 @@ async def test_a_factory_placeholder_serial_already_on_the_device_is_replaced(db
     await db_session.flush()
     ip = await _mk_ip(db_session, "198.51.100.41", "aa:bb:cc:00:00:41", device_id=dev.id)
     idx = {normalize_mac("aa:bb:cc:00:00:41"): [ip.id]}
-    await svc._apply_computer(db_session, _server(), _with_nic(LINUX_SERVER, "aa:bb:cc:00:00:41"), idx, NOW)
+    await svc._apply_computer(db_session, await _server(db_session), _with_nic(LINUX_SERVER, "aa:bb:cc:00:00:41"), idx, NOW)
     await db_session.flush()
     await db_session.refresh(dev)
     assert dev.serial == "BOARD-SN-0002"

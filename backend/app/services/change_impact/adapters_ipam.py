@@ -289,6 +289,7 @@ _INTEGRATION_URLS: tuple[tuple[str, str, str, str], ...] = (
     ("app.models.checkpoint_gaia", "CheckPointGaiaTarget", "gaia_url", "checkpoint"),
     ("app.models.windows_dhcp", "WindowsDhcpServer", "host", "windows_dhcp"),
     ("app.models.ocs", "OcsServer", "base_url", "ocs"),
+    ("app.models.ocs", "OcsServer", "web_url", "ocs"),
     ("app.models.ocs", "OcsServer", "db_host", "ocs"),
     ("app.models.adguard", "AdGuardInstance", "api_url", "adguard"),
     ("app.models.isoinsight", "IsoInsightSource", "base_url", "isoinsight"),

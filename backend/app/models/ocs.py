@@ -40,6 +40,10 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 #: 來源類型。rest = OCS REST API（首選）；db = 直接唯讀連 OCS 的 MySQL（退路，第二階段）。
 OCS_SOURCE_TYPES = ("rest", "db")
 
+#: API 類型（0260）。v2 = OCS 2.x 的 /ocsapi/v1；v3 = OCS 3.x 的後端 API（登入換 Token，見 services/ocs_v3.py）。
+#: 兩者的網址、驗證、資料格式都不同，不自動猜：設錯時連線診斷與同步會講明對方是哪一種。
+OCS_API_FAMILIES = ("v2", "v3")
+
 
 class OcsServer(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """一套 OCS Inventory NG。一台 jt-ipam 可連多套（不同客戶、不同站點）。"""
@@ -52,8 +56,12 @@ class OcsServer(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
 
     # ── REST 來源 ──
-    #: 站台根網址（如 https://ocs.example.com）。REST 掛在 /ocsapi。
+    api_family: Mapped[str] = mapped_column(String(8), nullable=False, server_default=text("'v2'"))
+    #: 站台根網址（如 https://ocs.example.com）。2.x 的 REST 掛在 /ocsapi；3.x 是**後端 API** 的網址
+    #: （套件預設連接埠 8081），跟網頁介面不是同一個。
     base_url: Mapped[str | None] = mapped_column(Text)
+    #: OCS 3.x 網頁介面的網址（選填），只用來做「在 OCS 檢視」連結。
+    web_url: Mapped[str | None] = mapped_column(Text)
     verify_tls: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     #: 帳密**選用** —— OCS 的 REST 預設無驗證。有設才會帶 Basic Auth。
     #: 密碼走 AES-GCM，AAD 綁這一列的 id（比照其他整合）。
@@ -108,4 +116,5 @@ class OcsServer(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __table_args__ = (
         CheckConstraint("source_type in ('rest','db')", name="ck_ocs_source_type"),
+        CheckConstraint("api_family in ('v2','v3')", name="ck_ocs_api_family"),
     )

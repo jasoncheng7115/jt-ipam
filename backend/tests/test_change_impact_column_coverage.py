@@ -76,7 +76,7 @@ COVERED: set[tuple[str, str]] = {
     # Check Point 第二階段：閘道 Gaia API 的網址、閘道 DHCP 發給用戶端的預設閘道（adapters_net.dhcp）
     ("checkpoint_gaia_targets", "gaia_url"), ("checkpoint_dhcp_subnets", "default_gateway"),
     ("librenms_instances", "api_url"), ("zabbix_instances", "api_url"), ("checkmk_instances", "api_url"), ("k8s_clusters", "api_url"), ("wazuh_instances", "api_url"),
-    ("ocs_servers", "base_url"), ("ocs_servers", "db_host"),
+    ("ocs_servers", "base_url"), ("ocs_servers", "web_url"), ("ocs_servers", "db_host"),
     ("rustdesk_servers", "client_address"), ("rustdesk_servers", "hbbs_host"), ("rustdesk_servers", "relay_host"),
     # SNMP 收集目標的管理位址覆寫（0217，代理連這個位址讀設備）
     ("snmp_targets", "ip_override"),

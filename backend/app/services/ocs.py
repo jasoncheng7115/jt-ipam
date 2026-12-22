@@ -31,10 +31,10 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.safe_http import safe_client, safe_request, transport_detail
+from app.core.safe_http import UnsafeOutboundURL, safe_client, safe_request, transport_detail
 from app.core.security import decrypt_secret, encrypt_secret
 from app.core.sqlin import in_values, not_in_values
 from app.core.ui_error import UiError
@@ -446,8 +446,12 @@ def lastdate_of(hardware: dict[str, Any], tz: str | None = None) -> datetime | N
     """解析 LASTDATE（OCS 回 "2026-09-18 08:00:00"）→ UTC。
 
     LASTDATE 是 MySQL DATETIME，存的是 OCS 主機寫入當下的**本地時間**、沒有時區（issue #51：
-    以前一律當成 UTC，UTC+8 的 OCS 會超前 8 小時）。tz 是這套 OCS 的時區（整合設定），沒給＝UTC。"""
-    raw = (hardware.get("LASTDATE") or "").strip()
+    以前一律當成 UTC，UTC+8 的 OCS 會超前 8 小時）。tz 是這套 OCS 的時區（整合設定），沒給＝UTC。
+    OCS 3.x 的時間自己帶時區，已經換算好了（ocs_v3.to_computer）。"""
+    raw = hardware.get("LASTDATE") or ""
+    if isinstance(raw, datetime):
+        return raw.astimezone(UTC)
+    raw = str(raw).strip()
     if not raw:
         return None
     try:
@@ -543,10 +547,37 @@ def _base(server: OcsServer) -> str:
 
 async def _get_json(client: httpx.AsyncClient, url: str,
                     headers: dict[str, str], verify: bool) -> Any:
-    resp = await safe_request("GET", url, client=client, headers={**headers, "Accept": "application/json"},
-                              verify=verify)
-    resp.raise_for_status()
+    try:
+        resp = await safe_request("GET", url, client=client, headers={**headers, "Accept": "application/json"},
+                                  verify=verify)
+    except (httpx.HTTPError, UnsafeOutboundURL) as exc:
+        why = transport_detail(exc)
+        raise OcsError(f"連不到這套 OCS（{why}）", code="ocs_unreachable", reason=why) from exc
+    if not resp.is_success:
+        raise await _rest_error(client, url, verify, resp.status_code)
     return _decode_json(resp.content)
+
+
+async def _rest_error(client: httpx.AsyncClient, url: str, verify: bool, status: int) -> OcsError:
+    """`/ocsapi/v1` 沒有正確回應的原因。測試連線與同步共用，訊息會存進整合的「最近錯誤」。
+
+    客戶 2026-12-22：OCS 換成 3.x 之後 `/ocsapi/v1` 不存在，畫面只有一長串原始的 404。3.x 有一個
+    不用登入的 `/api-check/` 可以認出來（不帶帳密 —— 那是 2.x 的帳密，不必給一個還不認識的服務）。
+    """
+    why = f"HTTP {status}"
+    if status in (401, 403):
+        return OcsError(f"OCS 需要驗證，但帳密不正確或未提供（{why}）", code="ocs_auth_required", reason=why)
+    if status == 404:
+        try:
+            r = await safe_request("GET", url.split("/ocsapi/", 1)[0] + "/api-check/", client=client,
+                                   headers={"Accept": "application/json"}, verify=verify)
+            body = r.json() if r.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            body = None
+        if isinstance(body, dict) and "API is online" in str(body.get("message")):
+            return OcsError("這是 OCS 3.x，請把整合的 API 類型改成 3.x", code="ocs_is_v3")
+    return OcsError(f"連得上網址，但 /ocsapi 沒有正確回應（{why}；REST API 可能沒開）",
+                    code="ocs_rest_unavailable", reason=why)
 
 
 def _decode_json(raw: bytes) -> Any:
@@ -576,25 +607,17 @@ async def diagnose(server: OcsServer) -> dict[str, Any]:
     ⚠️ **主動測「沒帶憑證連不連得上」** —— OCS REST 預設無驗證，連得上就要提醒站台這是
     無認證對外開放。這是這個整合特有的一條診斷。
     """
+    if server.api_family == "v3":
+        from app.services import ocs_v3
+        return await ocs_v3.diagnose(server, timeout=_DIAG_TIMEOUT)
     base = _base(server)
     hdr = _auth_header(server)
-    out: dict[str, Any] = {"base_url": server.base_url, "source_type": server.source_type}
+    out: dict[str, Any] = {"base_url": server.base_url, "source_type": server.source_type, "api_family": "v2"}
     async with safe_client(timeout=_DIAG_TIMEOUT, verify=server.verify_tls) as client:
         # 1) 基本可達性 + 版本能力（lastupdate 在不在）
-        try:
-            listid = await _get_json(client, f"{base}/computers/listID", hdr, server.verify_tls)
-            out["reachable"] = True
-            out["computer_count"] = len(listid) if isinstance(listid, list) else None
-        except httpx.HTTPStatusError as exc:
-            code = exc.response.status_code
-            if code in (401, 403):
-                raise OcsError("OCS 需要驗證，但帳密不正確或未提供",
-                               code="ocs_auth_required", reason=f"HTTP {code}") from exc
-            raise OcsError("連得上網址，但 /ocsapi 沒有正確回應（REST API 可能沒開）",
-                           code="ocs_rest_unavailable", reason=f"HTTP {code}") from exc
-        except Exception as exc:
-            raise OcsError("連不到這套 OCS", code="ocs_unreachable",
-                           reason=transport_detail(exc)) from exc
+        listid = await _get_json(client, f"{base}/computers/listID", hdr, server.verify_tls)
+        out["reachable"] = True
+        out["computer_count"] = len(listid) if isinstance(listid, list) else None
 
         # 2) 增量能力
         try:
@@ -710,6 +733,7 @@ async def _apply_computer(
         # 這些是「目前狀態」的識別/描述資訊，非優先序來源，過期與否都更新。
         if isinstance(ocs_id, int):
             ip.ocs_id = ocs_id
+        ip.ocs_server_id = server.id       # 編號只在同一套 OCS 裡唯一（0260）
         ip.ocs_tag = tag
         ip.ocs_agent = agent
         ip.ocs_notes = notes or None
@@ -772,8 +796,9 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
     """同步一套 OCS。全量或增量由版本能力決定。不 commit（由呼叫端負責）。"""
     if server.source_type != "rest":
         raise OcsError("目前只支援 REST 來源（DB 直讀是第二階段）", code="ocs_db_not_impl")
+    v3 = server.api_family == "v3"
     base = _base(server)
-    hdr = _auth_header(server)
+    hdr = {} if v3 else _auth_header(server)
     now = datetime.now(UTC)
     t0 = time.monotonic()
 
@@ -791,17 +816,17 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
     from app.services.hostname_reports import HostnameRun, enabled_peers
     hn_run = HostnameRun(session, source="ocs", origin=f"ocs:{server.id}",
                          peers=await enabled_peers(session, OcsServer))
+    inv: Any = None                       # OCS 3.x 這一輪讀到的東西（ocs_v3.Inventory）
     async with safe_client(timeout=_SYNC_TIMEOUT, verify=server.verify_tls) as client:
-        # 增量能力：實際探一次，不信任儲存的版本（升級後自動啟用）
+        # 增量能力：實際探一次，不信任儲存的版本（升級後自動啟用）。3.x 沒有增量
         incremental = False
-        try:
-            r = await safe_request("GET", f"{base}/computers/lastupdate", client=client,
-                                   headers=hdr, verify=server.verify_tls)
-            incremental = r.status_code == 200
-        except Exception:
-            incremental = False
-        # 順便記下偵測到的能力（清單/版本頁顯示）；用能力字串，不假裝知道確切小版號
-        server.detected_version = "2.11+" if incremental else "2.10"
+        if not v3:
+            try:
+                r = await safe_request("GET", f"{base}/computers/lastupdate", client=client,
+                                       headers=hdr, verify=server.verify_tls)
+                incremental = r.status_code == 200
+            except Exception:
+                incremental = False
 
         use_incremental = incremental and server.last_incremental_epoch is not None
         mode = "incremental" if use_incremental else "full"
@@ -824,7 +849,16 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
             del keep
             return n
 
-        if use_incremental:
+        if v3:
+            from app.services import ocs_v3
+            async with ocs_v3.OcsV3Api(server, client) as api:
+                inv = await ocs_v3.collect(api, known_mac=ip_ids_by_mac.__contains__)
+            seen = inv.total
+            for cid, comp in inv.computers():
+                buf.append((cid, comp))
+                if len(buf) >= _PAGE:
+                    matched += await _flush_page()
+        elif use_incremental:
             since = max(0, int(server.last_incremental_epoch) - _INCREMENTAL_OVERLAP)
             ids = await _incremental_ids(client, base, hdr, server.verify_tls, since)
             for cid in ids:
@@ -843,12 +877,24 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
                     matched += await _flush_page()
         matched += await _flush_page()
 
+    # 記下偵測到的能力（清單/版本頁顯示）；用能力字串，不假裝知道確切小版號
+    server.detected_version = "3.x" if v3 else ("2.11+" if incremental else "2.10")
+
     # 全量而且沒碰到分頁上限，才算完整清單；增量模式只走訪有異動的電腦，不能拿來清
     complete = mode == "full" and seen < _PAGE * _MAX_PAGES
+    keep_ids = matched_ids
+    if inv is not None:
+        complete = inv.has_networks
+        # 讀的時候正在回報的電腦：這一輪沒讀，先前的資料與名稱留著，下一輪再處理
+        for name in inv.deferred.values():
+            hn_run.hold(name)
+        if inv.deferred:
+            keep_ids = matched_ids | set((await session.execute(select(IPAddress.id).where(
+                IPAddress.ocs_server_id == server.id, in_values(IPAddress.ocs_id, list(inv.deferred))))).scalars())
     hn = await hn_run.finish(complete=complete)
     cleared = 0
     if complete and seen:
-        cleared = await _clear_unmatched(session, server, matched_ids,
+        cleared = await _clear_unmatched(session, server, keep_ids,
                                          peers=await enabled_peers(session, OcsServer))
     elif matched_ids:
         # 增量同步也要清：這輪對到新位址的電腦，舊位址上的盤點資料（2026-10-12）
@@ -864,6 +910,10 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
         "mode": mode, "computers": seen, "matched_ips": matched,
         "seconds": round(time.monotonic() - t0, 2),
     }
+    if inv is not None and inv.deferred:
+        server.last_cost["deferred"] = len(inv.deferred)
+    if inv is not None and inv.unsupported:
+        server.last_cost["unsupported_templates"] = inv.unsupported
     if cleared:
         server.last_cost["cleared_ips"] = cleared
     if future:
@@ -873,32 +923,46 @@ async def sync_instance(session: AsyncSession, server: OcsServer) -> dict[str, A
     return server.last_cost
 
 
+def _owned(server: OcsServer, *, peers: int) -> ColumnElement[bool]:
+    """這套 OCS 可以清的 IP：它自己寫的，加上來源不明的舊資料（0260 以前沒有記是哪一套寫的）。
+
+    來源不明的只在分得清楚時才算它的：有設「限定子網路範圍」就看範圍內的，沒設範圍則要只有這一套 ——
+    否則會清到別套的。別套寫的永遠不碰。
+    """
+    from app.services.agent_scope import scope_uuids
+    scope = scope_uuids(server)
+    own = IPAddress.ocs_server_id == server.id
+    if scope:
+        return or_(own, and_(IPAddress.ocs_server_id.is_(None), in_values(IPAddress.subnet_id, scope)))
+    return own if peers > 1 else or_(own, IPAddress.ocs_server_id.is_(None))
+
+
+def _wipe(ip: IPAddress) -> None:
+    ip.ocs_id = ip.ocs_tag = ip.ocs_agent = ip.ocs_notes = ip.ocs_hw = None
+    ip.ocs_server_id = None
+    ip.os_ocs = None
+    ip.last_seen_ocs = None
+
+
 async def _clear_moved(session: AsyncSession, server: OcsServer, matched_ids: set[uuid.UUID],
                        *, peers: int) -> int:
     """這一輪對到某個位址的 OCS 電腦，殘留在**別的位址**上的舊盤點資料清掉。
 
     電腦換了 IP（DHCP）時，新位址會被寫上，舊位址卻要等完整同步才清 —— OCS 2.11 起第一次之後每次都是增量，
     完整同步永遠不再發生，舊位址就一直頂著這台的 OS 與盤點編號（2026-10-12 全面殘留檢查）。
-    範圍保護跟完整同步的清理一樣：IP 上的 OCS 欄位不記是哪一套寫的，有好幾套又沒設範圍就不清。
+    哪些可以清跟完整同步一樣（`_owned`）。
     """
-    from app.services.agent_scope import scope_uuids
-    scope = scope_uuids(server)
-    if peers > 1 and not scope:
-        return 0
     await session.flush()     # 正式環境 autoflush 關閉：這輪剛寫的 ocs_id 要先送出才查得到
     ids = [i for (i,) in (await session.execute(
         select(IPAddress.ocs_id).where(in_values(IPAddress.id, list(matched_ids)),
                                        IPAddress.ocs_id.isnot(None)))).all()]
     if not ids:
         return 0
-    stmt = select(IPAddress).where(in_values(IPAddress.ocs_id, ids), not_in_values(IPAddress.id, matched_ids))
-    if scope:
-        stmt = stmt.where(in_values(IPAddress.subnet_id, scope))
+    stmt = select(IPAddress).where(in_values(IPAddress.ocs_id, ids), not_in_values(IPAddress.id, matched_ids),
+                                   _owned(server, peers=peers))
     rows = (await session.execute(stmt)).scalars().all()
     for ip in rows:
-        ip.ocs_id = ip.ocs_tag = ip.ocs_agent = ip.ocs_notes = ip.ocs_hw = None
-        ip.os_ocs = None
-        ip.last_seen_ocs = None
+        _wipe(ip)
     return len(rows)
 
 
@@ -907,27 +971,30 @@ async def _clear_unmatched(session: AsyncSession, server: OcsServer, matched_ids
     """完整同步後：先前掛著 OCS 資料、這一輪沒對到的 IP → 清掉 OCS 欄位。
 
     以前永遠不清：電腦從 OCS 刪掉、機器換掉、或對錯到 BMC 的位址，IP 就一直
-    頂著別台機器的 OS 與盤點編號（2026-09-26 稽核）。IP 上的 OCS 欄位不記是哪一套 OCS 寫的，
-    所以有好幾套時只清這套「限定子網路範圍」內的；沒設範圍又有多套 → 不清（會清到別套的）。
+    頂著別台機器的 OS 與盤點編號（2026-09-26 稽核）。只清這套可以清的（`_owned`）。
     """
-    from app.services.agent_scope import scope_uuids
-    scope = scope_uuids(server)
-    if peers > 1 and not scope:
-        return 0
-    stmt = select(IPAddress).where(IPAddress.ocs_id.isnot(None))
+    await session.flush()     # 正式環境 autoflush 關閉：這輪剛寫的 ocs_server_id 要先送出
+    stmt = select(IPAddress).where(IPAddress.ocs_id.isnot(None), _owned(server, peers=peers))
     if matched_ids:
         stmt = stmt.where(not_in_values(IPAddress.id, matched_ids))
-    if scope:
-        stmt = stmt.where(in_values(IPAddress.subnet_id, scope))
     rows = (await session.execute(stmt)).scalars().all()
     # 斷路器（同主機名稱）：一次要清掉一大半，多半是 API 回傳不完整，不是真的換了那麼多台
     from app.services.hostname_reports import BREAKER_MIN, BREAKER_RATIO
     if len(rows) > BREAKER_MIN and len(rows) > (len(rows) + len(matched_ids)) * BREAKER_RATIO:
         return 0
     for ip in rows:
-        ip.ocs_id = ip.ocs_tag = ip.ocs_agent = ip.ocs_notes = ip.ocs_hw = None
-        ip.os_ocs = None
-        ip.last_seen_ocs = None
+        _wipe(ip)
+    return len(rows)
+
+
+async def forget_computers(session: AsyncSession, server: OcsServer) -> int:
+    """刪掉這套 OCS，或換成另一代的 OCS：它寫進 IP 的盤點資料一併收回。
+
+    2.x → 3.x 的電腦編號整套重新開始，留著的話「在 OCS 檢視」會開到別台電腦。
+    """
+    rows = (await session.execute(select(IPAddress).where(IPAddress.ocs_server_id == server.id))).scalars().all()
+    for ip in rows:
+        _wipe(ip)
     return len(rows)
 
 
@@ -952,10 +1019,8 @@ async def list_agents(session: AsyncSession) -> list[dict[str, Any]]:
 
     OCS 沒有每台電腦的記錄表 —— 盤點資料是依網卡 MAC 補進 IP，而一台電腦常有好幾個 IP
     （實機一輪同步是 14 台電腦、比對到 60 個 IP）。直接數 IP 會讓「代理數」大好幾倍，
-    所以依 `ocs_id` 彙整；沒有 `ocs_id` 的舊資料（0142 以前寫入）各自算一台。
+    所以依「哪一套 OCS＋`ocs_id`」彙整；沒有 `ocs_id` 的舊資料（0142 以前寫入）各自算一台。
     """
-    from sqlalchemy import or_
-
     rows = (await session.execute(
         select(IPAddress).where(or_(IPAddress.ocs_id.isnot(None),
                                     IPAddress.last_seen_ocs.isnot(None)))
@@ -963,7 +1028,7 @@ async def list_agents(session: AsyncSession) -> list[dict[str, Any]]:
     )).scalars().all()
     groups: dict[Any, dict[str, Any]] = {}
     for a in rows:
-        key = ("ocs", a.ocs_id) if a.ocs_id is not None else ("ip", a.id)
+        key = ("ocs", a.ocs_server_id, a.ocs_id) if a.ocs_id is not None else ("ip", a.id)
         g = groups.get(key)
         if g is None:
             g = groups[key] = {"ocs_id": a.ocs_id, "name": None, "ips": [], "ip_address_ids": [],

@@ -1339,7 +1339,9 @@
     "layout_name_required": "請輸入名稱",
     "layout_save_hint": "存下目前畫面上每個節點的位置，依這種檢視方式分開存。之後才出現的節點會排在它連到的節點旁邊。",
     "layout_shared": "全站版面（所有人都看得到，只有管理員能修改）",
-    "layout_button": "版面：{name}"
+    "layout_button": "版面：{name}",
+    "field_tunnel_count": "通道數",
+    "vpn_tunnels": "各端的通道設定"
   },
   "hostnameSrc": {
     "auto": "自動 (跟全域順序)",
@@ -3976,6 +3978,13 @@
     "ocs_auth_required": "OCS 需要驗證，但帳密不正確或未提供",
     "ocs_db_not_impl": "目前只支援 REST 來源（直接連 OCS 資料庫是後續階段）",
     "ocs_bad_json": "OCS 回應不是有效的 JSON",
+    "ocs_is_v3": "這是 OCS 3.x，請編輯整合把「OCS 版本」改成 3.x（網址要填後端 API）",
+    "ocs_is_v2": "這是 OCS 2.x，請編輯整合把「OCS 版本」改成 2.x",
+    "ocs_v3_needs_login": "OCS 3.x 一定要帳號密碼",
+    "ocs_v3_not_api": "這個網址不是 OCS 3.x 的後端 API（{reason}）。後端 API 預設在連接埠 {port}，跟網頁介面的網址不同",
+    "ocs_v3_forbidden": "OCS 帳號沒有讀取 {path} 的權限：請在 OCS 把帳號加入「user」群組",
+    "ocs_v3_http": "OCS 3.x 的 {path} 沒有正確回應：{reason}",
+    "ocs_v3_unstable": "讀取 {path} 時 OCS 的資料一直在變動，這一輪沒有讀完整，下次同步會重讀",
     "rack_slot_out_of_range": "橫向格位超出範圍：一個 U 只有 {slots} 格",
     "rack_slot_span_min": "橫向跨度必須至少 1 格",
     "rack_vslot_out_of_range": "層內垂直格位超出範圍：一層只有 {slots} 格",
@@ -7239,7 +7248,19 @@
     "timezone": "OCS 時區",
     "timezone_ph": "跟 jt-ipam 主機相同",
     "timezone_hint": "OCS 的最後盤點時間（LASTDATE）是 OCS 主機的本地時間、沒有時區，這裡要選 OCS 主機的時區，換算才正確。升級前就有的整合是 UTC。",
-    "tz_future": "{count} 台的最後盤點時間在未來（最多超前 {hours} 小時）：OCS 時區可能不是 {tz}，請編輯整合改時區"
+    "tz_future": "{count} 台的最後盤點時間在未來（最多超前 {hours} 小時）：OCS 時區可能不是 {tz}，請編輯整合改時區",
+    "family": "OCS 版本",
+    "family_v2": "2.x（/ocsapi）",
+    "family_v3": "3.x（後端 API）",
+    "family_changed": "改版本後，這個整合寫入的盤點資料會先清空，下一次同步重新寫入。",
+    "api_url": "後端 API 網址",
+    "api_url_hint": "OCS 後端（ocsinventory-backend）的網址，套件預設在連接埠 8081，不是網頁介面的網址。",
+    "web_url": "網頁介面網址",
+    "web_url_hint": "選用，只用來在裝置頁連到 OCS 的資產頁。",
+    "v3_account_hint": "建議在 OCS 建一個專用帳號，只加入「user」群組（唯讀）。jt-ipam 只讀取，不會更動 OCS。",
+    "v3_login_required": "OCS 3.x 要填帳號與密碼",
+    "warn_plain_http": "網址是 http：OCS 的帳號密碼會不加密送出。建議在 OCS 後端前面加上 HTTPS。",
+    "unsupported_templates": "這些 OCS 範本沒有網卡區段，用到的電腦無法比對到 IP：{list}"
   },
   "scope_filter": {
     "section": "區段",

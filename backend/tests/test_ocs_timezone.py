@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import app.services.ocs as ocs
 import pytest
 from app.core.config import get_settings
+
+from tests.test_ocs_integration import _server
 
 
 def test_lastdate_uses_the_ocs_timezone() -> None:
@@ -59,6 +60,10 @@ class _Resp:
         import json as _json
         return _json.dumps(self._data).encode("utf-8")
 
+    @property
+    def is_success(self) -> bool:
+        return self.status_code < 400
+
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
             raise RuntimeError(self.status_code)
@@ -92,11 +97,7 @@ async def _sync_one(monkeypatch, db_session, *, tz: str, lastdate: str, mac: str
 
     monkeypatch.setattr(ocs, "safe_client", lambda *a, **k: _C())
     monkeypatch.setattr(ocs, "safe_request", fake_request)
-    srv = SimpleNamespace(
-        id=uuid.uuid4(), name="ocs", source_type="rest", base_url="https://192.0.2.10", verify_tls=False,
-        api_username=None, api_password_enc=None, api_password_nonce=None, sync_bios=False,
-        stale_after_days=30, last_incremental_epoch=None, detected_version=None, last_sync_at=None,
-        last_success_at=None, last_error=None, last_cost=None, scope_subnet_ids=None, timezone=tz)
+    srv = await _server(db_session, verify_tls=False, sync_bios=False, timezone=tz)
     summary = await ocs.sync_instance(db_session, srv)
     await db_session.flush()
     await db_session.refresh(ip)

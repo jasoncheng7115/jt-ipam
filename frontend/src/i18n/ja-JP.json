@@ -1339,7 +1339,9 @@
     "layout_name_required": "名前を入力してください",
     "layout_save_hint": "現在の各ノードの位置を、この表示方法ごとに保存します。後から現れたノードは接続先のノードの近くに配置されます。",
     "layout_shared": "サイト共通レイアウト（全員が見られ、変更できるのは管理者のみ）",
-    "layout_button": "レイアウト：{name}"
+    "layout_button": "レイアウト：{name}",
+    "field_tunnel_count": "トンネル数",
+    "vpn_tunnels": "各端のトンネル設定"
   },
   "hostnameSrc": {
     "auto": "自動（全体の順序に従う）",
@@ -3976,6 +3978,13 @@
     "ocs_auth_required": "OCS は認証が必要ですが、資格情報が誤っているか未設定です",
     "ocs_db_not_impl": "現在は REST ソースのみ対応です（データベース直接接続は後続フェーズ）",
     "ocs_bad_json": "OCS の応答が有効な JSON ではありません",
+    "ocs_is_v3": "これは OCS 3.x です。連携を編集して「OCS のバージョン」を 3.x に変更してください（URL はバックエンド API を指定）",
+    "ocs_is_v2": "これは OCS 2.x です。連携を編集して「OCS のバージョン」を 2.x に変更してください",
+    "ocs_v3_needs_login": "OCS 3.x にはユーザー名とパスワードが必要です",
+    "ocs_v3_not_api": "この URL は OCS 3.x のバックエンド API ではありません（{reason}）。バックエンド API は既定でポート {port} で待ち受けており、Web 画面の URL とは異なります",
+    "ocs_v3_forbidden": "OCS のアカウントに {path} を読み取る権限がありません。OCS で「user」グループに追加してください",
+    "ocs_v3_http": "OCS 3.x の {path} が正しく応答しませんでした：{reason}",
+    "ocs_v3_unstable": "{path} の読み取り中に OCS のデータが変わり続けたため、今回は最後まで読み取れませんでした。次回の同期で読み直します",
     "rack_slot_out_of_range": "横方向の位置が範囲外です：1U は {slots} スロットしかありません",
     "rack_slot_span_min": "横方向の幅は最低 1 スロット必要です",
     "rack_vslot_out_of_range": "段内の縦位置が範囲外です：1 段は {slots} マスまでです",
@@ -7239,7 +7248,19 @@
     "timezone": "OCS のタイムゾーン",
     "timezone_ph": "jt-ipam ホストと同じ",
     "timezone_hint": "OCS の最終インベントリ日時（LASTDATE）は OCS ホストのローカル時刻で、タイムゾーンを持ちません。正しく換算するため OCS ホストのタイムゾーンを選んでください。アップグレード前からある連携は UTC です。",
-    "tz_future": "{count} 台の最終インベントリ日時が未来です（最大 {hours} 時間先）：OCS のタイムゾーンは {tz} ではない可能性があります。連携を編集してください"
+    "tz_future": "{count} 台の最終インベントリ日時が未来です（最大 {hours} 時間先）：OCS のタイムゾーンは {tz} ではない可能性があります。連携を編集してください",
+    "family": "OCS のバージョン",
+    "family_v2": "2.x（/ocsapi）",
+    "family_v3": "3.x（バックエンド API）",
+    "family_changed": "バージョンを変更すると、この連携が書き込んだインベントリはいったん消去され、次回の同期で書き直されます。",
+    "api_url": "バックエンド API の URL",
+    "api_url_hint": "OCS バックエンド（ocsinventory-backend）の URL です。パッケージの既定はポート 8081 で、Web 画面の URL ではありません。",
+    "web_url": "Web 画面の URL",
+    "web_url_hint": "任意。機器ページから OCS の資産ページへ移動するリンクにだけ使います。",
+    "v3_account_hint": "OCS に専用アカウントを作成し、「user」グループ（読み取り専用）だけに追加することをおすすめします。jt-ipam は読み取りのみで、OCS は変更しません。",
+    "v3_login_required": "OCS 3.x ではユーザー名とパスワードを入力してください",
+    "warn_plain_http": "URL が http のため、OCS のユーザー名とパスワードは暗号化されずに送信されます。OCS バックエンドの前段に HTTPS を用意することをおすすめします。",
+    "unsupported_templates": "次の OCS テンプレートにはネットワークのセクションがないため、使用しているコンピュータを IP に照合できません：{list}"
   },
   "scope_filter": {
     "section": "セクション",

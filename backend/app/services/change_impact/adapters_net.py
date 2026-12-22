@@ -1115,12 +1115,12 @@ async def monitoring(ctx: Ctx) -> None:
                              visibility=("admin", None)))
     for root in ctx.roots:
         o = (await ctx.session.execute(text(
-            "SELECT ocs_id, ocs_tag, last_seen_ocs, hostname FROM ip_addresses WHERE id = :id AND ocs_id IS NOT NULL"),
+            "SELECT ocs_id, ocs_server_id, ocs_tag, last_seen_ocs, hostname FROM ip_addresses WHERE id = :id AND ocs_id IS NOT NULL"),
             {"id": root.ip_id})).first()
         if o is not None:
-            # 時效用 OCS 來源的（以前寫死「未知」）；IP 記錄沒記是哪一台 OCS，只有一台時才對得上
+            # 時效用 OCS 來源的（以前寫死「未知」）；0260 以前寫入的沒記是哪一套，只有一套時才對得上
             ocs = [s for s in ctx.sources if s.kind == "ocs"]
-            osrc = ocs[0] if len(ocs) == 1 else None
+            osrc = ctx.source("ocs", o.ocs_server_id) if o.ocs_server_id else (ocs[0] if len(ocs) == 1 else None)
             key = ctx.add(Evidence(key=f"ocs:{root.ip_id}", source_type="monitoring", object_type="ocs_computer",
                                    object_key=str(o.ocs_id), label=f"OCS #{o.ocs_id}", payload={"tag": o.ocs_tag},
                                    integration_ref=osrc.ref if osrc else None, observed_at=o.last_seen_ocs,

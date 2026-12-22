@@ -206,7 +206,7 @@ async def get_device_integrations(
     # 該 IP（作業系統／盤點時間／標籤／代理版本／備註／systemid）與裝置（序號／型號／廠牌）。
     # 以「有 IP 被 OCS 盤點過」（ocs_id / os_ocs / last_seen_ocs 任一非空）當作此裝置有 OCS 資料。
     ocs_row = (await session.execute(
-        select(IPAddress.os_ocs, IPAddress.last_seen_ocs, IPAddress.ocs_id,
+        select(IPAddress.os_ocs, IPAddress.last_seen_ocs, IPAddress.ocs_id, IPAddress.ocs_server_id,
                IPAddress.ocs_tag, IPAddress.ocs_agent, IPAddress.ocs_notes, IPAddress.ocs_hw)
         .where(IPAddress.id.in_(ip_ids),  # bounded: IPs of one device
                or_(IPAddress.os_ocs.isnot(None), IPAddress.last_seen_ocs.isnot(None),
@@ -216,12 +216,15 @@ async def get_device_integrations(
     )).first()
     if ocs_row is not None:
         from app.models.ocs import OcsServer
+        from app.services.ocs_v3 import asset_url
         srv = (await session.execute(
             select(OcsServer).where(OcsServer.base_url.isnot(None))
-            .order_by(OcsServer.enabled.desc()).limit(1)
+            .order_by((OcsServer.id == ocs_row.ocs_server_id).desc().nullslast(), OcsServer.enabled.desc()).limit(1)
         )).scalar_one_or_none()
         ocs_url = None
-        if srv and srv.base_url and ocs_row.ocs_id is not None:
+        if srv and srv.api_family == "v3":
+            ocs_url = asset_url(srv.web_url, ocs_row.ocs_id)
+        elif srv and srv.base_url and ocs_row.ocs_id is not None:
             ocs_url = (f"{srv.base_url.rstrip('/')}/ocsreports/index.php"
                        f"?function=computer&systemid={ocs_row.ocs_id}")
         # 製造商／型號／序號顯示 **OCS 自己回報的**（ocs_hw），不是裝置欄位 —— 裝置欄位可能是

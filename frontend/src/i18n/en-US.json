@@ -1339,7 +1339,9 @@
     "layout_name_required": "Enter a name",
     "layout_save_hint": "Saves where every node is now, separately for this view. Nodes that appear later are placed next to the nodes they connect to.",
     "layout_shared": "Site layout (everyone sees it; only administrators can change it)",
-    "layout_button": "Layout: {name}"
+    "layout_button": "Layout: {name}",
+    "field_tunnel_count": "Tunnels",
+    "vpn_tunnels": "Tunnel profiles on each end"
   },
   "hostnameSrc": {
     "auto": "Auto (follow global order)",
@@ -3976,6 +3978,13 @@
     "ocs_auth_required": "OCS requires authentication, but the credentials are wrong or missing",
     "ocs_db_not_impl": "Only the REST source is supported for now (direct database access is a later phase)",
     "ocs_bad_json": "OCS returned a response that is not valid JSON",
+    "ocs_is_v3": "This is OCS 3.x: edit the integration and set \"OCS version\" to 3.x (the URL must be the backend API)",
+    "ocs_is_v2": "This is OCS 2.x: edit the integration and set \"OCS version\" to 2.x",
+    "ocs_v3_needs_login": "OCS 3.x requires a username and password",
+    "ocs_v3_not_api": "This URL is not the OCS 3.x backend API ({reason}). The backend API listens on port {port} by default and is not the web interface address",
+    "ocs_v3_forbidden": "The OCS account may not read {path}: add it to the \"user\" group in OCS",
+    "ocs_v3_http": "OCS 3.x did not answer {path} correctly: {reason}",
+    "ocs_v3_unstable": "The OCS data kept changing while reading {path}, so this round is incomplete; the next sync reads it again",
     "rack_slot_out_of_range": "Horizontal position is out of range: a rack unit has only {slots} slots",
     "rack_slot_span_min": "Horizontal width must be at least 1 slot",
     "rack_vslot_out_of_range": "Stacking position is out of range: a level has only {slots} cells",
@@ -7239,7 +7248,19 @@
     "timezone": "OCS time zone",
     "timezone_ph": "Same as the jt-ipam host",
     "timezone_hint": "OCS stores the last inventory time (LASTDATE) in the OCS host's local time without a zone; pick the OCS host's time zone so it converts correctly. Integrations created before the upgrade are set to UTC.",
-    "tz_future": "{count} computers have a last inventory time in the future (up to {hours} h ahead): the OCS time zone is probably not {tz}; edit the integration"
+    "tz_future": "{count} computers have a last inventory time in the future (up to {hours} h ahead): the OCS time zone is probably not {tz}; edit the integration",
+    "family": "OCS version",
+    "family_v2": "2.x (/ocsapi)",
+    "family_v3": "3.x (backend API)",
+    "family_changed": "After the version changes, the inventory this integration wrote is cleared and written again by the next sync.",
+    "api_url": "Backend API URL",
+    "api_url_hint": "The address of the OCS backend (ocsinventory-backend), on port 8081 by default; not the web interface address.",
+    "web_url": "Web interface URL",
+    "web_url_hint": "Optional; only used to link to the OCS asset page from the device page.",
+    "v3_account_hint": "Create a dedicated OCS account that is only in the \"user\" group (read only). jt-ipam only reads and never changes OCS.",
+    "v3_login_required": "OCS 3.x needs a username and password",
+    "warn_plain_http": "The URL uses http: the OCS username and password are sent unencrypted. Put HTTPS in front of the OCS backend.",
+    "unsupported_templates": "These OCS templates have no network section, so their computers cannot be matched to an IP: {list}"
   },
   "scope_filter": {
     "section": "Section",

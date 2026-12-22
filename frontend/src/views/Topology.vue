@@ -126,6 +126,7 @@ const FIELD_LABELS = computed<Record<string, string>>(() => ({
   group_kind: t("device_groups.kind"),
   group_role: t("device_groups.role"),
   group_order: t("device_groups.order"),
+  tunnel_count: t("topology.field_tunnel_count"),
 }));
 const EVIDENCE_LABELS = computed<Record<string, string>>(() => ({
   asserted: t("topology.ev_asserted"),
@@ -176,10 +177,27 @@ const HIDDEN_FIELDS = new Set([
   "multi_homed", "switches",
   // 裝置群組：id 是內部值；群組連線的名稱已經畫在線上
   "group_id",
+  // 同一對路由器之間的每一筆 VPN 設定：另外列成清單（vpnTunnels）
+  "tunnels",
 ]);
 
+// VPN 類型的顯示名稱（跟 VPN 通道清單同一套）
+const VPN_TYPE_LABEL: Record<string, string> = {
+  ipsec_ikev1: "IPsec IKEv1", ipsec_ikev2: "IPsec IKEv2", wireguard: "WireGuard", openvpn: "OpenVPN",
+  l2tp: "L2TP", vxlan: "VXLAN", vpls: "VPLS", evpn: "EVPN",
+};
+const vpnTypeLabel = (v: string) => (v === "other" ? t("physical.vpn_type_other") : VPN_TYPE_LABEL[v] ?? v);
+const VPN_STATUSES = new Set(["active", "planned", "offline", "decommissioned"]);
+type VpnTunnelRow = { id: string; name: string; remote_name: string | null; type: string; status: string };
+// 點的是 VPN 線：同一對路由器之間的每一筆設定（兩地有主線＋備援、兩端各一筆，客戶 12-21）
+const vpnTunnels = computed<VpnTunnelRow[]>(() =>
+  selected.value?.kind === "vpn" && Array.isArray(selected.value.tunnels) ? selected.value.tunnels : []);
+function goVpn(id: string) {
+  router.push({ name: "vpn-detail", params: { id } });
+}
+
 function displayValue(key: string, val: any): string {
-  if (key === "type") return TYPE_LABELS.value[val] ?? String(val);
+  if (key === "type") return TYPE_LABELS.value[val] ?? VPN_TYPE_LABEL[val] ?? (val === "other" ? t("physical.vpn_type_other") : String(val));
   if (key === "kind") return KIND_LABELS.value[val] ?? String(val);
   if (key === "via") {
     return String(val).split(",").map((v) => VIA_LABELS.value[v] ?? v).join("、");
@@ -194,6 +212,8 @@ function displayValue(key: string, val: any): string {
     if (val === "down") return t("topology.status_down");
     // LibreNMS 停用輪詢的裝置（2026-10-13）：狀態不再更新，不是「離線」
     if (val === "disabled") return t("topology.status_disabled");
+    // VPN 線：有一條通道在線就是使用中（後端已取最好的那筆）
+    if (VPN_STATUSES.has(String(val))) return t(`circuits.status_${val}`);
   }
   return String(val);
 }
@@ -218,9 +238,16 @@ const selectedRows = computed(() => {
   if (d.also_learned) access.push({ key: "also", label: t("topology.also_learned"), value: String(d.also_learned) });
   return [...access, ...rows];
 });
-const selectedTitle = computed(() =>
-  selected.value ? (selected.value.label ?? selected.value.id ?? t("topology.element")) : "",
-);
+const selectedTitle = computed(() => {
+  const d = selected.value;
+  if (!d) return "";
+  // VPN 線：標題用類型的顯示名稱（後端的 label 是給 AI 與匯出讀的原始值），兩端位址在下方「連線兩端」
+  if (d.kind === "vpn") {
+    const n = Number(d.tunnel_count || 1);
+    return n > 1 ? `${vpnTypeLabel(String(d.type))} ×${n}` : vpnTypeLabel(String(d.type));
+  }
+  return d.label ?? d.id ?? t("topology.element");
+});
 const router = useRouter();
 // 是 device 節點（非 subnet:/vpnsite: 合成節點）→ 可連到裝置頁
 const selectedDeviceId = computed<string | null>(() => {
@@ -849,8 +876,11 @@ function render(data: TopologyData) {
           "line-style": "dashed",
           "line-dash-pattern": [10, 5],
           width: 4,
-          // 中間標 tunnel 類型；兩端各自標「該端的對外位址」，貼在各自節點旁，不互蓋
-          label: "data(type)",
+          // 中間標 tunnel 類型（同一對路由器有好幾條時加上條數）；兩端各自標「該端的對外位址」，貼在各自節點旁，不互蓋
+          label: ((e: any) => {
+            const n = Number(e.data("tunnel_count") || 1);
+            return n > 1 ? `${vpnTypeLabel(String(e.data("type")))} ×${n}` : vpnTypeLabel(String(e.data("type")));
+          }) as any,
           "source-label": "data(a_endpoint)",
           "target-label": "data(b_endpoint)",
           "source-text-offset": 46 as any,
@@ -1679,6 +1709,16 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
+          <div v-if="vpnTunnels.length" class="edge-ends" data-testid="topology-vpn-tunnels">
+            <div class="ee-title">{{ t("topology.vpn_tunnels") }}</div>
+            <div v-for="tn in vpnTunnels" :key="tn.id" class="vt-row">
+              <div class="vt-name">
+                <a href="#" @click.prevent="goVpn(tn.id)">{{ tn.name }}</a>
+                <div v-if="tn.remote_name" class="vt-remote">{{ tn.remote_name }}</div>
+              </div>
+              <span :class="['vt-status', tn.status === 'active' ? 'vt-up' : 'vt-down']">{{ t(`circuits.status_${tn.status}`) }}</span>
+            </div>
+          </div>
           <template v-if="selectedDeviceId || selectedSubnetId" #action>
             <!-- 按鈕之間留 8px（以前第二顆貼著第一顆，10-23「靠太近」） -->
             <div class="detail-actions">
@@ -1797,6 +1837,13 @@ onUnmounted(() => {
 .ee-row span { opacity: .6; flex: none; }
 .ee-row b { font-weight: 600; text-align: right; word-break: break-all; }
 .ee-empty { font-size: 11.5px; opacity: .5; }
+.vt-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; padding: 4px 0; border-top: 1px solid rgba(127,127,127,.15); }
+.vt-row:first-of-type { border-top: none; }
+.vt-name { min-width: 0; word-break: break-all; }
+.vt-remote { font-size: 11px; opacity: .6; }
+.vt-status { flex: none; font-size: 11px; }
+.vt-up { color: #16a34a; }
+.vt-down { opacity: .6; }
 .info-pane pre {
   font-size: 11px;
   margin: 0;

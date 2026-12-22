@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, HttpUrl, field_validator
 
@@ -31,6 +31,10 @@ def _check_tz(v: str | None) -> str | None:
 class OcsBase(StrictModel):
     name: Annotated[str, Field(min_length=1, max_length=128)]
     base_url: HttpUrl
+    #: v2 = OCS 2.x（/ocsapi/v1）；v3 = OCS 3.x（後端 API，要帳密）
+    api_family: Literal["v2", "v3"] = "v2"
+    #: OCS 3.x 網頁介面的網址，只用來做「在 OCS 檢視」連結
+    web_url: HttpUrl | None = None
     enabled: bool = True
     verify_tls: bool = True
     #: 帳密選用 —— OCS REST 預設無驗證
@@ -60,6 +64,8 @@ class OcsCreate(OcsBase):
 class OcsUpdate(StrictModel):
     name: Annotated[str | None, Field(min_length=1, max_length=128)] = None
     base_url: HttpUrl | None = None
+    api_family: Literal["v2", "v3"] | None = None
+    web_url: HttpUrl | None = None
     enabled: bool | None = None
     verify_tls: bool | None = None
     api_username: Annotated[str | None, Field(max_length=128)] = None
@@ -87,6 +93,8 @@ class OcsRead(StrictModel):
     name: str
     source_type: str
     base_url: str | None
+    api_family: str = "v2"
+    web_url: str | None = None
     enabled: bool
     verify_tls: bool
     api_username: str | None
