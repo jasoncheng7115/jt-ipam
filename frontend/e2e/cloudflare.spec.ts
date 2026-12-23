@@ -308,6 +308,13 @@ test("Cloudflare: encryption, certificates and DNS changes", async ({ page, requ
       await expect(vpn).toContainText("203.0.113.10", { timeout: 30_000 });
       await expect(vpn).toContainText("203.0.113.77");
       await expect(page.getByTestId("cf-changes").locator("tr", { hasText: "app.dev.example.com" }).first()).toContainText("直接");
+      // 點「名稱」標題：後端排序（表格的第一下是由大到小，第二下由小到大）
+      for (const [order, first] of [["desc", "vpn.example.com"], ["asc", "app.dev.example.com"]]) {
+        const sorted = page.waitForResponse((r) => r.url().includes("sort=name") && r.url().includes(`order=${order}`));
+        await page.getByTestId("cf-changes").locator("th", { hasText: "名稱" }).click();
+        expect((await sorted).status()).toBe(200);
+        await expect(page.getByTestId("cf-changes").locator("tbody tr").first()).toContainText(first, { timeout: 30_000 });
+      }
       await page.screenshot({ path: "test-results/cloudflare-changes.png", fullPage: true });
     }
 

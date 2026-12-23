@@ -170,13 +170,13 @@ async def test_ai_summary_knows_the_tunnel_and_the_missing_login(db_session) -> 
                                   ("x.example.net", "http://localhost:1")], access=("hr.example.com",))
     f = surface_facts(await enrich(db_session, await attack_surface(db_session)))
     assert "Cloudflare Tunnel hq" in str(f["by_firewall"])
-    assert "wiki.example.com" in str(f["tunnel_no_access"]) and "hr.example.com" not in str(f["tunnel_no_access"])
+    assert [h in str(f["tunnel_no_access"]) for h in ("wiki.example.com", "hr.example.com")] == [True, False]
     assert not f["tunnel_access_unknown"]
     # token 讀不到 Access：不可以對模型說「不用登入」
     s.feature_status = {"access": {"ok": False}}
     await db_session.flush()
     f = surface_facts(await enrich(db_session, await attack_surface(db_session)))
-    assert not f["tunnel_no_access"] and "wiki.example.com" in str(f["tunnel_access_unknown"])
+    assert not f["tunnel_no_access"] and str(f["tunnel_access_unknown"]).count("wiki.example.com") >= 1
 
 
 # ── 異常偵測 ──────────────────────────────────────────────────────────

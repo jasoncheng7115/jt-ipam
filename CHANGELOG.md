@@ -24,7 +24,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **Cloudflare sign-in protection, certificates and DNS changes (Beta; read only)** (user request: other useful Cloudflare features; migration 0264). All three are optional permissions; a missing one only hides its own part, and the pages and "Test connection" say what to add:
   - **Sign-in (Cloudflare Access)** (Account / Access: Apps and Policies / Read): every public name and tunnel service shows whether people outside have to sign in first, including settings that protect nothing (a policy that bypasses everyone, one that allows anyone, a name that is not proxied). What cannot be read is shown as "Not readable", never as "No sign-in".
   - **"Encryption and certificates" tab** (Zone / Zone Settings / Read, Zone / SSL and Certificates / Read): for each zone whether the connection to the origin is encrypted, the minimum TLS version, when certificates expire and which names no certificate covers.
-  - **"DNS changes" tab**: every sync is compared with the previous one and lists the public names that were added, removed or pointed somewhere else. Kept for 90 days, searchable and exportable. A new event, "Public DNS changed", can send notifications; validation records for certificates and dynamic DNS names that change all the time are recorded without notifying.
+  - **"DNS changes" tab**: every sync is compared with the previous one and lists the public names that were added, removed or pointed somewhere else. Kept for 90 days, searchable, sortable and exportable. A new event, "Public DNS changed", can send notifications; validation records for certificates and dynamic DNS names that change all the time are recorded without notifying.
   - **Anomaly detection** (public DNS settings category) gains nine findings: a remote administration service published by a tunnel without sign-in, Access bypassing sign-in, Access allowing everyone, an Access application on a name that is not proxied, a domain whose encryption mode is off, clear text to the origin, a certificate that expires within 14 days with no replacement, names without a certificate, and a firewall that lets every source reach the origin directly (Cloudflare can be bypassed).
   - **The path from the internet, AI triage and the AI chat** include the sign-in state; the AI chat can also answer when certificates expire and what changed in public DNS recently.
 - **OCS Inventory 3.x** (customer: after installing OCS 3.1.0 the integration only got "404 Not Found"; verified on a real 3.1.0 server). OCS 3.x is a rewrite without `/ocsapi/v1`, so an integration now has an **OCS version** (migration 0260; existing ones stay on 2.x):
@@ -59,6 +59,9 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **Restarting the backend often waited 20 seconds and was then killed**: open consoles, AI chats and agent long polls never end by themselves. It now waits
   10 seconds at most and then closes the audit log and connections properly.
 - **OCS inventory could not resolve its foreign key when only part of the models was loaded**: OCS is now in the model registry, with a guard test.
+
+### Security
+- Frontend `axios` 1.22 (GHSA-6746-99mh-37fc, high: with a polluted object prototype, the fetch cancel cleanup throws an uncaught exception); build tool `postcss-selector-parser` 7.1.8 or later (GHSA-67xj-gfww-g738, moderate, not in the shipped files).
 
 ## [1.0.30] - 2026-12-17
 

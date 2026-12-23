@@ -120,8 +120,13 @@ async def announce(session: AsyncSession, run: ChangeRun, server_name: str) -> N
         params={"n": len(names), "names": shown, "server": server_name})
 
 
+#: 可以點標題排序的欄位
+SORTS = {"at": DNSPublicChange.at, "change": DNSPublicChange.change, "name": func.lower(DNSPublicChange.name),
+         "type": DNSPublicChange.type, "server": func.lower(DNSServer.name)}
+
+
 async def page(session: AsyncSession, *, q: str | None = None, name: str | None = None,
-               limit: int = 100, offset: int = 0) -> dict[str, Any]:
+               sort: str | None = None, order: str = "asc", limit: int = 100, offset: int = 0) -> dict[str, Any]:
     stmt = (select(DNSPublicChange, DNSServer.name).join(DNSServer, DNSServer.id == DNSPublicChange.server_id)
             .where(DNSServer.enabled.is_(True)))
     if name:
@@ -132,8 +137,9 @@ async def page(session: AsyncSession, *, q: str | None = None, name: str | None 
                           | cast(DNSPublicChange.before["values"], Text).ilike(like)
                           | cast(DNSPublicChange.after["values"], Text).ilike(like))
     total = await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    first = [] if not sort else [SORTS[sort].desc() if order == "desc" else SORTS[sort].asc()]
     rows = (await session.execute(stmt.order_by(
-        DNSPublicChange.at.desc(), DNSPublicChange.name, DNSPublicChange.type, DNSPublicChange.id)
+        *first, DNSPublicChange.at.desc(), DNSPublicChange.name, DNSPublicChange.type, DNSPublicChange.id)
         .limit(limit).offset(offset))).all()
     return {"total": total, "keep_days": KEEP_DAYS, "items": [
         {"id": str(c.id), "at": c.at, "server": s, "zone": c.zone, "name": c.name, "type": c.type,

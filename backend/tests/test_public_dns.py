@@ -238,7 +238,7 @@ async def test_public_names_are_queried_and_shown_without_configuring_domains(db
     # Cloudflare 自己換位址不是變動；沒有代理的換了才是
     answers.update({"www.example.com": ["104.16.9.9"], "vpn.example.com": ["192.0.2.9"]})
     assert (await ed.run_round(db_session))["changed"] == 1
-    assert "vpn.example.com" in str(notified) and "www.example.com" not in str(notified)
+    assert [h in str(notified) for h in ("vpn.example.com", "www.example.com")] == [True, False]
 
 
 # ── 設定問題 ──────────────────────────────────────────────────────────
@@ -340,7 +340,7 @@ async def test_record_list_marks_public_records(client, auth_headers, db_session
 
     missing = await client.get("/api/v1/dns/records?missing_ip=true", headers=auth_headers)
     names = [x["name"] for x in (missing.json()["items"] if isinstance(missing.json(), dict) else missing.json())]
-    assert "www.example.com" not in names and "gone.example.com" in names
+    assert {"www.example.com", "gone.example.com"} & set(names) == {"gone.example.com"}
 
 
 async def test_public_and_internal_dns_cannot_share_a_compare_group(client, auth_headers, db_session) -> None:

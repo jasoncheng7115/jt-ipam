@@ -28,7 +28,7 @@ GROUP_RULES: list[tuple[str, tuple[str, ...]]] = [
     ("ai", ("ai_", "warroom_intel_")),
     ("reference", ("oui_vendors", "recog_databases")),
     ("dns_dhcp", ("dns_", "dhcp_", "kea_", "isc_dhcp", "windows_dhcp", "technitium_", "isoinsight_", "adguard_",
-                  "checkpoint_dhcp", "external_dns_", "domains")),
+                  "checkpoint_dhcp", "external_dns_", "domains", "cf_")),
     ("firewall", ("opnsense_", "pfsense_", "fortigate_", "paloalto_", "sophos_", "vyos_", "openwrt_", "draytek_", "checkpoint_", "mikrotik_", "pve_firewall_",
                   "nat_translations", "vpn_tunnels", "fw_rule_snapshots", "integration_own_addresses")),
     ("network_data", ("arp_entries", "fdb_entries", "librenms_", "wireless_", "snmp_")),

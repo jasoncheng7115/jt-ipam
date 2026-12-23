@@ -1860,6 +1860,8 @@ and the "encryption, certificates and DNS changes" and Tunnel tests in `frontend
 - [ ] A name with several values of which one changes → one row with all values before and after; no change → no new row
 - [ ] A whole zone added or removed → one "whole zone" row with the number of records, not hundreds of rows
 - [ ] A failed read or a connection cut halfway → no changes recorded
+- [ ] Sort by column title (time, change, name, type, source): the whole list is sorted, not only the current page; a new order goes back to page one
+- [ ] Storage usage in the system diagnosis: the Cloudflare tables count as DNS / DHCP, not as "other"
 - [ ] "Public DNS changed" notification: one per sync with the first five names, and the link opens the "DNS changes" tab; it can be switched off in the notification matrix
 - [ ] `_acme-challenge` records are listed without notifying; a name that already changed three times or more within seven days (dynamic DNS) is still recorded but no longer notifies
 - [ ] Search finds names, old values and new values; `%` and `_` are ordinary characters; paging is right; the export follows the search and says so when only the latest rows are exported

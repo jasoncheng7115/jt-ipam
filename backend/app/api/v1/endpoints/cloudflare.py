@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
@@ -95,10 +95,12 @@ async def list_dns_changes(
     q: Annotated[str | None, Query(max_length=255)] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
+    sort: Literal["at", "change", "name", "type", "server"] | None = None,
+    order: Literal["asc", "desc"] = "asc",
 ) -> dict[str, Any]:
-    """公開 DNS 的異動，新的在前。`q` 比對名稱、網域與新舊的值。"""
+    """公開 DNS 的異動，新的在前。`q` 比對名稱、網域與新舊的值；`sort` 與 `order` 換排序。"""
     from app.services.public_dns_changes import page
-    return await page(session, q=q, limit=limit, offset=offset)
+    return await page(session, q=q, sort=sort, order=order, limit=limit, offset=offset)
 
 
 @router.patch("/tunnels/{tunnel_id}", dependencies=[Depends(require_admin)])

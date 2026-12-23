@@ -494,6 +494,15 @@ async def test_the_pages_read_zones_and_changes(client, auth_headers, db_session
     for q, n in (("n3.", 1), ("203.0.113.4", 1), ("198.51", 5), ("%", 0), ("example.com", 5)):
         body = (await client.get("/api/v1/cloudflare/dns-changes", params={"q": q}, headers=auth_headers)).json()
         assert body["total"] == n, q
+    # 點欄位標題排序：整份資料排，不是只排這一頁
+    async def first(**p):
+        r = await client.get("/api/v1/cloudflare/dns-changes", params={"limit": 2, **p}, headers=auth_headers)
+        return [i["name"].split(".")[0] for i in r.json()["items"]] if r.status_code == 200 else r.status_code
+    assert await first(sort="name", order="desc") == ["n4", "n3"]
+    assert await first(sort="at", order="asc") == ["n4", "n3"]
+    assert await first(sort="change") == ["n0", "n1"], "一樣的值：新的在前"
+    assert await first(sort="server", order="desc", offset=2) == ["n2", "n3"]
+    assert await first(sort="before") == 422
     body = (await client.get("/api/v1/cloudflare/tunnels", headers=auth_headers)).json()
     assert body["servers"][0]["access"] == {"ok": True}
 

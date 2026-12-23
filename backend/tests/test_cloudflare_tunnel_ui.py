@@ -149,7 +149,7 @@ async def test_the_tunnel_layer(db_session) -> None:
     assert sorted(svc["services"]) == ["docs.example.com → http://10.20.0.5:8081", "wiki.example.com → http://10.20.0.5:8080"]
     # cloudflared 那台：從名稱推的，不是確定的
     host = edges[(tn, str(d_gw.id))]
-    assert host["kind"] == "cf_host" and host["evidence"] == "inferred" and "local.example.com" in host["label"]
+    assert host["kind"] == "cf_host" and host["evidence"] == "inferred" and host["label"].count("local.example.com") == 1
     # 有登記、沒有裝置的位址自己一個節點；沒有登記的標出來
     assert nodes[f"cfhost:{loose.id}"]["label"] == "nodev" and nodes[f"cfhost:{loose.id}"]["ip"] == "10.20.0.7"
     ghost = nodes["cfhost:10.20.0.200"]

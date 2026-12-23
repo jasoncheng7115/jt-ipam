@@ -77,7 +77,7 @@ export interface DnsChange {
   change: "added" | "changed" | "removed"; before: DnsChangeState | null; after: DnsChangeState | null;
 }
 export interface DnsChangePage { total: number; keep_days: number; items: DnsChange[] }
-export async function listDnsChanges(p: { q?: string; limit: number; offset: number }): Promise<DnsChangePage> {
+export async function listDnsChanges(p: { q?: string; limit: number; offset: number; sort?: string; order?: "asc" | "desc" }): Promise<DnsChangePage> {
   const { data } = await apiClient.get<DnsChangePage>("/api/v1/cloudflare/dns-changes",
                                                       { params: { ...p, q: p.q?.trim() || undefined } });
   return data;
