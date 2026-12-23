@@ -6091,7 +6091,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "geoip_locate": {
         "fn": geoip_locate,
-        "description": "Geolocate an IP (MaxMind GeoLite2 web service). Requires GeoIP credentials configured in system settings.",
+        "description": "Geolocate a public IP with the local MaxMind database (an admin downloads it in system settings).",
         "parameters": {"type": "object", "properties": {"ip": {"type": "string"}}, "required": ["ip"]},
     },
     "power_calc": {

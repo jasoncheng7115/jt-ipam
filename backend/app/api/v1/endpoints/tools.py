@@ -249,7 +249,7 @@ async def geoip(
     ip: Annotated[str, Query(min_length=1, max_length=64)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
-    """IP 地理位置查詢（MaxMind GeoLite2 web service；需管理者先在系統設定填憑證）。"""
+    """IP 地理位置查詢（只查本機的 MaxMind 資料庫，不對外送出 IP；需管理者先在系統設定下載）。"""
     try:
         addr = nettools.parse_addr(ip)
     except NetToolError as exc:

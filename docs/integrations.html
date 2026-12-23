@@ -1779,7 +1779,7 @@
 </article>
 <article class="ig" id="ig-geoip">
   <div class="ig-h"><h3>MaxMind GeoIP</h3><span class="ig-tags"><span class="tag ro"><span class="zh">唯讀</span><span class="en">Read only</span><span class="ja">読み取りのみ</span></span> <span class="tag">mmdb</span></span></div>
-  <p class="ig-lead"><span class="zh">用 MaxMind 的資料庫查詢公網 IP 的國家、城市與 ASN。下載本地 mmdb 後在 jt-ipam 伺服器上離線查詢；沒有本地檔時退回 GeoLite2 web service。</span><span class="en">Looks up the country, city and ASN of public IPs with MaxMind databases. With a local mmdb downloaded, lookups run offline on the jt-ipam server; without one, they fall back to the GeoLite2 web service.</span><span class="ja">MaxMind のデータベースでパブリック IP の国、都市、ASN を調べます。ローカルの mmdb をダウンロードすれば jt-ipam サーバー上でオフラインで検索し、無い場合は GeoLite2 の Web サービスにフォールバックします。</span></p>
+  <p class="ig-lead"><span class="zh">用 MaxMind 的資料庫查詢公網 IP 的國家、城市與 ASN。先把資料庫下載到 jt-ipam 伺服器，查詢只在伺服器上離線進行，不會把查詢的 IP 送到 MaxMind。</span><span class="en">Looks up the country, city and ASN of public IPs with MaxMind databases. The databases are downloaded to the jt-ipam server first, and lookups run offline on that server only; the queried IP is never sent to MaxMind.</span><span class="ja">MaxMind のデータベースでパブリック IP の国、都市、ASN を調べます。先にデータベースを jt-ipam サーバーへダウンロードし、検索はサーバー上でオフラインで行います。検索した IP を MaxMind へ送ることはありません。</span></p>
   <div class="ig-grid">
     <div><h4><span class="zh">取得的資料</span><span class="en">What it reads</span><span class="ja">取得するデータ</span></h4><ul>
       <li><span class="zh">GeoLite2（免費）或 GeoIP2（付費）的 City、Country、ASN 資料庫</span><span class="en">GeoLite2 (free) or GeoIP2 (paid) City, Country and ASN databases</span><span class="ja">GeoLite2（無料）または GeoIP2（有料）の City、Country、ASN データベース</span></li>
@@ -1794,11 +1794,11 @@
     <div><h4><span class="zh">需要準備</span><span class="en">What to prepare</span><span class="ja">準備するもの</span></h4><ul>
       <li><span class="zh">MaxMind 帳號的 Account ID 與 License Key（加密儲存）；GeoLite2 可免費註冊</span><span class="en">The Account ID and License Key of a MaxMind account (stored encrypted); GeoLite2 accounts are free</span><span class="ja">MaxMind アカウントの Account ID と License Key（暗号化して保存）。GeoLite2 は無料で登録できます</span></li>
       <li><span class="zh">選擇資料庫版本與更新頻率：GeoLite2 每週二、週五發佈，選「每週兩次」即可</span><span class="en">Choose editions and frequency: GeoLite2 is published on Tuesdays and Fridays, so twice weekly is enough</span><span class="ja">データベースのエディションと更新頻度を選びます。GeoLite2 は毎週火曜と金曜に公開されるため「週 2 回」で十分です</span></li>
-      <li><span class="zh">jt-ipam 伺服器能連出 HTTPS 到 download.maxmind.com（web service 用 geolite.info）</span><span class="en">Outbound HTTPS from the jt-ipam server to download.maxmind.com (geolite.info for the web service)</span><span class="ja">jt-ipam サーバーから download.maxmind.com（Web サービスは geolite.info）への HTTPS 接続</span></li>
+      <li><span class="zh">jt-ipam 伺服器能連出 HTTPS 到 download.maxmind.com，只用來下載資料庫</span><span class="en">Outbound HTTPS from the jt-ipam server to download.maxmind.com, used only to download the databases</span><span class="ja">jt-ipam サーバーから download.maxmind.com への HTTPS 接続（データベースのダウンロードにのみ使用）</span></li>
     </ul></div>
     <div><h4><span class="zh">限制與注意</span><span class="en">Limits and notes</span><span class="ja">制限と注意</span></h4><ul>
       <li><span class="zh">只用在查詢（工具頁、AI 助理），不會自動標註 IP 清單或子網路</span><span class="en">Used for lookups only (Tools page, AI assistant); it does not tag IP lists or subnets</span><span class="ja">検索（ツールページ、AI アシスタント）にのみ使い、IP 一覧やサブネットには自動で付与しません</span></li>
-      <li><span class="zh">沒有本地資料庫時，每次查詢都會把 IP 送到 MaxMind 的 web service</span><span class="en">Without a local database, each lookup sends the IP to MaxMind's web service</span><span class="ja">ローカルデータベースが無い場合、検索のたびに IP を MaxMind の Web サービスへ送ります</span></li>
+      <li><span class="zh">還沒下載資料庫時查不到結果，畫面會提示先到系統設定下載；不會改用 MaxMind 的線上查詢</span><span class="en">Until a database is downloaded, lookups return nothing and say where to download it; MaxMind's online lookup is never used instead</span><span class="ja">データベースをダウンロードするまでは結果が得られず、システム設定でのダウンロードを案内します。MaxMind のオンライン検索は使いません</span></li>
       <li><span class="zh">部分免費帳號要先在 MaxMind 確認已訂閱 GeoLite2 ASN，否則 ASN 會下載失敗</span><span class="en">Some free accounts must enable GeoLite2 ASN at MaxMind first, or the ASN download fails</span><span class="ja">一部の無料アカウントは MaxMind で GeoLite2 ASN を有効にしておかないと、ASN のダウンロードに失敗します</span></li>
     </ul></div>
   </div>

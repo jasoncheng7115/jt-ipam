@@ -1,6 +1,6 @@
-"""GeoIP：本地 MaxMind mmdb（自動排程更新）優先，無檔時退回 GeoLite2 web service。
+"""GeoIP：只查本機的 MaxMind mmdb（自動排程更新），查詢的 IP 不會送出去。
 
-管理者在系統設定填 MaxMind account ID + license key（後者加密存），選 editions
+管理者在系統設定填 MaxMind account ID + license key（後者加密存，只用來下載資料庫），選 editions
 （GeoLite2-City / GeoLite2-ASN / 付費 GeoIP2-City…）與更新頻率。systemd timer 每日
 觸發 scripts/geoip_refresh.py，依設定頻率決定是否真的下載。
 """
@@ -26,7 +26,6 @@ from app.models.system_setting import SystemSetting
 GEOIP_KEY = "geoip"
 #: 授權金鑰密文綁定用途（AAD）：密文被搬到別的欄位就解不開（0198 起；之前的由 migration 重加密）
 KEY_AAD = b"setting:geoip:license_key"
-_WS_HOST = "geolite.info"                          # web service fallback
 _DL_BASE = "https://download.maxmind.com/geoip/databases"   # 本地 DB 下載
 DB_DIR = Path("/var/lib/jt-ipam/geoip")
 DEFAULT_EDITIONS = ["GeoLite2-City", "GeoLite2-ASN"]
@@ -228,11 +227,12 @@ def _reader(edition: str):  # type: ignore[no-untyped-def]
 
 
 def _local_lookup(ip: str) -> dict[str, Any] | None:
-    """用本地 mmdb 查（City/Country + ASN）。沒有任何本地 DB 回 None。"""
+    """用本地 mmdb 查（City/Country + ASN/ISP）。沒有任何本地 DB 回 None。"""
     city_rd = _reader("GeoLite2-City") or _reader("GeoIP2-City")
     country_rd = _reader("GeoLite2-Country") or _reader("GeoIP2-Country")
     asn_rd = _reader("GeoLite2-ASN")
-    if not (city_rd or country_rd or asn_rd):
+    isp_rd = None if asn_rd else _reader("GeoIP2-ISP")   # 付費版：ASN 在 ISP 資料庫裡
+    if not (city_rd or country_rd or asn_rd or isp_rd):
         return None
     out: dict[str, Any] = {"ip": ip, "source": "local-db"}
     try:
@@ -249,8 +249,8 @@ def _local_lookup(ip: str) -> dict[str, Any] | None:
         elif country_rd is not None:
             r = country_rd.country(ip)
             out.update({"country": r.country.name, "country_iso": r.country.iso_code})
-        if asn_rd is not None:
-            a = asn_rd.asn(ip)
+        if asn_rd is not None or isp_rd is not None:
+            a = asn_rd.asn(ip) if asn_rd is not None else isp_rd.isp(ip)
             out.update({"asn": a.autonomous_system_number, "as_org": a.autonomous_system_organization,
                         "network": str(a.network) if a.network else None})
     except Exception as exc:
@@ -260,39 +260,12 @@ def _local_lookup(ip: str) -> dict[str, Any] | None:
 
 
 async def geoip_lookup(session: AsyncSession, ip: str) -> dict[str, Any]:
-    # 1) 本地 mmdb 優先（離線、快）
     local = _local_lookup(ip)
     if local is not None:
         return local
-    # 2) 退回 web service（需憑證）
+    # 沒有本機資料庫就停在這裡：不向 MaxMind 的 web service 查，查詢的 IP 不送出去
     acct, key = await get_geoip_creds(session)
-    if not acct or not key:
-        return {"ip": ip, "error": "not_configured"}
-    auth = base64.b64encode(f"{acct}:{key}".encode()).decode()
-    url = f"https://{_WS_HOST}/geoip/v2.1/city/{ip}"
-    try:
-        resp = await safe_request("GET", url, headers={"Authorization": f"Basic {auth}"}, timeout=10.0)
-    except (UnsafeOutboundURL, httpx.HTTPError) as exc:
-        return {"ip": ip, "error": f"request_failed: {exc}"}
-    if resp.status_code == 401:
-        return {"ip": ip, "error": "auth_failed"}
-    if resp.status_code != 200:
-        return {"ip": ip, "error": f"http_{resp.status_code}"}
-    d = resp.json()
-    loc = d.get("location") or {}
-    traits = d.get("traits") or {}
-    return {
-        "ip": ip, "source": "web-service",
-        "country": (d.get("country") or {}).get("names", {}).get("en"),
-        "country_iso": (d.get("country") or {}).get("iso_code"),
-        "city": (d.get("city") or {}).get("names", {}).get("en"),
-        "subdivisions": [s.get("names", {}).get("en") for s in (d.get("subdivisions") or []) if s.get("names")],
-        "postal": (d.get("postal") or {}).get("code"),
-        "latitude": loc.get("latitude"), "longitude": loc.get("longitude"),
-        "time_zone": loc.get("time_zone"), "accuracy_radius": loc.get("accuracy_radius"),
-        "network": traits.get("network"), "asn": traits.get("autonomous_system_number"),
-        "as_org": traits.get("autonomous_system_organization"),
-    }
+    return {"ip": ip, "error": "no_local_db" if acct and key else "not_configured"}
 
 
 async def maybe_scheduled_update(session: AsyncSession) -> dict[str, Any]:

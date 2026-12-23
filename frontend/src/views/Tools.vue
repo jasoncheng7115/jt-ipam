@@ -184,9 +184,15 @@ async function nuDns() { nu.value.dnsRes = await callTool("dns-lookup", { name: 
 const mail = ref<{ domain: string; selector: string; res: any }>({ domain: "example.com", selector: "", res: null });
 async function runMail() { mail.value.res = await callTool("dns-mail", { domain: mail.value.domain, dkim_selector: mail.value.selector }); }
 
-// ── GeoIP（MaxMind GeoLite2 web service；需先在系統設定填憑證）──
+// ── GeoIP（只查伺服器上的 MaxMind 資料庫；需先在系統設定下載）──
 const geo = ref<{ ip: string; res: any }>({ ip: "8.8.8.8", res: null });
 async function runGeo() { geo.value.res = await callTool("geoip", { ip: geo.value.ip }); }
+function geoError(e: string): string {
+  if (e === "not_configured") return t("tools_page.geoip_not_set");
+  if (e === "no_local_db") return t("tools_page.geoip_no_db");
+  if (e.startsWith("not_found")) return t("tools_page.geoip_not_found");
+  return e;
+}
 
 // ── 機房電力試算（純前端計算）──
 const pw = ref({ volts: 220, amps: 16, phase: "1", pf: 0.95, watts: 1000, battWh: 1500, loadW: 500, pduA: 16 });
@@ -288,7 +294,7 @@ async function runEui64() {
               <n-button type="primary" class="nu-go" @click="runGeo"><template #icon><n-icon><SearchIcon /></n-icon></template>{{ t("tools_page.lookup") }}</n-button>
             </div>
             <div v-if="geo.res" style="margin-top:10px; font-size:12px; line-height:1.7">
-              <div v-if="geo.res.error"><n-tag type="warning">{{ geo.res.error === 'not_configured' ? t('tools_page.geoip_not_set') : geo.res.error }}</n-tag></div>
+              <n-alert v-if="geo.res.error" type="warning" :show-icon="false">{{ geoError(geo.res.error) }}</n-alert>
               <template v-else>
                 <div><strong>{{ geo.res.country || '—' }}</strong> <span v-if="geo.res.country_iso">({{ geo.res.country_iso }})</span> {{ geo.res.city || '' }} {{ (geo.res.subdivisions||[]).join(' / ') }}</div>
                 <div v-if="geo.res.latitude != null">lat/lng: {{ geo.res.latitude }}, {{ geo.res.longitude }} <span v-if="geo.res.time_zone">· {{ geo.res.time_zone }}</span></div>

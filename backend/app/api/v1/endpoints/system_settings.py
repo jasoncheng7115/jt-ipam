@@ -1839,22 +1839,16 @@ async def get_version_info() -> dict[str, Any]:
         }
     except SQLAlchemyError:
         pass
-    # GeoIP：本機 mmdb 優先、沒有就走 MaxMind web service；兩者都要管理員自己的帳號，
+    # GeoIP：只查本機的 mmdb；下載要管理員自己的 MaxMind 帳號，
     # 沒設定是正常狀態 → opt_in：列出來但不進「缺少」警告
     try:
         from app.services import geoip
         dbs = geoip.local_databases()
-        async with SessionLocal() as s:
-            acct, key = await geoip.get_geoip_creds(s)
-        if dbs:
-            geo_ver: str | None = max(ts for _, ts in dbs).date().isoformat()
-        else:
-            geo_ver = "web service" if acct and key else None
         info["host"]["optional_tools"]["geoip"] = {
-            "present": bool(dbs) or bool(acct and key),
+            "present": bool(dbs),
             "package": "GeoIP database (MaxMind GeoLite2 / GeoIP2)",
             "used_by": "Tools → GeoIP and the AI GeoIP tool: country, city and ASN of public IPs",
-            "version": geo_ver,
+            "version": max(ts for _, ts in dbs).date().isoformat() if dbs else None,
             "opt_in": True,
         }
     except SQLAlchemyError:

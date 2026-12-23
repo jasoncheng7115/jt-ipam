@@ -2480,9 +2480,15 @@ probes on request inside a customer network. The feature is only as safe as its 
     the name linking to this page; there is **no** update button on Version info
   - the optional dependencies also list **oui** (last update date; an empty OUI table shows "missing" in red and joins
     the warning) and **geoip** (without a MaxMind account it shows "not configured" and is not in the warning; a local
-    database shows the file date, an account alone shows web service); the names link to the OUI page and System settings
+    database shows the file date, an account without a downloaded database still shows "not configured"); the names link to the OUI page and System settings
   - a failed update (GitHub unreachable) leaves the installed release alone and shows the error on the Recog page;
     the system diagnostics warn after three weeks without a successful check
+- [ ] **GeoIP lookups stay on the server** (`tests/test_geoip_local_only.py`; user 2026-12-23: never ask the MaxMind web service)
+  - account entered but no database downloaded: Tools → GeoIP says to download it under Admin → System Settings, the AI tool
+    returns `no_local_db`, and there is no connection to MaxMind at all (`geolite.info` is gone from the backend)
+  - after "Update now": the lookup answers from the local file; a private address says the database has nothing on it
+  - only the paid GeoIP2-ISP database selected: the ASN still comes from that file
+  - the version page counts GeoIP as present only when a database file exists
 - [ ] Printers do not print anything when probed (`tests/test_agent_printer_safe.py`): banner is limited with
   `--script-args banner.ports=...` to FTP/SSH/Telnet/SMTP/POP3/IMAP ports in both the periodic OS detection and
   the IP probe, and nothing passes `--allports`. On a real nmap: a listener on 127.0.0.1:9100 that logs what it

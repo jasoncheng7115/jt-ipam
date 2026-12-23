@@ -34,6 +34,10 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - An optional web interface URL makes "View in OCS" on the device page open the 3.x asset page.
 
 ### Changed
+- **GeoIP lookups only use the databases on the server** (user request). Until now, a site that had entered a MaxMind account without downloading a database sent every queried IP to MaxMind's web service. That lookup is removed:
+  - The MaxMind account is only used to download the databases; the queried IP is never sent out.
+  - **After upgrading**, sites that entered an account but never downloaded a database get no GeoIP results until an administrator clicks "Update now" (or turns on auto-update) under "Admin → System Settings → GeoIP (MaxMind)". The Tools page says so.
+  - Sites that only use the paid GeoIP2-ISP database now get the ASN from that file.
 - **A wrong LLM provider now says what to change**: with the provider set to Ollama while the server is LiteLLM or vLLM (or the other way round),
   every feature only got a "404". AI chat, interpretation, the model list, "Check dimension" and "Thinking check" now say what the server is and which
   "LLM provider" option to choose. The API key is never sent while checking for the other kind of API.

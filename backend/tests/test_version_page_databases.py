@@ -64,9 +64,11 @@ async def test_geoip_local_database_shows_its_date(client, auth_headers, geoip_d
     assert g["version"] == "2026-09-30"
 
 
-async def test_geoip_web_service_credentials_count_as_present(client, auth_headers, db_session, geoip_dir):
+async def test_geoip_credentials_alone_do_not_count_as_present(client, auth_headers, db_session, geoip_dir):
+    """只查本機資料庫：填了帳號、還沒下載就是還不能用。"""
     from app.services import geoip
     await geoip.set_geoip_config(db_session, account_id="123456", license_key="test-key")
     g = (await _tools(client, auth_headers))["geoip"]
-    assert g["present"] is True
-    assert g["version"] == "web service"
+    assert g["present"] is False
+    assert g["version"] is None
+    assert g["opt_in"] is True

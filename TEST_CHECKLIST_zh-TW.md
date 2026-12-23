@@ -1859,8 +1859,14 @@ DHCP 伺服器在中間挖洞的範圍存成好幾段，洞本身寫進 `dhcp_ex
     「立即檢查更新」寫稽核（target=recog_db_update）。版本資訊頁只在選用相依列出 Recog 版本，點名稱連到這一頁，
     版本頁上**沒有**更新按鈕
   - 版本資訊的選用相依也列 **oui**（最後更新日期，OUI 表空的時候紅字「未安裝」並進警告）與 **geoip**（沒設定 MaxMind 帳號顯示「未設定」、
-    不進警告；有本機資料庫顯示檔案日期、只有帳號顯示 web service）；點名稱分別到 MAC 製造商頁與系統設定
+    不進警告；有本機資料庫顯示檔案日期、只有帳號、還沒下載資料庫一樣顯示「未設定」）；點名稱分別到 MAC 製造商頁與系統設定
   - 更新失敗（GitHub 連不到）：已安裝的一版不動，錯誤顯示在 Recog 頁；三週沒成功更新時系統診斷警告
+- [ ] **GeoIP 查詢只在伺服器上進行**（`tests/test_geoip_local_only.py`；使用者 2026-12-23：不可去 MaxMind web service 查）
+  - 填了帳號、還沒下載資料庫：工具 → GeoIP 提示到「管理 → 系統設定」下載，AI 工具回 `no_local_db`，完全沒有連到
+    MaxMind（後端已經沒有 `geolite.info`）
+  - 按「立即更新」之後：從本機檔案查出結果；內部位址顯示資料庫沒有資料
+  - 只選付費的 GeoIP2-ISP：一樣從該檔查出 ASN
+  - 版本頁只在有資料庫檔案時才算有 GeoIP
 - [ ] 印表機被探測時不會印出東西（`tests/test_agent_printer_safe.py`）：定期 OS 偵測與 IP 探測的 banner 都以
   `--script-args banner.ports=...` 限定在 FTP/SSH/Telnet/SMTP/POP3/IMAP 的埠，也沒有任何地方加 `--allports`。實機 nmap：
   在 127.0.0.1:9100 開一個記錄收到內容的接收程式，對 127.0.0.1 做 OS 偵測或 IP 探測時它什麼都沒收到（1.18.1 以前會收到 TLS ClientHello）
