@@ -21,6 +21,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 import jwt
@@ -101,7 +102,6 @@ async def build_auth_url(cfg: Any, state: str, nonce: str) -> str:
     info = await discover(cfg)
     if not (cfg.client_id and cfg.redirect_uri):
         raise OIDCNotConfigured("OIDC client_id / redirect_uri not set")
-    from urllib.parse import urlencode
     qs = urlencode({
         "response_type": "code",
         "client_id": cfg.client_id,
@@ -128,7 +128,7 @@ async def exchange_code(cfg: Any, code: str) -> dict[str, Any]:
         resp = await safe_request(
             "POST", info.token_endpoint,
             headers={"Content-Type": "application/x-www-form-urlencoded"},
-            content="&".join(f"{k}={v}" for k, v in body.items()).encode("utf-8"),
+            content=urlencode(body).encode("ascii"),
             timeout=15.0,
         )
     except UnsafeOutboundURL as exc:

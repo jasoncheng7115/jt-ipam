@@ -4,7 +4,7 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
-## [Unreleased]
+## [1.0.31] - 2026-12-24
 
 ### 新增
 - **Cloudflare 整合（公開 DNS，Beta；唯讀）**（使用者：拉取外部 DNS；migration 0262）。在「管理 → 外部系統整合 → DNS」新增一台，類型選 Cloudflare，貼上 API token 就好（只需要「Zone / Zone / Read」與「Zone / DNS / Read」）。jt-ipam 只讀取，不修改 Cloudflare 的任何設定：
@@ -63,6 +63,7 @@
 - **只載入部分模型時，OCS 盤點資料的外鍵找不到 OCS 的資料表**：模型登記表補上 OCS，並加守門測試。
 
 ### 安全性
+- **OIDC 登入換權杖的請求內容正確編碼**：每個欄位都依規範編碼，外部傳入的值不會影響其他欄位。Client Secret 含 `&`、`+`、`%` 這類字元時也能正常登入。
 - 前端 `axios` 升到 1.22（GHSA-6746-99mh-37fc 高：物件原型被汙染時，fetch 的取消清理會丟出沒有接住的例外）；建置工具 `postcss-selector-parser` 升到 7.1.8 以上（GHSA-67xj-gfww-g738 中，不在出貨的檔案裡）。
 
 ## [1.0.30] - 2026-12-17

@@ -101,3 +101,28 @@ async def test_unknown_kid_rejected(monkeypatch):
     token = _sign(priv, _claims(), kid="nonexistent-kid")
     with pytest.raises(oidc_svc.OIDCError):
         await oidc_svc.verify_id_token(_Cfg(), token)
+
+
+async def test_token_request_encodes_every_field(monkeypatch):
+    """換權杖的表單每個值都要編碼：值裡的 & = + % 是內容，不可以變成別的欄位，密鑰也要原樣送到。"""
+    from urllib.parse import parse_qs
+
+    class _Full:
+        client_id = AUD
+        client_secret = "s3&cr=e+t%41"
+        redirect_uri = "https://ipam.example.com/api/v1/auth/oidc/callback"
+
+    _patch(monkeypatch, {"access_token": "tok"})
+    sent: dict[str, bytes] = {}
+    inner = oidc_svc.safe_request
+
+    async def capture(method, url, **kw):
+        sent["body"] = kw["content"]
+        return await inner(method, url, **kw)
+
+    monkeypatch.setattr(oidc_svc, "safe_request", capture)
+    code = "4/0A+b=c&extra=1"
+    await oidc_svc.exchange_code(_Full(), code)
+    assert parse_qs(sent["body"].decode(), strict_parsing=True) == {
+        "grant_type": ["authorization_code"], "code": [code], "redirect_uri": [_Full.redirect_uri],
+        "client_id": [AUD], "client_secret": [_Full.client_secret]}

@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.31] - 2026-12-24
 
 ### Added
 - **Cloudflare integration (public DNS, Beta; read only)** (user request: pull external DNS; migration 0262). Add a server under "Admin → External integrations → DNS", choose Cloudflare and paste an API token (it only needs "Zone / Zone / Read" and "Zone / DNS / Read"). jt-ipam only reads and never changes anything at Cloudflare:
@@ -65,6 +65,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **OCS inventory could not resolve its foreign key when only part of the models was loaded**: OCS is now in the model registry, with a guard test.
 
 ### Security
+- **OIDC sign-in encodes the token request properly**: every field is encoded as the specification requires, so a value received from outside cannot affect other fields. Client secrets containing characters such as `&`, `+` or `%` now work too.
 - Frontend `axios` 1.22 (GHSA-6746-99mh-37fc, high: with a polluted object prototype, the fetch cancel cleanup throws an uncaught exception); build tool `postcss-selector-parser` 7.1.8 or later (GHSA-67xj-gfww-g738, moderate, not in the shipped files).
 
 ## [1.0.30] - 2026-12-17
