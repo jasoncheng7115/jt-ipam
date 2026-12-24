@@ -45,6 +45,7 @@ from app.services.hostname_reports import HostnameRun, enabled_peers
 from app.services.ip_autocreate import (
     addable_subnets,
 )
+from app.services.nat_sources import single_address
 
 
 class OPNsenseError(RuntimeError):
@@ -872,6 +873,19 @@ def _parse_legacy_nat_xml(xml_text: str) -> list[dict[str, Any]]:
     return out
 
 
+def _flat_nat_fields(r: dict[str, Any]) -> dict[str, Any]:
+    """新版 API 的巢狀欄位是用點串起來的（`destination.port`、`source.network`）、內部埠叫 `local-port`；
+    換成 legacy XML 與 1:1、Outbound NAT 共用的底線名稱。原本就有底線名稱的不動。"""
+    out = dict(r)
+    for side in ("source", "destination"):
+        for new, old in (("network", "net"), ("port", "port"), ("not", "not")):
+            if (v := r.get(f"{side}.{new}")) not in (None, ""):
+                out.setdefault(f"{side}_{old}", v)
+    if r.get("local-port") not in (None, ""):
+        out.setdefault("target_port", r["local-port"])
+    return out
+
+
 async def sync_nat_rules(
     session: AsyncSession, fw: OPNsenseFirewall,
 ) -> dict[str, int]:
@@ -1007,6 +1021,7 @@ async def sync_nat_rules(
         if not ruuid:
             return
         seen_uuids.add(ruuid)
+        r = _flat_nat_fields(r)
 
         proto = (r.get("protocol") or "any").strip().lower()
         if proto not in ("tcp", "udp", "any", "icmp", "esp", "gre", "tcp/udp"):
@@ -1025,7 +1040,12 @@ async def sync_nat_rules(
         src_net = r.get("source_net")
         dst_net = r.get("destination_net")
         tgt = r.get("target")
+        ext = dst_net if default_type == "port_forward" else None
+        if default_type == "one_to_one":
+            # 1:1 沒有 target：external 是對外位址，source_net 是內部主機
+            ext, tgt, src_net = r.get("external"), tgt or src_net, None
         extra = {
+            "ext_address": single_address(ext),
             # 不能用 bool()：API 有時回字串 "0"/"1"，而 bool("0") 是 True ——
             # 整批規則會被標成停用（legacy XML 那條路徑就是這樣壞掉的）
             # Port forward（d_nat）的欄位叫 disabled；Outbound NAT／1:1 的模型用 enabled（OPNsense 原始碼）
@@ -1069,7 +1089,7 @@ async def sync_nat_rules(
                 src_port = dst_port
 
         # 目的 IP（port_forward 的 target = 內部 IP）
-        dst_ip_id = await _resolve_ip_id(r.get("target"))
+        dst_ip_id = await _resolve_ip_id(single_address(tgt))
 
         # 從 dst_ip 反查 owner device（IPAddress.device_id）；沒有就 fallback 到防火牆 device
         device_id = None

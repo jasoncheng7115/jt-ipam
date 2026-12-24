@@ -1054,12 +1054,15 @@ async def nat(ctx: Ctx) -> None:
         ctx.gap("nat", "nat_unresolved_address_not_stored", affected="nat")
     ids = [r.ip_id for r in ctx.roots]
     by_id = {r.ip_id: r for r in ctx.roots}
+    by_ip = {r.ip_text: r for r in ctx.roots}
+    # ext_address：規則上寫的對外位址。已經連到某一筆 IP 記錄的以連結為準（重疊網段不可只比文字）
     rows = (await ctx.session.execute(text("""
-        SELECT id, name, type, src_ip_id, dst_ip_id, disabled, source_origin, protocol, dst_port, device_id
+        SELECT id, name, type, src_ip_id, dst_ip_id, disabled, source_origin, protocol, dst_port, device_id, ext_address
           FROM nat_translations WHERE src_ip_id = ANY(:ids) OR dst_ip_id = ANY(:ids)
-    """), {"ids": ids})).all() if ids else []
+            OR (src_ip_id IS NULL AND ext_address = ANY(:ips))
+    """), {"ids": ids, "ips": list(by_ip)})).all() if ids else []
     for n in rows:
-        root = by_id.get(n.dst_ip_id) or by_id.get(n.src_ip_id)
+        root = by_id.get(n.dst_ip_id) or by_id.get(n.src_ip_id) or by_ip.get(n.ext_address)
         side = "dst" if n.dst_ip_id in by_id else "src"
         # 名稱帶上防火牆與埠：同名的「Reverse Proxy」好幾條才分得出來（2026-10-21 稽核）
         fw_name = _origin_name(ctx, n.source_origin)

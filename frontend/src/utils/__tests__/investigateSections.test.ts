@@ -100,6 +100,16 @@ describe("矛盾清單", () => {
     expect(lines[1]).toContain("00:11:22:33:44:77");
     expect(lines[2]).toBe("something_new");
   });
+  it("反解對不上：寫出哪一筆 PTR、在哪台 DNS；三種原因都有翻譯", () => {
+    const params = { name: "old-1.example.test", ptr: "86.100.51.198.in-addr.arpa", servers: "dc-a, dc-b", ips: "198.51.100.40", now: "app7.example.test" };
+    const lines = conflictLines({ conflicts: ["no_forward", "elsewhere", "changed"].map((c) => ({ code: `ptr_${c}`, params })) }, h);
+    for (const l of lines) expect(l).toContain("86.100.51.198.in-addr.arpa");
+    expect(lines[0]).toContain("沒有正解紀錄");
+    expect(lines[0]).toContain("舊紀錄。這筆紀錄在 dc-a, dc-b");
+    expect(lines[1]).toContain("198.51.100.40");
+    expect(lines[2]).toContain("app7.example.test");
+    expect(lines.join()).not.toMatch(/<<|\{/);
+  });
 });
 
 describe("每一段的文字", () => {

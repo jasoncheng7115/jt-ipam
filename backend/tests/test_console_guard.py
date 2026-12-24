@@ -21,7 +21,7 @@ from app.models.subnet import Subnet
 from app.models.user import User
 
 CONSOLES = ("ssh_console", "sftp_console", "rdp_console", "vnc_console", "novnc_console",
-            "bmc_console", "rustdesk_console")
+            "bmc_console", "rustdesk_console", "sunshine_console")
 
 
 def test_every_console_websocket_is_watched() -> None:

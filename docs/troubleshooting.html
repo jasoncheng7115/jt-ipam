@@ -748,9 +748,9 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull</code></pre>
           <span class="ja">このホスト名はどこから来たのか？NetBIOS 名とホスト名が違う</span>
         </h3>
         <p>
-          <span class="zh">IP 頁的「主機名稱來源」把每個來源分開列出，滑過標籤看得到是哪一台掃描代理或哪個整合回報的、最後一次什麼時候看到；超過一天沒人回報的會標出幾天前，和目前採用的名稱不同的標成黃色。實際顯示哪一個由「管理 → 名稱/ARP 來源順序」決定，也可以在 IP 上固定某個來源。掃描代理只有勾了 rdns、netbios、mdns 才會查名字（只開 ICMP、ARP 時名字一定來自整合）；NetBIOS 名稱最多 15 字而且全大寫，和 DNS 名稱可以不同；mDNS 只在同一個二層網段有效，Windows 要 Server 2019、Windows 10 1703 之後才會回應；NetBIOS 是 UDP 137，Windows 防火牆的「檔案及印表機共用（NB-Name-In）」預設只允許本機子網路。</span>
-          <span class="en">The IP page's hostname sources list every source separately; hover a tag to see which scan agent or integration reported it and when it was last seen. Names nobody has reported for a day or more show how many days ago, and names that differ from the one in use are highlighted. Which one is shown is decided by Admin → Name / ARP source order, and you can pin a source on an IP. Scan agents only look up names when rdns, netbios or mdns is ticked (with only ICMP and ARP, names come from integrations). A NetBIOS name is at most 15 characters, upper case, and can differ from the DNS name; mDNS only works within one layer-2 segment and Windows answers it from Server 2019 and Windows 10 1703 on; NetBIOS uses UDP 137, which the Windows Firewall rule "File and Printer Sharing (NB-Name-In)" allows only from the local subnet by default.</span>
-          <span class="ja">IP ページの「ホスト名のソース」はソースごとに分けて表示します。タグにカーソルを合わせると、どのスキャンエージェントまたは連携が報告したか、最後に確認した日時が分かります。1 日以上報告のない名前は何日前かを表示し、使用中の名前と異なるものは黄色で示します。表示される名前は「管理 → 名称/ARP のソース順」で決まり、IP ごとにソースを固定することもできます。スキャンエージェントが名前を調べるのは rdns・netbios・mdns を選んだときだけです（ICMP と ARP のみなら名前は連携から来ています）。NetBIOS 名は最大 15 文字・大文字で、DNS 名と異なることがあります。mDNS は同じレイヤー 2 セグメント内でのみ有効で、Windows は Server 2019・Windows 10 1703 以降で応答します。NetBIOS は UDP 137 を使い、Windows ファイアウォールの「ファイルとプリンターの共有（NB-Name-In）」は既定でローカルサブネットからのみ許可します。</span>
+          <span class="zh">IP 頁的「主機名稱來源」把每個來源分開列出，滑過標籤看得到是哪一台掃描代理或哪個整合回報的、最後一次什麼時候看到；超過一天沒人回報的會標出幾天前，和目前採用的名稱不同的標成黃色。實際顯示哪一個由「管理 → 名稱/ARP 來源順序」決定，也可以在 IP 上固定某個來源。「DNS 反解（掃描代理）」是查 PTR 紀錄得到的，不是主機自己回報的：主機改名後 PTR 沒改，這裡就還是舊名字。名稱對不上時，標籤下方會寫出是哪一筆 PTR、在哪台 DNS、那個名稱的正解指到哪裡（需要已整合 DNS，而且帳號有全域讀取權限）；掃描代理只有勾了 rdns、netbios、mdns 才會查名字（只開 ICMP、ARP 時名字一定來自整合）；NetBIOS 名稱最多 15 字而且全大寫，和 DNS 名稱可以不同；mDNS 只在同一個二層網段有效，Windows 要 Server 2019、Windows 10 1703 之後才會回應；NetBIOS 是 UDP 137，Windows 防火牆的「檔案及印表機共用（NB-Name-In）」預設只允許本機子網路。</span>
+          <span class="en">The IP page's hostname sources list every source separately; hover a tag to see which scan agent or integration reported it and when it was last seen. Names nobody has reported for a day or more show how many days ago, and names that differ from the one in use are highlighted. Which one is shown is decided by Admin → Name / ARP source order, and you can pin a source on an IP. "Reverse DNS (scan agent)" comes from a PTR record, not from the host itself: if a host was renamed and the PTR was not, the old name stays. When the name does not match, the line below the tags says which PTR record it is, on which DNS server, and where that name resolves to (this needs a DNS integration and an account with global read access). Scan agents only look up names when rdns, netbios or mdns is ticked (with only ICMP and ARP, names come from integrations). A NetBIOS name is at most 15 characters, upper case, and can differ from the DNS name; mDNS only works within one layer-2 segment and Windows answers it from Server 2019 and Windows 10 1703 on; NetBIOS uses UDP 137, which the Windows Firewall rule "File and Printer Sharing (NB-Name-In)" allows only from the local subnet by default.</span>
+          <span class="ja">IP ページの「ホスト名のソース」はソースごとに分けて表示します。タグにカーソルを合わせると、どのスキャンエージェントまたは連携が報告したか、最後に確認した日時が分かります。1 日以上報告のない名前は何日前かを表示し、使用中の名前と異なるものは黄色で示します。表示される名前は「管理 → 名称/ARP のソース順」で決まり、IP ごとにソースを固定することもできます。「DNS 逆引き（スキャンエージェント）」は PTR レコードから得た名前で、ホスト自身の報告ではありません。ホスト名を変えても PTR を直さなければ古い名前のままです。名前が合わないときは、タグの下にどの PTR レコードか、どの DNS サーバーにあるか、その名前の正引き先を表示します（DNS 連携と、全体の読み取り権限を持つアカウントが必要です）。スキャンエージェントが名前を調べるのは rdns・netbios・mdns を選んだときだけです（ICMP と ARP のみなら名前は連携から来ています）。NetBIOS 名は最大 15 文字・大文字で、DNS 名と異なることがあります。mDNS は同じレイヤー 2 セグメント内でのみ有効で、Windows は Server 2019・Windows 10 1703 以降で応答します。NetBIOS は UDP 137 を使い、Windows ファイアウォールの「ファイルとプリンターの共有（NB-Name-In）」は既定でローカルサブネットからのみ許可します。</span>
         </p>
       </article>
 
@@ -856,7 +856,7 @@ sudo ls /var/lib/jt-ipam-tls/backup/             # <span class="zh">舊憑證備
           <span class="ja">apt は nginx の <code>default</code> サイトを有効にするため、IP でのアクセスがそちらに吸われます。0.3.1 以降は自動で処理しますが、古い環境では手動で直します。</span>
         </p>
         <pre><code>sudo rm /etc/nginx/sites-enabled/default
-sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|' \
+sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|; s|listen 443 ssl;|listen 443 ssl default_server;|' \
      /etc/nginx/sites-available/jt-ipam
 sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
       </article>
@@ -890,6 +890,25 @@ grep -n proxy_pass /etc/nginx/sites-available/jt-ipam</code></pre>
         <pre><code>sudo ausearch -m avc -ts recent | grep nginx
 sudo setsebool -P httpd_can_network_connect 1
 sudo restorecon -R /opt/jt-ipam/frontend/dist</code></pre>
+      </article>
+
+      <article class="qa" id="qa-http2">
+        <h3>
+          <span class="zh">nginx 警告 the "listen ... http2" directive is deprecated</span>
+          <span class="en">nginx warns: the "listen ... http2" directive is deprecated</span>
+          <span class="ja">nginx が the "listen ... http2" directive is deprecated と警告する</span>
+        </h3>
+        <p>
+          <span class="zh">只是提醒寫法過時，只要最後是「test is successful」，設定就有效，HTTP/2 也照常運作。nginx 1.25.1 起改用獨立一行 <code>http2 on;</code>；更舊的 nginx 不認得這一行，會無法啟動。升級 jt-ipam 時會依 nginx 版本自動改好。要手動改的話：</span>
+          <span class="en">It only says the notation is old. As long as the output ends with "test is successful" the configuration is valid and HTTP/2 works. Since nginx 1.25.1 HTTP/2 has its own line, <code>http2 on;</code>; older nginx does not know that line and will not start with it. Upgrading jt-ipam rewrites it according to the nginx version. To do it by hand:</span>
+          <span class="ja">書き方が古いという通知だけです。最後に「test is successful」と出ていれば設定は有効で、HTTP/2 も動作しています。nginx 1.25.1 以降は独立した行 <code>http2 on;</code> を使います。それより古い nginx はこの行を認識できず起動しません。jt-ipam をアップグレードすると nginx のバージョンに応じて自動で書き換えます。手動で直す場合：</span>
+        </p>
+        <pre><code># /etc/nginx/sites-available/jt-ipam  (nginx 1.25.1+)
+listen 443 ssl default_server;
+listen [::]:443 ssl default_server;
+http2 on;
+
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx</code></pre>
       </article>
 
       <article class="qa" id="qa-stapling">
@@ -1137,9 +1156,9 @@ sudo sysctl --system</code></pre>
           <span class="ja">Cloudflare の接続テストが失敗する、またはドメインが想定より少ない</span>
         </h3>
         <p>
-          <span class="zh">訊息是「token 不對」時，token 貼錯、過期或已撤銷；貼的如果是 Global API Key 也會這樣，jt-ipam 只接受 API token。「看不到任何網域」表示建立 token 時沒有給 Zone / Zone / Read，或「Zone Resources」沒有選到網域。「讀不到 DNS 紀錄」表示少了 Zone / DNS / Read。測試結果另外列出兩種網域：看得到但讀不到紀錄的（補權限），以及名稱伺服器還沒指到 Cloudflare、或已經移走的（不同步，因為外面實際使用的不是這裡的紀錄）。權限改好後不用換 token，按「拉取」就會補上。</span>
-          <span class="en">"Invalid token" means the token was pasted wrongly, has expired or was revoked; a Global API Key gives the same result, because jt-ipam accepts API tokens only. "Cannot see any zone" means the token lacks Zone / Zone / Read, or no zone was chosen under "Zone Resources". "Cannot read DNS records" means Zone / DNS / Read is missing. The test also lists two kinds of zones: visible but unreadable ones (add the permission), and ones whose nameservers do not point to Cloudflare yet or no longer do (not synced, because the internet does not use these records). After fixing the permissions the token stays the same; click Pull.</span>
-          <span class="ja">「トークンが正しくない」は、貼り付けの誤り、期限切れ、取り消し済みのいずれかです。Global API Key を貼った場合も同じで、jt-ipam は API トークンだけを受け付けます。「ゾーンが 1 つも見えない」は、Zone / Zone / Read がないか、「Zone Resources」でゾーンを選んでいない場合です。「DNS レコードを読めない」は Zone / DNS / Read の不足です。テスト結果には 2 種類のドメインも表示します。見えるがレコードを読めないもの（権限を追加）と、ネームサーバーがまだ Cloudflare を指していない、または移転済みのもの（外部で実際に使われるレコードではないため同期しません）です。権限を直した後もトークンはそのままで、「取得」を押せば反映されます。</span>
+          <span class="zh">訊息是「token 不對」時，token 貼錯、過期或已撤銷；貼的如果是 Global API Key 也會這樣，jt-ipam 只接受 API token。「看不到任何網域」表示建立 token 時沒有給 Zone / Zone / Read，或Zone policy 的範圍沒有選到網域。「讀不到 DNS 紀錄」表示少了 Zone / DNS / Read。測試結果另外列出兩種網域：看得到但讀不到紀錄的（補權限），以及名稱伺服器還沒指到 Cloudflare、或已經移走的（不同步，因為外面實際使用的不是這裡的紀錄）。權限改好後不用換 token，按「拉取」就會補上。</span>
+          <span class="en">"Invalid token" means the token was pasted wrongly, has expired or was revoked; a Global API Key gives the same result, because jt-ipam accepts API tokens only. "Cannot see any zone" means the token lacks Zone / Zone / Read, or its Zone policy covers no zone. "Cannot read DNS records" means Zone / DNS / Read is missing. The test also lists two kinds of zones: visible but unreadable ones (add the permission), and ones whose nameservers do not point to Cloudflare yet or no longer do (not synced, because the internet does not use these records). After fixing the permissions the token stays the same; click Pull.</span>
+          <span class="ja">「トークンが正しくない」は、貼り付けの誤り、期限切れ、取り消し済みのいずれかです。Global API Key を貼った場合も同じで、jt-ipam は API トークンだけを受け付けます。「ゾーンが 1 つも見えない」は、Zone / Zone / Read がないか、Zone policy の範囲にゾーンが含まれていない場合です。「DNS レコードを読めない」は Zone / DNS / Read の不足です。テスト結果には 2 種類のドメインも表示します。見えるがレコードを読めないもの（権限を追加）と、ネームサーバーがまだ Cloudflare を指していない、または移転済みのもの（外部で実際に使われるレコードではないため同期しません）です。権限を直した後もトークンはそのままで、「取得」を押せば反映されます。</span>
         </p>
       </article>
 
@@ -1176,9 +1195,9 @@ sudo sysctl --system</code></pre>
           <span class="ja">Cloudflare のログイン、暗号化、証明書が「読み取り不可」と表示される</span>
         </h3>
         <p>
-          <span class="zh">這幾項各需要一個選用的權限：登入是 Account / Access: Apps and Policies / Read，加密設定是 Zone / Zone Settings / Read，憑證是 Zone / SSL and Certificates / Read。到 Cloudflare 的「My Profile → API Tokens」編輯同一個 token 加上去，再按一次「拉取」，token 不用換。加了還是讀不到時，檢查 token 的「Account Resources」與「Zone Resources」有沒有包含那個帳號與網域。網域超過 60 個時分幾輪讀完，剛接上的站台要多等幾次同步。</span>
-          <span class="en">Each of these needs an optional permission: Account / Access: Apps and Policies / Read for sign-in, Zone / Zone Settings / Read for encryption and Zone / SSL and Certificates / Read for certificates. Edit the same token under "My Profile → API Tokens" on Cloudflare, add them and click Pull again; the token does not change. If it still cannot be read, check that "Account Resources" and "Zone Resources" of the token include that account and zone. With more than 60 zones the data is read over several syncs, so a new site has to wait for a few of them.</span>
-          <span class="ja">それぞれに任意の権限が 1 つ必要です。ログインは Account / Access: Apps and Policies / Read、暗号化の設定は Zone / Zone Settings / Read、証明書は Zone / SSL and Certificates / Read です。Cloudflare の「My Profile → API Tokens」で同じトークンを編集して追加し、もう一度「取得」を押してください。トークンは変わりません。それでも読めない場合は、トークンの「Account Resources」と「Zone Resources」にそのアカウントとドメインが含まれているか確認します。ドメインが 60 を超えると数回の同期に分けて読み取るため、接続した直後は少し待つ必要があります。</span>
+          <span class="zh">這幾項各需要一個選用的權限：登入是 Account / Access: Apps and Policies / Read，加密設定是 Zone / Zone Settings / Read，憑證是 Zone / SSL and Certificates / Read。到 Cloudflare 的「Settings → User settings → API credentials → API tokens」編輯同一個 token 加上去，再按一次「拉取」，token 不用換。加了還是讀不到時，檢查 token 的 Account policy 與 Zone policy 範圍有沒有包含那個帳號與網域。網域超過 60 個時分幾輪讀完，剛接上的站台要多等幾次同步。</span>
+          <span class="en">Each of these needs an optional permission: Account / Access: Apps and Policies / Read for sign-in, Zone / Zone Settings / Read for encryption and Zone / SSL and Certificates / Read for certificates. Edit the same token under "Settings → User settings → API credentials → API tokens" on Cloudflare, add them and click Pull again; the token does not change. If it still cannot be read, check that the scopes of the Account policy and the Zone policy of the token include that account and zone. With more than 60 zones the data is read over several syncs, so a new site has to wait for a few of them.</span>
+          <span class="ja">それぞれに任意の権限が 1 つ必要です。ログインは Account / Access: Apps and Policies / Read、暗号化の設定は Zone / Zone Settings / Read、証明書は Zone / SSL and Certificates / Read です。Cloudflare の「Settings → User settings → API credentials → API tokens」で同じトークンを編集して追加し、もう一度「取得」を押してください。トークンは変わりません。それでも読めない場合は、トークンの Account policy と Zone policy の範囲にそのアカウントとドメインが含まれているか確認します。ドメインが 60 を超えると数回の同期に分けて読み取るため、接続した直後は少し待つ必要があります。</span>
         </p>
       </article>
 
@@ -1409,6 +1428,60 @@ sudo loginctl terminate-user &lt;username&gt;</code></pre>
           <span class="zh">主控台開著的期間每 30 秒會重新確認一次：帳號仍是啟用的、開主控台的那次登入沒有被登出，以及仍有這個 IP 的連線權限。帳號被停用、被強制登出（含重設雙因素驗證）、自己在別處登出這次登入，或是 IP 被刪除、連線權限被收回時，連線會在 30 秒內結束，畫面會說明是哪一種原因，並留一筆 <code>console_revoked</code> 稽核記錄。原因是登出的話，重新登入之後再開即可；是權限的話，請管理員確認權限設定。</span>
           <span class="en">While a console is open it is re-checked every 30 seconds: the account is still active, the sign-in that opened it has not been signed out, and you still have console rights on that IP. If the account is deactivated, you are signed out (including a two-factor authentication reset), you sign that session out elsewhere, or the IP is deleted or your rights are withdrawn, the connection ends within 30 seconds, the screen says which of these happened, and a <code>console_revoked</code> audit record is written. If it was a sign-out, sign in again and reopen it; if it was permissions, ask an administrator to check them.</span>
           <span class="ja">コンソールを開いている間は 30 秒ごとに、アカウントが有効であること、そのコンソールを開いたログインがログアウトされていないこと、その IP への接続権限がまだあることを確認します。アカウントの無効化、強制ログアウト（二要素認証のリセットを含む）、別の場所でのそのログインのログアウト、IP の削除や接続権限の取り消しがあると、30 秒以内に接続を終了し、どの理由かを画面に表示して <code>console_revoked</code> の監査記録を残します。ログアウトが理由ならログインし直して開き直してください。権限が理由なら管理者に設定を確認してもらってください。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-sunshine-pair">
+        <h3>
+          <span class="zh">Sunshine 配對不成功，或顯示連不到 PC</span>
+          <span class="en">Sunshine pairing fails, or the PC cannot be reached</span>
+          <span class="ja">Sunshine のペアリングが失敗する、または PC に届かない</span>
+        </h3>
+        <p>
+          <span class="zh">先確認 PC 上的 Sunshine 正在執行，再從 jt-ipam 主機測連接埠：<code>nc -vz &lt;PC&gt; 47989</code>。連不到時檢查 PC 的防火牆與中間的防火牆，要開放的埠列在 INSTALL 的 Sunshine 一節（TCP 47984、47989、48010，UDP 47998 到 48000），來源是 <strong>jt-ipam 主機</strong>，不是使用者的電腦。</span>
+          <span class="en">Make sure Sunshine is running on the PC, then test the port from the jt-ipam host: <code>nc -vz &lt;PC&gt; 47989</code>. When it cannot connect, check the firewall on the PC and those in between. The ports are listed in the Sunshine section of INSTALL (TCP 47984, 47989, 48010 and UDP 47998 to 48000); the source is the <strong>jt-ipam host</strong>, not the user's computer.</span>
+          <span class="ja">まず PC で Sunshine が動いていることを確認し、jt-ipam ホストからポートを試します：<code>nc -vz &lt;PC&gt; 47989</code>。届かないときは PC と途中のファイアウォールを確認してください。必要なポートは INSTALL の Sunshine の節にあります（TCP 47984・47989・48010、UDP 47998 から 48000）。送信元は利用者のパソコンではなく <strong>jt-ipam ホスト</strong>です。</span>
+        </p>
+        <p>
+          <span class="zh">顯示「這台 PC 有回應，但 Sunshine 沒有在執行」時，PC 是開著的。Linux 桌面會先問 PC 前面的人要不要分享畫面，沒有人按「允許」，Sunshine 就不會開始接受連線；2026.1106 之前的版本即使允許了也偶爾會卡住。到那個 IP 的「Sunshine 設定」打開「PC 是 Linux：自動設定」，把指令拿到 PC 上執行一次，兩個問題都會處理好。Windows 的 PC 請確認 Sunshine 服務有啟動。</span>
+          <span class="en">"The PC answers, but Sunshine is not running" means the PC is on. A Linux desktop first asks the person at the PC whether the screen may be shared, and Sunshine accepts no connections until somebody chooses "Allow"; versions before 2026.1106 sometimes hang even when it is allowed. Open "Linux PC: automatic setup" in the "Sunshine settings" of that IP and run the command once on the PC; it takes care of both. On a Windows PC, check that the Sunshine service is started.</span>
+          <span class="ja">「PC は応答していますが、Sunshine が動いていません」と表示されるときは、PC の電源は入っています。Linux のデスクトップは画面を共有してよいか PC の前の人に確認し、誰かが「許可」を押すまで Sunshine は接続を受け付けません。2026.1106 より前の版は、許可されていても止まることがあります。その IP の「Sunshine 設定」で「Linux の PC：自動設定」を開き、コマンドを PC で一度実行すると、どちらも解決します。Windows の PC では Sunshine サービスが起動しているか確認してください。</span>
+        </p>
+        <p>
+          <span class="zh">連得到但配對失敗，多半是 PIN 打錯或時間到了：重新按一次「開始配對」，用新的 PIN。PIN 要輸入在 <strong>PC 上的 Sunshine 管理頁</strong>，不是在 jt-ipam。</span>
+          <span class="en">If it connects but pairing fails, the PIN was usually mistyped or timed out: choose "Pair" again and use the new PIN. The PIN is entered on the <strong>Sunshine admin page of the PC</strong>, not in jt-ipam.</span>
+          <span class="ja">届くのにペアリングに失敗する場合は、PIN の打ち間違いか時間切れがほとんどです。もう一度「ペアリング」を押し、新しい PIN を使ってください。PIN を入力するのは jt-ipam ではなく、<strong>PC の Sunshine 管理ページ</strong>です。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-sunshine-black">
+        <h3>
+          <span class="zh">Sunshine 連上了卻沒有畫面</span>
+          <span class="en">Sunshine connects but there is no picture</span>
+          <span class="ja">Sunshine に接続できるが映像が出ない</span>
+        </h3>
+        <p>
+          <span class="zh">常見原因有三個。(1) 建立連線的 TCP 埠通了，但 <strong>UDP 47998 到 48000 被擋</strong>。(2) PC 沒有接螢幕或螢幕已經關閉，Sunshine 沒有東西可以擷取：接上螢幕、喚醒它，或使用虛擬螢幕的項目。(3) Linux 上執行 Sunshine 的帳號沒有擷取螢幕的權限，或還沒有登入桌面。PC 上 Sunshine 管理頁的疑難排解頁有它自己的記錄。</span>
+          <span class="en">There are three common causes. (1) The TCP ports are open but <strong>UDP 47998 to 48000 is blocked</strong>. (2) The PC has no monitor, or it is turned off, so Sunshine has nothing to capture: connect or wake a monitor, or use an application with a virtual monitor. (3) On Linux, the account running Sunshine may not capture the screen, or nobody is signed in to the desktop. The troubleshooting page of Sunshine on the PC shows its own log.</span>
+          <span class="ja">よくある原因は 3 つです。(1) TCP は通るが <strong>UDP 47998 から 48000 が遮断</strong>されている。(2) PC にモニターがない、または消えていて、Sunshine が取り込むものがない：モニターを接続するか起こす、または仮想モニターの項目を使う。(3) Linux で Sunshine を動かすアカウントに画面を取り込む権限がない、またはデスクトップにサインインしていない。PC の Sunshine 管理ページにあるトラブルシューティングで Sunshine 自身のログを確認できます。</span>
+        </p>
+        <p>
+          <span class="zh">畫面說瀏覽器無法解碼時，換用新版的 Chrome、Edge、Safari 或 Firefox，或把編碼改成 H.264。jt-ipam 必須用 HTTPS 開啟，瀏覽器才會開放解碼與遊戲控制器功能。</span>
+          <span class="en">When the page says the browser cannot decode the picture, use a recent Chrome, Edge, Safari or Firefox, or change the codec to H.264. jt-ipam must be opened over HTTPS, otherwise browsers do not offer decoding and gamepads.</span>
+          <span class="ja">ブラウザーがデコードできないと表示されたら、新しい Chrome・Edge・Safari・Firefox を使うか、コーデックを H.264 に変えてください。jt-ipam は HTTPS で開く必要があります。そうでないとブラウザーはデコードとゲームパッドの機能を提供しません。</span>
+        </p>
+      </article>
+
+      <article class="qa" id="qa-sunshine-pad">
+        <h3>
+          <span class="zh">在 Sunshine 連線裡遊戲控制器沒有反應</span>
+          <span class="en">The gamepad does nothing in a Sunshine connection</span>
+          <span class="ja">Sunshine の接続でゲームパッドが反応しない</span>
+        </h3>
+        <p>
+          <span class="zh">先按一下遊戲控制器上的任一按鍵，瀏覽器要等到這時才會告訴網頁有遊戲控制器，工具列的「控制器」會顯示它。顯示了卻沒反應，問題在 PC：Windows 要裝 <strong>ViGEmBus</strong>（Sunshine 管理頁會提示有沒有裝）；Linux 上執行 Sunshine 的帳號要能寫入 <code>/dev/uinput</code>，遊戲也要設定成接受遊戲控制器。</span>
+          <span class="en">Press any button on the gamepad first; browsers only report it after that, and "Gamepads" in the toolbar then shows it. When it is shown but nothing happens, the cause is on the PC: Windows needs <strong>ViGEmBus</strong> (the Sunshine admin page says whether it is installed); on Linux the account running Sunshine must be able to write to <code>/dev/uinput</code>. The game must also accept a gamepad.</span>
+          <span class="ja">まずゲームパッドのどれかのボタンを押してください。ブラウザーはそこで初めてゲームパッドを知らせ、ツールバーの「ゲームパッド」に表示されます。表示されるのに反応しない場合は PC 側の問題です。Windows には <strong>ViGEmBus</strong> が必要です（入っているかどうかは Sunshine の管理ページで分かります）。Linux では Sunshine を動かすアカウントが <code>/dev/uinput</code> に書き込める必要があります。ゲーム側でもゲームパッドを有効にしてください。</span>
         </p>
       </article>
     </section>

@@ -1472,6 +1472,21 @@ DHCP 伺服器在中間挖洞的範圍存成好幾段，洞本身寫進 `dhcp_ex
 - [ ] 全新安裝容器與升級容器各跑一次，`doctor` 沒有新的警告
 - [ ] 中文、英文、日文各看一次：表單說明、測試連線結果、錯誤訊息、異常類別、匯出表頭
 
+### NAT 對外那一側（2026-12-24，正式站台接上 Cloudflare 時發現；tests/test_nat_external_side.py）
+
+- [ ] OPNsense：對外埠與內部埠不同的轉發（例如 18006 → 8006）→ NAT 頁來源埠是 18006、目的埠是 8006
+- [ ] NAT 頁「對外位址」欄：規則寫明位址 → 顯示該位址；寫介面位址 → `wanip`；寫別名 → 可點的別名（e2e/nat-status.spec.ts）
+- [ ] 同一個介面有兩個公網位址、同一個埠各轉到不同主機 → IP 頁與對外開放服務的公開名稱各自歸到正確那台，不標「可能」
+- [ ] 對外埠是別名（例如 21115:21117）→ 經過 Cloudflare 代理的名稱不列在這台；別名含 443 → 列出
+- [ ] IP 變更評估：改掉 NAT 規則上寫著的公網位址 → 列出那些規則；只是開頭相同的位址不列
+- [ ] 1:1 NAT → 對外位址與內部主機都對得到
+- [ ] 升級：migration 0266 跑完，既有 NAT 規則不變；下一輪防火牆同步後對外位址填上；降版再升版欄位乾淨
+
+### Cloudflare token 的建立說明（2026-12-24）
+
+- [ ] DNS → 新增 → Cloudflare：六個步驟，Zone 與 Account 權限分兩段；「直接開啟這一頁」開新分頁到 Cloudflare 的 API tokens（e2e/cloudflare.spec.ts）
+- [ ] 對照 Cloudflare 當下的畫面：按鈕與選單名稱還一致；三種語言各看一次
+
 ## 7b4. RustDesk Server（開源版）：**動到這個整合、RustDesk 代理或 IP 詳細資料就要跑**
 
 - [ ] **OS 來源**（`tests/test_os_sources_rustdesk_wazuh.py`）：名稱 / ARP 來源頁的 OS 優先順序最後一個是「RustDesk 客戶端」（升級的站台
@@ -1757,6 +1772,63 @@ DHCP 伺服器在中間挖洞的範圍存成好幾段，洞本身寫進 `dhcp_ex
 - [ ] 裝置清單批次指派（`e2e/snmp.spec.ts`）：勾一台路由器與一台交換器 →「指派 SNMP 收集」→ 選憑證、收集項目「依裝置類型」→ 套用 →
   路由器的收集目標讀 ARP＋介面、交換器讀 MAC 表＋鄰居＋介面；已有收集目標的只換憑證；別的單位的憑證會逐台列出略過原因
 
+## 7b7. Sunshine 瀏覽器遠端桌面（0265）：**Beta；動到這個功能、Gateway 安裝、權限、連線管理頁、nginx 的 WebSocket 設定或背景清理就要跑**
+
+自動測試（全部要過）：
+
+- [ ] 後端：`tests/test_sunshine_proto.py`（封包檢查與測試向量）、`test_sunshine_gateway.py`、`test_sunshine_service.py`、`test_sunshine_sessions.py`、
+  `test_sunshine_api.py`、`test_sunshine_console.py`、`test_sunshine_installer.py`
+- [ ] 前端：`e2e/sunshine-admin.spec.ts`（系統設定、配對、名單、IP 卡片、連線紀錄、手機寬度）與播放頁自己的單元測試、e2e
+- [ ] 容器：`scripts/test-fresh-install.sh` 與 `scripts/test-upgrade.sh` 會檢查 Gateway 有回應、只綁 127.0.0.1、密鑰檔是 root:jtipam 640
+
+設定與權限：
+
+- [ ] **預設關閉**：升級後 IP 畫面沒有多出按鈕；系統設定打開前，任何人都不能連
+- [ ] **T02 配對**：錯的 PIN、放著等逾時、取消、正確 PIN 各一次；錯誤不生效；重啟後端與 Gateway 後不用重配；解除後不能連；PIN 不出現在稽核與日誌
+- [ ] **T03 權限**：不在名單的一般帳號、不在名單的系統管理員、只有 RDP/VNC 權限的人都不能連；在名單但沒有子網路檢視權限的人看不到 IP；
+  被授權 PC-A 的人不能拿票券連 PC-B；同一張票券用第二次、超過 30 秒再用都被拒絕
+- [ ] **T04 換機**：IP 改由另一台 Sunshine PC 使用時停用連線，要重新配對
+- [ ] **T05 競爭**：兩個帳號同時開同一台，第二個看到忙碌（只有能管理的人看得到是誰）；同一個人開第二個分頁會接手，舊分頁說明原因；全站人數已滿時說明
+- [ ] **T06 撤銷**：使用中登出、移出名單、停用這台、關掉總開關、管理者在連線紀錄結束（要寫原因）：2 秒內停止，按住的鍵全部放開
+- [ ] **T11 稽核**：開始、結束、失敗、被拒、強制結束都查得到誰、何時、哪台、多久、原因；稽核與日誌沒有按鍵、文字內容、票券或 Gateway 密鑰
+
+實機操作（至少一台 Windows 與一台 Linux）：
+
+- [ ] **T01 路徑**：封鎖使用者電腦到 PC 的所有流量，仍可正常使用；瀏覽器開發者工具裡只有連到 jt-ipam 的連線
+- [ ] **畫面與聲音**：1080p60、1440p60、120 fps；H.264、HEVC、AV1；靜止桌面幀率較低是正常的；影片播放 10 分鐘影音同步；調整視窗大小、全螢幕、換解析度
+- [ ] **T07 鍵鼠**：四個角落的座標準確；拖曳、滾輪、右鍵；按住 Ctrl 切換分頁再回來沒有卡鍵；特殊按鍵；傳送中文；Windows 的 UAC 畫面
+- [ ] **遊戲滑鼠**：進入與離開（Ctrl+Alt+Shift+M）、視角連續轉動、視窗與全螢幕兩種情況下的 Esc
+- [ ] **傳送文字**：ASCII、中文、表情符號、多行各送 4 次並逐字比對。Windows 用預設送法；Linux 預設「英數字用按鍵送出」，並顯示請檢查的提醒。
+  Linux 偶爾一字之差可以接受（主機虛擬鍵盤的限制），不可以出現多餘的換行或大段遺失；中途取消後沒有卡鍵
+- [ ] **取消配對後馬上重配**：第二次的 PIN 直接可用；PC 的配對清單沒有留下舊的一筆（逾時、重啟後端後也一樣）
+- [ ] **自動降畫質**：線路正常但電腦很忙時不會一直重新連線；最多自動調降 2 次，降了沒改善就停
+- [ ] **遊戲控制器**：接上後要先按一下；所有按鍵、兩個扳機的行程、兩支搖桿、十字鍵；震動；對調 A/B 與 X/Y；2 支同時用；用到一半拔掉再接回；
+  瀏覽器失去焦點時搖桿歸零；PC 端認得到遊戲控制器（Windows 的 ViGEmBus、Linux 的 /dev/uinput）
+- [ ] **手機與平板**：觸控操作、螢幕鍵盤、直向與橫向、藍牙遊戲控制器
+- [ ] **慢線路**：限速到比設定的畫質低，畫質會自己降下來，操作延遲不會一直累積；網路恢復後回得來
+
+中斷、還原與異常：
+
+- [ ] **T08 異常**：關分頁、拔網路、睡眠後喚醒、停止 PC 上的 Sunshine、重啟 Gateway、重啟後端：稽核原因正確，可以重新連線，遊戲照設定保留
+- [ ] **保留時間**：中斷後在時間內接回同一個遊戲；超過時間由 jt-ipam 結束；換開另一個項目時，留著的那個先結束
+- [ ] **閒置與最長時間**：到期前有提醒；只有動遊戲控制器也算有在操作
+- [ ] **本地游標**：預設顯示（以前存過偏好的瀏覽器也一樣）；關掉後重新整理仍是關的；桌面靜止時「傳輸延遲增加量」不會跳到 33 ms
+- [ ] **啟用開關**：IP 編輯頁的開關外觀與操作跟 SSH、RDP、VNC 一樣（按那一頁的儲存才生效）；關掉後 IP 頁不能再開始，但配對、項目與名單都還在
+- [ ] **連線紀錄**：每一欄都能按標題排序（跨頁也正確）；稽核的結束紀錄有連了多久；IP 變更評估選這台 PC 的 IP 改址，會列出 Sunshine 要重新配對
+- [ ] **T12 虛擬螢幕**：用虛擬螢幕的項目連線後，分別按暫時離開、按結束並關閉程式、關分頁、拔網路、登出、停止 Gateway，每一種最後都回到連線前的螢幕配置
+- [ ] **還原失敗**：讓 PC 關機使結束失敗，管理員只收到一次通知，PC 回來後會再試
+- [ ] **T13 不誤關別人**：另一台用原生 Moonlight 連著時，jt-ipam 顯示忙碌，自動清理不影響對方
+- [ ] **Linux PC 自動設定**（`tests/test_sunshine_pc_setup.py`，加實機 KDE）：「Sunshine 設定」的「PC 是 Linux：自動設定」複製指令到 PC 執行，全部是 ok 或 done；
+  再執行一次不會重啟 Sunshine；`--check` 不改東西、`--undo` 還原。之後連續重啟 Sunshine 10 次以上，**沒有人碰 PC**，每次都要在 2 分鐘內自己恢復可以連線
+- [ ] **PC 開著但 Sunshine 沒在執行**：檢查、配對與連線都說「有回應，但 Sunshine 沒有在執行」，並自動打開 Linux 的設定指令；PC 關機時說連不到
+- [ ] **T14 無螢幕開機**：拔掉螢幕冷開機後連線，記錄能不能取得畫面
+
+部署與容量：
+
+- [ ] **T09 容量**：1 條與上限條數各跑 10 分鐘，記錄 Gateway、後端的 CPU、記憶體與網路；超過上限被拒絕；其他頁面與主控台維持可用
+- [ ] **T10 回歸**：全新安裝、升級、`--sunshine-tarball` 離線、下載失敗（只警告）、停用後 SSH/RDP/VNC/RustDesk 正常；`doctor` 列出 Gateway；移除時一併清除
+- [ ] **說明**：INSTALL、常見問題、API 手冊與畫面用同樣的名稱；中/英/日、深色與淺色、手機寬度各看一次
+
 ## 7c. 整合同步的韌性：**每個整合都適用，不只這次動到的那個**
 
 實機本來就是「部分可讀」。防火牆回報「10 個端點中有 9 個可讀取」是常態而非異常：
@@ -1794,6 +1866,10 @@ DHCP 伺服器在中間挖洞的範圍存成好幾段，洞本身寫進 `dhcp_ex
   回報的掃描代理或整合名稱與「最後出現 時間」（最後一次回報，不是名稱最後改變）；升級前的舊資料、已刪除的回報者照實說，不拿 id 猜名字；
   超過一天沒人回報的標籤上顯示「N 天前」；短名和目前採用的不同（NetBIOS 與 DNS）標黃色、提示框說明，大小寫或 FQDN 與短名的差別不算；
   IP 調查也列出回報者；新增主機名稱來源要加進 `ORIGIN_MODELS`（守門測試）
+- [ ] **反解名稱對不上要說得出原因**（`tests/test_reverse_dns_explain.py`、`e2e/hostname-reverse-dns.spec.ts`）：掃描代理的名稱標成
+  「DNS 反解（掃描代理）」；和目前採用的名稱不同時，標籤下方與 IP 調查寫出是哪一筆 PTR、在哪台 DNS、正解缺少或指到別的位址；DNS 已改好、
+  代理還沒再查的說「已經改成」。不下結論的情況：兩個名稱都對、那個網域沒整合、子網域、萬用字元、CNAME、正解區域是空的、公開 DNS；
+  勾了「忽略 PTR 不一致」不提醒；沒有全域讀取權限的人看得到名稱，看不到 DNS 伺服器與紀錄
 - [ ] **同一個 IP 好幾個 MAC 不來回換**（`test_several_devices_disagreeing_on_a_mac_decide_once_per_sync`、`test_mac_run_decides_once_whatever_the_report_order`、
   `test_two_macs_for_one_ip_in_a_batch_do_not_flip`）：LibreNMS 三台回報 A、一台回報 B → A，連跑三輪不再記異動；一樣多且目前的在其中 → 不動；
   一樣多且都不是目前的 → 不換；Proxmox 兩台 guest 同一個 IP 不管回報順序都不換；同步後 `ip_change_log` 同一個 IP 不可以每輪都有「MAC 變更」
@@ -2191,6 +2267,7 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **IP 頁與裝置頁的憑證派送**（`tests/test_cert_delivery_on_host.py`、`tests/test_change_impact_more_refs.py`、`e2e/cert-delivery-on-host.spec.ts`）：代理最後從這個 IP 回報 → IP 頁「憑證派送」列出它（對應方式「來源位址」）、版本、伺服器驗證、最後更新、每張部署的憑證是否最新與剩幾天；代理對應到裝置 → 裝置頁卡片與這台裝置的每個 IP 都列（「對應裝置」），裝置沒有 IP 記錄也列；代理對應到別台裝置、只是經 NAT 從這個位址回報 → 這個位址不列；推送目標的 API 位址或確認位址是這個 IP 或主機名稱（大小寫、結尾的點、埠都不影響）→ 列出、附上次推送與是否最新；什麼都沒比對到 → 沒有這一區；只被授權子網路的帳號看不到代理也看不到推送目標，萬用讀取看得到代理、看不到推送目標；「各來源最後出現」有「憑證派送代理」一列、判定「不計入」、時間點下去到裝置頁的卡片；代理名稱連到「憑證」頁的派送代理頁籤（`?tab=agents`），推送目標連到推送頁籤；IP 變更評估列出從這個位址回報的代理（參考、僅管理員）；實機：打開裝了派送代理的主機的 IP 頁與裝置頁確認
 - [ ] **交換器連接埠的 VLAN 設定**（`tests/test_agent_snmp.py` 的 vlans 測試、`tests/test_snmp_collector.py` 的埠 VLAN、`tests/test_device_ports_reconcile.py` 的 ifVlan、`tests/test_mikrotik_phase2.py` 的 bridge VLAN、`tests/test_port_vlans.py`）：實機確認 Q-BRIDGE 交換器的 access / trunk、PVID 與 tagged 清單；傳統 Cisco IOS（vmVlan 與 vlanTrunkPortTable）；開了 bridge VLAN filtering 的 MikroTik；裝置連接埠表的 VLAN 欄與 VLAN 頁的「設定的埠」；IP 詳細頁在埠的 VLAN 跟子網路不一致時提醒；跨 VLAN 改址時 IP 變更評估列出交換器埠
 - [ ] **主機預設語系無效也能安裝**（`scripts/tests/test_redis_locale.sh`；`PRE_INSTALL='echo LANG=zh_TW.UTF-8 > /etc/default/locale && echo LANG=zh_TW.UTF-8 > /etc/locale.conf && systemctl daemon-reexec' scripts/test-fresh-install.sh ubuntu:26.04`）：Redis 有 `jt-ipam-locale.conf` drop-in（LC_ALL=C），安裝全部通過（修正前 Redis 8 `Failed to configure LOCALE`）；升級會補上 drop-in、只在新放且 Redis 沒在跑時重啟；Redis 起不來時安裝印出佔用埠的程式、Redis 日誌與前景啟動結果
+- [ ] **nginx 的 HTTP/2 寫法跟著 nginx 版本**（`scripts/tests/test_nginx_http2.sh`）：nginx 1.25.1 以上，安裝後與升級後 `nginx -t` 不再警告 `listen ... http2`，站台設定有一行 `http2 on;`，`curl --http2` 回報 HTTP/2；Debian 12 與 Ubuntu 24.04 維持舊寫法且 nginx 正常啟動；再升級一次不會再改。
 - [ ] **沒有 IPv6 的主機也能安裝**（`scripts/tests/test_no_ipv6.sh`；`PRE_INSTALL='sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1' scripts/test-fresh-install.sh ubuntu:26.04`）：Redis 的 bind 是 `127.0.0.1 -::1`，關掉 IPv6 安裝照樣全部通過（修正前 redis-server.service failed）；Redis 起不來時印出它的日誌；實機：開機參數 `ipv6.disable=1` 的主機，nginx 站台沒有 `listen [::]`、nginx 正常啟動
 - [ ] **安裝時 PostgreSQL 沒有叢集也能完成**（`scripts/tests/test_pg_ready.sh`；`PRE_INSTALL='apt-get install -y -qq postgresql-18 && pg_dropcluster --stop 18 main' scripts/test-fresh-install.sh ubuntu:26.04`）：套件在、叢集不在時安裝會建立叢集並全部通過（修正前就是 `.s.PGSQL.5432` No such file or directory）；叢集停著會被啟動；被分到 5433 時停下來並指出佔著 5432 的叢集；一般的全新安裝照常通過
 - [ ] **可用性長條在各種縮放下不合併**（`e2e/uptime-cells-pixels.spec.ts`、`src/utils/__tests__/pixelCells.test.ts`）：1920 寬在 50%～175% 縮放、1366 / 1600 寬，每排畫出來正好 90 格、相鄰兩格之間至少 1 個實體像素；實機：Chrome 與 Edge 用 Ctrl + / Ctrl - 切換縮放，儀表板「可用性追蹤」與 IP 詳細頁的長條都不黏在一起，滑鼠移到格子上仍顯示日期與狀態

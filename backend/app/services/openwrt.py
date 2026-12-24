@@ -44,6 +44,7 @@ from app.services.dhcp_leases import LeaseRun
 from app.services.fw_sightings import SightingBatch
 from app.services.hostname_reports import HostnameRun, enabled_peers
 from app.services.ip_autocreate import match_existing
+from app.services.nat_sources import single_address
 
 
 class OpenWrtError(UiError, RuntimeError):
@@ -290,6 +291,7 @@ async def sync_nat(session: AsyncSession, r: OpenWrtRouter, fw: dict[str, dict[s
         n.disabled = not _on(d.get("enabled"))
         n.description = str(d.get("name") or "") or None
         n.src_ip_id = await _ip_id(d.get("src_dip"), external=True)
+        n.ext_address = single_address(d.get("src_dip"))
         n.dst_ip_id = await _ip_id(d.get("dest_ip"), external=False)
         n.src_port, n.src_port_to = _port(d.get("src_dport"))
         n.dst_port, n.dst_port_to = _port(d.get("dest_port") or d.get("src_dport"))

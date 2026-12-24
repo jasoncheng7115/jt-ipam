@@ -774,7 +774,7 @@ ensure_unit_dirs() {
 # headers nginx forwards a plain GET, the backend has no HTTP route at that
 # path, and the browser sees a bare 404 with nothing to suggest the proxy.
 # That is exactly how SFTP shipped broken in 0.5.155.
-WS_PROTOCOLS='ssh|sftp|rdp|vnc|novnc|bmc|rustdesk'
+WS_PROTOCOLS='ssh|sftp|rdp|vnc|novnc|bmc|rustdesk|sunshine'
 WS_LOCATION_LINE="location ~ ^/api/v1/addresses/[0-9a-fA-F-]+/(${WS_PROTOCOLS})/ws\$ {"
 
 # Idempotently stop writing tokens into nginx's access log on an EXISTING site (2026-10-09):
@@ -932,6 +932,46 @@ nginx_drop_ipv6_listen() {
         sed -i -E '/^[[:space:]]*listen[[:space:]]+\[::\]/d' "$site"
         log "This host has no IPv6: nginx listens on IPv4 only ($site)"
     fi
+}
+
+# nginx 1.25.1 deprecated `listen ... http2` in favour of a separate `http2 on;`, and prints a warning on every
+# `nginx -t` that reads like a broken config (a customer, 2026-12-23). Older nginx does not know `http2 on;` and
+# refuses to start (Debian 12 has 1.22, Ubuntu 24.04 has 1.24), so the template keeps the old form and this
+# rewrites it only where the installed nginx understands the new one. Idempotent.
+nginx_modern_http2() {
+    local site="$1" ver
+    grep -qE '^[[:space:]]*listen[[:space:]].*[[:space:]]http2([[:space:]]|;)' "$site" 2>/dev/null || return 0
+    ver="$(nginx -v 2>&1 | sed -nE 's#^nginx version: [^/]+/([0-9]+\.[0-9]+\.[0-9]+).*#\1#p')"
+    [[ -n "$ver" ]] || return 0
+    [[ "$(printf '%s\n' 1.25.1 "$ver" | sort -V | head -1)" == 1.25.1 ]] || return 0
+    awk '
+      /^[[:space:]]*listen[[:space:]].*[[:space:]]http2([[:space:]]|;)/ {
+        match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH); sub(/[[:space:]]+http2/, "");
+        print; pending = 1; next;
+      }
+      pending && !/^[[:space:]]*listen[[:space:]]/ { print indent "http2 on;"; pending = 0 }
+      { print }
+    ' "$site" > "${site}.tmp" && cat "${site}.tmp" > "$site"
+    rm -f "${site}.tmp"
+    log "nginx $ver: HTTP/2 is now set with \"http2 on;\" ($site)"
+}
+
+# Upgrade: same rules as the other patch_nginx_* functions (back up, gate on `nginx -t`, restore on failure).
+patch_nginx_http2() {
+    local site=/etc/nginx/sites-available/jt-ipam
+    [[ -f "$site" ]] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    local bak="${site}.pre-http2.bak" before
+    before="$(cat "$site")"
+    nginx_modern_http2 "$site"
+    [[ "$before" == "$(cat "$site")" ]] && return 0
+    printf '%s\n' "$before" > "$bak"
+    if ! apply_nginx_config; then
+        warn "nginx -t failed after the HTTP/2 patch; restoring previous config."
+        cat "$bak" > "$site"
+        apply_nginx_config || true
+    fi
+    return 0
 }
 
 # Why Redis / Valkey did not start. journalctl alone says nothing useful: Debian's redis.conf logs to
@@ -1283,6 +1323,97 @@ install_recog_db() {  # <backend_dir> <env_file> <user> [zip]
     return 0
 }
 
+# Sunshine gateway (optional; browser remote desktop to PCs that run Sunshine). It is the official
+# release of moonlight-web-stream, checked against scripts/sunshine-gateway/SHA256SUMS and run
+# unmodified as its own service on 127.0.0.1. Installed on every install / upgrade so that turning
+# the feature on in the web UI is all an administrator has to do; any failure only warns.
+# Offline hosts: --sunshine-tarball <file>.
+SUNSHINE_PREFIX=/opt/jt-ipam-sunshine-gateway
+SUNSHINE_UNIT=jt-ipam-sunshine-gateway.service
+SUNSHINE_STATE=/var/lib/jt-ipam-sunshine-gateway
+
+sunshine_gateway_check() {  # <backend_dir> <env_file> <user>
+    ( cd "$1" && timeout 60 sudo -u "$3" bash -c \
+        "set -a; source '$2'; set +a; .venv/bin/python -m app.cli.sunshine_gateway check" 2>&1 )
+}
+
+_sunshine_skipped() {
+    warn "Sunshine gateway was not installed/updated (optional -- everything else works):"
+    warn "  $1"
+    warn "  Retry: sudo $0 upgrade    Offline host: download $2"
+    warn "  from $SUNSHINE_GATEWAY_URL/ and add --sunshine-tarball <file>"
+}
+
+install_sunshine_gateway() {  # <backend_dir> <env_file> <user> [tarball]
+    local backend="$1" env_file="$2" user="$3" given="${4:-}"
+    local src="$REPO_ROOT/scripts/sunshine-gateway" etc secret name want got tmp out i rc=0
+    local SUNSHINE_GATEWAY_VERSION="" SUNSHINE_GATEWAY_URL=""
+    # shellcheck source=/dev/null
+    source "$src/source.env"
+    etc="$(dirname "$env_file")"; secret="$etc/sunshine-gateway.secret"
+    name="moonlight-web-$(uname -m)-unknown-linux-musl.tar.gz"
+    want="$(awk -v f="$name" '$2==f {print $1}' "$src/SHA256SUMS" 2>/dev/null || true)"
+    if [[ -z "$want" ]]; then
+        log "Sunshine gateway: no build for $(uname -m); skipped (optional)."
+        return 0
+    fi
+    if [[ "$(cat "$SUNSHINE_PREFIX/SHA256" 2>/dev/null || true)" != "$want" || ! -x "$SUNSHINE_PREFIX/web-server" ]]; then
+        log "Installing the Sunshine gateway $SUNSHINE_GATEWAY_VERSION (optional, browser remote desktop)…"
+        tmp="$(mktemp -d)"
+        if [[ -n "$given" ]]; then
+            cp "$given" "$tmp/$name" 2>/dev/null || true
+        else
+            curl -fsSL --retry 2 --connect-timeout 15 --max-time 300 -o "$tmp/$name" "$SUNSHINE_GATEWAY_URL/$name" 2>/dev/null || true
+        fi
+        if [[ ! -s "$tmp/$name" ]]; then
+            rm -rf "$tmp"; _sunshine_skipped "could not get $name" "$name"; return 0
+        fi
+        got="$(sha256sum "$tmp/$name" | cut -d' ' -f1)"
+        if [[ "$got" != "$want" ]]; then
+            rm -rf "$tmp"; _sunshine_skipped "checksum mismatch (expected $want, got $got)" "$name"; return 0
+        fi
+        # Only the program: its own web pages are not needed and are not served
+        if ! tar -C "$tmp" -xzf "$tmp/$name" package/web-server; then
+            rm -rf "$tmp"; _sunshine_skipped "could not unpack $name" "$name"; return 0
+        fi
+        systemctl stop "$SUNSHINE_UNIT" 2>/dev/null || true
+        install -d -m 0755 "$SUNSHINE_PREFIX"
+        install -m 0755 "$tmp/package/web-server" "$SUNSHINE_PREFIX/web-server"
+        printf '%s\n' "$want" > "$SUNSHINE_PREFIX/SHA256"
+        printf '%s\n' "$SUNSHINE_GATEWAY_VERSION" > "$SUNSHINE_PREFIX/VERSION"
+        rm -rf "$tmp"
+    fi
+    install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-sunshine-gateway.json" "$SUNSHINE_PREFIX/config.json"
+    install -m 0644 "$REPO_ROOT/deploy/systemd/$SUNSHINE_UNIT" "/etc/systemd/system/$SUNSHINE_UNIT"
+    if [[ ! -s "$secret" ]]; then
+        # The password is what opens the gateway's stored pairing keys. When it is gone, the old
+        # data can never be opened again: start clean, and the PCs have to be paired again.
+        if [[ -e "$SUNSHINE_STATE/server/data.json" ]]; then
+            warn "Sunshine gateway: $secret is missing; its old pairings cannot be used -- pair the PCs again."
+            systemctl stop "$SUNSHINE_UNIT" 2>/dev/null || true
+            rm -f "$SUNSHINE_STATE/server/data.json"
+        fi
+        ( umask 077; openssl rand -hex 32 > "$secret" )
+        chown "root:$(id -gn "$user")" "$secret"
+        chmod 0640 "$secret"
+    fi
+    systemctl daemon-reload
+    systemctl enable "$SUNSHINE_UNIT" >/dev/null 2>&1 || true
+    systemctl restart "$SUNSHINE_UNIT" 2>/dev/null || true
+    for i in $(seq 1 20); do
+        (exec 3<>/dev/tcp/127.0.0.1/18111) 2>/dev/null && break
+        sleep 0.5
+    done
+    out="$(sunshine_gateway_check "$backend" "$env_file" "$user")" || rc=$?
+    if [[ $rc -eq 0 ]]; then
+        log "Sunshine gateway $SUNSHINE_GATEWAY_VERSION running on 127.0.0.1:18111 (turn it on under Admin -> System settings)."
+    else
+        warn "Sunshine gateway is installed but not usable (optional): ${out##*$'\n'}"
+        warn "  journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager"
+    fi
+    return 0
+}
+
 usage() {
     cat <<'USAGE'
 jt-ipam — deployment tool (single entry point)
@@ -1307,6 +1438,9 @@ Commands:
                  --recog-zip <file>                       install the Recog fingerprint database (optional, used by
                                                           the IP probe) from this recog-content-<ver>.zip instead of
                                                           downloading it from GitHub -- for offline hosts
+                 --sunshine-tarball <file>                install the Sunshine gateway (optional, browser remote
+                                                          desktop) from this moonlight-web-<arch>-….tar.gz instead
+                                                          of downloading it -- for offline hosts
   doctor       check a running install and print an exact fix for anything wrong
   harden-audit give the audit table to a NOLOGIN role (install and upgrade do this; run it after a restore)
   sbom         print this install's software bill of materials (CycloneDX 1.5 JSON): the Python packages
@@ -1321,6 +1455,7 @@ Commands:
                                                           (guacd is required and installed/updated on every upgrade)
                  --recog-zip <file>                       update the Recog fingerprint database from this file
                                                           instead of checking GitHub
+                 --sunshine-tarball <file>                use this file for the Sunshine gateway (optional)
   uninstall    stop and remove systemd units/timers + nginx site (keeps data by default)
                  --purge                                  also dropdb + remove config/uploads/system user
                  --yes                                    skip interactive confirmation when using --purge
@@ -1920,11 +2055,13 @@ cmd_install() {
     local WITH_FREERDP=0
     local GUACD_TARBALL=""      # guacd 是必要元件，一定會裝（GitHub issue #42）
     local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
+    local SUNSHINE_TARBALL=""   # Sunshine Gateway（選用）：同上
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --tls-mode) TLS_MODE="$2"; shift 2 ;;
             --recog-zip) RECOG_ZIP="$(readlink -f "$2")"; shift 2 ;;
+            --sunshine-tarball) SUNSHINE_TARBALL="$(readlink -f "$2")"; shift 2 ;;
             --with-freerdp) WITH_FREERDP=1; shift ;;
             --with-guacd) shift ;;                     # 舊參數，保留相容（guacd 一定會裝）
             --guacd-tarball) GUACD_TARBALL="$(readlink -f "$2")"; shift 2 ;;
@@ -2271,6 +2408,8 @@ EOF
     # GeoIP / OUI / Recog refresh timers, then the Recog database itself (optional)
     install_refresh_timers
     install_recog_db "$BACKEND_DIR" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
+    # Sunshine gateway (optional; off until an administrator turns it on in the web UI)
+    install_sunshine_gateway "$BACKEND_DIR" "$ENV_FILE" "$JTIPAM_USER" "$SUNSHINE_TARBALL"
 
     # -- 11. nginx site (nginx mode only) --
     if [[ "$TLS_MODE" == "nginx" ]]; then
@@ -2285,6 +2424,7 @@ EOF
             > /etc/nginx/sites-available/jt-ipam
         chmod 0644 /etc/nginx/sites-available/jt-ipam
         nginx_drop_ipv6_listen /etc/nginx/sites-available/jt-ipam
+        nginx_modern_http2 /etc/nginx/sites-available/jt-ipam
         ln -sf /etc/nginx/sites-available/jt-ipam /etc/nginx/sites-enabled/jt-ipam
 
         # Remove apt's default site (its "Welcome to nginx" page gets picked up on IP access);
@@ -2697,6 +2837,19 @@ cmd_doctor() {
         _warn "Recog fingerprint database not installed (optional; the IP probe identifies less without it)" \
               "sudo -u ${JTIPAM_USER:-jtipam} bash -c 'cd $BACKEND_DIR; set -a; source $ENV_FILE; set +a; .venv/bin/python -m app.cli.recog update'"
     fi
+    # Sunshine gateway (optional; browser remote desktop)
+    if [[ -x "$SUNSHINE_PREFIX/web-server" ]]; then
+        local sun_out
+        if sun_out="$(sunshine_gateway_check "$BACKEND_DIR" "$ENV_FILE" "${JTIPAM_USER:-jtipam}")"; then
+            _ok "Sunshine gateway $(cat "$SUNSHINE_PREFIX/VERSION" 2>/dev/null) running and answering on 127.0.0.1:18111 (optional)"
+        else
+            _warn "Sunshine gateway is installed but not usable (optional): ${sun_out##*$'\n'}" \
+                  "sudo systemctl restart $SUNSHINE_UNIT; journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager"
+        fi
+    else
+        _warn "Sunshine gateway not installed (optional; needed only for browser remote desktop to PCs running Sunshine)" \
+              "sudo $0 upgrade   (offline: sudo $0 upgrade --sunshine-tarball <file>)"
+    fi
     # Without the directory the backup unit dies at 226/NAMESPACE, and the message
     # looks like "script not found".
     if [[ -d /var/backups/jt-ipam ]]; then
@@ -2858,16 +3011,19 @@ cmd_upgrade() {
     local FORCE=0
     local GUACD_TARBALL=""      # guacd 是必要元件：每次升級都會裝上／更新
     local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
+    local SUNSHINE_TARBALL=""   # Sunshine Gateway（選用）：同上
     local _prev=""
     for arg in "$@"; do
       if [[ "$_prev" == "--guacd-tarball" ]]; then GUACD_TARBALL="$(readlink -f "$arg")"; _prev=""; continue; fi
       if [[ "$_prev" == "--recog-zip" ]]; then RECOG_ZIP="$(readlink -f "$arg")"; _prev=""; continue; fi
+      if [[ "$_prev" == "--sunshine-tarball" ]]; then SUNSHINE_TARBALL="$(readlink -f "$arg")"; _prev=""; continue; fi
       case "$arg" in
         --no-pull) DO_PULL=0 ;;
         --force|-f) FORCE=1 ;;
         --with-guacd) ;;                    # 舊參數，保留相容（guacd 一定會裝）
         --guacd-tarball) _prev="--guacd-tarball" ;;
         --recog-zip) _prev="--recog-zip" ;;
+        --sunshine-tarball) _prev="--sunshine-tarball" ;;
       esac
     done
 
@@ -3066,6 +3222,9 @@ cmd_upgrade() {
     # -- 5b. Recog fingerprint database (optional): install if missing, update if GitHub has a newer release --
     install_recog_db "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
 
+    # -- 5c. Sunshine gateway (optional): install if missing, update when this release pins a newer one --
+    install_sunshine_gateway "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$SUNSHINE_TARBALL"
+
     # -- 6. frontend build (as root with a clean toolchain, then chown back) --
     log "Building frontend…"
     build_frontend "$ROOT/frontend" "$JTIPAM_USER:$JTIPAM_USER" upgrade
@@ -3075,6 +3234,7 @@ cmd_upgrade() {
     patch_nginx_readyz_phpipam
     patch_nginx_agent_relay
     patch_nginx_token_logging
+    patch_nginx_http2
     # SELinux labels / booleans nginx needs (RHEL family; no-op without SELinux or without the nginx site)
     [[ -f /etc/nginx/sites-available/jt-ipam ]] && selinux_setup_nginx
 
@@ -3194,6 +3354,7 @@ cmd_uninstall() {
         jt-ipam-backup.service
         jt-ipam-scan-agent.service
         jt-ipam-guacd.service
+        jt-ipam-sunshine-gateway.service
         jt-ipam-tls-apply.path
         jt-ipam-tls-apply.service
     )
@@ -3267,6 +3428,7 @@ cmd_uninstall() {
     echo -e "\033[1;31m#   * /var/lib/jt-ipam-tls (earlier server certificates and keys)\033[0m" >&2
     echo -e "\033[1;31m#   * system user $JTIPAM_USER\033[0m" >&2
     echo -e "\033[1;31m#   * $GUACD_PREFIX (guacd, if installed)\033[0m" >&2
+    echo -e "\033[1;31m#   * $SUNSHINE_PREFIX (Sunshine gateway and its pairing keys, if installed)\033[0m" >&2
     echo -e "\033[1;31m# (the source $REPO_ROOT will not be deleted)\033[0m" >&2
     echo -e "\033[1;31m###############################################################\033[0m" >&2
     echo
@@ -3306,6 +3468,12 @@ cmd_uninstall() {
     if [[ -d "$GUACD_PREFIX" ]]; then
         rm -rf "$GUACD_PREFIX" /var/lib/private/jt-ipam-guacd /var/lib/jt-ipam-guacd
         log "Removed $GUACD_PREFIX"
+    fi
+
+    # 2c) Sunshine Gateway 與它保管的配對金鑰
+    if [[ -d "$SUNSHINE_PREFIX" ]]; then
+        rm -rf "$SUNSHINE_PREFIX" "/var/lib/private/${SUNSHINE_STATE##*/}" "$SUNSHINE_STATE"
+        log "Removed $SUNSHINE_PREFIX"
     fi
 
     # 3) /var/lib/jt-ipam (+ log directory)

@@ -52,6 +52,7 @@ from app.models.mikrotik import MikroTikAddressList, MikroTikRouter, MikroTikRul
 from app.services.dhcp_leases import LeaseRun
 from app.services.fw_sightings import SightingBatch
 from app.services.hostname_reports import HostnameRun, enabled_peers
+from app.services.nat_sources import single_address
 
 # ── RouterOS 選單（REST 路徑＝CLI 路徑）──────────────────────────
 EP_RESOURCE = "/system/resource"
@@ -970,6 +971,7 @@ async def sync_nat(
             # 埠要存成欄位而不是只寫進說明：曝險清單是用 dst_port 判斷「不可判定」的
             dst_port=dst_port or to_port,
             src_interface=_txt(d.get("in-interface"), 64),
+            ext_address=single_address(d.get("dst-address")) if kind != "many_to_one" else None,
             description=" ".join(x for x in (
                 f"{d.get('dst-address') or ''}:{d.get('dst-port') or ''}".strip(":"),
                 f"→ {d.get('to-addresses') or ''}:{d.get('to-ports') or ''}".strip(":"),

@@ -13,6 +13,12 @@ export interface HostnameReport {
   last_seen_at: string | null;
 }
 
+export interface ReverseDns {
+  ptr: string; servers: string[]; now: string[];
+  forward: "match" | "elsewhere" | "missing" | "unknown"; forward_ips: string[];
+  problem: "no_forward" | "elsewhere" | "changed" | null;
+}
+
 export interface HostnameObservation {
   source: string;
   hostname: string;
@@ -20,6 +26,8 @@ export interface HostnameObservation {
   observed_at: string;
   last_seen_at?: string;
   reports?: HostnameReport[];
+  /** 掃描代理的名稱是查 DNS 反解來的：是哪一筆（只給有全域讀取權限的人） */
+  reverse_dns?: ReverseDns;
 }
 
 export interface HostnameSources {

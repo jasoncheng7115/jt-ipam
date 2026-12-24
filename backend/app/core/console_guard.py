@@ -1,6 +1,6 @@
 """開著的主控台也要跟著權限走（2026-10-09 合規核對）。
 
-主控台（SSH／SFTP／RDP／VNC／noVNC／BMC／RustDesk 網頁客戶端）只在 WebSocket 打開的那一刻檢查
+主控台（SSH／SFTP／RDP／VNC／noVNC／BMC／RustDesk 網頁客戶端／Sunshine）只在 WebSocket 打開的那一刻檢查
 帳號與權限。之後帳號被停用、被強制登出、自己登出，或是被收回這個 IP 的連線權限，已經開著的
 連線照樣用到關掉為止（SSH／RDP／VNC 刻意沒有閒置逾時，可以開一整天）。
 
@@ -61,6 +61,7 @@ async def _permission(kind: str) -> Callable[..., Awaitable[bool]]:
     return {
         "ssh": p.can_use_ssh, "sftp": p.can_use_sftp, "rdp": p.can_use_rdp, "vnc": p.can_use_vnc,
         "novnc": p.can_use_novnc, "bmc": p.can_use_bmc, "rustdesk": p.can_use_rustdesk,
+        "sunshine": p.can_use_sunshine,
     }[kind]
 
 

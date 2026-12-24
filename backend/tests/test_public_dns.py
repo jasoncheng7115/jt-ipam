@@ -53,9 +53,9 @@ def test_cname_chains_are_followed_and_any_proxied_link_counts() -> None:
 def test_a_proxied_name_only_reaches_the_ports_cloudflare_proxies() -> None:
     p = pd.PublicName(name="www", zone="z", server="cf", proxied=True)
     d = pd.PublicName(name="vpn", zone="z", server="cf")
-    assert p.reaches(443, protocol="tcp") and p.reaches(8443) and p.reaches(None) and p.reaches(400, 500)
-    assert not p.reaches(22) and not p.reaches(3389, protocol="tcp") and not p.reaches(443, protocol="udp")
-    assert d.reaches(22) and d.reaches(1194, protocol="udp")
+    assert p.reaches([(443, 443)], "tcp") and p.reaches([(8443, 8443)]) and p.reaches(None) and p.reaches([(400, 500)])
+    assert not p.reaches([(22, 22)]) and not p.reaches([(3389, 3389)], "tcp") and not p.reaches([(443, 443)], "udp")
+    assert d.reaches([(22, 22)]) and d.reaches([(1194, 1194)], "udp")
 
 
 @pytest.mark.parametrize(("ip", "internal"), [

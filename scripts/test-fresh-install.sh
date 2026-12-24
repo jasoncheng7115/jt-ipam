@@ -199,6 +199,26 @@ if true; then
     fi
 fi
 
+# Sunshine gateway (optional, off until an administrator turns it on): a host that can reach GitHub
+# must end up with it running, answering to the backend, and reachable on loopback only -- it holds
+# the pairing keys of the PCs.
+if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.sunshine_gateway check"' \
+        >"/tmp/$NAME.sunshine.log" 2>&1; then
+    pass "Sunshine gateway $(dex cat /opt/jt-ipam-sunshine-gateway/VERSION 2>/dev/null) is running on 127.0.0.1:18111"
+else
+    fail "Sunshine gateway is not usable: $(tail -1 "/tmp/$NAME.sunshine.log")"
+    grep -A2 'Sunshine gateway' "/tmp/$NAME.install.log" | head -6 || true
+    dex journalctl -u jt-ipam-sunshine-gateway -n 25 --no-pager || true
+fi
+ext=$(dex sh -c "hostname -I | awk '{print \$1}'" 2>/dev/null || true)
+if [[ -n "$ext" ]] && dex bash -c "exec 3<>/dev/tcp/$ext/18111" 2>/dev/null; then
+    fail "the Sunshine gateway answers on $ext:18111 -- it must listen on 127.0.0.1 only"
+else
+    pass "Sunshine gateway does not answer on the container address ($ext)"
+fi
+sperm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null || echo missing)
+[[ "$sperm" == "root:jtipam 640" ]] && pass "Sunshine gateway secret is private ($sperm)" || fail "Sunshine gateway secret is $sperm"
+
 # 3c. Reference-data refresh (GeoIP / OUI / Recog): the timers are enabled and each unit
 #     really runs to Result=success. Until 2026-09-29 install never installed these at all,
 #     and the OUI unit on hosts that had one pointed at a script that was never committed.

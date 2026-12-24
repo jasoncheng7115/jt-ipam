@@ -116,6 +116,18 @@ async def test_t01_a_ptr_and_nat_references_are_traceable(db_session, admin_user
     assert a.payload["ttl"] == 300 and a.payload["ttl_known"] is True and a.integration_ref.startswith("dns_server:")
 
 
+async def test_nat_external_address_is_an_exact_reference(db_session, admin_user) -> None:
+    """公網位址換掉時，防火牆上寫著那個位址的 NAT 規則要列出來（OPNsense 等只有文字、沒有連到 IP 記錄）。"""
+    sub = await _net(db_session)
+    old = await _ip(db_session, sub, "198.51.100.10")
+    other = await _ip(db_session, sub, "198.51.100.30")
+    for name, kw in (("ext", {"ext_address": "198.51.100.10"}), ("near", {"ext_address": "198.51.100.100"}),
+                     ("linked-elsewhere", {"ext_address": "198.51.100.10", "src_ip_id": other.id})):
+        db_session.add(NATTranslation(name=name, type="port_forward", protocol="tcp", dst_port=443, **kw))
+    res = await _run(db_session, admin_user, old, "198.51.100.80")
+    assert [f.subject_label for f in res.findings if f.rule_id == "nat.translation"] == ["ext · TCP/443"]
+
+
 # ─────────────────── T02：198.51.100.2 不可以比中 .20 ───────────────────
 
 async def test_t02_text_hint_respects_token_boundaries(db_session, admin_user) -> None:

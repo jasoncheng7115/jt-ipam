@@ -106,6 +106,12 @@ class Settings(BaseSettings):
     guacd_host: str = "127.0.0.1"
     guacd_port: int = 4822
 
+    # ── Sunshine Gateway（選用，見 app/services/sunshine_gateway.py）──
+    # 只能是本機：它保管每台 PC 的配對金鑰，拿得到它的人就能操作那些 PC。
+    sunshine_gateway_url: str = "http://127.0.0.1:18111"
+    # 安裝腳本產生的隨機密碼，只有後端服務帳號讀得到；檔案不存在＝沒有安裝 Gateway
+    sunshine_gateway_secret_file: str = "/etc/jt-ipam/sunshine-gateway.secret"  # noqa: S105 — 檔案路徑，非密碼
+
     # ── Redis ──
     redis_host: str = "redis"
     redis_port: int = 6379

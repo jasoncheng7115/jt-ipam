@@ -1,0 +1,61 @@
+# =============================================================================
+# jt-ipam Sunshine Gateway —— 瀏覽器遠端桌面（Sunshine）用的協定轉換程式，選用元件
+#
+# 由 scripts/jt-ipam.sh install|upgrade 安裝（官方發佈檔，版本與校驗碼見 scripts/sunshine-gateway/）。
+# 沒有開啟 Sunshine 遠端桌面時它只是閒置；裝不起來不影響其他功能。
+#
+# 安全：
+#   * 只綁 127.0.0.1，而且要用安裝時產生的密碼登入（/etc/jt-ipam/sunshine-gateway.secret，只有後端讀得到）。
+#   * 動態使用者、唯讀檔案系統、沒有任何 capability；它只需要往外連各台 PC 的 Sunshine。
+#   * 每台 PC 的配對金鑰在 /var/lib/jt-ipam-sunshine-gateway/server/data.json，只有這個服務讀得到。
+# =============================================================================
+
+[Unit]
+Description=jt-ipam Sunshine gateway (browser remote desktop, optional)
+Documentation=https://github.com/jasoncheng7115/jt-ipam
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+StateDirectory=jt-ipam-sunshine-gateway
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/jt-ipam-sunshine-gateway
+Environment=HOME=/var/lib/jt-ipam-sunshine-gateway
+# 設定檔一律以隨附的為準，不留手動改過的版本（改了會讓它對外開放）
+ExecStartPre=/usr/bin/install -D -m 0600 /opt/jt-ipam-sunshine-gateway/config.json server/config.json
+# 它自己的網頁沒有安裝；給一個空目錄，不然每次啟動都記一串錯誤
+ExecStartPre=/usr/bin/install -d static
+ExecStart=/opt/jt-ipam-sunshine-gateway/web-server
+Restart=on-failure
+RestartSec=3s
+
+# ── Sandbox / hardening ────────────────────────────────────────────────────
+DynamicUser=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+InaccessiblePaths=-/etc/jt-ipam -/var/lib/jt-ipam
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+SystemCallArchitectures=native
+LimitNOFILE=4096
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

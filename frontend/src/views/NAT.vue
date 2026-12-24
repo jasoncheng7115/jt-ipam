@@ -32,8 +32,8 @@ const router = useRouter();
 const route = useRoute();
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
   "nat",
-  ["name", "status", "type", "protocol", "src_ip_id", "src_interface", "src_port", "dst_ip_id", "dst_port", "device_id", "description", "source_label", "actions"],
-  ["name", "status", "type", "protocol", "src_ip_id", "src_interface", "src_port", "dst_ip_id", "dst_port", "device_id", "description", "source_label", "actions"],
+  ["name", "status", "type", "protocol", "src_ip_id", "src_interface", "ext_address", "src_port", "dst_ip_id", "dst_port", "device_id", "description", "source_label", "actions"],
+  ["name", "status", "type", "protocol", "src_ip_id", "src_interface", "ext_address", "src_port", "dst_ip_id", "dst_port", "device_id", "description", "source_label", "actions"],
 );
 // 選單順序與表格欄位一致：拖拉排序以選單上看到的順序為準
 const columnPickerItems = computed(() => [
@@ -43,6 +43,7 @@ const columnPickerItems = computed(() => [
   { key: "protocol", label: t("cols.protocol") },
   { key: "src_ip_id", label: t("cols.src_ip") },
   { key: "src_interface", label: t("cols.src_iface") },
+  { key: "ext_address", label: t("nat.ext_address") },
   { key: "src_port", label: t("cols.src_port") },
   { key: "dst_ip_id", label: t("cols.dst_ip") },
   { key: "dst_port", label: t("cols.dst_port") },
@@ -247,6 +248,12 @@ function aliasCell(name: string | null, fwId?: string | null) {
   }, `@${name}`) });
 }
 
+// OPNsense 的 port forward：dst_alias 是「對外那一側」（別名或 wanip 這類介面位址），轉送目標在 redirect_alias
+const INTERFACE_ADDRESS = /^(wan|lan|opt\d+)ip$/;
+function extIsAlias(r: NAT): boolean { return r.source_kind === "opnsense" && r.type === "port_forward"; }
+function innerAlias(r: NAT): string | null { return extIsAlias(r) ? null : r.dst_alias; }
+function extText(r: NAT): string { return r.ext_address || (extIsAlias(r) ? r.dst_alias : null) || ""; }
+
 function deviceLinkCell(devId: string | null, name?: string | null) {
   if (!devId) return "—";
   const label = name || devId.slice(0, 8) + "…";
@@ -389,12 +396,18 @@ const allCols = computed<DataTableColumns<NAT>>(() => autoSort([
     render: (r) => r.src_ip_id ? ipLinkCell(r.src_ip_id, r.src_ip) : (aliasCell(r.src_alias, r.source_firewall_id) ?? "—"),
   },
   { title: t("nat.src_interface"), key: "src_interface", width: 130, render: (r) => r.src_interface ?? "—" },
+  withExportValue({
+    title: t("nat.ext_address"), key: "ext_address", width: 150,
+    sortValue: (r: NAT) => extText(r),
+    render: (r: NAT) => r.ext_address || INTERFACE_ADDRESS.test(extText(r)) ? extText(r)
+      : (aliasCell(extText(r) || null, r.source_firewall_id) ?? "—"),
+  }, extText),
   { title: t("nat.src_port"), key: "src_port", width: 110,
     render: (r) => r.src_port != null ? String(r.src_port) : (aliasCell(r.src_port_alias, r.source_firewall_id) ?? "—") },
   {
     title: t("nat.dst_ip"), key: "dst_ip_id", width: 150,
-    sortValue: (r: NAT) => r.dst_ip ?? r.dst_alias ?? r.redirect_alias,
-    render: (r) => r.dst_ip_id ? ipLinkCell(r.dst_ip_id, r.dst_ip) : (aliasCell(r.dst_alias, r.source_firewall_id) ?? aliasCell(r.redirect_alias, r.source_firewall_id) ?? "—"),
+    sortValue: (r: NAT) => r.dst_ip ?? innerAlias(r) ?? r.redirect_alias,
+    render: (r) => r.dst_ip_id ? ipLinkCell(r.dst_ip_id, r.dst_ip) : (aliasCell(innerAlias(r), r.source_firewall_id) ?? aliasCell(r.redirect_alias, r.source_firewall_id) ?? "—"),
   },
   { title: t("nat.dst_port"), key: "dst_port", width: 110,
     render: (r) => r.dst_port != null ? String(r.dst_port) : (aliasCell(r.dst_port_alias, r.source_firewall_id) ?? "—") },

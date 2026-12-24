@@ -16,7 +16,7 @@ export const TYPE_ICON: Record<string, Component> = {
   fw_rule: Shield, fw_object: ShieldCheck, nat_translation: RefreshDouble,
   virtual_machine: Box, device: Server, service: Cloud,
   librenms_device: Activity, zabbix_host: Activity, checkmk_host: Activity, k8s_node: Server, k8s_service_ip: Network, k8s_pool: Network, k8s_hostname: Globe, public_name: Globe, cf_tunnel: Cloud, wazuh_agent: Fingerprint, ocs_computer: Computer,
-  rustdesk_peer: Laptop,
+  rustdesk_peer: Laptop, sunshine_host: Laptop,
   ip_address: IpAddressTag, address: IpAddressTag, subnet: Network, ip_range: Network,
   dhcp_reservation: DataTransferBoth, dhcp_pool: DataTransferBoth, dhcp_lease: DataTransferBoth,
   dhcp_sighting: DataTransferBoth, dhcp_scope: DataTransferBoth,

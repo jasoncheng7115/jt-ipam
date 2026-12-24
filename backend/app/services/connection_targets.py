@@ -4,25 +4,45 @@
 RustDesk 的位址整列消失，模型回答「沒有可以連的主機」。篩選搬到這裡，兩邊呼叫同一份。
 
 權限與 can_use_ssh/can_use_rdp… 一致（deny-by-default）：admin 全部；否則限可見子網路，再依
-「對該子網路有 write」或「具 can_ssh 能力且至少 read」逐筆放行。
+「對該子網路有 write」或「具 can_ssh 能力且至少 read」逐筆放行。Sunshine 不同：只看可連線名單
+（can_use_sunshine），管理員也要在名單裡；反過來，名單裡的人只要讀得到 IP 就列出。
 """
 from __future__ import annotations
 
 import uuid
+from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sqlin import in_values
 from app.models.address import IPAddress
-from app.services.permission import get_object_permission, has_permission, visible_ids
+from app.models.sunshine import SunshineGrant, SunshineHost
+from app.services import sunshine
+from app.services.permission import (
+    _user_group_ids,
+    get_object_permission,
+    has_permission,
+    visible_ids,
+)
+
+
+@dataclass
+class Targets:
+    rows: list[IPAddress] = field(default_factory=list)
+    #: 可以用 SSH／RDP／VNC 等主控台的 IP；不在這裡的只能用 Sunshine
+    consoles: set[uuid.UUID] = field(default_factory=set)
+    rustdesk_web: set[uuid.UUID] = field(default_factory=set)
+    sunshine: set[uuid.UUID] = field(default_factory=set)
+    #: 可見子網路；None＝不限（管理員或萬用可見）
+    visible: set[uuid.UUID] | None = None
 
 
 async def usable_connection_targets(
     session: AsyncSession, *, user: Any, include_sftp: bool = False,
-) -> tuple[list[IPAddress], set[uuid.UUID], set[uuid.UUID] | None]:
-    """回傳 (可連線的 IP, 可走相容 RustDesk 網頁連線的 IP id, 可見子網路 id 或 None＝不限)。
+) -> Targets:
+    """目前使用者可以連線的 IP，以及各自能用哪些方式。
 
     連線管理頁沒有 SFTP 欄（只開 SFTP 的位址不列）；AI 工具要回答「哪些主機可以傳檔」，帶 include_sftp。
     相容 RustDesk 的網頁連線：IP 開了 rustdesk_enabled、對應到的 RustDesk 裝置所在的伺服器開放網頁連線，
@@ -38,18 +58,22 @@ async def usable_connection_targets(
     )
     if include_sftp:
         cond = cond | IPAddress.sftp_enabled.is_(True)
+    sun = await sunshine_granted(session, user=user)
+    if sun:
+        cond = cond | in_values(IPAddress.id, sun)
     stmt = select(IPAddress).where(cond)
     vis: set[uuid.UUID] | None = None  # None = 不限（admin 或萬用可見）
     if not user.is_admin:
         vis = await visible_ids(session, user=user, object_type="subnet")
         if vis is not None:
             if not vis:
-                return [], set(), vis
+                return Targets(visible=vis)
             stmt = stmt.where(in_values(IPAddress.subnet_id, vis))
     rows = (await session.execute(stmt)).scalars().all()
 
     perm_cache: dict[uuid.UUID, str] = {}
     kept: list[IPAddress] = []
+    readable: set[uuid.UUID] = set()
     for ip in rows:
         if user.is_admin:
             usable = True
@@ -62,6 +86,7 @@ async def usable_connection_targets(
                 perm_cache[ip.subnet_id] = lvl
             if lvl == "none":
                 continue
+            readable.add(ip.id)
             usable = has_permission(lvl, "write") or bool(user.can_ssh)
         if not usable:
             continue
@@ -69,10 +94,23 @@ async def usable_connection_targets(
 
     # 相容 RustDesk 的網頁連線：一次查完（IP 可能上萬筆，不逐筆查）
     rd_web = await rustdesk_web_ready(session, [ip.id for ip in kept if ip.rustdesk_enabled])
-    kept = [ip for ip in kept
-            if ip.ssh_enabled or ip.rdp_enabled or ip.vnc_enabled or ip.novnc_enabled
-            or ip.bmc_enabled or (include_sftp and ip.sftp_enabled) or ip.id in rd_web]
-    return kept, rd_web, vis
+    consoles = {ip.id for ip in kept
+                if ip.ssh_enabled or ip.rdp_enabled or ip.vnc_enabled or ip.novnc_enabled
+                or ip.bmc_enabled or (include_sftp and ip.sftp_enabled) or ip.id in rd_web}
+    sun = sun & ({ip.id for ip in rows} if user.is_admin else readable)
+    return Targets(rows=[ip for ip in rows if ip.id in consoles or ip.id in sun], consoles=consoles,
+                   rustdesk_web=rd_web, sunshine=sun, visible=vis)
+
+
+async def sunshine_granted(session: AsyncSession, *, user: Any) -> set[uuid.UUID]:
+    """開了 Sunshine、而且這個人在可連線名單裡的 IP（還沒看讀不讀得到 IP，由呼叫端過濾）。"""
+    if not (await sunshine.load_settings(session)).enabled:
+        return set()
+    groups = await _user_group_ids(session, user.id)
+    return set((await session.execute(
+        select(SunshineHost.address_id).join(SunshineGrant, SunshineGrant.host_id == SunshineHost.id).where(
+            SunshineHost.enabled.is_(True),
+            or_(SunshineGrant.user_id == user.id, in_values(SunshineGrant.group_id, groups))))).scalars())
 
 
 async def rustdesk_web_ready(session: AsyncSession, ip_ids: list[uuid.UUID]) -> set[uuid.UUID]:

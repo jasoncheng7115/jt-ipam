@@ -185,7 +185,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             except Exception as exc:                  # 排程迴圈不可以因為一次錯誤就停掉
                 log.warning("warroom_intel_tick_failed", error=exc.__class__.__name__)
     intel_task = asyncio.create_task(_intel_loop())
+
+    async def _sunshine_loop() -> None:
+        # Sunshine 遠端桌面的收尾：斷掉的連線交還 PC、到期的程式結束掉、沒人用的配對刪除
+        from app.core.rate_limit import _redis_client
+        from app.services import sunshine_sessions
+        n = 0
+        while True:
+            await asyncio.sleep(5)
+            n += 1
+            try:
+                await sunshine_sessions.sweep()
+                if n % 120 == 0:
+                    await sunshine_sessions.reconcile(_redis_client())
+            except Exception as exc:
+                log.warning("sunshine_sweep_failed", error=exc.__class__.__name__)
+    sunshine_task = asyncio.create_task(_sunshine_loop())
     yield
+    sunshine_task.cancel()
     intel_task.cancel()
     log.info("shutdown")
 

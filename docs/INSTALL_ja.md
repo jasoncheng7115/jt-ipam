@@ -28,6 +28,7 @@ Docker Compose の経路もありますが、**任意かつ副次的で、優先
 | Redis | 7 | なし | 24.04 の既定は 7.0.15。RHEL 系は Valkey 8（Redis 互換。RHEL 10 には Redis がありません） |
 | Node | 22 LTS | なし | フロントエンドのビルドにだけ使います。`jt-ipam.sh` がインストール時に NodeSource 22 を入れ（22 を同梱しているのは Ubuntu 26.04 だけ）、アップグレード時に古い Node を 22 に上げます。RHEL 系はディストリビューション自身の Node 22（EL9 は `nodejs:22` モジュールストリーム） |
 | guacd | jt-ipam がこの OS 向けにビルドしたもの | なし | **必須**：RDP/VNC コンソールの接続エンジン。`jt-ipam.sh` が入れます（下の guacd の節）。旧エンジンの aardwolf は任意 |
+| Sunshine Gateway | moonlight-web-stream 3.1.0 | なし | **任意**：Sunshine を入れた PC をブラウザーで操作（ゲームパッド対応）。`jt-ipam.sh` がダウンロードして照合、既定ではオフ（後述の Sunshine の節を参照） |
 | Recog | 最新リリース | なし | **任意**：IP 探索が機器や OS バージョンを識別するためのフィンガープリント DB。`jt-ipam.sh` がダウンロードし、毎週新版を確認（下の Recog の節） |
 | CJK フォント | `fonts-noto-cjk`（RHEL 系：`google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`） | なし | **PDF レポートに必要**：バックエンドが PDF に埋め込む中国語・日本語フォント（ダウンロード約 60 MB）。`jt-ipam.sh` がインストール時とアップグレード時に入れます。アップグレード時に apt のミラーへ接続できない場合は警告だけで、PDF のエクスポートはフォント不足を表示します（DOCX/ODT は使えます）。あとから `sudo apt install fonts-noto-cjk` で追加できます |
 | SNMP クライアントツール | `snmp`（net-snmp。RHEL 系：`net-snmp-utils`） | なし | **任意**：ローカルのスキャンエージェントによる SNMP 収集（収集者「サーバー」）で使う `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` がインストール時とアップグレード時に入れます（アップグレードで入れられない場合は警告のみ）。リモートのスキャンエージェントはそのインストーラーが入れます（apt は `snmp`、dnf は `net-snmp-utils`、apk は `net-snmp-tools`）。入っていないエージェントは SNMP 機能がないだけです |
@@ -852,6 +853,11 @@ sudo systemctl restart jt-ipam-backend
 A：自己署名証明書には発行者チェーンが無いため OCSP stapling を使えません。無害な警告で、
 正式な証明書や Let's Encrypt に切り替えれば出なくなります。
 
+**Q：`nginx -t` が `the "listen ... http2" directive is deprecated` と警告します。**
+A：無害です。最後に `test is successful` と出ていれば設定は有効です。nginx 1.25.1 以降、HTTP/2 は独立した行
+`http2 on;` で設定しますが、古い nginx（Debian 12、Ubuntu 24.04）はこの行を認識しません。
+インストールとアップグレードの際に、入っている nginx のバージョンに合う書き方を自動で選びます。
+
 **Q：統合テストには `JTIPAM_TEST_DATABASE_URL` が必要ですが、本番にも必要ですか。**
 A：不要です。本番に必要なのは `backend.env` の `POSTGRES_*` だけです。
 `JTIPAM_TEST_DATABASE_URL` は pytest 用の別 DB を指すもので（本番のデータを汚さないため）、
@@ -865,7 +871,7 @@ A：既知の問題です（0.3.1 より前）。apt が nginx の `default` サ
 
 ```bash
 sudo rm /etc/nginx/sites-enabled/default
-sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|' /etc/nginx/sites-available/jt-ipam
+sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|; s|listen 443 ssl;|listen 443 ssl default_server;|' /etc/nginx/sites-available/jt-ipam
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -954,3 +960,110 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 
 ライセンス：guacd は Apache-2.0 です。各パッケージには LICENSE、NOTICE、正確なソースとビルドスクリプトを記した SOURCE ファイルが含まれます。
 これらは jt-ipam がビルドしたもので、Apache の公式リリースではありません。
+
+## Sunshine ブラウザーリモートデスクトップ（任意、Beta）
+
+PC 上のゲームやデスクトップをブラウザーで操作できます。ゲームパッド（最大 4 台、振動対応）、ゲームマウス、最大 120 fps に対応します。
+利用者のパソコンには何もインストールしません。PC には [Sunshine](https://github.com/LizardByte/Sunshine) が必要です。既定ではオフです。
+
+映像の経路は「ブラウザー → jt-ipam（HTTPS）→ 同じホスト上の Sunshine Gateway → PC」で、ブラウザーが PC に直接つながることはありません。
+Gateway は [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) の公式リリースです。
+`install` と `upgrade` が自動でダウンロードし、`scripts/sunshine-gateway/SHA256SUMS` と照合してから導入します。導入できないときは警告だけで、ほかの機能には影響しません。
+
+### 使い始める
+
+1. PC に Sunshine をインストールし、起動時またはサインイン時に自動で動くことを確認します。Linux の PC の場合は、先に下の「[Linux の PC](#linux-の-pc)」を読んでください。
+2. 「管理 → システム設定 → Sunshine ブラウザーリモートデスクトップ」を有効にします。Gateway が「稼働中」と表示されている必要があります。
+3. その PC の IP を編集し、「Sunshine リモートデスクトップを有効化」をオンにして「Sunshine 設定」を開き、「ペアリング」を押します。4 桁の PIN が表示されます。
+4. PC で Sunshine の管理ページ（`https://localhost:47990`）を開き、PIN ページにこの PIN を入力します。デバイス名は `jt-ipam` にします。
+5. 設定画面に戻り、開けるアプリと接続できる人を選んで保存します。
+6. 一覧に入っている人は、IP の詳細ページか「接続」ページから開始できます。
+
+### Linux の PC
+
+Linux のデスクトップは、画面を共有してよいか PC の前の人に確認します。誰かが「許可」を押すまで接続できません。
+「Sunshine 設定」の画面で「Linux の PC：自動設定」を開いてコマンドをコピーし、その PC で
+**デスクトップにサインインしているアカウント**で一度実行します（sudo は不要、何度実行しても問題ありません）：
+
+```
+curl -fsSL https://ipam.example.com/api/v1/sunshine/pc-setup.sh | bash
+```
+
+| 行うこと | 理由 |
+|---|---|
+| KDE Plasma が Sunshine の画面共有を確認しなくなる | KDE の許可リスト（`kde-authorized`）に Sunshine を追加します。KDE 自身のリモートデスクトップサーバーも同じリストを使います |
+| `capture = kwin` を `capture = portal` に変更 | Plasma 6.8 以降、Flatpak 版の Sunshine は `kwin` を使えません。Flatpak 版で `kwin` に設定されているときだけ変更します |
+| 監視サービス `jt-ipam-sunshine-watch` を追加 | 2026.1106 より前の Sunshine はデスクトップの応答を取りこぼし、そのまま待ち続けることがあります（[上流で修正済み](https://github.com/LizardByte/Sunshine/pull/6044)）。約 15 秒止まると Sunshine を再起動し、修正済みの版に更新すると自動で停止します |
+| デスクトップと一緒に起動、Sunshine の再起動、ポートの確認 | 変更がなければ再起動しないので、使用中の人には影響しません |
+
+- 実行後、Sunshine は画面の表示やキーボード・マウスの操作について **PC の前の人に確認しなくなります**。接続には引き続きペアリングと、jt-ipam の一覧への登録が必要です。
+- Sunshine はデスクトップにサインインしている間だけ動きます。PC の再起動後も接続したい場合は、PC で自動サインインを設定してください。
+- GNOME にはこのリストがありません。最初の 1 回は画面の前で許可し、選択を記憶させてください。更新後に再び確認されることがあります。
+- 変更せずに状態だけを見るときは、コマンドの最後に ` -s -- --check` を付けます。元に戻すときは ` -s -- --undo` を付けます。
+- スクリプトはパッケージのインストールもファイアウォールの変更も行わず、パスワードやペアリングにも触れません。監視サービスのログ：`journalctl --user -u jt-ipam-sunshine-watch`。
+
+### ネットワーク
+
+jt-ipam ホストから PC の次のポートに届く必要があります（基準ポート 47989 を変えると、ほかのポートも一緒に動きます）。向きはすべて jt-ipam ホストから PC です：
+
+| ポート | 用途 |
+|---|---|
+| TCP 47984 | ペアリング後の制御（基準ポート - 5） |
+| TCP 47989 | 基準ポート |
+| TCP 48010 | ストリームの確立（基準ポート + 21） |
+| UDP 47998 | 映像（基準ポート + 9） |
+| UDP 47999 | キーボード・マウス・ゲームパッド（基準ポート + 10） |
+| UDP 48000 | 音声（基準ポート + 11） |
+
+- 利用者のパソコンは jt-ipam の HTTPS に届けば十分です。**PC へのポートを開ける必要はありません。**
+- Sunshine の管理ページ（TCP 47990）は jt-ipam では使いません。その PC 自身からだけ開ける状態のままにしてください。
+- 踏み台とスキャンエージェントの中継にはまだ対応していません。jt-ipam ホストから PC に直接届く必要があります。
+- jt-ipam の前に別のリバースプロキシがある場合は、WebSocket を許可し、バッファリングを切ってください。
+
+### 権限
+
+- **接続は独立した権限です**：その IP の Sunshine 設定に載っているユーザーとグループだけが接続できます。システム管理者も一覧に入れる必要があります。
+  IP が見えることや、RDP・VNC が使えることでは接続できません。一覧に載っている人には、そのサブネットの閲覧権限も必要です。
+- 設定とペアリング：システム管理者、またはそのサブネットの管理権限を持つ人。
+- 1 台の PC に同時に接続できるのは 1 人です。サイト全体の同時接続数、無操作の時間、1 回の最長時間はシステム設定で変えられます。
+- 開始・終了・失敗・ペアリング・設定変更は監査に残ります。キー入力と画面の内容は記録しません。
+
+### 切断と終了
+
+- **一時的に離れる**（タブを閉じた場合も同じ）：PC 上のプログラムは、アプリごとに設定した時間（既定 30 分）だけ残り、その間は再接続できます。時間が来ると jt-ipam が終了させます。
+- **終了してプログラムを閉じる**：Sunshine のセッションと、それが開いたプログラムを終了し、PC で変わった画面設定（仮想モニターなど）を元に戻します。PC の電源は切れず、サインアウトもしません。
+- 仮想モニターのように必ず元に戻すものは、「切断した後」を「すぐに終了（仮想モニター向け）」にしてください。
+
+### ホストのリソース
+
+2026-12-23 に PC 1 台で測定：1440p・60 fps・23 Mbit/s の H.264 接続で、Gateway が CPU 約 0.2 コア、jt-ipam の中継が約 0.1 コアでした。
+誰も接続していないとき、Gateway のメモリは約 4 MB です。映像は jt-ipam ホストに入って出るので、1 人あたりビットレートの 2 倍の通信量になります。
+映像の変換はせず、エンコードは PC のグラフィックカードが行います。
+
+### ゲームパッド
+
+- 接続したら、まずどれかのボタンを押してください。ブラウザーはそれまでゲームパッドを知らせません。
+- Windows の PC には ViGEmBus が必要です（Sunshine のインストーラーと管理ページに案内があります）。
+- Linux の PC では、Sunshine を動かすアカウントが `/dev/uinput` に書き込める必要があります。種類によっては `/dev/uhid` も使います。
+
+### 知っておきたい制限
+
+- 誰かがネイティブの Moonlight で PC を使っているときは「使用中」と表示し、奪いません。逆に、jt-ipam の開始後に加わったネイティブの Moonlight は区別できず、時間切れや「終了してプログラムを閉じる」で一緒に終わります。
+- jt-ipam からログアウトすると進行中の接続は切れます。すでに切断してプログラムだけ残っているものは、元の時刻に終了します。
+- ペアリングのデータは `/var/lib/jt-ipam-sunshine-gateway` に、`/etc/jt-ipam/sunshine-gateway.secret` で暗号化して保存され、毎日のバックアップには入りません。
+  別のホストに復元したときや、このファイルを失ったときは、PC ごとにペアリングし直してください。アプリと人の一覧は残ります。
+- jt-ipam でペアリングを解除しても、PC の Sunshine には `jt-ipam` が残ります。必要なら Sunshine の管理ページで削除してください。
+- マイク、HDR、双方向のクリップボードには対応していません（文字を PC に送ることはできます）。
+
+### オフラインのホストと確認
+
+```
+sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --sunshine-tarball ./moonlight-web-x86_64-unknown-linux-musl.tar.gz
+sudo /opt/jt-ipam/scripts/jt-ipam.sh doctor                     # Gateway の状態を表示
+journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager
+```
+
+- ファイルは [moonlight-web-stream のリリース](https://github.com/MrCreativ3001/moonlight-web-stream/releases)から取得します。版は `scripts/sunshine-gateway/source.env` に書かれたものと同じにしてください。
+- `jt-ipam-sunshine-gateway` systemd サービスとして動き、**127.0.0.1:18111 だけで待ち受けます**。ほかのインターフェースで開いてはいけません。
+
+ライセンス：moonlight-web-stream は GPL-3.0-or-later です。改変せず独立したプログラムとして動かし、ソースは上記のプロジェクトページにあります。jt-ipam はそのファイルを配布せず、インストール時にホストが公式から取得します。

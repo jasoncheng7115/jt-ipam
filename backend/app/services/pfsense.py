@@ -29,6 +29,7 @@ from app.services.ip_autocreate import (
     addable_subnets,
     match_existing,
 )
+from app.services.nat_sources import single_address
 
 # pfSense-pkg-RESTAPI v2 端點（如不同版本路徑有異，於此集中調整）
 EP_VERSION = "/api/v2/system/version"
@@ -442,6 +443,7 @@ async def sync_nat(session: AsyncSession, fw: PfSenseFirewall) -> int:
             type="port_forward",
             protocol=str(d.get("protocol") or "any")[:8],
             src_interface=(str(d.get("interface"))[:64] if d.get("interface") else None),
+            ext_address=single_address(d.get("destination")),
             dst_ip_id=dst_ip_id,
             dst_port=_to_port(_first(d, "destination_port", "local_port", "dst_port")),
             src_port=_to_port(_first(d, "source_port", "src_port")),

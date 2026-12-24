@@ -19,6 +19,7 @@ CLOSE_ACTIONS = {
     "novnc_console.py": "novnc.session_close",
     "bmc_console.py": "bmc.session_close",
     "rustdesk_console.py": "rustdesk.web_session_close",
+    "sunshine_console.py": "sunshine.session_end",
 }
 
 

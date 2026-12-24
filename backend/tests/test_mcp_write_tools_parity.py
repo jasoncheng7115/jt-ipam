@@ -294,7 +294,7 @@ async def test_connection_targets_include_every_console_kind(db_session, admin_u
 
 async def test_connection_target_protocol_enum_covers_every_kind() -> None:
     enum = T.TOOLS["list_connection_targets"]["parameters"]["properties"]["protocol"]["enum"]
-    assert set(enum) == {"ssh", "sftp", "rdp", "vnc", "novnc", "bmc", "rustdesk"}
+    assert set(enum) == {"ssh", "sftp", "rdp", "vnc", "novnc", "bmc", "rustdesk", "sunshine"}
 
 
 # ───────────────────────── update_ip ─────────────────────────

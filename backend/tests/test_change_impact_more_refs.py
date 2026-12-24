@@ -373,6 +373,21 @@ async def test_wazuh_agent_registered_with_a_fixed_address(db_session, admin_use
     assert {f.subject_label for f in _by_rule(res, "monitoring.wazuh_agent")} == {"erp", "erp-any"}
 
 
+# ─────────────────── Sunshine 的配對綁在位址上 ───────────────────
+
+async def test_sunshine_pairing_is_listed(db_session, admin_user) -> None:
+    from app.models.sunshine import SunshineHost
+    sub, root = await _root(db_session)
+    other = IPAddress(subnet_id=sub.id, ip="198.51.100.99", state="used")
+    db_session.add(other)
+    await db_session.flush()
+    db_session.add_all([
+        SunshineHost(address_id=root.id, host_name="game-pc", pair_state="paired", paired_address=OLD),
+        SunshineHost(address_id=other.id, host_name="other-pc", pair_state="paired", paired_address="198.51.100.99")])
+    res = await _run(db_session, admin_user, root)
+    assert [f.subject_label for f in _by_rule(res, "config.sunshine_host")] == ["game-pc"]
+
+
 # ─────────────────── 新位址的 DHCP 保留／集區：整合範圍要看「目標子網路」 ───────────────────
 
 async def _overlap_pair(db):  # type: ignore[no-untyped-def]

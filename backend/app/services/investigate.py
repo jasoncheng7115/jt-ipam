@@ -178,8 +178,9 @@ async def _sec_hostname_sources(c: _Ctx) -> list[dict[str, Any]]:
     """主機名稱各來源分別回報了什麼（名稱對不上多半是張冠李戴的第一個徵兆）。"""
     from app.models.ip_hostname import IPHostnameObservation
     from app.services.hostname_reports import reports_by_source
+    from app.services.reverse_dns import explain_reverse_name
     reports = await reports_by_source(c.session, c.ipa.id)
-    return [
+    rows: list[dict[str, Any]] = [
         {"source": o.source, "hostname": o.hostname, "seen_at": _dt(o.observed_at),
          # 哪一台回報的、最後一次什麼時候（observed_at 只在名稱改變時才動）
          "reports": reports.get(o.source, [])[:MAX_ROWS]}
@@ -188,6 +189,11 @@ async def _sec_hostname_sources(c: _Ctx) -> list[dict[str, Any]]:
             .limit(MAX_ROWS)
         )).scalars().all()
     ]
+    for r in rows:
+        # 掃描代理的名稱是查反解來的：說明是哪一筆 PTR（DNS 是全域基礎設施，只給全域讀取）
+        if c.gread and r["source"] == "scanner":
+            r["reverse_dns"] = await explain_reverse_name(c.session, ip=c.ip, name=r["hostname"], current=c.ipa.hostname)
+    return rows
 
 
 async def _sec_os_candidates(c: _Ctx) -> dict[str, str]:
@@ -809,6 +815,7 @@ async def _sec_nat(c: _Ctx) -> list[dict[str, Any]]:
             "name": n.name, "type": n.type, "protocol": n.protocol,
             "port": n.dst_port, "interface": n.src_interface, "disabled": n.disabled,
             **_compact({"port_to": n.dst_port_to, "src_ip": src_ip.get(n.src_ip_id), "src_alias": n.src_alias,
+                        "external_address": n.ext_address,
                         "src_not": n.src_not or None, "src_port": n.src_port, "src_port_to": n.src_port_to,
                         "description": n.description, "source": kind, "firewall": fw_names.get(ref)}),
         })
@@ -1065,6 +1072,13 @@ def compute_conflicts(d: dict[str, Any]) -> list[dict[str, Any]]:
     names = distinct_hostnames(h.get("hostname") for h in d.get("hostname_sources") or [])
     if len(names) > 1:
         out.append({"code": "names", "params": {"n": len(names), "names": names[:10]}})
+    # 反解名稱對不上而且查得出原因：直接說是哪一筆 PTR（IP 上勾了「忽略 PTR 不一致」就不提）
+    for h in d.get("hostname_sources") or []:
+        rd = h.get("reverse_dns") or {}
+        if rd.get("problem") and not (d.get("address") or {}).get("ptr_ignore"):
+            out.append({"code": f"ptr_{rd['problem']}", "params": {
+                "name": h["hostname"].rstrip("."), "ptr": rd["ptr"], "servers": ", ".join(rd["servers"]),
+                "ips": ", ".join(rd["forward_ips"]), "now": ", ".join(rd["now"])}})
     w = (d.get("monitoring") or {}).get("wazuh") or {}
     if w and w.get("still_represents_this_ip") is False:
         out.append({"code": "stale_agent", "params": {"name": w.get("name") or ""}})

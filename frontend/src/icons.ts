@@ -19,11 +19,17 @@ import { NIcon } from "naive-ui";
 import {
   // 通用動作
   Plus,
+  Gamepad,
+  PcMouse,
+  SoundHigh,
+  SoundOff,
+  Maximize,
   FingerprintScan,
   Barcode,
   Industry,
   Copy,
   Archive,
+  SystemShut,
   Undo,
   EditPencil,
   Trash,
@@ -380,6 +386,13 @@ export const RustDeskIcon = () => h("svg", {
 ]);
 export const ExpandIcon = Expand;                  // 重新調整大小 / 自動縮放
 export const ReduceIcon = Reduce;                  // 原始解析度（1:1）
+export const SunshineIcon = Gamepad;               // Sunshine 遠端桌面（主要是遠端玩遊戲）
+export const EndAppIcon = SystemShut;        // 連同 PC 上的程式一起結束
+export const FullscreenIcon = Maximize;            // 全螢幕
+export const GamepadIcon = Gamepad;                // 遊戲控制器
+export const GameMouseIcon = PcMouse;              // 遊戲滑鼠
+export const SoundIcon = SoundHigh;
+export const SoundOffIcon = SoundOff;
 export const KeyIcon = Key;                        // 送出按鍵
 export const ChevronDownIcon = NavArrowDown;
 export const ChevronRightIcon = NavArrowRight;

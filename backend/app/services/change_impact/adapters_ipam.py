@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import select, text
 
+from app.core.sqlin import in_values
 from app.services.change_impact.context import Ctx
 from app.services.change_impact.matching import norm_ip, text_mentions
 from app.services.change_impact.model import Evidence, Finding, TargetAddr
@@ -447,6 +448,16 @@ async def config_refs(ctx: Ctx) -> None:
                                    freshness="current", visibility=("admin", None)))
             ctx.find(Finding("config.jump_host", "jump_host", j.name, [key], subject_id=j.id, match_kind="exact",
                              params={"address": str(a)}, visibility=("admin", None)))
+    from app.models.sunshine import SunshineHost
+    for h in (await ctx.session.execute(select(SunshineHost).where(
+            in_values(SunshineHost.address_id, [r.ip_id for r in ctx.roots if r.ip_id])))).scalars().all():
+        root = next(r for r in ctx.roots if r.ip_id == h.address_id)
+        name = h.host_name or root.ip_text
+        key = ctx.add(Evidence(key=f"sunshine_host:{h.id}", source_type="config", object_type="sunshine_host",
+                               object_id=h.id, label=name, payload={"address": h.paired_address, "state": h.pair_state},
+                               freshness="current", visibility=("admin", None)))
+        ctx.find(Finding("config.sunshine_host", "sunshine_host", name, [key], subject_id=h.id, match_kind="exact",
+                         params={"address": root.ip_text}, visibility=("admin", None)))
     from app.models.virt import VirtCluster
     from app.services.change_impact.labels import integration_label
     # Proxmox 連線沒有名稱欄位：用它所屬的叢集名稱

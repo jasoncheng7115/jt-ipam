@@ -353,6 +353,16 @@ async def run_checks(session: AsyncSession) -> Report:
                                 title_key="doctor.c_guacd", detail_key="doctor.d_check_failed",
                                 params={"detail": str(exc)[:200]}))
 
+    # 10b) Sunshine Gateway（選用）：裝了或啟用了才檢查
+    try:
+        rep_sun = await _sunshine_check(session)
+        if rep_sun is not None:
+            rep.checks.append(rep_sun)
+    except Exception as exc:
+        rep.checks.append(Check("sunshine", "Sunshine Gateway（選用）", "warn", f"檢查本身失敗：{exc}"[:200],
+                                title_key="doctor.c_sunshine", detail_key="doctor.d_check_failed",
+                                params={"detail": str(exc)[:200]}))
+
     # 11) Recog 指紋庫（選用，探測用）：沒裝、或每週的更新檢查一直失敗
     try:
         rep.checks.append(await _recog_check(session))
@@ -619,6 +629,28 @@ async def _guacd_check(session: AsyncSession) -> Check | None:
     return Check("guacd", "guacd 主控台引擎", "ok", f"{names} 使用 guacd，服務正常（{st['address']}）",
                  title_key="doctor.c_guacd", detail_key="doctor.d_guacd_ok",
                  params={"protocols": names, "address": st["address"]})
+
+
+async def _sunshine_check(session: AsyncSession) -> Check | None:
+    """Sunshine Gateway 是選用元件：沒裝又沒啟用就不列；啟用了卻不能用才算問題。"""
+    from app.services import sunshine
+    from app.services import sunshine_gateway as gw
+    enabled = (await sunshine.load_settings(session)).enabled
+    name = "Sunshine Gateway（選用）"
+    if not gw.installed():
+        if not enabled:
+            return None
+        return Check("sunshine", name, "warn", "已啟用 Sunshine 遠端桌面，但這台伺服器沒有安裝 Gateway",
+                     "在伺服器上執行 jt-ipam.sh upgrade（會一併安裝）", title_key="doctor.c_sunshine",
+                     detail_key="doctor.d_sunshine_missing", fix_key="doctor.f_sunshine_missing")
+    try:
+        await gw.ping()
+    except gw.GatewayError as exc:
+        return Check("sunshine", name, "bad" if enabled else "warn", f"Gateway 沒有回應：{exc.reason}",
+                     "systemctl status jt-ipam-sunshine-gateway", title_key="doctor.c_sunshine",
+                     detail_key="doctor.d_sunshine_down", fix_key="doctor.f_sunshine_down",
+                     params={"reason": exc.reason})
+    return Check("sunshine", name, "ok", "服務正常", title_key="doctor.c_sunshine", detail_key="doctor.d_sunshine_ok")
 
 
 async def _integration_errors(session: AsyncSession) -> Check:

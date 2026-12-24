@@ -30,6 +30,10 @@ test("停用的規則：狀態欄寫「已停用」、整列變淡；狀態篩�
   expect(Number(opacity)).toBeLessThan(0.8);
   await expect(on).toContainText("啟用");
   await expect(on).not.toHaveClass(/jt-nat-row-disabled/);
+  // 規則對外的位址自成一欄（2026-12-24：同一個介面有兩個公網位址時，只看介面分不出是哪一個）
+  await expect(page.locator(".n-data-table-thead th", { hasText: "對外位址" })).toHaveCount(1);
+  await expect(on).toContainText("203.0.113.77");
+  if (process.env.SHOT) await page.screenshot({ path: "test-results/nat-ext.png" });
 
   await page.getByTestId("nat-status-filter").click();
   await page.locator(".n-base-select-option", { hasText: "已停用" }).click();

@@ -35,6 +35,7 @@ from app.services.dhcp_leases import LeaseRun
 from app.services.fw_sightings import SightingBatch, lease_inactive
 from app.services.hostname_reports import HostnameRun, enabled_peers
 from app.services.ip_autocreate import match_existing
+from app.services.nat_sources import single_address
 
 # FortiOS v2 API：monitor=即時狀態、cmdb=設定物件
 EP_VDOMS = "/api/v2/cmdb/system/vdom"
@@ -660,6 +661,7 @@ async def sync_nat(session: AsyncSession, fw: FortiGateFirewall, vdoms: list[str
                 protocol=str(d.get("protocol") or "any")[:8],
                 src_interface=(_names(d.get("extintf")) or None),
                 src_ip_id=await _external(d.get("extip")),
+                ext_address=single_address(d.get("extip")),
                 dst_ip_id=dst_ip_id,
                 dst_port=_to_port(d.get("mappedport")),
                 src_port=_to_port(d.get("extport")),

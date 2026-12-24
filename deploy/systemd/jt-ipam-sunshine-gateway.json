@@ -1,0 +1,13 @@
+{
+  "webrtc": { "ice_servers": [], "include_loopback_candidates": false },
+  "web_server": {
+    "bind_address": "127.0.0.1:18111",
+    "certificate": null,
+    "session_cookie_secure": false,
+    "first_login_create_admin": true,
+    "first_login_assign_global_hosts": true,
+    "forwarded_header": null
+  },
+  "moonlight": { "default_http_port": 47989, "pair_device_name": "jt-ipam" },
+  "log": { "level_filter": "INFO" }
+}

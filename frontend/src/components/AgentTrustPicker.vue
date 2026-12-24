@@ -4,7 +4,7 @@ import { NRadioButton, NRadioGroup } from "naive-ui";
 import { useI18n } from "vue-i18n";
 import type { AgentTrust } from "@/composables/useAgentTrust";
 
-const props = withDefaults(defineProps<{ trust: AgentTrust; testid?: string }>(), { testid: "cert-trust" });
+const props = withDefaults(defineProps<{ trust: AgentTrust; testid?: string; title?: string }>(), { testid: "cert-trust" });
 const { t } = useI18n();
 const mode = props.trust.mode;
 const serverId = props.trust.serverId;
@@ -13,7 +13,7 @@ const options = props.trust.options;
 
 <template>
   <div>
-    <div style="font-weight: 600; margin: 4px 0 6px">{{ t("certTrust.title") }}</div>
+    <div style="font-weight: 600; margin: 4px 0 6px">{{ props.title ?? t("certTrust.title") }}</div>
     <n-radio-group v-model:value="mode" size="small" class="trust-modes" :data-testid="`${props.testid}-mode`">
       <n-radio-button v-for="o in options" :key="o.value" :value="o.value" :disabled="o.disabled">{{ o.label }}</n-radio-button>
     </n-radio-group>

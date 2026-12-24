@@ -27,6 +27,7 @@ the preferred mode**; see [§2.7](#27-optional-docker-compose-not-the-preferred-
 | Node | 22 LTS | None | only for building the frontend; `jt-ipam.sh` installs NodeSource 22 on install (only Ubuntu 26.04 ships 22 itself) and moves an older Node to 22 on upgrade. The RHEL family uses its own Node 22 (the `nodejs:22` module stream on EL9) |
 | guacd | jt-ipam build for this OS | None | **Required**: the RDP / VNC console engine. `jt-ipam.sh` installs it (see [guacd](#guacd-console-engine-default-for-rdp--vnc)); aardwolf, the old engine, is optional |
 | Recog | latest release | None | **Optional**: fingerprint database the IP probe uses to recognise devices and OS versions; downloaded by `jt-ipam.sh`, checked weekly (see [Recog](#recog-fingerprint-database-optional)) |
+| Sunshine gateway | moonlight-web-stream 3.1.0 | None | **Optional**: use a PC running Sunshine in the browser, gamepads included; downloaded and checked by `jt-ipam.sh`, off by default (see the Sunshine section below) |
 | CJK font | `fonts-noto-cjk` (RHEL family: `google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`) | None | **Needed for PDF reports**: the Chinese / Japanese font the backend embeds into PDF exports (about 60 MB download). `jt-ipam.sh` installs it on install and upgrade; if apt cannot reach a mirror the upgrade only warns, PDF export then says the font is missing (DOCX / ODT still work). Fix later with `sudo apt install fonts-noto-cjk` |
 | SNMP client tools | `snmp` (net-snmp; RHEL family: `net-snmp-utils`) | None | **Optional**: `snmpget` / `snmpbulkwalk` for SNMP collection by the local scan agent (collector "server"). `jt-ipam.sh` installs it on install and upgrade (the upgrade only warns if it cannot); remote scan agents get it from their installer (`snmp` on apt, `net-snmp-utils` on dnf, `net-snmp-tools` on apk). Without it that agent simply has no SNMP capability |
 
@@ -805,6 +806,9 @@ sudo systemctl restart jt-ipam-backend
 **Q: the installer warns `nginx: ssl_stapling ignored, issuer certificate not found`?**
 A: self-signed certs have no issuer chain so OCSP stapling can't be used, which is harmless. It disappears once you switch to a real cert or Let's Encrypt.
 
+**Q: `nginx -t` warns `the "listen ... http2" directive is deprecated`?**
+A: Harmless: the configuration is valid as long as the output ends with `test is successful`. Since nginx 1.25.1 HTTP/2 is set with a separate line, `http2 on;`, which older nginx (Debian 12, Ubuntu 24.04) does not know. Install and upgrade pick the form that fits the installed nginx.
+
 **Q: integration tests need `JTIPAM_TEST_DATABASE_URL`; does production too?**
 A: No. Production only needs `POSTGRES_*` in `backend.env`. `JTIPAM_TEST_DATABASE_URL` is just a separate DB for pytest (to avoid polluting prod data).
 
@@ -812,7 +816,7 @@ A: No. Production only needs `POSTGRES_*` in `backend.env`. `JTIPAM_TEST_DATABAS
 A: Known issue (before 0.3.1): apt enables nginx's `default` site, which grabs IP-only access. 0.3.1+ `install-debian.sh` will: (1) auto `rm /etc/nginx/sites-enabled/default`, (2) add `listen ... default_server` to the jt-ipam site, so IP / FQDN / any hostname goes to jt-ipam. On an old machine, do it manually:
 ```bash
 sudo rm /etc/nginx/sites-enabled/default
-sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|' /etc/nginx/sites-available/jt-ipam
+sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|; s|listen 443 ssl;|listen 443 ssl default_server;|' /etc/nginx/sites-available/jt-ipam
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -930,3 +934,113 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 Licensing: guacd is Apache-2.0, and each package includes its LICENSE, NOTICE and a SOURCE file
 naming the exact source and build scripts. These builds are made by jt-ipam; they are not
 official Apache releases.
+
+## Sunshine remote desktop in the browser (optional, Beta)
+
+Play the games on a PC, or work on its desktop, in a browser: gamepads (up to 4, with vibration), a game mouse mode and
+up to 120 fps. Nothing is installed on the user's computer; the PC runs [Sunshine](https://github.com/LizardByte/Sunshine). Off by default.
+
+The picture travels browser → jt-ipam (HTTPS) → the Sunshine gateway on the same host → PC, so the browser never connects to
+the PC. The gateway is the official release of [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream).
+`install` and `upgrade` download it, check it against `scripts/sunshine-gateway/SHA256SUMS` and install it. When that
+fails you only get a warning; everything else works.
+
+### Getting started
+
+1. Install Sunshine on the PC and make sure it starts by itself after boot or sign-in. For a Linux PC, read "[Linux PCs](#linux-pcs)" below first.
+2. Turn on "Admin → System Settings → Sunshine remote desktop in the browser". The gateway must show "Running".
+3. Edit the IP of the PC, turn on "Enable Sunshine remote desktop", open "Sunshine settings", then choose "Pair". A 4-digit PIN appears.
+4. On the PC open the Sunshine admin page (`https://localhost:47990`), go to the PIN page, enter the PIN and use `jt-ipam` as the device name.
+5. Back in the settings, choose the applications that may be opened, add the people who may connect, and save.
+6. The people on the list can start from the IP detail page or from the Connections page.
+
+### Linux PCs
+
+A Linux desktop first asks the person at the PC whether the screen may be shared; nobody can connect until somebody chooses "Allow".
+In the "Sunshine settings" window open "Linux PC: automatic setup", copy the command and run it once on that PC
+**with the account that is signed in to the desktop** (no sudo; it is safe to run again):
+
+```
+curl -fsSL https://ipam.example.com/api/v1/sunshine/pc-setup.sh | bash
+```
+
+| What it does | Why |
+|---|---|
+| KDE Plasma no longer asks before Sunshine shares the screen | Adds Sunshine to KDE's list of allowed programs (`kde-authorized`), the one KDE's own remote desktop server uses |
+| `capture = kwin` becomes `capture = portal` | From Plasma 6.8 on, the Flatpak version of Sunshine can no longer use `kwin`. Changed only for the Flatpak version and only when it is set to `kwin` |
+| Adds the watch service `jt-ipam-sunshine-watch` | Sunshine before 2026.1106 can miss the answer from the desktop and then waits forever ([fixed upstream](https://github.com/LizardByte/Sunshine/pull/6044)). Sunshine is restarted after hanging for about 15 seconds; the service stops by itself once a fixed version is installed |
+| Starts Sunshine with the desktop, restarts it and tests the port | Without anything to change it does not restart Sunshine, so nobody using it is interrupted |
+
+- Afterwards Sunshine **no longer asks the person at the PC** before it shows the screen or uses the keyboard and mouse. Connecting still needs pairing and a place on the list in jt-ipam.
+- Sunshine runs only while somebody is signed in to the desktop. To connect after the PC restarts, set up automatic sign-in on the PC.
+- GNOME has no such list. Somebody has to allow it at the screen the first time and let it remember the choice; it may ask again after an update.
+- To look without changing anything, add ` -s -- --check` to the command. To undo, add ` -s -- --undo`.
+- The script installs no packages, does not change the firewall and does not touch passwords or pairings. Log of the watch service: `journalctl --user -u jt-ipam-sunshine-watch`.
+
+### Network
+
+The jt-ipam host must reach these ports on the PC (they all move together when the base port 47989 is changed). The direction is always jt-ipam host to PC:
+
+| Port | Used for |
+|---|---|
+| TCP 47984 | control after pairing (base port - 5) |
+| TCP 47989 | base port |
+| TCP 48010 | setting up the stream (base port + 21) |
+| UDP 47998 | picture (base port + 9) |
+| UDP 47999 | keyboard, mouse and gamepads (base port + 10) |
+| UDP 48000 | sound (base port + 11) |
+
+- The user's computer only needs HTTPS to jt-ipam. **No port to the PC has to be open for it.**
+- jt-ipam does not use the Sunshine admin page (TCP 47990); keep it reachable from the PC itself only.
+- Jump hosts and scan agent relays are not supported yet: the jt-ipam host must reach the PC directly.
+- When another reverse proxy sits in front of jt-ipam, it has to allow WebSocket and must not buffer.
+
+### Permissions
+
+- **Connecting is a separate permission**: only the users and groups listed in the Sunshine settings of that IP may connect, and
+  administrators have to be listed too. Being able to see the IP, or to use RDP or VNC, does not grant it. People on the
+  list also need read access to the subnet, otherwise they cannot find the IP.
+- Settings and pairing: administrators, or people with admin access to that subnet.
+- Only one person at a time per PC. The site-wide number of connections, the idle time and the maximum length are in the system settings.
+- Start, end, failures, pairing and settings changes are audited. Keystrokes and pictures are never recorded.
+
+### Disconnecting and ending
+
+- **Leave for now** (closing the tab does the same): the program on the PC is kept for the time set for that application (30 minutes by default) and can be picked up again; after that jt-ipam ends it.
+- **End and close program**: ends the Sunshine session and the program it opened, and restores display settings changed on the PC (a virtual monitor, for example). The PC is not shut down and nobody is signed out.
+- For applications that must be restored every time, such as a virtual monitor, set "After disconnecting" to "End soon (for virtual monitors)".
+
+### Host resources
+
+Measured with one PC on 2026-12-23: a 1440p, 60 fps, 23 Mbit/s H.264 connection used about 0.2 CPU core for the gateway and about 0.1 for the relay in jt-ipam.
+With nobody connected the gateway uses about 4 MB of memory. The stream enters and leaves the jt-ipam host once each, so count twice the bitrate per person.
+Video is not transcoded; the PC's graphics card does the encoding.
+
+### Gamepads
+
+- After connecting a gamepad press any button on it, because browsers only report a gamepad after that.
+- A Windows PC needs ViGEmBus (the Sunshine installer and admin page say so).
+- On a Linux PC the account running Sunshine must be able to write to `/dev/uinput`; some gamepad types also use `/dev/uhid`.
+
+### Limits to know
+
+- When somebody already uses the PC with a native Moonlight client, jt-ipam shows it as busy and does not take over. A native
+  client that joins after jt-ipam started cannot be told apart: it ends together with the session when the time is up or "End and close program" is chosen.
+- Signing out of jt-ipam disconnects a running connection. A program that was already kept after a disconnect still ends at its original time.
+- Pairing data is stored in `/var/lib/jt-ipam-sunshine-gateway`, encrypted with `/etc/jt-ipam/sunshine-gateway.secret`, and is not part of the daily backup.
+  After restoring on another host, or when that file is lost, every PC has to be paired again; applications and people are kept.
+- After unpairing in jt-ipam, Sunshine on the PC still lists `jt-ipam`; remove it on the Sunshine admin page if you want.
+- No microphone, HDR or two-way clipboard (text can be sent to the PC).
+
+### Offline hosts and checks
+
+```
+sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --sunshine-tarball ./moonlight-web-x86_64-unknown-linux-musl.tar.gz
+sudo /opt/jt-ipam/scripts/jt-ipam.sh doctor                     # shows the state of the gateway
+journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager
+```
+
+- Get the file from the [moonlight-web-stream releases](https://github.com/MrCreativ3001/moonlight-web-stream/releases); the version must be the one in `scripts/sunshine-gateway/source.env`.
+- It runs as the `jt-ipam-sunshine-gateway` systemd service, **bound to 127.0.0.1:18111 only**. Never open it on another interface.
+
+Licensing: moonlight-web-stream is GPL-3.0-or-later. It runs unmodified as a separate program and its source is on the project page above. jt-ipam does not distribute its files; your host downloads them from the official release.

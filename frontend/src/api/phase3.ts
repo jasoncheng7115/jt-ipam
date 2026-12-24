@@ -216,6 +216,8 @@ export interface NAT {
   /** 清單才帶：位址與裝置的文字（表格不靠只載第一頁的選單找名稱，issue #58） */
   src_ip?: string | null;
   dst_ip?: string | null;
+  /** 規則對外的位址（防火牆上寫的那一個）；別名或介面位址時是 null，看 dst_alias */
+  ext_address?: string | null;
   device_name?: string | null;
   src_port: number | null;
   dst_port: number | null;

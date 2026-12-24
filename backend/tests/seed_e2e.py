@@ -286,7 +286,7 @@ async def seed() -> None:
                 NATTranslation.name == "e2e-https-forward"))).scalars().first():
             s.add(NATTranslation(name="e2e-https-forward", type="port_forward",
                                  dst_ip_id=pub.id, dst_port=443, protocol="tcp",
-                                 src_interface="wan", description="e2e fixture",
+                                 src_interface="wan", description="e2e fixture", ext_address="203.0.113.77",
                                  disabled=False, source_origin="seed:e2e"))
         # 防火牆上停用的規則：NAT 頁要整列變淡、標「已停用」（不掛在上面那個 IP：別的 spec 會點那個 IP 的第一條 NAT）
         if not (await s.execute(select(NATTranslation).where(
@@ -604,6 +604,29 @@ async def seed() -> None:
             s.add(IPHostnameReport(ip_id=hn_ip.id, source=src, origin=origin, hostname=name,
                                    first_seen_at=now_hn - age, last_seen_at=now_hn - age))
             s.add(IPHostnameObservation(ip_id=hn_ip.id, source=src, hostname=name, observed_at=now_hn - age))
+
+        # ── 反解名稱對不上（hostname-reverse-dns.spec）：10.20.0.79 改過名，PTR 還指到舊名字、舊名字沒有正解 ─────
+        # 反解區域放在獨立的一台 DNS：e2e-ns1／ns2 在比對群組裡，多一筆會影響 dns-compare 的樣本
+        rv_ip = await ip(subnets["10.20.0.0/24"], "10.20.0.79", "e2e-renamed")
+        rv_srv = await one(DNSServer, name="e2e-ns-rev", type="bind9", server_address="192.0.2.63", enabled=True,
+                           last_sync_at=now_hn, last_error=None)
+        await s.flush()
+        rv_zone = (await s.execute(select(DNSZone).where(DNSZone.server_id == rv_srv.id))).scalars().first()
+        if not rv_zone:
+            rv_zone = DNSZone(server_id=rv_srv.id, name="0.20.10.in-addr.arpa", type="reverse", managed=False,
+                              associated_subnet_ids=[])
+            s.add(rv_zone)
+            await s.flush()
+            s.add(DNSRecord(zone_id=rv_zone.id, name="79.0.20.10.in-addr.arpa", type="PTR",
+                            value="e2e-oldname.corp.example", ttl=300, source="from_dns_pulled",
+                            consistency_state="dns_only", last_seen_at=now_hn,
+                            name_norm="79.0.20.10.in-addr.arpa", value_norm="e2e-oldname.corp.example"))
+        await s.execute(delete(IPHostnameReport).where(IPHostnameReport.ip_id == rv_ip.id))
+        await s.execute(delete(IPHostnameObservation).where(IPHostnameObservation.ip_id == rv_ip.id))
+        s.add(IPHostnameReport(ip_id=rv_ip.id, source="scanner", origin=f"scanner:{name_agent.id}",
+                               hostname="e2e-oldname.corp.example", first_seen_at=now_hn, last_seen_at=now_hn))
+        s.add_all([IPHostnameObservation(ip_id=rv_ip.id, source=src, hostname=name, observed_at=now_hn)
+                   for src, name in (("scanner", "e2e-oldname.corp.example"), ("manual", "e2e-renamed"))])
 
         # ── 作業頁（tasks-filters.spec）：代理回報、資料庫更新、沒有錯誤訊息的失敗探測 ─────
         from app.models.background_task import BackgroundTask

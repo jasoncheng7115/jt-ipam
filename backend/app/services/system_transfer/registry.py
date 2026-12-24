@@ -158,6 +158,9 @@ CATEGORY: dict[str, str] = {
     "isoinsight_leases": "synced",
     "isoinsight_sync_runs": "operational",
     "rustdesk_servers": "integrations",
+    # Sunshine 的 PC 設定與誰可以連；配對金鑰在 Gateway 的資料目錄，搬到別台後要重新配對
+    "sunshine_hosts": "integrations",
+    "sunshine_grants": "integrations",
     "fortigate_firewalls": "integrations",
     "paloalto_firewalls": "integrations",
     "sophos_firewalls": "integrations",
@@ -256,6 +259,8 @@ CATEGORY: dict[str, str] = {
     "impact_dependency_members": "core",
     # RustDesk 客戶端回報的連線／檔案／告警稽核：與 jt-ipam 自己的稽核記錄同性質
     "rustdesk_audit_events": "operational",
+    # Sunshine 每次連線的紀錄與獨占鎖：只對這台主機有意義
+    "sunshine_sessions": "operational",
     # RustDesk「刪除舊註冊」的請求與結果：執行紀錄（等待中的過一天就逾時），不是要跟著搬的設定
     "rustdesk_peer_deletes": "operational",
     "ip_change_log": "operational",

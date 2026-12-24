@@ -43,6 +43,7 @@ from app.services.dhcp_leases import LeaseRun
 from app.services.fw_sightings import SightingBatch
 from app.services.hostname_reports import HostnameRun, enabled_peers
 from app.services.ip_autocreate import match_existing
+from app.services.nat_sources import single_address
 
 
 class DrayTekError(UiError, RuntimeError):
@@ -387,6 +388,7 @@ async def apply_nat(session: AsyncSession, r: DrayTekRouter, rows: list[dict[str
         n.description = ((f"{d['service']} ({ref})" if d.get("service") else ref)
                          + (" (DMZ host: all ports)" if d["kind"] == "dmz" else ""))[:500]
         n.src_ip_id = await _ip_id(d["wan_ip"], external=True)
+        n.ext_address = single_address(d["wan_ip"])
         n.dst_ip_id = await _ip_id(d["private_ip"], external=False)
         n.src_port, n.src_port_to = d["wan_port"], d["wan_port_to"]
         n.dst_port, n.dst_port_to = d["private_port"], d["private_port_to"]

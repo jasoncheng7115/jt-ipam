@@ -9,6 +9,7 @@
  * 段落沒有資料就不回傳（畫面不放空標題）。
  */
 import { fmtClock } from "./datetime";
+import { ptrProblemText } from "./hostnameReports";
 import { virtTech } from "./virt";
 
 export type Translate = (key: string, params?: Record<string, unknown>) => string;
@@ -88,7 +89,8 @@ function mb(v: unknown): string {
 export function conflictLines(d: D | null | undefined, h: SectionHelpers): string[] {
   return ((d?.conflicts ?? []) as D[]).map((c) => {
     const key = `investigate.conflict_${c.code}`;
-    return h.te(key) ? h.t(key, c.params ?? {}) : String(c.code);
+    if (!h.te(key)) return String(c.code);
+    return String(c.code).startsWith("ptr_") ? ptrProblemText(h.t, c.code, c.params ?? {}) : h.t(key, c.params ?? {});
   });
 }
 

@@ -28,6 +28,8 @@ class NATTranslation(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     dst_port: Mapped[int | None] = mapped_column(Integer)
     # 來源介面（OPNsense NAT 規則套用的 interface，如 wan/lan）
     src_interface: Mapped[str | None] = mapped_column(String(64))
+    # 規則對外的位址（防火牆上寫的那一個；別名、介面位址、網段是 NULL）。src_ip_id 要 IPAM 有登錄才連得到
+    ext_address: Mapped[str | None] = mapped_column(String(64))
     protocol: Mapped[str] = mapped_column(String(8), default="any", nullable=False)
     device_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

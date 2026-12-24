@@ -7,6 +7,7 @@ DrayTek 加進 NAT 頁時漏了另一份，客戶兩台 Vigor 在對外開放服
 from __future__ import annotations
 
 import importlib
+import ipaddress
 import uuid
 from typing import Any
 
@@ -26,6 +27,16 @@ SOURCES: dict[str, tuple[str, str]] = {
     "openwrt": ("OpenWrt", "app.models.openwrt:OpenWrtRouter"),
     "draytek": ("DrayTek", "app.models.draytek:DrayTekRouter"),
 }
+
+
+def single_address(raw: Any) -> str | None:
+    """防火牆規則上寫的對外位址 → 單一位址；網段、範圍、別名、介面位址（wanip）、0.0.0.0 回 None。"""
+    try:
+        net = ipaddress.ip_network(str(raw or "").strip(), strict=False)
+    except ValueError:
+        return None
+    a = net.network_address
+    return None if net.num_addresses != 1 or a.is_unspecified else str(a)
 
 
 def _model(kind: str) -> Any:

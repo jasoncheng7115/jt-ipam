@@ -30,6 +30,7 @@ test.setTimeout(900_000);   // 七十幾頁逐一走訪
  */
 const SKIP = new Set([
   "/login", "/ssh/:id", "/sftp/:id", "/rdp/:id", "/vnc/:id", "/novnc/:id", "/bmc/:id", "/rustdesk/:id",
+  "/sunshine/:id",
 ]);
 
 function routePaths(): string[] {

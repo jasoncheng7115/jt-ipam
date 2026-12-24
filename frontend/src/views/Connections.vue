@@ -8,7 +8,8 @@ import {
   NSelect, NTooltip, useMessage, type DataTableColumns,
 } from "naive-ui";
 import { listConnectionTargets } from "@/api/rdp";
-import { TerminalIcon, DisplayIcon, VncIcon, NoVncIcon, OpenNewWindowIcon, RefreshIcon, SearchIcon, RustDeskIcon } from "@/icons";
+import { Sunshine } from "@/api/sunshineAdmin";
+import { TerminalIcon, DisplayIcon, VncIcon, NoVncIcon, OpenNewWindowIcon, RefreshIcon, SearchIcon, RustDeskIcon, SunshineIcon } from "@/icons";
 import { autoSort } from "@/composables/useTableSort";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
 import { useTablePagination } from "@/composables/useTablePagination";
@@ -18,6 +19,8 @@ import { useCustomers } from "@/composables/useCustomers";
 import ColumnPicker from "@/components/ColumnPicker.vue";
 import ExportButton from "@/components/ExportButton.vue";
 import LiveStatusDot from "@/components/LiveStatusDot.vue";
+import SunshineConnectButton from "@/components/SunshineConnectButton.vue";
+import SunshineSessions from "@/components/SunshineSessions.vue";
 import OsCell from "@/components/OsCell.vue";
 import { renderIcon } from "@/icons";
 import type { IPAddress } from "@/types";
@@ -39,7 +42,7 @@ const { query, filtered } = useTableQuickFilter(rows);
 // 工具列篩選：連線類型（SSH / RDP）＋ OS
 const typeFilter = ref<string | null>(null);
 const osFilter = ref<string | null>(null);
-const typeOptions = [{ label: "SSH", value: "ssh" }, { label: "RDP", value: "rdp" }, { label: "VNC", value: "vnc" }, { label: "noVNC/xterm (PVE)", value: "novnc" }, { label: "BMC SOL (Beta)", value: "bmc" }, { label: "RustDesk", value: "rustdesk" }];
+const typeOptions = [{ label: "SSH", value: "ssh" }, { label: "RDP", value: "rdp" }, { label: "VNC", value: "vnc" }, { label: "noVNC/xterm (PVE)", value: "novnc" }, { label: "BMC SOL (Beta)", value: "bmc" }, { label: "RustDesk", value: "rustdesk" }, { label: "Sunshine", value: "sunshine" }];
 const osOptions = computed(() => {
   const seen = new Map<string, string>();
   for (const r of rows.value) {
@@ -57,6 +60,7 @@ const displayRows = computed(() =>
     if (typeFilter.value === "novnc" && !r.novnc_available) return false;
     if (typeFilter.value === "bmc" && !r.bmc_available) return false;
     if (typeFilter.value === "rustdesk" && !r.rustdesk_web_available) return false;
+    if (typeFilter.value === "sunshine" && !r.sunshine_available) return false;
     return true;
   }));
 
@@ -67,7 +71,7 @@ const elWidth = ref(99999);
 const compact = computed(() => {
   const mp = Math.max(1, ...rows.value.map((r) =>
     (r.ssh_available ? 1 : 0) + (r.rdp_available ? 1 : 0) + (r.vnc_available ? 1 : 0) + (r.novnc_available ? 1 : 0) + (r.bmc_available ? 1 : 0)
-    + (r.rustdesk_web_available ? 1 : 0)));
+    + (r.rustdesk_web_available ? 1 : 0) + (r.sunshine_available ? 1 : 0)));
   return elWidth.value < 740 + mp * 115;
 });
 let ro: ResizeObserver | null = null;
@@ -127,8 +131,11 @@ async function refresh() {
   catch (e) { msg.error(apiErrMsg(e)); }
   finally { loading.value = false; }
 }
+// 有過 Sunshine 連線才顯示下面那張清單
+const hasSunshine = ref(false);
 onMounted(() => {
   void refresh();
+  Sunshine.sessions({ state: "all", page_size: 1 }).then((r) => { hasSunshine.value = r.total > 0; }).catch(() => undefined);
   void ensureCustomers();   // 確保「單位」名稱可解析（否則 labelFor 退回顯示 UUID 片段）
   const el = rootRef.value?.$el as HTMLElement | undefined;
   if (el) {
@@ -234,6 +241,7 @@ const allColumns = computed<DataTableColumns<IPAddress>>(() => {
         if (r.rustdesk_web_available)
           groups.push(grp("rustdesk", RustDeskIcon, "RustDesk", t("rustdesk.web_connect"), () => openRustDeskTab(r),
                           rustdeskRowMenu, (k) => onRustDeskRowMenu(k, r)));
+        if (r.sunshine_available) groups.push(h(SunshineConnectButton, { key: "sunshine", address: r, compact: ic }));
         return h("div", { style: "display:flex;gap:6px;flex-wrap:nowrap" }, groups);
       },
     },
@@ -244,6 +252,7 @@ const columns = computed(() =>
 </script>
 
 <template>
+  <div>
   <n-card ref="rootRef" :bordered="false">
     <template #header>
       <span style="display:flex;align-items:center;gap:8px">
@@ -279,6 +288,16 @@ const columns = computed(() =>
       :pagination="pg" :row-key="(r: IPAddress) => r.id"
       size="small" :bordered="false" />
   </n-card>
+  <n-card v-if="hasSunshine" :bordered="false" style="margin-top: 16px" data-testid="sunshine-sessions-card">
+    <template #header>
+      <span style="display:flex;align-items:center;gap:8px">
+        <n-icon :component="SunshineIcon" :size="20" />
+        <span>{{ t("sunshine.sessions_title") }}</span>
+      </span>
+    </template>
+    <SunshineSessions />
+  </n-card>
+  </div>
 </template>
 
 <style scoped>

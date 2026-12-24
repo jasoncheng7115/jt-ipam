@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HostnameReport } from "@/api/hostname";
-import { daysSince, differsFrom, reporterLabel, shortName } from "./hostnameReports";
+import { daysSince, differsFrom, hostnameSourceLabel, reporterLabel, reverseDnsProblem, shortName } from "./hostnameReports";
 
 const t = (k: string) => k;
 const rep = (over: Partial<HostnameReport>): HostnameReport => ({
@@ -25,6 +25,24 @@ describe("hostnameReports", () => {
     // NetBIOS 名稱最多 15 字：被截斷或另外設定時，和 DNS 名稱不同要標出來
     expect(differsFrom("FILESERVER-2019", "fileserver-2019-prod.example.com")).toBe(true);
     expect(differsFrom("anything", null)).toBe(false);
+  });
+
+  it("says that the scan agent's name comes from reverse DNS", () => {
+    expect(hostnameSourceLabel(t, "scanner")).toBe("hostnameSrc.src.scanner");
+    expect(hostnameSourceLabel(t, "somewhere")).toBe("somewhere");
+  });
+
+  it("explains a reverse DNS name that does not match, with the server when known", () => {
+    const tp = (k: string, p?: Record<string, unknown>) => `${k} ${JSON.stringify(p)}`;
+    const r = { ptr: "86.100.51.198.in-addr.arpa", servers: ["dc-a", "dc-b"], now: [], forward: "missing" as const,
+      forward_ips: [], problem: "no_forward" as const };
+    const text = reverseDnsProblem(tp, "old-1.example.test.", r);
+    expect(text).toContain("investigate.conflict_ptr_no_forward");
+    expect(text).toContain('"name":"old-1.example.test"');
+    expect(text).toContain("hostnameSrc.ptr_where");
+    expect(reverseDnsProblem(tp, "x", { ...r, servers: [] })).not.toContain("ptr_where");
+    expect(reverseDnsProblem(tp, "x", { ...r, problem: null })).toBe("");
+    expect(reverseDnsProblem(tp, "x", undefined)).toBe("");
   });
 
   it("counts whole days since the last report", () => {

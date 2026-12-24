@@ -271,6 +271,8 @@ class IPAddressRead(IPAddressBase):
     rustdesk_enabled: bool = False
     # 連線管理頁：相容 RustDesk 的網頁連線可用（IP 啟用、對應到裝置、伺服器開放網頁連線、使用者有權限）
     rustdesk_web_available: bool = False
+    # 瀏覽器連 PC 上的 Sunshine：全站與這個 IP 都開啟，而且使用者在可連線名單裡
+    sunshine_available: bool = False
     # 後端從 oui_vendors 表 lookup 帶上來；前端不用自己查
     mac_vendor: str | None = None
     # 關聯裝置名稱（清單顯示用，前端不用再查）

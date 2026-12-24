@@ -28,3 +28,4 @@ warroom-display-token.spec.ts
 warroom-info-mode.spec.ts
 # 切換「代理自動驗證 jt-ipam」系統設定（2026-11-07）：平行時別的 spec 看到的設定會不一樣
 settings-cards-and-transfer.spec.ts
+sunshine-admin.spec.ts

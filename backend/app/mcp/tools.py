@@ -1434,6 +1434,7 @@ async def list_nat(
             "interface": r.src_interface, "protocol": r.protocol,
             "ip_version": r.ip_version, "disabled": r.disabled, "no_rdr": r.no_rdr, "log": r.log,
             # 來源 / 目的：優先顯示關聯到的 jt-ipam IP，否則顯示防火牆上的別名；*_not＝「除了這些以外」
+            "external_address": r.ext_address,      # 對外的公網位址（防火牆規則上寫的）
             "src_ip": ips.get(r.src_ip_id), "src_alias": r.src_alias, "src_not": r.src_not,
             "src_port": r.src_port, "src_port_to": r.src_port_to, "src_port_alias": r.src_port_alias,
             "dst_ip": ips.get(r.dst_ip_id), "dst_alias": r.dst_alias, "dst_not": r.dst_not,
@@ -4991,7 +4992,7 @@ async def power_calc(
 
 
 # 每個 tool entry：name → (callable, description, json schema for parameters)
-_CONSOLE_KINDS = ("ssh", "sftp", "rdp", "vnc", "novnc", "bmc", "rustdesk")
+_CONSOLE_KINDS = ("ssh", "sftp", "rdp", "vnc", "novnc", "bmc", "rustdesk", "sunshine")
 # 寫入工具參數的列舉值：與 REST schema 同一份來源（改允許清單時工具說明跟著變）
 from app.core.scan_probes import VALID_PROBES as _PROBE_ENUM  # noqa: E402
 from app.schemas.device import _VALID_TYPES as _DEVICE_TYPE_ENUM  # noqa: E402
@@ -5002,7 +5003,7 @@ _IP_STATE_ENUM = _writable_ip_states()
 async def list_connection_targets(
     session: AsyncSession, *, user: User, protocol: str | None = None, limit: int = 200,
 ) -> dict[str, Any]:
-    """瀏覽器遠端連線（SSH／SFTP／RDP／VNC／PVE noVNC／BMC／RustDesk 網頁）已啟用、且呼叫者可連線的 IP。唯讀，絕不回帳密。
+    """瀏覽器遠端連線（SSH／SFTP／RDP／VNC／PVE noVNC／BMC／RustDesk 網頁／Sunshine）已啟用、且呼叫者可連線的 IP。唯讀，絕不回帳密。
 
     篩選與 REST 連線管理頁共用 services/connection_targets（2026-10-15 以前只查 SSH／RDP／VNC，只開了
     noVNC、BMC、RustDesk 的位址整列消失）。另外列出只開 SFTP 的位址（連線管理頁沒有 SFTP 欄）。
@@ -5014,22 +5015,25 @@ async def list_connection_targets(
     proto = (protocol or "").lower().strip()
     if proto and proto not in _CONSOLE_KINDS:
         raise IPAMToolError(f"invalid protocol {proto[:16]!r}; allowed: {', '.join(_CONSOLE_KINDS)}")
-    targets, rd_web, _vis = await usable_connection_targets(session, user=user, include_sftp=True)
+    found = await usable_connection_targets(session, user=user, include_sftp=True)
+    targets, rd_web = found.rows, found.rustdesk_web
     field = {"ssh": "ssh_enabled", "sftp": "sftp_enabled", "rdp": "rdp_enabled", "vnc": "vnc_enabled",
              "novnc": "novnc_enabled", "bmc": "bmc_enabled"}
     pve: dict[Any, Any] = {}
     if proto == "rustdesk":
         targets = [ip for ip in targets if ip.id in rd_web]
+    elif proto == "sunshine":
+        targets = [ip for ip in targets if ip.id in found.sunshine]
     elif proto == "novnc":
         # PVE 主控台要對應得到 Proxmox 的 VM/CT 才算可用（與 REST 的 novnc_available 相同）
         kept = []
         for ip in targets:
-            if ip.novnc_enabled and (tgt := await resolve_pve_target(session, ip)) is not None:
+            if ip.id in found.consoles and ip.novnc_enabled and (tgt := await resolve_pve_target(session, ip)) is not None:
                 pve[ip.id] = tgt
                 kept.append(ip)
         targets = kept
     elif proto:
-        targets = [ip for ip in targets if getattr(ip, field[proto])]
+        targets = [ip for ip in targets if ip.id in found.consoles and getattr(ip, field[proto])]
 
     def _key(ip: IPAddress) -> tuple[int, int]:
         a = ipaddress.ip_address(str(ip.ip).split("/")[0])
@@ -5059,6 +5063,7 @@ async def list_connection_targets(
         dev = devs.get(ip.device_id) if ip.device_id else None
         cust_id = ip.customer_id or (sub[2] if sub else None)
         os_ = await effective_os(session, ip)     # 與 IP 詳細資料頁一致：依來源優先序
+        ok = ip.id in found.consoles              # 只在 Sunshine 名單裡的人，其他方式都不可用
         items.append({
             "ip": str(ip.ip).split("/")[0], "ip_id": str(ip.id),
             "subnet": str(sub[1]) if sub else None,
@@ -5069,9 +5074,10 @@ async def list_connection_targets(
             "device_kind": ip.device_kind, "os": os_["os_guess"], "os_family": os_["os_family"],
             "mac": str(ip.mac) if ip.mac else None,
             # 這個位址可用的連線方式（noVNC 要對應得到 PVE VM/CT；RustDesk 要伺服器開放網頁連線）
-            "ssh": bool(ip.ssh_enabled), "sftp": bool(ip.sftp_enabled), "rdp": bool(ip.rdp_enabled),
-            "vnc": bool(ip.vnc_enabled), "novnc": bool(ip.novnc_enabled and pve.get(ip.id) is not None),
-            "bmc": bool(ip.bmc_enabled), "rustdesk": ip.id in rd_web,
+            "ssh": ok and bool(ip.ssh_enabled), "sftp": ok and bool(ip.sftp_enabled),
+            "rdp": ok and bool(ip.rdp_enabled), "vnc": ok and bool(ip.vnc_enabled),
+            "novnc": ok and bool(ip.novnc_enabled and pve.get(ip.id) is not None),
+            "bmc": ok and bool(ip.bmc_enabled), "rustdesk": ip.id in rd_web, "sunshine": ip.id in found.sunshine,
         })
     return {"items": items, "count": len(items), "total": total, "truncated": total > len(items),
             "protocol": proto or "any"}
@@ -5541,7 +5547,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_connection_targets": {
         "fn": list_connection_targets,
         "description": (
-            "IPs with a browser console you may open (SSH, SFTP, RDP, VNC, Proxmox novnc, BMC, RustDesk). Never "
+            "IPs with a browser console you may open (SSH, SFTP, RDP, VNC, Proxmox novnc, BMC, RustDesk, Sunshine). Never "
             "returns credentials. Optional protocol filter."),
         "parameters": {"type": "object", "properties": {
             "protocol": {"type": "string", "enum": list(_CONSOLE_KINDS)},

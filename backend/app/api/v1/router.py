@@ -88,6 +88,8 @@ from app.api.v1.endpoints import (
     ssh_credentials,
     sso,
     subnets,
+    sunshine,
+    sunshine_console,
     system_logs,
     technitium,
     tools,
@@ -254,6 +256,8 @@ api_v1_router.include_router(snmp.router)
 api_v1_router.include_router(rustdesk.router)
 api_v1_router.include_router(rustdesk_agent.router)
 api_v1_router.include_router(rustdesk_console.router)
+api_v1_router.include_router(sunshine.router)
+api_v1_router.include_router(sunshine_console.router)
 api_v1_router.include_router(audit.router)
 api_v1_router.include_router(users.router)
 api_v1_router.include_router(bg_tasks_endpoint.router)

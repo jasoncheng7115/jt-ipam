@@ -344,6 +344,24 @@ async def can_use_novnc(session: AsyncSession, *, user: User, ip: Any) -> bool:
     return bool(getattr(user, "can_ssh", False))
 
 
+async def can_use_sunshine(session: AsyncSession, *, user: User, ip: Any) -> bool:
+    """是否可用瀏覽器連這個 IP 的 Sunshine（deny-by-default）。
+
+    與其他主控台不同：**一定要明確列在可以連的名單裡**，子網路寫入權、can_ssh、系統管理員都不自動取得。
+    另外要全站開關與這個 IP 都開啟，而且還讀得到這個 IP。
+    """
+    from app.services import sunshine
+    if not (await sunshine.load_settings(session)).enabled:
+        return False
+    host = await sunshine.host_for(session, ip.id)
+    if host is None or not host.enabled:
+        return False
+    if not user.is_admin and await get_object_permission(
+            session, user=user, object_type="subnet", object_id=ip.subnet_id) == "none":
+        return False
+    return await sunshine.is_granted(session, user=user, host_id=host.id)
+
+
 async def visible_ids(
     session: AsyncSession, *, user: User, object_type: ObjectType, required: PermLevel = "read",
 ) -> set[uuid.UUID] | None:

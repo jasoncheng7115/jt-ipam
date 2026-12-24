@@ -1895,6 +1895,21 @@ and the "encryption, certificates and DNS changes" and Tunnel tests in `frontend
 - [ ] Run the fresh-install and the upgrade containers once each; `doctor` shows no new warnings
 - [ ] Look once in Chinese, English and Japanese: form help, test results, error messages, anomaly category, export headers
 
+### External side of NAT rules (2026-12-24, found when production was connected to Cloudflare; tests/test_nat_external_side.py)
+
+- [ ] OPNsense: a forward whose external and internal ports differ (18006 to 8006, for example): the NAT page shows source port 18006 and destination port 8006
+- [ ] "External address" column on the NAT page: a literal address is shown as is, an interface address as `wanip`, an alias as a clickable alias (e2e/nat-status.spec.ts)
+- [ ] Two public addresses on one interface with the same port forwarded to different hosts: the public names on the IP page and in exposed services belong to the right host and are not marked "possible"
+- [ ] The external port is an alias (21115:21117, for example): names proxied by Cloudflare are not listed for that host; an alias containing 443: they are
+- [ ] Change impact: changing a public address written in NAT rules lists those rules; an address that merely starts the same is not matched
+- [ ] 1:1 NAT: both the external address and the internal host are matched
+- [ ] Upgrade: migration 0266 completes and existing NAT rules are unchanged; the external address is filled in after the next firewall sync; downgrade and upgrade again leave the column clean
+
+### How to create the Cloudflare token (2026-12-24)
+
+- [ ] DNS → New → Cloudflare: six steps, with Zone and Account permissions listed separately; "Open this page" opens the API tokens page of Cloudflare in a new tab (e2e/cloudflare.spec.ts)
+- [ ] Compare with the current Cloudflare screens: buttons and menu names still match; check all three languages
+
 ## 7b4. RustDesk Server (open source): **whenever this integration, the RustDesk agent or the IP detail change**
 
 - [ ] **OS source** (`tests/test_os_sources_rustdesk_wazuh.py`): the last entry of the OS precedence on the name / ARP
@@ -2323,6 +2338,67 @@ that touches the agent. They prove what jt-ipam does, **not** that a given vendo
   switch's the MAC table, neighbours and interfaces; devices that already had a target only switch credentials; a
   credential limited to another unit lists each skipped device with the reason
 
+## 7b7. Sunshine remote desktop in the browser (0265): **Beta; whenever this feature, the gateway install, permissions, the Connections page, the nginx WebSocket settings or background clean-up change**
+
+Automated tests (all must pass):
+
+- [ ] Backend: `tests/test_sunshine_proto.py` (frame checks and test vectors), `test_sunshine_gateway.py`, `test_sunshine_service.py`, `test_sunshine_sessions.py`,
+  `test_sunshine_api.py`, `test_sunshine_console.py`, `test_sunshine_installer.py`
+- [ ] Frontend: `e2e/sunshine-admin.spec.ts` (system settings, pairing, people, IP card, history, phone width) and the player page's own unit and e2e tests
+- [ ] Containers: `scripts/test-fresh-install.sh` and `scripts/test-upgrade.sh` check that the gateway answers, is bound to 127.0.0.1 only and that its secret is root:jtipam 640
+
+Settings and permissions:
+
+- [ ] **Off by default**: no new button on IPs after an upgrade; nobody can connect before it is turned on in System Settings
+- [ ] **T02 pairing**: a wrong PIN, a timeout, a cancel and the right PIN; mistakes have no effect; restarting the backend and the gateway does not need a new pairing; after unpairing nobody can connect; the PIN is not in the audit or the logs
+- [ ] **T03 permissions**: an ordinary account that is not listed, an administrator who is not listed and somebody with RDP/VNC permission cannot connect; a listed person without read access to the subnet does not see the IP;
+  somebody allowed on PC-A cannot use the ticket on PC-B; a ticket is refused the second time and after 30 seconds
+- [ ] **T04 replaced PC**: when another Sunshine PC takes over the IP, connecting is blocked until it is paired again
+- [ ] **T05 competition**: two accounts open the same PC and the second sees it is busy (only managers see by whom); a second tab of the same person takes over and the old tab says why; a full site is explained
+- [ ] **T06 withdrawal**: sign out during use, take the person off the list, turn off this PC, turn off the main switch, end it as a manager from the history (a reason is needed): it stops within 2 seconds and every held key is released
+- [ ] **T11 audit**: start, end, failure, refusal and forced end show who, when, which PC, how long and why; neither audit nor logs contain keystrokes, sent text, tickets or the gateway secret
+
+On real PCs (at least one Windows and one Linux):
+
+- [ ] **T01 path**: with all traffic from the user's computer to the PC blocked it still works; the browser's developer tools only show connections to jt-ipam
+- [ ] **Picture and sound**: 1080p60, 1440p60, 120 fps; H.264, HEVC, AV1; a lower frame rate on a still desktop is normal; 10 minutes of video stay in sync; resizing, full screen and changing the resolution
+- [ ] **T07 keyboard and mouse**: accurate in all four corners; dragging, wheel, right button; holding Ctrl while switching tabs leaves no stuck key; special keys; sending non-ASCII text; the UAC screen on Windows
+- [ ] **Game mouse**: enter and leave (Ctrl+Alt+Shift+M), turn the view continuously, Esc both in a window and in full screen
+- [ ] **Send text**: send ASCII, Chinese, emoji and several lines 4 times each and compare every character. Windows uses the default way;
+  Linux defaults to "Send letters, digits and symbols as key presses" and shows the reminder to check. One wrong character now and then is
+  acceptable on Linux (a limit of the host's virtual keyboard), extra line breaks or missing passages are not; no key stays down after cancelling
+- [ ] **Pair again right after cancelling**: the second PIN works at once and the PC keeps no old request (also after a timeout or a backend restart)
+- [ ] **Automatic quality**: a busy computer on a good connection does not reconnect over and over; at most 2 automatic reductions, and none after one that did not help
+- [ ] **Gamepads**: press a button first after connecting; every button, the travel of both triggers, both sticks, the d-pad; vibration; swapping A/B and X/Y; two at once; unplug and reconnect while playing;
+  sticks return to centre when the browser loses focus; the PC recognises them (ViGEmBus on Windows, /dev/uinput on Linux)
+- [ ] **Phones and tablets**: touch, on-screen keyboard, portrait and landscape, a Bluetooth gamepad
+- [ ] **Slow line**: limit it below the chosen quality; the quality comes down by itself and the delay does not keep growing; it recovers with the network
+
+Disconnecting, restoring and faults:
+
+- [ ] **T08 faults**: close the tab, unplug the network, sleep and wake, stop Sunshine on the PC, restart the gateway, restart the backend: the audit gives the right reason, reconnecting works and the game is kept as set
+- [ ] **Keep time**: resume the same game within the time; after it jt-ipam ends it; opening another application ends the kept one first
+- [ ] **Idle and maximum time**: a warning appears first; using only the gamepad counts as activity
+- [ ] **Local pointer**: shown by default (also in browsers with saved preferences); once turned off it stays off after a reload; with a static desktop the added transfer delay does not jump to 33 ms
+- [ ] **Enable switch**: on the IP edit page it looks and works like the SSH, RDP and VNC switches (takes effect with that page's Save); turning it off ends the button on the IP page but keeps pairing, applications and people
+- [ ] **Connection history**: every column sorts from its header (also across pages); the audit entry of the end holds the duration; an IP change assessment that readdresses this PC lists that Sunshine must be paired again
+- [ ] **T12 virtual monitor**: connect to an application with a virtual monitor, then leave for now, end and close the program, close the tab, unplug the network, sign out and stop the gateway; every case ends with the original display layout
+- [ ] **Failed restore**: shut the PC down so that ending fails; administrators are told once and it is tried again when the PC is back
+- [ ] **T13 leave others alone**: while another device uses the PC with native Moonlight, jt-ipam shows it as busy and the clean-up does not touch it
+- [ ] **Automatic setup of a Linux PC** (`tests/test_sunshine_pc_setup.py`, plus a real KDE PC): copy the command from "Linux PC: automatic
+  setup" in "Sunshine settings" and run it on the PC; every line is ok or done. A second run does not restart Sunshine; `--check` changes
+  nothing and `--undo` restores. Then restart Sunshine at least 10 times **with nobody touching the PC**: it must accept connections again
+  within 2 minutes every time
+- [ ] **PC on, Sunshine not running**: check, pairing and connecting all say "answers, but Sunshine is not running" and open the Linux setup
+  command; with the PC off they say it cannot be reached
+- [ ] **T14 headless boot**: cold boot without a monitor, connect, and note whether there is a picture
+
+Deployment and capacity:
+
+- [ ] **T09 capacity**: 10 minutes with one connection and with the maximum; note CPU, memory and network of the gateway and the backend; one more is refused; other pages and consoles stay usable
+- [ ] **T10 regression**: new install, upgrade, offline with `--sunshine-tarball`, failed download (warning only), SSH/RDP/VNC/RustDesk still work when it is off; `doctor` lists the gateway; uninstall removes it
+- [ ] **Texts**: INSTALL, troubleshooting, the API manual and the screens use the same names; Chinese, English and Japanese, dark and light, phone width
+
 ## 7c. Integration sync resilience: **applies to every integration, not just the one you changed**
 
 Real devices are partially readable. A firewall answering "9 of 10 endpoints OK" is the
@@ -2378,6 +2454,13 @@ NAT and address objects from syncing at all, while the UI showed a single error 
   shows "N d ago" on the tag; a name whose short form differs from the one in use (NetBIOS vs DNS) is yellow and the
   tooltip says so, while case or FQDN-vs-short differences are not flagged; the IP investigation lists reporters
   too; a new hostname source must be added to `ORIGIN_MODELS` (guard test)
+- [ ] **A reverse DNS name that does not match says why** (`tests/test_reverse_dns_explain.py`,
+  `e2e/hostname-reverse-dns.spec.ts`): the scan agent's name is labelled "Reverse DNS (scan agent)"; when it differs
+  from the name in use, the line below the tags and the IP investigation name the PTR record, the DNS server, and
+  whether the forward record is missing or points elsewhere; when DNS is already corrected but not looked up again, it
+  says "now points to". No conclusion when both names are right, the domain is not integrated, or it is a subdomain,
+  wildcard, CNAME, empty forward zone or public DNS; IPs set to ignore PTR are not flagged; without global read access
+  the name is visible but the DNS server and record are not
 - [ ] **Several MACs for one IP do not flip** (`test_several_devices_disagreeing_on_a_mac_decide_once_per_sync`,
   `test_mac_run_decides_once_whatever_the_report_order`, `test_two_macs_for_one_ip_in_a_batch_do_not_flip`): three LibreNMS
   devices report A and one reports B -> A, and three rounds log nothing more; a tie that includes the current MAC changes
@@ -2872,6 +2955,7 @@ happy path of "an upload succeeded" is not enough.
 - [ ] **Certificate delivery on IP and device pages** (`tests/test_cert_delivery_on_host.py`, `tests/test_change_impact_more_refs.py`, `e2e/cert-delivery-on-host.spec.ts`): an agent whose last report came from the IP is listed in the IP page's "Certificate delivery" section ("Source address") with version, server verification, last check-in, and each deployed certificate's current flag and days left; an agent linked to the device appears on the device card and on every IP of that device ("Linked device"), even when the device has no IP records; an agent linked to another device that only reports through NAT from this address is not listed there; a push target whose API or verify address is the IP or its host name (case, trailing dot and port do not matter) is listed with the last push and current flag; nothing matched → no section; an account granted only the subnet sees neither agents nor push targets, a read-all viewer sees agents but not push targets; "Last seen by source" has a "Certificate agent" row marked "Not counted" whose time jumps to the device card; the agent name opens the Certificates page on the agents tab (`?tab=agents`) and push targets on the push tab; IP change assessment lists an agent reporting from the address (reference, admin only); live check: open the IP and device pages of a host with a delivery agent
 - [ ] **Switch port VLAN settings** (vlans tests in `tests/test_agent_snmp.py`, port VLAN tests in `tests/test_snmp_collector.py`, ifVlan in `tests/test_device_ports_reconcile.py`, bridge VLAN in `tests/test_mikrotik_phase2.py`, `tests/test_port_vlans.py`): live checks on a Q-BRIDGE switch (access / trunk, PVID, tagged list), classic Cisco IOS (vmVlan and vlanTrunkPortTable) and a MikroTik with bridge VLAN filtering; the VLAN column in the device ports table and "Configured ports" on the VLAN page; the IP page warning when the port's VLAN differs from the subnet's; the IP change assessment finding for the switch port when an address moves to another VLAN
 - [ ] **Install works with an invalid default locale** (`scripts/tests/test_redis_locale.sh`; `PRE_INSTALL='echo LANG=zh_TW.UTF-8 > /etc/default/locale && echo LANG=zh_TW.UTF-8 > /etc/locale.conf && systemctl daemon-reexec' scripts/test-fresh-install.sh ubuntu:26.04`): Redis has the `jt-ipam-locale.conf` drop-in (LC_ALL=C) and install passes every check (before the fix: Redis 8 `Failed to configure LOCALE`); upgrade adds the drop-in and restarts only when it is new and Redis is down; when Redis does not start, install prints who holds the port, Redis's log and a foreground start
+- [ ] **nginx HTTP/2 form follows the nginx version** (`scripts/tests/test_nginx_http2.sh`): on nginx 1.25.1 or later, `nginx -t` after install and after upgrade no longer warns about `listen ... http2`, the site file has one `http2 on;`, and `curl --http2` reports HTTP/2; on Debian 12 and Ubuntu 24.04 the file keeps the old form and nginx starts; a second upgrade changes nothing.
 - [ ] **Install works on a host without IPv6** (`scripts/tests/test_no_ipv6.sh`; `PRE_INSTALL='sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1 net.ipv6.conf.lo.disable_ipv6=1' scripts/test-fresh-install.sh ubuntu:26.04`): Redis binds `127.0.0.1 -::1` and install passes every check with IPv6 off (before the fix: redis-server.service failed); Redis's log is printed when it does not start; live check: on a host booted with `ipv6.disable=1` the nginx site has no `listen [::]` and nginx starts
 - [ ] **Install completes when PostgreSQL has no cluster** (`scripts/tests/test_pg_ready.sh`; `PRE_INSTALL='apt-get install -y -qq postgresql-18 && pg_dropcluster --stop 18 main' scripts/test-fresh-install.sh ubuntu:26.04`): with the packages present but no cluster, install creates one and every check passes (before the fix: `.s.PGSQL.5432` No such file or directory); a stopped cluster is started; a cluster given 5433 stops with the name of the one holding 5432; normal fresh installs still pass
 - [ ] **Availability bars do not merge at any zoom** (`e2e/uptime-cells-pixels.spec.ts`, `src/utils/__tests__/pixelCells.test.ts`): 1920 wide at 50%–175% zoom and 1366 / 1600 wide, each row paints exactly 90 cells with at least one device pixel between neighbours; live check: switch zoom with Ctrl + / Ctrl - in Chrome and Edge, the dashboard "Availability tracking" card and the IP detail bar never stick cells together and hovering a cell still shows its date and state

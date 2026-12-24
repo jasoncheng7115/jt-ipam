@@ -135,6 +135,8 @@ RULES: dict[str, Rule] = {
     "config.subnet_gateway": _r("config", "potential_disruption", "critical", "review", "explicit", "SUBNET_GATEWAY"),
     "config.subnet_dns_server": _r("config", "change_required", "high", "review", "explicit", "SUBNET_DNS_SERVER"),
     "config.jump_host": _r("config", "change_required", "high", "review", "explicit", "JUMP_HOST"),
+    # Sunshine 的配對綁在位址上：改址後配對會凍結，要重新配對才能從瀏覽器連線
+    "config.sunshine_host": _r("config", "change_required", "low", "review", "explicit", "SUNSHINE_HOST"),
     "config.vpn_endpoint": _r("config", "change_required", "high", "review", "explicit", "VPN_ENDPOINT"),
     "config.integration_endpoint": _r("config", "change_required", "high", "review", "explicit", "INTEGRATION_ENDPOINT"),
     "config.dhcp_server_ip": _r("config", "potential_disruption", "high", "review", "explicit", "DHCP_SERVER_ADDRESS"),

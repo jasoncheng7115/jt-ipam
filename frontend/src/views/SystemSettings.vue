@@ -35,6 +35,7 @@ import { evidenceVendorLabel } from "@/utils/investigateSections";
 import { apiErrMsg } from "@/api/client";
 import GlobalSearchSettings from "@/components/GlobalSearchSettings.vue";
 import DnsResolversSettings from "@/components/DnsResolversSettings.vue";
+import SunshineSettings from "@/components/SunshineSettings.vue";
 import ServerCertSettings from "@/components/ServerCertSettings.vue";
 import { runSftpProbe, fmtRate, roughDuration, type ProbeResult } from "@/utils/sftpProbe";
 import {
@@ -862,6 +863,12 @@ async function doPreviewAutolink() {
             </div>
           </div>
         </div>
+      </n-card>
+
+      <!-- Sunshine 瀏覽器遠端桌面（預設關閉；PC 與可以連的人在各個 IP 的頁面設定） -->
+      <n-card class="ss-group" size="small" data-testid="ss-sunshine">
+        <template #header><span class="ss-h">{{ t("sunshine.sys_title") }}</span><n-tag size="small" type="warning" :bordered="false" style="margin-left: 6px">Beta</n-tag></template>
+        <SunshineSettings />
       </n-card>
 
       <!-- 變更影響預演（預設關閉；開了之後選單、IP 頁、裝置頁才有入口） -->

@@ -24,6 +24,7 @@
 | Node | 22 LTS | 無 | 只用來建置前端；`jt-ipam.sh` 安裝時會裝 NodeSource 22（只有 Ubuntu 26.04 內建 22），升級時會把較舊的 Node 換成 22。RHEL 系用發行版自己的 Node 22（EL9 是 `nodejs:22` 模組串流） |
 | guacd | jt-ipam 為該 OS 編的版本 | 無 | **必要**：RDP/VNC 主控台的連線引擎，`jt-ipam.sh` 會裝（見下方 guacd 一節）；舊引擎 aardwolf 改為選用 |
 | Recog | 最新發佈版 | 無 | **選用**：IP 探測用來認出設備與 OS 版本的指紋庫；`jt-ipam.sh` 會下載、每週檢查新版（見下方 Recog 一節） |
+| Sunshine Gateway | moonlight-web-stream 3.1.0 | 無 | **選用**：在瀏覽器操作裝有 Sunshine 的 PC（含遊戲控制器）；`jt-ipam.sh` 會下載並核對，預設不開放（見下方 Sunshine 一節） |
 | 中文字型 | `fonts-noto-cjk`（RHEL 系：`google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`） | 無 | **PDF 報告需要**：後端產生 PDF 時內嵌的中文/日文字型（下載約 60 MB）。`jt-ipam.sh` 安裝與升級時都會裝；升級時連不到 apt 鏡像只會警告，PDF 匯出會說明缺字型（DOCX/ODT 照常可用），之後用 `sudo apt install fonts-noto-cjk` 補上 |
 | SNMP 用戶端工具 | `snmp`（net-snmp；RHEL 系：`net-snmp-utils`） | 無 | **選用**：本機掃描代理做 SNMP 收集（收集者「伺服器」）要用的 `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` 安裝與升級時都會裝（升級裝不起來只會警告）；遠端掃描代理由它的安裝腳本安裝（apt 是 `snmp`、dnf 是 `net-snmp-utils`、apk 是 `net-snmp-tools`）。沒裝時那台代理就只是沒有 SNMP 能力 |
 
@@ -770,6 +771,9 @@ sudo systemctl restart jt-ipam-backend
 **Q: 安裝腳本說 `nginx: $request_id` warning `ssl_stapling ignored, issuer certificate not found`？**
 A: 自簽憑證沒有 issuer 鏈所以 OCSP stapling 用不到，無害。換成正式憑證或 Let's Encrypt 後會消失。
 
+**Q: `nginx -t` 警告 `the "listen ... http2" directive is deprecated`？**
+A: 無害，只要最後是 `test is successful`，設定就有效。nginx 1.25.1 起，HTTP/2 改用獨立一行 `http2 on;`，更舊的 nginx（Debian 12、Ubuntu 24.04）不認得。安裝與升級會依主機上的 nginx 版本自動選寫法。
+
 **Q: 整合測試需要 `JTIPAM_TEST_DATABASE_URL`，正式部署也要嗎？**
 A: 不用。正式部署只需要 `backend.env` 裡的 `POSTGRES_*`。`JTIPAM_TEST_DATABASE_URL` 只是給 pytest 用的另一個 DB（避免污染 prod 資料）。
 
@@ -777,7 +781,7 @@ A: 不用。正式部署只需要 `backend.env` 裡的 `POSTGRES_*`。`JTIPAM_TE
 A: 已知問題（0.3.1 以前）：apt 裝完 nginx 預設啟用 `default` site，會搶 IP-only 訪問。0.3.1+ 的 `install-debian.sh` 會：(1) 自動 `rm /etc/nginx/sites-enabled/default`，(2) jt-ipam site 加 `listen ... default_server`，這樣 IP / FQDN / 任何 hostname 都會走 jt-ipam。舊機可手動：
 ```bash
 sudo rm /etc/nginx/sites-enabled/default
-sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|' /etc/nginx/sites-available/jt-ipam
+sudo sed -i 's|listen 80;|listen 80 default_server;|; s|listen 443 ssl http2;|listen 443 ssl http2 default_server;|; s|listen 443 ssl;|listen 443 ssl default_server;|' /etc/nginx/sites-available/jt-ipam
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
@@ -882,3 +886,109 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 
 授權：guacd 是 Apache-2.0。每個預編檔都附 LICENSE、NOTICE，以及寫明確切原始碼與編譯腳本的 SOURCE 檔。
 這些是 jt-ipam 編譯的版本，不是 Apache 官方發行版。
+
+## Sunshine 瀏覽器遠端桌面（選用，Beta）
+
+在瀏覽器裡玩 PC 上的遊戲或操作它的桌面，支援遊戲控制器（最多 4 個、含震動）、遊戲滑鼠與最高 120 fps。
+使用者的電腦不用裝任何程式；PC 要裝 [Sunshine](https://github.com/LizardByte/Sunshine)。預設關閉。
+
+畫面的路徑是「瀏覽器 → jt-ipam（HTTPS）→ 同一台主機上的 Sunshine Gateway → PC」，瀏覽器不會直接連到 PC。
+Gateway 是 [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) 的官方發佈檔，
+`install` 與 `upgrade` 會自動下載，用 `scripts/sunshine-gateway/SHA256SUMS` 核對後安裝。裝不起來只會提示，不影響其他功能。
+
+### 開始使用
+
+1. 在 PC 安裝 Sunshine，確認它開機或登入後會自己執行。PC 是 Linux 時，先看下面的「[PC 是 Linux](#pc-是-linux)」。
+2. 「管理 → 系統設定 → Sunshine 瀏覽器遠端桌面」打開「開放使用」，Gateway 要顯示「執行中」。
+3. 編輯那台 PC 的 IP，打開「啟用 Sunshine 遠端桌面」，按「Sunshine 設定」，再按「開始配對」。畫面會出現 4 位數 PIN。
+4. 在 PC 上打開 Sunshine 的管理頁（`https://localhost:47990`），到 PIN 頁輸入這組 PIN，裝置名稱填 `jt-ipam`。
+5. 回到設定視窗，選可以開的項目、加入可以連線的人，儲存。
+6. 名單裡的人就能從 IP 詳細頁或「連線管理」頁開始。
+
+### PC 是 Linux
+
+Linux 桌面會先問 PC 前面的人要不要分享畫面，沒有人按「允許」就連不上。在「Sunshine 設定」視窗打開「PC 是 Linux：自動設定」，
+複製指令，到那台 PC 用**登入桌面的帳號**執行一次（不用 sudo，可以重複執行）：
+
+```
+curl -fsSL https://ipam.example.com/api/v1/sunshine/pc-setup.sh | bash
+```
+
+| 做什麼 | 為什麼 |
+|---|---|
+| KDE Plasma 不再詢問 Sunshine 要不要分享畫面 | 把 Sunshine 加進 KDE 的允許清單（`kde-authorized`），KDE 自己的遠端桌面伺服器也用這個清單 |
+| `capture = kwin` 改成 `capture = portal` | Plasma 6.8 起，Flatpak 版的 Sunshine 不能再用 `kwin`。只在 Flatpak 版而且設成 `kwin` 時才改 |
+| 加上看守服務 `jt-ipam-sunshine-watch` | 2026.1106 之前的 Sunshine 可能漏接桌面的回覆，然後永遠等下去（[上游已修正](https://github.com/LizardByte/Sunshine/pull/6044)）。卡住約 15 秒就重新啟動 Sunshine；更新到修正的版本後自己停用 |
+| 設定跟著桌面啟動、重新啟動 Sunshine、測試連接埠 | 沒有要改的東西就不會重新啟動，不影響正在使用的人 |
+
+- 執行之後，Sunshine 看畫面、操作鍵盤滑鼠都**不會再問 PC 前面的人**。連線仍然要先配對，而且要在 jt-ipam 的名單裡。
+- Sunshine 只有在桌面登入之後才會執行。PC 重新開機後也要能連的話，請在 PC 上設定自動登入。
+- GNOME 沒有這種允許清單，第一次要有人在螢幕前按允許並選擇記住，更新後可能會再問。
+- 只看狀態、不改東西：在指令最後加 ` -s -- --check`。還原：加 ` -s -- --undo`。
+- 腳本不安裝套件、不改防火牆，也不碰密碼與配對。看守服務的紀錄：`journalctl --user -u jt-ipam-sunshine-watch`。
+
+### 網路
+
+jt-ipam 主機要連得到 PC 的下列埠（基準埠 47989 改過時，其他埠跟著一起移動）。方向都是 jt-ipam 主機到 PC：
+
+| 埠 | 用途 |
+|---|---|
+| TCP 47984 | 配對後的控制（基準埠 - 5） |
+| TCP 47989 | 基準埠 |
+| TCP 48010 | 建立串流（基準埠 + 21） |
+| UDP 47998 | 畫面（基準埠 + 9） |
+| UDP 47999 | 鍵盤、滑鼠、遊戲控制器（基準埠 + 10） |
+| UDP 48000 | 聲音（基準埠 + 11） |
+
+- 使用者的電腦只需要連到 jt-ipam 的 HTTPS，**不需要開到 PC 的任何埠**。
+- Sunshine 的管理頁（TCP 47990）jt-ipam 用不到，建議維持只能從那台 PC 本機開啟。
+- 目前不支援跳板主機與掃描代理中繼：jt-ipam 主機要能直接連到 PC。
+- jt-ipam 前面還有別的反向代理時，要允許 WebSocket，並關掉緩衝。
+
+### 權限
+
+- **能不能連是獨立的**：只有 IP 的 Sunshine 設定裡列出的使用者與群組可以連，系統管理員也要列進去。能看到這個 IP、能用 RDP 或 VNC 都不代表可以連。
+  名單裡的人另外要有這個子網路的檢視權限，才找得到這個 IP。
+- 設定與配對：系統管理員，或對那個子網路有管理權限的人。
+- 同一台 PC 同時只讓一個人連。全站同時連線數、閒置與單次最長時間在系統設定調整。
+- 開始、結束、失敗、配對與設定變更都有稽核；按鍵與畫面內容不會記錄。
+
+### 中斷與結束
+
+- **暫時離開**（關掉分頁也一樣）：PC 上的程式照項目設定的時間保留（預設 30 分鐘），時間內可以接回去；時間到了由 jt-ipam 結束。
+- **結束並關閉程式**：Sunshine 的工作階段與它開的程式一起結束，PC 上改過的螢幕設定（例如虛擬螢幕）會還原。PC 不會關機，也不會登出。
+- 虛擬螢幕這種一定要還原的項目，把「中斷連線之後」設成「很快結束（虛擬螢幕用）」。
+
+### 主機資源
+
+2026-12-23 用一台 PC 實測：1440p、60 fps、23 Mbit/s 的 H.264 連線，Gateway 用掉約 0.2 個 CPU 核心，jt-ipam 轉送約 0.1 個。
+沒有人連線時 Gateway 約用 4 MB 記憶體。流量會進出 jt-ipam 主機各一次，所以每個人要算兩倍的網路流量。
+不做影像轉碼，編碼由 PC 的顯示卡負責。
+
+### 遊戲控制器
+
+- 接上遊戲控制器後要先按一下任一按鍵，瀏覽器才會告訴網頁有遊戲控制器。
+- PC 是 Windows 時要裝 ViGEmBus（Sunshine 的安裝程式與管理頁都會提示）。
+- PC 是 Linux 時，執行 Sunshine 的帳號要能寫入 `/dev/uinput`；遊戲控制器種類要用到 `/dev/uhid`。
+
+### 要知道的限制
+
+- PC 上已經有人用原生 Moonlight 連線時，jt-ipam 會顯示忙碌，不會搶走。反過來，jt-ipam 開始之後才加入的原生 Moonlight，jt-ipam 分辨不出來，時間到或按「結束並關閉程式」會一起結束。
+- 登出 jt-ipam 會中斷進行中的連線；已經中斷、程式還留著的，照原本的時間結束。
+- 配對資料存在 `/var/lib/jt-ipam-sunshine-gateway`，用 `/etc/jt-ipam/sunshine-gateway.secret` 加密，不在每日備份裡。
+  換主機還原，或這個檔案不見時，每台 PC 都要重新配對；項目與名單不受影響。
+- 在 jt-ipam 解除配對後，PC 的 Sunshine 仍列著 `jt-ipam`，要的話到 Sunshine 管理頁移除。
+- 不支援麥克風、HDR 與雙向剪貼簿（可以把文字送到 PC）。
+
+### 離線主機與檢查
+
+```
+sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --sunshine-tarball ./moonlight-web-x86_64-unknown-linux-musl.tar.gz
+sudo /opt/jt-ipam/scripts/jt-ipam.sh doctor                     # 會列出 Gateway 的狀態
+journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager
+```
+
+- 檔案從 [moonlight-web-stream 發佈頁](https://github.com/MrCreativ3001/moonlight-web-stream/releases)下載，版本要跟 `scripts/sunshine-gateway/source.env` 寫的一樣。
+- 以 `jt-ipam-sunshine-gateway` systemd 服務執行，**只綁 127.0.0.1:18111**，不可以開在其他介面上。
+
+授權：moonlight-web-stream 是 GPL-3.0-or-later，未經修改、以獨立程式執行，原始碼在上面的專案頁。jt-ipam 不散布它的檔案，安裝時由你的主機從官方下載。

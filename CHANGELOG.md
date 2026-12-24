@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Added
+- **Sunshine remote desktop in the browser (Beta)** (user request: connect to Sunshine from the browser, mainly for remote gaming; migration 0265). Play the games on a PC, or work on its desktop, without installing anything on the user's computer. Off by default; turn it on under "Admin → System Settings":
+  - **Picture and control**: up to 120 fps with H.264 / HEVC / AV1; up to 4 gamepads with vibration; a game mouse mode; Esc goes to the game in full screen where the browser supports it; text can be sent to the PC (as key presses on Linux hosts, which handle pasted text poorly; a character may still be repeated or dropped there).
+  - **Setting up a PC**: edit the IP, turn on "Enable Sunshine remote desktop" (a switch like the other consoles), open "Sunshine settings", pair with a PIN (entered on the PC's own admin page), choose the applications that may be opened and the quality limits. "Check" says at which step it stopped.
+  - **A separate permission**: only users and groups on the list may connect, and administrators have to be listed too; being able to see the IP or to use RDP or VNC does not grant it.
+  - **Disconnecting is not ending**: after a disconnect the application is kept as set, then jt-ipam ends it and displays changed on the PC (a virtual monitor) are restored; administrators are told when that fails. A PC in use by a native Moonlight client is shown as busy and never taken over.
+  - **Limits and records**: one person per PC, 1 to 4 across the site; a warning comes before the idle and maximum time end a connection; start, end, failures and settings changes are audited, keystrokes and pictures are not. The history is on the Connections page.
+  - **Network**: the browser only uses HTTPS to jt-ipam and the jt-ipam host connects to the PC; jump hosts and scan agent relays are not supported.
+  - **Sunshine gateway**: install and upgrade download moonlight-web-stream 3.1.0 (GPL-3.0-or-later, unmodified, a separate service bound to this host only) and check its hash; a failure is only a warning. Use `--sunshine-tarball` on offline hosts; `doctor` shows its state.
+  - **IP change assessment**: readdressing lists the Sunshine pairing tied to the address.
+  - **Automatic setup for Linux PCs** (user: nobody can go and press Allow every time): the settings window offers a one-line command. Run once on the PC, KDE no longer asks before the screen is shared, and older Sunshine versions are restarted automatically when they hang. It can be checked and undone.
+  - **Says what is wrong**: a PC that is on but not running Sunshine and a PC that cannot be reached are two different messages.
+- **Hostname disagreements now say why** (user: the scan agent reported an old name and jt-ipam did not show the reason):
+  - "Scanner" is now called **Reverse DNS (scan agent)**: the name comes from a PTR record, the host did not report it itself.
+  - When the name does not match, the IP page, Investigate and its exports say **which PTR record it is, on which DNS server, and where that name resolves to**, also when DNS is already corrected and only the next lookup is missing.
+  - It uses the DNS records already synchronised and draws no conclusion when they are not enough. DNS details need global read access; IPs set to ignore PTR are not flagged.
+- **NAT rules have an External address column**: for OPNsense, pfSense, FortiGate, MikroTik, VyOS, OpenWrt and DrayTek. When a port is an alias, the content of the alias now decides which public names reach it.
+- **Step-by-step instructions for the Cloudflare token** (user: not clear enough): they follow the current Cloudflare screens, list the Zone and Account permissions separately and link straight to the page.
+
+### Fixed
+- **OPNsense NAT rules lacked the external address, and the external port could be wrong**: the current API uses different field names, so the external address was not stored; when the external and internal ports differ (18006 forwarded to 8006, for example), the internal one was recorded as external; 1:1 NAT was not matched to its internal host. With two public addresses on one interface, public DNS names were therefore listed under unrelated hosts. The next firewall sync after the upgrade corrects this.
+- **nginx 1.25.1 and later warned about `listen ... http2` on every configuration test** (customer screenshot): harmless, but it read like a broken configuration. Install and upgrade now write `http2 on;` when the installed nginx knows it and keep the old form on older nginx; the previous file is kept and put back if nginx refuses the new one.
+
 ## [1.0.31] - 2026-12-24
 
 ### Added
@@ -65,7 +90,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 - **OCS inventory could not resolve its foreign key when only part of the models was loaded**: OCS is now in the model registry, with a guard test.
 
 ### Security
-- **OIDC sign-in encodes the token request properly**: every field is encoded as the specification requires, so a value received from outside cannot affect other fields. Client secrets containing characters such as `&`, `+` or `%` now work too.
+- **OIDC sign-in encodes the token request properly**: every field is encoded as the specification requires, so a value received from outside cannot affect other fields. Client secrets containing characters such as `&`, `+` or `%` now work too. Security advisory: [GHSA-p93j-35qm-2r5j](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-p93j-35qm-2r5j). Reported by Ugur Celik (ucsurf).
 - Frontend `axios` 1.22 (GHSA-6746-99mh-37fc, high: with a polluted object prototype, the fetch cancel cleanup throws an uncaught exception); build tool `postcss-selector-parser` 7.1.8 or later (GHSA-67xj-gfww-g738, moderate, not in the shipped files).
 
 ## [1.0.30] - 2026-12-17

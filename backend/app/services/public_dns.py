@@ -93,13 +93,13 @@ class PublicName:
     def wildcard(self) -> bool:
         return self.name.startswith("*.")
 
-    def reaches(self, port: int | None, port_to: int | None = None, protocol: str | None = None) -> bool:
-        """這個名稱在這個對外埠上連不連得到來源站（埠不明就當成連得到）。"""
+    def reaches(self, ports: list[tuple[int, int]] | None, protocol: str | None = None) -> bool:
+        """這個名稱在這些對外埠（起、迄）上連不連得到來源站（埠不明就當成連得到）。"""
         if not self.proxied:
             return True
         if (protocol or "").lower() in ("udp", "icmp", "esp", "gre"):
             return False                      # Cloudflare 到來源站一律走 TCP
-        return port is None or any(port <= p <= (port_to or port) for p in PROXIED_PORTS)
+        return ports is None or any(lo <= p <= hi for p in PROXIED_PORTS for lo, hi in ports)
 
 
 def build_names(records: Iterable[PublicRecord]) -> dict[str, PublicName]:
@@ -183,13 +183,42 @@ def _nat_addresses(nat: dict[str, Any], own: list[_FirewallAddress]) -> tuple[se
     return {a.address for a in own}, len(own) > 1
 
 
-def nat_public_side(nat: Any, kind: str, ext_ip: str | None) -> dict[str, Any]:
+PortAliases = dict[tuple[str, str], list[tuple[int, int]]]
+
+
+def _port_ranges(values: Iterable[Any]) -> list[tuple[int, int]] | None:
+    """「443」「21115:21117」「80-90」→ 起迄清單；有任何一個看不懂（巢狀別名）就回 None，不下結論。"""
+    out = []
+    for v in values:
+        m = re.fullmatch(r"\s*(\d{1,5})(?:\s*[:-]\s*(\d{1,5}))?\s*", str(v))
+        if not m:
+            return None
+        out.append((int(m[1]), int(m[2] or m[1])))
+    return out or None
+
+
+async def port_aliases(session: AsyncSession) -> PortAliases:
+    """（防火牆 id, 別名）→ 埠。NAT 規則的埠寫成別名時，要看內容才知道開了哪些。"""
+    from app.models.firewall import OPNsenseSyncedAlias
+    rows = (await session.execute(select(OPNsenseSyncedAlias.firewall_id, OPNsenseSyncedAlias.name,
+                                         OPNsenseSyncedAlias.content)
+                                  .where(OPNsenseSyncedAlias.alias_type == "port"))).all()
+    return {(str(f), n): r for f, n, c in rows if (r := _port_ranges(c or []))}
+
+
+def nat_public_side(nat: Any, kind: str, ext_ip: str | None, aliases: PortAliases | None = None) -> dict[str, Any]:
     """一條 NAT（NATTranslation）對外的介面、位址與埠。pfSense 的 src_port 是連線來源埠，對外的埠在 dst_port。"""
+    ext_ip = nat.ext_address or ext_ip            # 規則上寫的位址；IPAM 沒登錄也有
     if ext_ip and is_internal_address(ext_ip):
         ext_ip = None
     port, port_to = ((nat.dst_port, nat.dst_port_to) if kind == "pfsense" or not nat.src_port
                      else (nat.src_port, nat.src_port_to))
-    return {"interface": nat.src_interface, "ext_ip": ext_ip, "port": port, "port_to": port_to}
+    ports = [(port, port_to or port)] if port else None
+    if kind != "pfsense" and not nat.src_port and nat.src_port_alias:
+        # 對外埠是別名：看別名的內容。內容不明時不拿內部埠頂替
+        ref = str(nat.source_origin or "").partition(":")[2]
+        ports = (aliases or {}).get((ref, nat.src_port_alias)) or _port_ranges([nat.src_port_alias])
+    return {"interface": nat.src_interface, "ext_ip": ext_ip, "ports": ports}
 
 
 async def names_for_host(session: AsyncSession, ip: str, ip_id: uuid.UUID | None) -> list[dict[str, Any]]:
@@ -216,13 +245,12 @@ async def names_for_host(session: AsyncSession, ip: str, ip_id: uuid.UUID | None
     if not names:
         return sorted(out.values(), key=lambda x: x["name"])
 
-    def add(n: PublicName, address: str, ambiguous: bool, via: str, port: int | None) -> None:
+    def add(n: PublicName, address: str, ambiguous: bool, via: str, ports: list[tuple[int, int]] | None) -> None:
         cur = out.setdefault(n.name, {"name": n.name, "proxied": n.proxied, "address": address, "ambiguous": ambiguous,
                                       "via": via, "ports": [], "server": n.server})
         if cur["ambiguous"] and not ambiguous:
             cur.update(address=address, ambiguous=False)
-        if port is not None and port not in cur["ports"]:
-            cur["ports"].append(port)
+        cur["ports"].extend(p for p, _to in ports or [] if p not in cur["ports"])
 
     for n in names.values():
         if ip in n.addresses:
@@ -233,14 +261,15 @@ async def names_for_host(session: AsyncSession, ip: str, ip_id: uuid.UUID | None
                NATTranslation.disabled.is_(False)))).all() if ip_id else []
     if nats:
         own, inst = await firewall_addresses(session), await instance_names(session)
+        aliases = await port_aliases(session)
         for nat, ext in nats:
             kind, ref = parse_origin(nat.source_origin)
-            side = nat_public_side(nat, kind, ext)
+            side = nat_public_side(nat, kind, ext, aliases)
             addrs, ambiguous = _nat_addresses(side, own.get(str(inst.get(ref) if ref else ""), []))
             for n in names.values():
                 hit = sorted(addrs & set(n.addresses))
-                if hit and n.reaches(side["port"], side["port_to"], nat.protocol):
-                    add(n, hit[0], ambiguous, "nat", side["port"])
+                if hit and n.reaches(side["ports"], nat.protocol):
+                    add(n, hit[0], ambiguous, "nat", side["ports"])
     for x in out.values():
         x["ports"].sort()
     return sorted(out.values(), key=lambda x: x["name"])
@@ -285,7 +314,7 @@ async def attach_to_surface(session: AsyncSession, items: list[dict[str, Any]]) 
         addrs, ambiguous = _nat_addresses(nat, own.get(str(it.get("firewall") or ""), []))
         for a in sorted(addrs):
             for n in by_addr.get(a, []):
-                if n.reaches(nat.get("port"), nat.get("port_to"), it.get("protocol")):
+                if n.reaches(nat.get("ports"), it.get("protocol")):
                     add(it, n, a, ambiguous)
         if ip:
             by_target.setdefault((it.get("firewall"), ip, str(it.get("port") or "")), []).append(it)

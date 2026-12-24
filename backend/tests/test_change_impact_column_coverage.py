@@ -36,6 +36,7 @@ COVERED: set[tuple[str, str]] = {
     ("circuits", "ip_address"), ("circuits", "gateway"), ("circuits", "dns_servers"),
     ("vpn_tunnels", "a_endpoint"), ("vpn_tunnels", "b_endpoint"),
     ("jump_hosts", "host"),
+    ("sunshine_hosts", "host_name"), ("sunshine_hosts", "paired_address"),
     ("impact_service_endpoints", "hostname"),
     ("webhook_subscriptions", "target_url"),
     ("scan_agents", "agent_url"),
@@ -46,6 +47,8 @@ COVERED: set[tuple[str, str]] = {
     ("isoinsight_leases", "ip"),
     # Technitium 範圍發給用戶端的選項（adapters_net.dhcp 的 scope_options）
     ("technitium_dhcp_scopes", "router"), ("technitium_dhcp_scopes", "server_address"),
+    # NAT 規則對外的位址（adapters_net.nat）
+    ("nat_translations", "ext_address"),
     # 防火牆（MikroTik 的位址清單與規則；其他廠牌的規則欄位名稱不像位址，由 adapters_net 讀）
     ("mikrotik_address_lists", "address"),
     ("mikrotik_rules", "src_address"), ("mikrotik_rules", "dst_address"), ("mikrotik_rules", "to_addresses"),
@@ -89,6 +92,8 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("api_tokens", "last_used_ip"): "歷史：API 呼叫者上次的來源位址",
     ("k8s_cidrs", "cidr"): "叢集內部網段（Pod／Service），不是實體網路上的位址；跟子網路重疊由異常偵測的 Kubernetes 位址衝突處理",
     ("k8s_hostnames", "host"): "網域名稱本身不是位址；評估從同一列的 ip 找到它，再把名稱列在 virt.k8s_hostname 裡（DNS 要一起改）",
+    ("sunshine_sessions", "address"): "歷史：Sunshine 連線紀錄當時的位址",
+    ("sunshine_sessions", "host_name"): "歷史：Sunshine 連線紀錄當時的主機名稱",
     ("audit_logs", "actor_ip"): "歷史：稽核記錄不可改",
     ("integration_own_addresses", "address"): "鏡像：整合回報的設備自身介面位址，每輪同步重抓；整合本身的連線位址已在評估內",
     ("users", "last_login_ip"): "歷史：使用者上次登入的來源位址",

@@ -87,7 +87,12 @@ test("Cloudflare form: only a name and an API token, no internal-DNS options", a
   const modal = page.locator(".n-modal").last();
   const help = modal.getByTestId("cf-token-help");
   await expect(help.locator("tbody tr")).toHaveCount(6);
-  await expect(help.locator("tr", { hasText: "Zone / DNS / Read" })).toContainText("必要");
+  // 建立 token 時 Cloudflare 分 Zone 與 Account 兩個 policy：說明也分成兩段，照著做才對得起來（使用者 2026-12-24）
+  await expect(help.getByTestId("cf-policy-zone").locator("tr")).toHaveCount(4);
+  await expect(help.getByTestId("cf-policy-account").locator("tr")).toHaveCount(2);
+  await expect(help.locator("tr", { hasText: "DNS" }).first()).toContainText("必要");
+  await expect(help).toContainText("Start from scratch");
+  await expect(help.locator("a")).toHaveAttribute("href", /^https:\/\/dash\.cloudflare\.com\//);
   await expect(help.locator("tr", { hasText: "Cloudflare Tunnel" })).toContainText("選用");
   await expect(help.locator("tr", { hasText: "Access: Apps and Policies" })).toContainText("選用");
   for (const gone of ["X-API-Key", "比對群組", "API URL"]) await expect(modal).not.toContainText(gone);

@@ -58,7 +58,7 @@
                            :title="`${t('hostnameSrc.sources')}（${d.hostname_sources.length}）`"
                            name="names">
             <div v-for="h in d.hostname_sources" :key="h.source + h.hostname" class="inv-row">
-              <b>{{ sourceLabel(t, h.source) }}</b>：{{ h.hostname }}
+              <b>{{ hostnameSourceLabel(t, h.source) }}</b>：{{ h.hostname }}
               <span v-if="h.reports?.length" style="opacity: .7">（{{ reportersText(h) }}）</span>
             </div>
           </n-collapse-item>
@@ -168,8 +168,7 @@ import { investigate } from "@/api/investigate";
 import { narrativeStream } from "@/api/investigate";
 import { TestIcon } from "@/icons";
 import { fmtDateTime } from "@/utils/datetime";
-import { reporterLabel } from "@/utils/hostnameReports";
-import { sourceLabel } from "@/utils/sourceLabel";
+import { hostnameSourceLabel, reporterLabel } from "@/utils/hostnameReports";
 import type { HostnameReport } from "@/api/hostname";
 import { lnmsStatusLabel, wazuhStatusLabel } from "@/utils/integrationStatus";
 import { renderMarkdown } from "@/utils/markdown";
@@ -279,7 +278,7 @@ function sectionsForReport(): ReportSection[] {
     ...plain(headList.value),
     { title: t("investigate.sec_names"),
       lines: (v.hostname_sources ?? []).map((h: any) =>
-        `${sourceLabel(t, h.source)}：${h.hostname}${h.reports?.length ? `（${reportersText(h)}）` : ""}`) },
+        `${hostnameSourceLabel(t, h.source)}：${h.hostname}${h.reports?.length ? `（${reportersText(h)}）` : ""}`) },
     { title: "OS", lines: osList.value },
     { title: t("investigate.sec_mon"), lines: monitorList.value },
     ...plain(midList.value),

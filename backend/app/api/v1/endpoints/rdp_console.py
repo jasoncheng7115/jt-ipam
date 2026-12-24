@@ -166,12 +166,16 @@ async def list_connection_targets(
     再依「對該子網路有 write」或「具 can_ssh 能力且至少 read」逐筆放行。每筆回 ssh/rdp 兩旗標。
     相容 RustDesk 的網頁連線（can_use_rustdesk 同一套權限）：IP 開了 rustdesk_enabled、對應到的 RustDesk
     裝置所在的伺服器開放網頁連線，才算一種可用的連線；只開了 RustDesk 卻不能網頁連線的 IP 不列出。
+    Sunshine：看可連線名單，名單裡的人只要讀得到 IP 就列出（其他連線方式照上面的權限）。
     """
     # 篩選與 AI 工具 list_connection_targets 共用（services/connection_targets）
     from app.services.connection_targets import usable_connection_targets
-    targets, rd_web, vis = await usable_connection_targets(session, user=user)
-    kept = [(ip, bool(ip.ssh_enabled), bool(ip.rdp_enabled), bool(ip.vnc_enabled), bool(ip.bmc_enabled))
-            for ip in targets]
+    targets = await usable_connection_targets(session, user=user)
+    vis = targets.visible
+    # 只在 Sunshine 名單裡的人，其他連線方式一律不可用
+    kept = [(ip, ok and bool(ip.ssh_enabled), ok and bool(ip.rdp_enabled), ok and bool(ip.vnc_enabled),
+             ok and bool(ip.bmc_enabled))
+            for ip in targets.rows for ok in (ip.id in targets.consoles,)]
 
     dev_ids = {ip.device_id for ip, *_ in kept if ip.device_id}
     dev_names: dict[uuid.UUID, str] = {}
@@ -216,8 +220,9 @@ async def list_connection_targets(
         r.rdp_available = rdp_ok
         r.vnc_available = vnc_ok
         r.bmc_available = bmc_ok
-        r.rustdesk_web_available = ip.id in rd_web
-        if ip.novnc_enabled:  # PVE 主控台：已啟用且對應到 PVE VM/CT（權限已在 kept 過濾）
+        r.rustdesk_web_available = ip.id in targets.rustdesk_web
+        r.sunshine_available = ip.id in targets.sunshine
+        if ip.novnc_enabled and ip.id in targets.consoles:  # PVE 主控台：已啟用且對應到 PVE VM/CT（權限已在 kept 過濾）
             from app.services.pve_console import resolve_pve_target
             tgt = await resolve_pve_target(session, ip)
             if tgt is not None:

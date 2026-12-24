@@ -48,6 +48,8 @@ EXEMPT: dict[str, str] = {
     # phpIPAM 相容 API 的 session 操作（登入本身有稽核）
     "user.py::logout": "phpIPAM 相容 API 的 session 結束",
     "user.py::extend": "phpIPAM 相容 API 的 session 延長",
+    # 只是預約＋換票證；真正連上或失敗時由 WebSocket 寫 sunshine.session_start / session_failed
+    "sunshine_console.py::create_session": "換發單次票證，連線的開始、失敗與結束都由同檔案的 WebSocket 稽核",
     # 寄出通知本身就會留下通知記錄
     "addresses.py::notify_stale": "寄送失聯提醒，通知本身即記錄",
 }

@@ -959,6 +959,8 @@ async def get_address(
         out.rustdesk["connect_uri"] = None
         out.rustdesk["web_available"] = False
         out.rustdesk["file_available"] = False
+    from app.services.permission import can_use_sunshine
+    out.sunshine_available = await can_use_sunshine(session, user=user, ip=obj)
     from app.services.cert_delivery import for_host as cert_delivery_for_host
     out.cert_delivery = await cert_delivery_for_host(
         session, user, ip_texts=[str(obj.ip).split("/")[0]], device_id=obj.device_id,
@@ -1236,6 +1238,12 @@ async def get_address_hostname_sources(
     # 逐台回報（客戶 2026-10-11：要看得出名字是哪一台代理／哪個整合給的）。observed_at 只在名稱改變時才動，
     # 「最後一次有人回報」要看 reports 的 last_seen_at；沒有逐台記錄的（手動）退回 observed_at
     reports = await reports_by_source(session, address_id)
+    # 掃描代理的名稱是查反解來的：有全域讀取權限的人看得到是哪一筆 PTR（與 /dns 同一個門檻）
+    from app.mcp.tools import has_global_read
+    from app.services.reverse_dns import explain_reverse_name
+    scanned = next((r.hostname for r in rows if r.source == "scanner"), None)
+    rdns = (await explain_reverse_name(session, ip=str(obj.ip), name=scanned, current=obj.hostname)
+            if scanned and await has_global_read(session, user) else None)
     return {
         "effective": obj.hostname,
         "pin": obj.hostname_source_pin,
@@ -1245,7 +1253,8 @@ async def get_address_hostname_sources(
              "observed_at": r.observed_at.isoformat(),
              "last_seen_at": max((x["last_seen_at"] for x in reports.get(r.source, []) if x["last_seen_at"]),
                                  default=r.observed_at.isoformat()),
-             "reports": reports.get(r.source, [])}
+             "reports": reports.get(r.source, []),
+             **({"reverse_dns": rdns} if rdns and r.source == "scanner" else {})}
             for r in rows
         ],
     }

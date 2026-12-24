@@ -57,6 +57,12 @@ const routes: RouteRecordRaw[] = [
     component: () => import("@/views/RustDeskFilesConsole.vue"),
   },
   {
+    // 另開分頁的全頁遠端畫面播放器（遠端遊戲為主；?profile= 要開的項目編號、?ip= 顯示用；不套 MainLayout；仍需登入）
+    path: "/sunshine/:id",
+    name: "sunshine-console",
+    component: () => import("@/views/SunshineConsole.vue"),
+  },
+  {
     // 戰情室（大螢幕看板，2026-10-21）：不套 MainLayout、不走登入守衛 —— 電視可以只帶顯示權杖，
     // 頁面自己判斷（有權杖用權杖；沒有就照一般登入流程）
     path: "/warroom",

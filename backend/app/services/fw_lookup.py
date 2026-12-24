@@ -482,7 +482,7 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     from app.models.pfsense import PfSenseFirewall
     from app.models.subnet import Subnet
     from app.models.wazuh import WazuhAgent
-    from app.services.public_dns import attach_to_surface, nat_public_side
+    from app.services.public_dns import attach_to_surface, nat_public_side, port_aliases
 
     items: list[dict[str, Any]] = []
 
@@ -533,6 +533,7 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     ext_ips = {i: ip for i, ip in (await session.execute(
         select(IPAddress.id, func.host(IPAddress.ip))
         .where(in_values(IPAddress.id, {n.src_ip_id for n in nats if n.src_ip_id})))).all()}
+    aliases = await port_aliases(session)
     for n in nats:
         ident = await identity(None, n.dst_ip_id) if n.dst_ip_id else {"registered": False}
         # 目標 IP 與埠**都**不明（如 OPNsense 的 Anti-Lockout 自動規則）→ 不可判定，
@@ -546,7 +547,7 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
             "name": n.name, "protocol": n.protocol,
             "port": n.dst_port, "descr": (n.description or "")[:120],
             "identity": ident, "origin": str(inst) if inst else None,
-            "_nat": nat_public_side(n, kind, ext_ips.get(n.src_ip_id)),   # 對外那一側（配公開 DNS 的名稱用）
+            "_nat": nat_public_side(n, kind, ext_ips.get(n.src_ip_id), aliases),   # 對外那一側（配公開 DNS 的名稱用）
         })
 
     # ── WAN 放行規則、目的為單一 IP ──
