@@ -386,7 +386,7 @@ export const RustDeskIcon = () => h("svg", {
 ]);
 export const ExpandIcon = Expand;                  // 重新調整大小 / 自動縮放
 export const ReduceIcon = Reduce;                  // 原始解析度（1:1）
-export const SunshineIcon = Gamepad;               // Sunshine 遠端桌面（主要是遠端玩遊戲）
+export const SunshineIcon = Gamepad;               // Sunshine 遠端桌面（3D 繪圖、遊戲、需要流暢畫面的工作）
 export const EndAppIcon = SystemShut;        // 連同 PC 上的程式一起結束
 export const FullscreenIcon = Maximize;            // 全螢幕
 export const GamepadIcon = Gamepad;                // 遊戲控制器

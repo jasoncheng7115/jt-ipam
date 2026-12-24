@@ -1,4 +1,4 @@
-"""sunshine：Sunshine 瀏覽器遠端桌面
+"""sunshine：Sunshine 遠端桌面
 
 - sunshine_hosts：哪些 IP 上的 PC 可以連、核准的項目、畫質上限、配對狀態
 - sunshine_grants：誰可以連（使用者或群組）

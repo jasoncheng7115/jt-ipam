@@ -1,4 +1,4 @@
-"""Sunshine 瀏覽器遠端桌面：全站設定、PC 的設定與檢查、配對。連線的租約與收尾在 sunshine_sessions。
+"""Sunshine 遠端桌面：全站設定、PC 的設定與檢查、配對。連線的租約與收尾在 sunshine_sessions。
 
 - **可以連的人要另外列**（SunshineGrant）：看得到 IP、可以用 RDP／VNC、是管理員都不自動取得
 - 能管理的人＝系統管理員，或對那個子網路有管理權的人；管理權也不等於可以連

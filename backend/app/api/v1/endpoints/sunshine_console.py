@@ -1,4 +1,4 @@
-"""Sunshine 瀏覽器遠端桌面的連線：換發票證＋WebSocket（瀏覽器 ↔ 後端 ↔ 本機 Gateway ↔ PC）。
+"""Sunshine 遠端桌面的連線：換發票證＋WebSocket（瀏覽器 ↔ 後端 ↔ 本機 Gateway ↔ PC）。
 
 外層格式見 services/sunshine_proto。這裡負責權限、租約、上限、稽核與收尾，影音與操作原樣轉送。
 

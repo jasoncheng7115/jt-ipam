@@ -2338,7 +2338,7 @@ that touches the agent. They prove what jt-ipam does, **not** that a given vendo
   switch's the MAC table, neighbours and interfaces; devices that already had a target only switch credentials; a
   credential limited to another unit lists each skipped device with the reason
 
-## 7b7. Sunshine remote desktop in the browser (0265): **Beta; whenever this feature, the gateway install, permissions, the Connections page, the nginx WebSocket settings or background clean-up change**
+## 7b7. Sunshine remote desktop (0265): **Beta; whenever this feature, the gateway install, permissions, the Connections page, the nginx WebSocket settings or background clean-up change**
 
 Automated tests (all must pass):
 

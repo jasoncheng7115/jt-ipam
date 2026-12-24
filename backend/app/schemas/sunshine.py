@@ -1,4 +1,4 @@
-"""Sunshine 瀏覽器遠端桌面的 schema。"""
+"""Sunshine 遠端桌面的 schema。"""
 from __future__ import annotations
 
 import uuid

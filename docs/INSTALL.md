@@ -935,9 +935,9 @@ Licensing: guacd is Apache-2.0, and each package includes its LICENSE, NOTICE an
 naming the exact source and build scripts. These builds are made by jt-ipam; they are not
 official Apache releases.
 
-## Sunshine remote desktop in the browser (optional, Beta)
+## Sunshine remote desktop (optional, Beta)
 
-Play the games on a PC, or work on its desktop, in a browser: gamepads (up to 4, with vibration), a game mouse mode and
+Do 3D drawing, play games or work on a PC's desktop in a browser: gamepads (up to 4, with vibration), a game mouse mode and
 up to 120 fps. Nothing is installed on the user's computer; the PC runs [Sunshine](https://github.com/LizardByte/Sunshine). Off by default.
 
 The picture travels browser → jt-ipam (HTTPS) → the Sunshine gateway on the same host → PC, so the browser never connects to
@@ -948,7 +948,7 @@ fails you only get a warning; everything else works.
 ### Getting started
 
 1. Install Sunshine on the PC and make sure it starts by itself after boot or sign-in. For a Linux PC, read "[Linux PCs](#linux-pcs)" below first.
-2. Turn on "Admin → System Settings → Sunshine remote desktop in the browser". The gateway must show "Running".
+2. Turn on "Admin → System Settings → Sunshine remote desktop". The gateway must show "Running".
 3. Edit the IP of the PC, turn on "Enable Sunshine remote desktop", open "Sunshine settings", then choose "Pair". A 4-digit PIN appears.
 4. On the PC open the Sunshine admin page (`https://localhost:47990`), go to the PIN page, enter the PIN and use `jt-ipam` as the device name.
 5. Back in the settings, choose the applications that may be opened, add the people who may connect, and save.

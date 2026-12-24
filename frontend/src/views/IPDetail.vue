@@ -166,7 +166,7 @@ watch(() => route.params.id, (id) => { if (id) load(String(id)); });
         <UptimeBar :address-id="addr.id" :days="90" />
       </n-card>
 
-      <!-- Sunshine 瀏覽器遠端桌面：能連的人，或這台已經設定過，才會出現 -->
+      <!-- Sunshine 遠端桌面：能連的人，或這台已經設定過，才會出現 -->
       <SunshineIpCard v-if="addr" :key="`${addr.id}:${sunshineSeen}`" :address="addr" @changed="refreshSunshine" />
 
       <!-- 對外路徑：網際網路 → WAN IP → 防火牆 → [手動插入] → 交換器埠 → 內部主機（有 NAT 轉發才出現） -->

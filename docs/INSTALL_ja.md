@@ -961,9 +961,9 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 ライセンス：guacd は Apache-2.0 です。各パッケージには LICENSE、NOTICE、正確なソースとビルドスクリプトを記した SOURCE ファイルが含まれます。
 これらは jt-ipam がビルドしたもので、Apache の公式リリースではありません。
 
-## Sunshine ブラウザーリモートデスクトップ（任意、Beta）
+## Sunshine リモートデスクトップ（任意、Beta）
 
-PC 上のゲームやデスクトップをブラウザーで操作できます。ゲームパッド（最大 4 台、振動対応）、ゲームマウス、最大 120 fps に対応します。
+PC での 3D 作図、ゲーム、デスクトップ作業をブラウザーで行えます。ゲームパッド（最大 4 台、振動対応）、ゲームマウス、最大 120 fps に対応します。
 利用者のパソコンには何もインストールしません。PC には [Sunshine](https://github.com/LizardByte/Sunshine) が必要です。既定ではオフです。
 
 映像の経路は「ブラウザー → jt-ipam（HTTPS）→ 同じホスト上の Sunshine Gateway → PC」で、ブラウザーが PC に直接つながることはありません。
@@ -973,7 +973,7 @@ Gateway は [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-we
 ### 使い始める
 
 1. PC に Sunshine をインストールし、起動時またはサインイン時に自動で動くことを確認します。Linux の PC の場合は、先に下の「[Linux の PC](#linux-の-pc)」を読んでください。
-2. 「管理 → システム設定 → Sunshine ブラウザーリモートデスクトップ」を有効にします。Gateway が「稼働中」と表示されている必要があります。
+2. 「管理 → システム設定 → Sunshine リモートデスクトップ」を有効にします。Gateway が「稼働中」と表示されている必要があります。
 3. その PC の IP を編集し、「Sunshine リモートデスクトップを有効化」をオンにして「Sunshine 設定」を開き、「ペアリング」を押します。4 桁の PIN が表示されます。
 4. PC で Sunshine の管理ページ（`https://localhost:47990`）を開き、PIN ページにこの PIN を入力します。デバイス名は `jt-ipam` にします。
 5. 設定画面に戻り、開けるアプリと接続できる人を選んで保存します。

@@ -887,9 +887,9 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 授權：guacd 是 Apache-2.0。每個預編檔都附 LICENSE、NOTICE，以及寫明確切原始碼與編譯腳本的 SOURCE 檔。
 這些是 jt-ipam 編譯的版本，不是 Apache 官方發行版。
 
-## Sunshine 瀏覽器遠端桌面（選用，Beta）
+## Sunshine 遠端桌面（選用，Beta）
 
-在瀏覽器裡玩 PC 上的遊戲或操作它的桌面，支援遊戲控制器（最多 4 個、含震動）、遊戲滑鼠與最高 120 fps。
+在瀏覽器裡用 PC 做 3D 繪圖、玩遊戲或操作它的桌面，支援遊戲控制器（最多 4 個、含震動）、遊戲滑鼠與最高 120 fps。
 使用者的電腦不用裝任何程式；PC 要裝 [Sunshine](https://github.com/LizardByte/Sunshine)。預設關閉。
 
 畫面的路徑是「瀏覽器 → jt-ipam（HTTPS）→ 同一台主機上的 Sunshine Gateway → PC」，瀏覽器不會直接連到 PC。
@@ -899,7 +899,7 @@ Gateway 是 [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-we
 ### 開始使用
 
 1. 在 PC 安裝 Sunshine，確認它開機或登入後會自己執行。PC 是 Linux 時，先看下面的「[PC 是 Linux](#pc-是-linux)」。
-2. 「管理 → 系統設定 → Sunshine 瀏覽器遠端桌面」打開「開放使用」，Gateway 要顯示「執行中」。
+2. 「管理 → 系統設定 → Sunshine 遠端桌面」打開「開放使用」，Gateway 要顯示「執行中」。
 3. 編輯那台 PC 的 IP，打開「啟用 Sunshine 遠端桌面」，按「Sunshine 設定」，再按「開始配對」。畫面會出現 4 位數 PIN。
 4. 在 PC 上打開 Sunshine 的管理頁（`https://localhost:47990`），到 PIN 頁輸入這組 PIN，裝置名稱填 `jt-ipam`。
 5. 回到設定視窗，選可以開的項目、加入可以連線的人，儲存。

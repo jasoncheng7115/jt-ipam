@@ -865,7 +865,7 @@ async function doPreviewAutolink() {
         </div>
       </n-card>
 
-      <!-- Sunshine 瀏覽器遠端桌面（預設關閉；PC 與可以連的人在各個 IP 的頁面設定） -->
+      <!-- Sunshine 遠端桌面（預設關閉；PC 與可以連的人在各個 IP 的頁面設定） -->
       <n-card class="ss-group" size="small" data-testid="ss-sunshine">
         <template #header><span class="ss-h">{{ t("sunshine.sys_title") }}</span><n-tag size="small" type="warning" :bordered="false" style="margin-left: 6px">Beta</n-tag></template>
         <SunshineSettings />

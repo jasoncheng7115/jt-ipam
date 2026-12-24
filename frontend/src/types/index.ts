@@ -213,7 +213,7 @@ export interface IPAddress {
   /** 連線管理頁：相容 RustDesk 的網頁連線可用 */
   rustdesk_web_available?: boolean;
   bmc_available?: boolean;
-  /** Sunshine 瀏覽器遠端桌面：本人在可以連的名單裡，而且全站與這個 IP 都開啟 */
+  /** Sunshine 遠端桌面：本人在可以連的名單裡，而且全站與這個 IP 都開啟 */
   sunshine_available?: boolean;
   pve?: { kind: "vm" | "ct"; node: string; vmid: number; cluster: string | null } | null;
   mac_vendor: string | null;

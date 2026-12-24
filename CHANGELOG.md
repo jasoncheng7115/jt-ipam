@@ -4,10 +4,10 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.32] - 2026-12-24
 
 ### Added
-- **Sunshine remote desktop in the browser (Beta)** (user request: connect to Sunshine from the browser, mainly for remote gaming; migration 0265). Play the games on a PC, or work on its desktop, without installing anything on the user's computer. Off by default; turn it on under "Admin → System Settings":
+- **Sunshine remote desktop (Beta)** (user request: connect to Sunshine from the browser, for work that needs smooth graphics, such as 3D drawing and games; migration 0265). Do 3D drawing, play games or work on a PC's desktop without installing anything on the user's computer. Off by default; turn it on under "Admin → System Settings":
   - **Picture and control**: up to 120 fps with H.264 / HEVC / AV1; up to 4 gamepads with vibration; a game mouse mode; Esc goes to the game in full screen where the browser supports it; text can be sent to the PC (as key presses on Linux hosts, which handle pasted text poorly; a character may still be repeated or dropped there).
   - **Setting up a PC**: edit the IP, turn on "Enable Sunshine remote desktop" (a switch like the other consoles), open "Sunshine settings", pair with a PIN (entered on the PC's own admin page), choose the applications that may be opened and the quality limits. "Check" says at which step it stopped.
   - **A separate permission**: only users and groups on the list may connect, and administrators have to be listed too; being able to see the IP or to use RDP or VNC does not grant it.

@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import type { IPAddress, Paginated } from "@/types";
 
 /**
- * Sunshine 瀏覽器遠端桌面的設定與管理（後端 endpoints/sunshine.py）。
+ * Sunshine 遠端桌面的設定與管理（後端 endpoints/sunshine.py）。
  * 開始連線與播放器在 api/sunshine.ts。
  */
 export interface SunshineSettings { enabled: boolean; capacity: number; idle_minutes: number; max_minutes: number }
