@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.34] - 2026-12-26
+
+### Added
+- **Live status numbers on the dashboard are links** (customer: the dashboard showed "Unknown 1" and it could not be found in the IP list): click Online, Recently seen, Offline or Unknown to open the IP address list with exactly those addresses. The list has a filter by light too, and the API takes `live`.
+
+### Fixed
+- **The dashboard and the IP list now use the same rule**: an address in a scanned subnet that was never seen counted as Unknown on the dashboard while its light in the list was red. It is Offline in both places now, and its details say "Offline (never seen)".
+  - **Unknown** means the address is not probed and no other source has seen it recently.
+  - **Recently seen** (the yellow light) has its own number instead of being part of Offline. The war room statistics page shows the same four numbers.
+  - Archived subnets are left out of these numbers, as they are in the list.
+
 ## [1.0.33] - 2026-12-26
 
 ### Added

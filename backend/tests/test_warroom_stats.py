@@ -19,7 +19,7 @@ from app.models.permission import Permission
 from app.models.section import Section
 from app.models.subnet import Subnet
 from app.models.user import User
-from app.services.warroom.stats import ROW_CELLS, cell_unit, cells_for, status_class
+from app.services.warroom.stats import ROW_CELLS, cell_unit, cells_for
 
 pytestmark = pytest.mark.anyio
 
@@ -48,18 +48,6 @@ async def _user(db) -> User:
 
 # ───────────────────────────── 純函式 ─────────────────────────────
 
-def test_every_status_value_maps_to_one_class() -> None:
-    assert status_class("online") == "online"
-    assert status_class("online (scanner)") == "online"
-    assert status_class("online (arp)") == "online"          # 與儀表板一致；另外帶 arp_only 數
-    assert status_class("Online (LibreNMS)") == "online"
-    assert status_class("offline") == "offline"
-    assert status_class("unknown") == "unknown"
-    assert status_class(None) == "unknown"
-    assert status_class("") == "unknown"
-    assert status_class("maintenance") == "unknown"          # 不認得的值也有歸屬，不會從總數消失
-
-
 def test_cell_unit_is_shared_and_readable() -> None:
     assert cell_unit(0) == 1
     assert cell_unit(ROW_CELLS) == 1
@@ -86,24 +74,28 @@ async def _site(db) -> dict:
     sec_b = Section(name=f"branch-{uuid.uuid4().hex[:6]}")
     db.add_all([sec_a, sec_b])
     await db.flush()
-    parent = Subnet(section_id=sec_a.id, cidr="10.20.0.0/16", description="Campus aggregate")
-    child = Subnet(section_id=sec_a.id, cidr="10.20.1.0/24", description="Campus clients", master_subnet_id=None)
-    v6 = Subnet(section_id=sec_b.id, cidr="2001:db8:1::/64", description="IPv6 servers")
+    parent = Subnet(section_id=sec_a.id, cidr="10.20.0.0/16", scan_enabled=True, description="Campus aggregate")
+    child = Subnet(section_id=sec_a.id, cidr="10.20.1.0/24", scan_enabled=True, description="Campus clients", master_subnet_id=None)
+    v6 = Subnet(section_id=sec_b.id, cidr="2001:db8:1::/64", scan_enabled=True, description="IPv6 servers")
     small = Subnet(section_id=sec_b.id, cidr="192.0.2.0/24")
     empty = Subnet(section_id=sec_b.id, cidr="198.51.100.0/24", description="Empty")
     db.add_all([parent, child, v6, small, empty])
     await db.flush()
     child.master_subnet_id = parent.id
-    statuses = ["online", "online (scanner)", "online (arp)", "offline", "unknown", None, "maintenance"]
+    now = datetime.now(UTC)
+    # 上線、上線（監控）、只有 ARP、離線（以前看過）、離線（有掃描但從沒看過）、近期出現、不偵測（未知）
+    kinds = [{"last_seen_scanner": now}, {"last_seen_librenms": now}, {"last_seen_arp": now},
+             {"last_seen_scanner": now - timedelta(days=3)}, {}, {"last_seen_scanner": now - timedelta(minutes=60)},
+             {"exclude_from_ping": True}]
     # child：70 筆，狀態輪流；parent 直屬 5 筆（不含 child 的）；v6：9 筆；small：3 筆
     for i in range(70):
-        db.add(IPAddress(subnet_id=child.id, ip=f"10.20.1.{i + 1}", effective_status=statuses[i % 7]))
+        db.add(IPAddress(subnet_id=child.id, ip=f"10.20.1.{i + 1}", **kinds[i % 7]))
     for i in range(5):
-        db.add(IPAddress(subnet_id=parent.id, ip=f"10.20.9.{i + 1}", effective_status="online"))
+        db.add(IPAddress(subnet_id=parent.id, ip=f"10.20.9.{i + 1}", last_seen_scanner=now))
     for i in range(9):
-        db.add(IPAddress(subnet_id=v6.id, ip=f"2001:db8:1::{i + 1:x}", effective_status="offline"))
+        db.add(IPAddress(subnet_id=v6.id, ip=f"2001:db8:1::{i + 1:x}"))
     for i in range(3):
-        db.add(IPAddress(subnet_id=small.id, ip=f"192.0.2.{i + 1}", effective_status=None))
+        db.add(IPAddress(subnet_id=small.id, ip=f"192.0.2.{i + 1}", exclude_from_ping=True))
     await db.commit()
     return {"sec_a": sec_a, "sec_b": sec_b, "parent": parent, "child": child, "v6": v6, "small": small,
             "empty": empty}
@@ -117,6 +109,9 @@ async def _page(client, headers, page: int = 1) -> dict:
 
 async def test_status_distribution_adds_up(client, auth_headers, db_session) -> None:
     await _site(db_session)
+    r = await client.put("/api/v1/system/online-grace", headers=auth_headers,
+                         json={"minutes": 30, "sources": ["scanner", "librenms", "arp"]})   # 管理員勾了 ARP
+    assert r.status_code < 300, r.text
     d = await _page(client, auth_headers)
     m = d["metrics"]
     assert m["registered_ips"] == 87
@@ -124,13 +119,14 @@ async def test_status_distribution_adds_up(client, auth_headers, db_session) -> 
     assert m["sections"] == 2
     st = d["status"]
     rows = {r["status"]: r for r in st["rows"]}
-    # child 70 筆：每種 10 筆 → 上線 30（含 arp 10）、離線 10、未知 30（unknown、None、怪值）
+    # child 70 筆：每種 10 筆 → 上線 30（含 arp 10）、近期出現 10、離線 20、未知 10
     assert rows["online"]["count"] == 30 + 5
-    assert rows["offline"]["count"] == 10 + 9
-    assert rows["unknown"]["count"] == 30 + 3
+    assert rows["stale"]["count"] == 10
+    assert rows["offline"]["count"] == 20 + 9
+    assert rows["unknown"]["count"] == 10 + 3
     assert sum(r["count"] for r in st["rows"]) == st["total"] == m["registered_ips"]
     assert st["online_arp_only"] == 10
-    assert [r["status"] for r in st["rows"]] == ["online", "offline", "unknown"]
+    assert [r["status"] for r in st["rows"]] == ["online", "stale", "offline", "unknown"]
     # 共用尺度：每格 1 個（最多那列 35 ≤ ROW_CELLS）
     assert st["unit"] == 1
     assert all(r["cells"] == r["count"] for r in st["rows"])
@@ -142,12 +138,12 @@ async def test_shared_scale_when_many(client, auth_headers, db_session) -> None:
     sec = Section(name=f"big-{uuid.uuid4().hex[:6]}")
     db_session.add(sec)
     await db_session.flush()
-    big = Subnet(section_id=sec.id, cidr="10.50.0.0/22")
+    big = Subnet(section_id=sec.id, cidr="10.50.0.0/22", scan_enabled=True)
     db_session.add(big)
     await db_session.flush()
     for i in range(400):
         db_session.add(IPAddress(subnet_id=big.id, ip=f"10.50.{i // 250}.{i % 250 + 1}",
-                                 effective_status="offline" if i == 0 else "online"))
+                                 last_seen_scanner=None if i == 0 else datetime.now(UTC)))
     await db_session.commit()
     st = (await _page(client, auth_headers))["status"]
     rows = {r["status"]: r for r in st["rows"]}
@@ -228,7 +224,7 @@ async def test_audit_count_is_24h_and_admin_only(client, auth_headers, db_sessio
     assert mine["metrics"]["registered_ips"] == 3            # 只算看得到的子網路
     assert mine["metrics"]["subnets"] == 1
     assert mine["metrics"]["sections"] == 1
-    assert [r["count"] for r in mine["status"]["rows"]] == [0, 0, 3]
+    assert [r["count"] for r in mine["status"]["rows"]] == [0, 0, 0, 3]
     assert [i["cidr"] for i in mine["ranking"]["items"]] == ["192.0.2.0/24"]
 
 

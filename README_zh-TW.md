@@ -1,4 +1,4 @@
-# jt-ipam v1.0.33
+# jt-ipam v1.0.34
 
 ### 為整合而生的 IPAM
 

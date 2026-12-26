@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * 08 IP 統計：左邊已登記 IP 的上線／離線／未知分布（精確數字＋共用尺度的方格），右邊子網路登記量排行
+ * 08 IP 統計：左邊已登記 IP 的上線／近期出現／離線／未知分布（精確數字＋共用尺度的方格），右邊子網路登記量排行
  * （每頁四個，換資料頁只換這一區），底部 IPv4／IPv6 登記數與統計口徑說明。
- * 數字與格數全部由後端算（services/warroom/stats.py）；三列方格共用同一個「每格 N 個」，不足一格算一格，
+ * 數字與格數全部由後端算（services/warroom/stats.py）；各列方格共用同一個「每格 N 個」，不足一格算一格，
  * 剩下的格子畫成底軌，各列長度可以直接比較。未知是空心格，不用正常的綠色。
  * 稽核事件是操作紀錄、不是告警：指標用中性色（WarRoom.vue），這裡只寫口徑。
  */
@@ -21,7 +21,7 @@ const props = defineProps<{ data: PageData }>();
 const pageTrans = usePageTransition();     // 換資料頁只換排行這一區（paged.ts）
 const { t } = useI18n();
 
-interface StatusRow { status: "online" | "offline" | "unknown"; count: number; cells: number; pct: number | null }
+interface StatusRow { status: "online" | "stale" | "offline" | "unknown"; count: number; cells: number; pct: number | null }
 interface Status { state: string; total: number; unit: number; row_cells: number; row_cols: number; online_arp_only: number; rows: StatusRow[] }
 interface RankItem { id: string; rank: number; label: string; cidr: string; version: number; count: number; pct: number | null }
 interface Ranking { state: string; total: number; items: RankItem[] }
@@ -33,11 +33,11 @@ const families = computed(() => props.data.families as { v4: number; v6: number 
 const defs = computed(() => props.data.definitions as Defs);
 const auditVisible = computed(() => props.data.metrics?.audit_24h != null);
 
-/** 方格狀態對應到 WrMatrix 既有的顏色語意：上線＝黃綠、離線＝珊瑚橘、未知＝空心格、底軌＝深灰 */
-const CELL: Record<string, string> = { online: "ok", offline: "anomaly", unknown: "unknown" };
+/** 方格狀態對應到 WrMatrix 既有的顏色語意：上線＝黃綠、近期出現＝淡紫、離線＝珊瑚橘、未知＝空心格、底軌＝深灰 */
+const CELL: Record<string, string> = { online: "ok", stale: "warn", offline: "anomaly", unknown: "unknown" };
 const rowCells = (r: StatusRow) =>
   statusRowCells(CELL[r.status], r.cells, status.value.row_cells).map((c) => (c === "track" ? "unscanned" : c));
-const tone = (s: string) => (s === "online" ? "tone-accent" : s === "offline" ? "tone-coral" : "tone-ink");
+const tone = (s: string) => (s === "online" ? "tone-accent" : s === "stale" ? "tone-lilac" : s === "offline" ? "tone-coral" : "tone-ink");
 const famTotal = computed(() => families.value.v4 + families.value.v6);
 </script>
 
@@ -120,15 +120,16 @@ const famTotal = computed(() => families.value.v4 + families.value.v6);
 .st-scale { display: flex; flex-direction: column; align-items: flex-end; font-size: 21px; color: var(--wr-ink); text-align: right; }
 .st-scale__x { color: var(--wr-muted); font-size: 19px; }
 .st-sub { font-size: 21px; color: var(--wr-muted); }
-.st-row { display: grid; grid-template-columns: 300px auto; align-items: center; gap: 16px; padding: 14px 0;
+.st-row { display: grid; grid-template-columns: 300px auto; align-items: center; gap: 16px; padding: 6px 0;
   border-top: 1px solid var(--wr-line); }
 .st-row__l { font-size: 28px; font-weight: 700; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .st-sw { width: 20px; height: 20px; flex: none; box-sizing: border-box; }
 .st-sw--online { background: var(--wr-accent); }
+.st-sw--stale { background: var(--wr-lilac); }
 .st-sw--offline { background: var(--wr-coral); }
 .st-sw--unknown { border: 2px solid var(--wr-outline); }
-.st-row__n { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.st-row__v { font-size: 68px; }
+.st-row__n { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.st-row__v { font-size: 52px; }
 .st-row__p { font-family: var(--wr-num); font-size: 21px; font-weight: 400; color: var(--wr-muted); font-variant-numeric: tabular-nums;
   margin-left: auto; }
 .st-sum { display: flex; flex-wrap: wrap; gap: 6px 28px; padding-top: 12px; border-top: 1px solid var(--wr-line);

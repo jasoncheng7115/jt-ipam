@@ -5,9 +5,10 @@
  *
  * 規則：
  *   - 0 ~ grace          → 上線 (綠)
- *   - grace ~ grace*48   → 近期出現 (橘)
+ *   - grace ~ grace*4    → 近期出現 (橘)
  *   - 其它 / 超過         → 離線 (紅)
- *   - 完全沒 last_seen    → 未知 (灰)
+ *   - 完全沒 last_seen    → 有在掃描＝離線 (紅)，沒在偵測＝未知 (灰)
+ * 後端同一套：services/agent_scope 的 classify_liveness 與 live_kind_expr（儀表板、清單篩選），改一邊要改另一邊。
  */
 import { ref } from "vue";
 import { apiClient } from "@/api/client";

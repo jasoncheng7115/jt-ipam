@@ -800,6 +800,12 @@ parameter limit): medium-sized test data cannot catch "one query fits" assumptio
 - [ ] **Dashboard number cards open their lists**: Sections → sections, Subnets and IPv4 capacity → subnets, Allocated IPs →
   addresses, 24h audit events → the audit log with an "Only the last 24 hours" tag (× shows everything again); Enter works
   from the keyboard; for a non-admin the audit card is not a link and has no hover effect.
+- [ ] **Dashboard live status matches the IP list** (`tests/test_live_filter.py`, `tests/test_warroom_stats.py`,
+  `e2e/dashboard-live-links.spec.ts`, `e2e/warroom-stats-availability.spec.ts`): the IP indicator shows Online, Recently seen,
+  Offline and Unknown; each number opens the IP address list already filtered by that light, with the same count and the same
+  light on every row; clearing the filter shows everything again. An address in a scanned subnet that was never seen counts as
+  Offline (its details say "Offline (never seen)"); only addresses that are not probed count as Unknown; archived subnets are
+  left out. The war room statistics page shows the same four rows and numbers, and they fit at 1920×1080
 - [ ] **IP details "Last seen by source"** (`e2e/ip-seen-sources.spec.ts`): a section of its own with source / time / ago
   columns in a fixed order (scanner, LibreNMS, ARP, Wazuh, OCS, each firewall, AdGuard), the most recent row bold and
   tagged "Latest"; the basic fields no longer carry last-seen rows; on a phone "ago" moves under the time with no

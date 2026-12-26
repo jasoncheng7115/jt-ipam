@@ -97,9 +97,11 @@ for (const lang of ["zh-TW", "en-US", "ja-JP"]) {
 
     // ── 08 IP 統計 ──
     await open(page, 3);
-    await expect(page.getByTestId("wr-st-row")).toHaveCount(3);
+    await expect(page.getByTestId("wr-st-row")).toHaveCount(4);
+    // 四列都放得下（這一區是 overflow: hidden，放不下會直接被切掉）
+    expect(await page.locator(".st-dist").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
     expect(await overflowing(page)).toEqual([]);
-    // 三列相加＝已登記 IP，畫面寫出來的就是這個總數
+    // 四列相加＝已登記 IP，畫面寫出來的就是這個總數
     const counts = await page.getByTestId("wr-st-count").allInnerTexts();
     const sum = counts.reduce((a, s) => a + Number(s.replace(/[^\d]/g, "")), 0);
     expect(sum).toBe((STATS_P1.status as { total: number }).total);
@@ -209,7 +211,8 @@ test("統計：大數字、無權限看稽核、沒有資料", async ({ page }) 
     metrics: { registered_ips: 1234567, subnets: 23456, sections: 345, audit_24h: null },
     status: { ...(STATS_P1.status as object), total: 1234567, unit: 5000, rows: [
       { status: "online", count: 765432, cells: 154, pct: 62.0 },
-      { status: "offline", count: 123456, cells: 25, pct: 10.0 },
+      { status: "stale", count: 23456, cells: 5, pct: 1.9 },
+      { status: "offline", count: 100000, cells: 20, pct: 8.1 },
       { status: "unknown", count: 345679, cells: 70, pct: 28.0 },
     ] },
     families: { v4: 1200000, v6: 34567 },
@@ -222,6 +225,7 @@ test("統計：大數字、無權限看稽核、沒有資料", async ({ page }) 
   await expect(page.locator(".wr-title h1")).toBeVisible({ timeout: 20_000 });
   await open(page, 3);
   expect(await overflowing(page)).toEqual([]);
+  expect(await page.locator(".st-dist").evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
   await expect(page.locator(".wr-metric").nth(3)).toContainText(/No access|無權限/);   // null 不顯示成 0
   await expect(page.locator(".wr-metric").nth(0)).toContainText("1,234,567");
   await expect(page.getByTestId("wr-st-notes")).not.toContainText(/Audit events are/);
@@ -229,7 +233,7 @@ test("統計：大數字、無權限看稽核、沒有資料", async ({ page }) 
 
   stats = { ...STATS_P1, metrics: { registered_ips: 0, subnets: 0, sections: 0, audit_24h: 0 }, total: 0, pages: 1,
             status: { ...(STATS_P1.status as object), state: "empty", total: 0, unit: 1,
-                      rows: ["online", "offline", "unknown"].map((s) => ({ status: s, count: 0, cells: 0, pct: null })) },
+                      rows: ["online", "stale", "offline", "unknown"].map((s) => ({ status: s, count: 0, cells: 0, pct: null })) },
             ranking: { state: "empty", total: 0, items: [] }, families: { v4: 0, v6: 0 } };
   await open(page, 4);
   await open(page, 3);

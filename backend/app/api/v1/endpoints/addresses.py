@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import (
     APIRouter,
@@ -245,6 +245,8 @@ async def list_addresses(
                           description="模糊搜尋所有文字欄位（IP / hostname / MAC / "
                                       "description / owner / switch_port / note / state）"),
     exact: bool = Query(False, description="完全符合：IP / hostname 須與 q 完全相等"),
+    live: Literal["online", "stale", "offline", "unknown"] | None = Query(
+        None, description="上線狀態，與清單燈號、儀表板的數字同一套規則"),
     sort: str | None = Query(None, description="排序欄位：ip/hostname/mac/state/owner/switch_port/note/discovery_source"),
     order: str = Query("asc", pattern="^(asc|desc)$"),
     page: int = Query(1, ge=1, le=10_000),
@@ -269,6 +271,13 @@ async def list_addresses(
         # 跨 subnet 取 device 的 IP 清單；底下還會逐筆檢查 subnet 權限
         stmt = stmt.where(IPAddress.device_id == device_id)
         count_stmt = count_stmt.where(IPAddress.device_id == device_id)
+    if live is not None:
+        from app.services.agent_scope import live_kind_expr
+        from app.services.system_config import get_liveness_config
+        kind = live_kind_expr(await get_liveness_config(session))
+        ids = select(IPAddress.id).join(Subnet, Subnet.id == IPAddress.subnet_id).where(kind == live)
+        stmt = stmt.where(IPAddress.id.in_(ids))
+        count_stmt = count_stmt.where(IPAddress.id.in_(ids))
     if subnet_id is None:
         # 全域/跨子網路清單：排除「已歸檔子網路」的 IP（直接檢視某子網路時不套用，供檢視/還原）
         active_subnets = select(Subnet.id).where(Subnet.archived_at.is_(None))

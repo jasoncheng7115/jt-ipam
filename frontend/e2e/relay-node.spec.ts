@@ -95,7 +95,7 @@ test("RDP 經由節點，管理員中斷", async ({ page, context }) => {
   await expect(desk.getByText(/經由轉送節點：\s*relay-e2e/)).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => colours(desk, ".rdp-guac"), { timeout: 60_000 }).toBeGreaterThan(5);
   await desk.screenshot({ path: "test-results/relay-rdp.png" });
-  expect(sockets.filter((u) => u.includes("relay1.example.net"))).toEqual(["wss://relay1.example.net:9443/relay/v1/rdp"]);
+  expect(sockets.filter((u) => new URL(u).hostname === "relay1.example.net")).toEqual(["wss://relay1.example.net:9443/relay/v1/rdp"]);
   expect(sockets.filter((u) => u.includes("/rdp/ws"))).toEqual([]);
 
   await page.getByRole("tab", { name: "連線" }).or(page.locator(".n-tabs-tab", { hasText: "連線" })).first().click();

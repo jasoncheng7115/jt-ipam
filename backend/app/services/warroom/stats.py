@@ -7,12 +7,9 @@
   與總覽、容量的「已登記 IP」同一個數字（subnets.load）
 - 已登記 IP＝這些子網路裡的 IP 記錄數。一筆記錄只屬於一個子網路（subnet_id），所以子網路排行加總
   一定等於總數；父子子網路各算各的直屬記錄，不會重複累加
-- 狀態分布：effective_status 逐值明確對應（status_class）：
-    online／online (<來源>)／online (arp) → 上線（與儀表板同一個定義；只有 ARP 撐著的另外帶 arp_only 數）
-    offline* → 離線
-    空值／unknown／其他任何值 → 未知
-  三者相加＝已登記 IP（每一筆都歸到一類）
-- 方格：三列共用同一個尺度「每格 N 個 IP」（N 取 1、2、5、10、20、50…，讓最多的那一列放得下
+- 狀態分布：上線／近期出現／離線／未知，跟儀表板與 IP 清單燈號同一套規則（agent_scope.live_kind_expr；
+  只有 LibreNMS ARP 撐著的上線另外帶 arp_only 數）。四者相加＝已登記 IP（每一筆都歸到一類）
+- 方格：各列共用同一個尺度「每格 N 個 IP」（N 取 1、2、5、10、20、50…，讓最多的那一列放得下
   ROW_CELLS 格）；不足一格的尾數算一格（有值的狀態至少一格），精確數字看旁邊的計數
 - IPv4／IPv6：依子網路的位址族分開計數（不混算）；不提供全域 IPv4 容量比例（父子重疊、/31 /32、
   不同租戶同 CIDR 的容量口徑還沒定，規格 §5.3）
@@ -31,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sqlin import in_values
 from app.models.address import IPAddress
+from app.services.agent_scope import LIVE_KINDS, live_counts
 from app.services.warroom import subnets as sn
 from app.services.warroom.common import (
     full_access,
@@ -44,20 +42,10 @@ PER_PAGE = 4
 #: 每一列狀態方格最多幾格（40 欄 × 4 排）
 ROW_COLS = 40
 ROW_CELLS = 160
-STATUSES = ("online", "offline", "unknown")
+STATUSES = LIVE_KINDS
 AUDIT_WINDOW = timedelta(hours=24)
 #: 稽核記錄裡代表 IP 記錄的 object_type（兩種寫法都有）
 IP_OBJECT_TYPES = ("ip", "ip_address")
-
-
-def status_class(value: str | None) -> str:
-    """effective_status → online／offline／unknown（每一個值都有歸屬）。"""
-    v = (value or "").strip().lower()
-    if v.startswith("online"):
-        return "online"
-    if v.startswith("offline"):
-        return "offline"
-    return "unknown"
 
 
 def cell_unit(largest: int, max_cells: int = ROW_CELLS) -> int:
@@ -72,21 +60,6 @@ def cell_unit(largest: int, max_cells: int = ROW_CELLS) -> int:
 def cells_for(count: int, unit: int) -> int:
     """這個數量畫幾格：尾數不足一格也算一格（0 才是 0 格）。"""
     return math.ceil(count / unit) if count > 0 else 0
-
-
-async def _status_counts(session: AsyncSession, ids: list[Any]) -> tuple[dict[str, int], int]:
-    """(各狀態數, 其中只有 ARP 撐著的上線數)"""
-    counts = dict.fromkeys(STATUSES, 0)
-    arp_only = 0
-    if not ids:
-        return counts, 0
-    for value, n in (await session.execute(
-            select(IPAddress.effective_status, func.count())
-            .where(in_values(IPAddress.subnet_id, ids)).group_by(IPAddress.effective_status))).all():
-        counts[status_class(value)] += int(n)
-        if (value or "").strip().lower() == "online (arp)":
-            arp_only += int(n)
-    return counts, arp_only
 
 
 async def _sections(session: AsyncSession, visible: set[Any] | None, cfg: dict[str, Any],
@@ -121,7 +94,7 @@ async def build(session: AsyncSession, *, user: Any, cfg: dict[str, Any], page: 
     ids = [f.id for f in facts]
     registered = sum(f.used for f in facts)
 
-    counts, arp_only = await _status_counts(session, ids)
+    counts, arp_only = await live_counts(session, ids, now=now)
     unit = cell_unit(max(counts.values()) if counts else 0)
     status = {
         "state": "ok" if registered else "empty", "total": registered, "unit": unit,

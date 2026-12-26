@@ -3,7 +3,7 @@
 phpIPAM 缺點：dashboard 只是堆數字。
 jt-ipam 設計：
   - 全系統 IP / Subnet 使用率
-  - online / offline / unknown 比（取自 effective_status）
+  - online / stale / offline / unknown 比（跟 IP 清單燈號同一套規則：agent_scope.live_kind_expr）
   - Top-N 最滿 subnet（給 capacity planning）
   - 最近 24h 異動數
   - 各 section 的使用熱度
@@ -40,6 +40,8 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
 class StatusCounts(StrictModel):
     online: int
+    #: 近期出現：超過上線門檻、還在門檻的 4 倍以內（清單上的黃燈）
+    stale: int
     offline: int
     unknown: int
 
@@ -246,28 +248,10 @@ async def overview(
     ipv4_used_pct = round((ipv4_used / ipv4_capacity * 100), 2) if ipv4_capacity else 0.0
 
     # ── status counts ──
-    status_counts = StatusCounts(online=0, offline=0, unknown=0)
-    if visible_subnet_ids:
-        status_rows = (
-            await session.execute(
-                select(IPAddress.effective_status, func.count())
-                .where(in_values(IPAddress.subnet_id, visible_subnet_ids))
-                .group_by(IPAddress.effective_status)
-            )
-        ).all()
-        for st, cnt in status_rows:
-            cnt = int(cnt or 0)
-            # effective_status 實際寫入值是小寫且帶來源後綴：
-            # "online" / "online (scanner)" / "online (librenms)"。一律用
-            # startswith("online") 判定（比照 librenms.recompute_effective_status），
-            # 不要硬列固定字串，否則 scanner/librenms 證據的上線會被誤歸「未知」。
-            s_norm = (st or "").strip().lower()
-            if s_norm.startswith("online"):
-                status_counts.online += cnt
-            elif s_norm == "offline":
-                status_counts.offline += cnt
-            else:
-                status_counts.unknown += cnt
+    # 跟 IP 位址清單的燈號同一套規則；已歸檔的子網路不算（清單也不列），數字點進去才會剛好是那幾筆
+    from app.services.agent_scope import live_counts
+    live, _ = await live_counts(session, {s.id for s in visible_subnets if s.archived_at is None})
+    status_counts = StatusCounts(**live)
 
     # ── 即時狀態「來源」文字依實際設定產生（只列有 enabled 實例的來源）──
     from app.models.firewall import OPNsenseFirewall

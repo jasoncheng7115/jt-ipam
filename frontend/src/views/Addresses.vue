@@ -67,6 +67,11 @@ const sectionId = ref<string | null>(
 const customerId = ref<string | null>(
   typeof route.query.customer_id === "string" ? route.query.customer_id : null,
 );
+// 上線狀態：儀表板的數字點進來帶 ?live=，跟這頁的燈號同一套規則
+const LIVE_KINDS = ["online", "stale", "offline", "unknown"] as const;
+type LiveKind = (typeof LIVE_KINDS)[number];
+const live = ref<LiveKind | null>(LIVE_KINDS.find((k) => k === route.query.live) ?? null);
+const liveOptions = computed(() => LIVE_KINDS.map((k) => ({ label: t(`dashboard.status_${k}`), value: k })));
 const subnets = ref<Subnet[]>([]);
 const subnetOptions = ref<SelectOption[]>([]);
 const subnetUsage = ref<SubnetUsage | null>(null);
@@ -185,6 +190,12 @@ watch(subnetId, (v) => {
 
 watch(sectionId, (v) => {
   router.replace({ query: { ...route.query, section_id: v || undefined } }).catch(() => {});
+  page.value = 1;
+  void refresh();
+});
+
+watch(live, (v) => {
+  router.replace({ query: { ...route.query, live: v || undefined } }).catch(() => {});
   page.value = 1;
   void refresh();
 });
@@ -408,6 +419,7 @@ async function fetchAllForExport(): Promise<IPAddress[]> {
       subnetId: subnetId.value || undefined,
       sectionId: sectionId.value || undefined,
       customerId: customerId.value || undefined,
+      live: live.value || undefined,
       sort: sortField.value || undefined,
       order: sortDir.value,
       page: p,
@@ -429,6 +441,7 @@ async function refresh() {
       subnetId: subnetId.value || undefined,
       sectionId: sectionId.value || undefined,
       customerId: customerId.value || undefined,
+      live: live.value || undefined,
       sort: sortField.value || undefined,
       order: sortDir.value,
       page: page.value,
@@ -525,6 +538,14 @@ onMounted(() => {
         :placeholder="t('addresses.filter_customer_placeholder')"
         clearable filterable
         style="width: 200px"
+      />
+      <n-select
+        v-model:value="live"
+        :options="liveOptions"
+        :placeholder="t('addresses.filter_live_placeholder')"
+        clearable
+        style="width: 170px"
+        data-testid="addr-live-filter"
       />
       <n-input v-model:value="q" clearable
                :placeholder="t('addresses.search_placeholder')"

@@ -179,7 +179,7 @@ async def test_addresses_total_scales_with_visibility(db_session) -> None:
 
     out = await list_addresses(
         user, db_session, subnet_id=None, section_id=None, customer_id=None,
-        device_id=None, q=None, exact=False, sort=None, order="asc",
+        device_id=None, q=None, exact=False, live=None, sort=None, order="asc",
         page=1, page_size=100,
     )
     assert len(out.items) == 3, f"看到 {len(out.items)} 筆，應只看到被授權子網路的 3 筆"

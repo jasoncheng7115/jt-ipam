@@ -315,6 +315,8 @@ function labelEffective(v: string | null | undefined): string {
 const effectiveDisplay = computed(() => {
   const a = props.address;
   const v = a?.effective_status;
+  // 有在掃描、卻從來沒有來源看到過：燈是紅的（離線），這裡不可以寫「未知」（客戶 2026-12-26）
+  if (a && (!v || /^unknown/i.test(v)) && classifyAddressLiveness(a) === "offline") return t("addresses.effective_never");
   if (!v) return "—";
   const noProbe = !!a?.exclude_from_ping || a?.subnet_scan_enabled === false
     || (!!a?.liveness_from_device && !a?.device_id);

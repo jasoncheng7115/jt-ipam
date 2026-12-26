@@ -6,6 +6,8 @@ export async function listAddresses(
     subnetId?: string; sectionId?: string; customerId?: string;
     deviceId?: string; q?: string; exact?: boolean; page?: number; pageSize?: number;
     sort?: string; order?: "asc" | "desc";
+    /** 上線狀態：跟清單燈號、儀表板的數字同一套規則 */
+    live?: "online" | "stale" | "offline" | "unknown";
   } = {},
 ): Promise<Paginated<IPAddress>> {
   const { data } = await apiClient.get<Paginated<IPAddress>>("/api/v1/addresses", {
@@ -16,6 +18,7 @@ export async function listAddresses(
       device_id: params.deviceId,
       q: params.q || undefined,
       exact: params.exact || undefined,
+      live: params.live || undefined,
       sort: params.sort || undefined,
       order: params.order || undefined,
       page: params.page ?? 1,
