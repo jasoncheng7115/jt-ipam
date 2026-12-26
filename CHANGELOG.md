@@ -4,6 +4,79 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.33] - 2026-12-26
+
+### Added
+- **Relay nodes** (user request: share the load with other hosts when there are many connections; optional, migration 0271): install a node on another Linux host and it carries RDP, VNC and Sunshine remote desktops, with browsers connecting to it directly. **Without a node nothing changes**: the jt-ipam server handles every connection.
+  - **Managed in the web UI**: under Admin → Relay nodes, add nodes, get the install command, see connections and host load, and disconnect a session.
+  - **A node can only be enabled when every check passes**: version, components, certificate, and one real connection from your browser.
+  - **Scopes**: a node can handle selected sections or subnets only, with a priority and a connection limit; otherwise the least busy node is used.
+  - **When no node is available**, the jt-ipam server takes over by default, or the connection is refused with the reason.
+  - **Security**: accounts, permissions and auditing stay with jt-ipam. A node only receives what one connection needs and stores no passwords. Disabling an account, signing out or withdrawing a permission ends connections on nodes within seconds.
+  - **Certificates and updates take care of themselves**: a certificate managed in jt-ipam is replaced after renewal, and nodes follow jt-ipam's version, installing signed releases only.
+- **Device model library** (user request: it must update itself; migration 0269): on Devices → Models, over 18,000 models from the NetBox community's public data.
+  - **Pick a model when adding or editing a device**: make, model and U height are filled in, and admins can add the ports and power supplies in the same step.
+  - **Find models for existing devices**: exact matches are ticked for you and similar ones wait for your confirmation. Only missing U heights are filled in; values you entered are never changed.
+  - **Browse without searching first**: makers on the left, models on the right, and several can be added at once. Editing a device, finding space and reserving it have a "Browse" button too.
+  - **Device drawings on the rack diagram and the Models tab**, drawn from the specifications: realistic, line drawing or hidden. The model editor and the library show front and rear. You can also upload your own pictures.
+    - **Models covered**: about 800 mainstream server, network and storage models show their drive bays and sockets, from Dell, HPE, Lenovo, Cisco, Supermicro, Huawei, Aruba, Juniper, Arista, Extreme, Fortinet, Palo Alto, MikroTik, Ubiquiti, NetApp, Synology, QNAP and IBM. Other models are drawn from the ports, power supplies and slots in their specifications, in the colours of the brand.
+    - **Equipment that is not rack mounted has its own shape**: cameras (bullet, dome, turret, PTZ, fisheye and more), access points, desktop switches, NAS, vertical PDUs, DIN rail devices, printers and others. The shape is worked out from the model; cameras that cannot be told apart get a generic drawing.
+    - **Rack ears** (migration 0274): the mounting ears on both sides of the front panel cover the rack holes, drawn to scale. If a device has none, turn them off when editing the device and only the chassis is drawn.
+    - **Rear of the rack**: devices as deep as the rack show their rear panel when you switch to the rear view, together with the brackets of their device groups.
+    - **Our own drawings**: they are illustrations, not manufacturer images, and contain no vendor logos.
+  - **Common models the community data does not have**: more than 700, with specifications from each manufacturer's public pages; what they do not state is left empty.
+    - **Taiwanese brands**: Synology, QNAP, ASUSTOR, QSAN, Infortrend, ASUS, Gigabyte, QCT, Advantech, Axiomtek, Zyxel, D-Link, DrayTek, PLANET, EnGenius, Edgecore, Moxa, ORing, ATEN, CyberPower, Delta and others.
+    - **Storage**: Everpure (formerly Pure Storage), NetApp, Dell (PowerStore, Unity XT, PowerVault, PowerScale, PowerProtect), HPE (Alletra, Primera, Nimble, MSA, 3PAR), IBM FlashSystem and Storwize, Lenovo ThinkSystem DE and DM, Hitachi VSP, Infortrend, TrueNAS and others.
+  - **Detect the model**: "Detect" on the device form finds the model in the library from the hardware details OCS, LibreNMS and SNMP report for that device. If the sources disagree you choose; if nothing matches it says what was reported.
+  - **Hide names**: "Hide names" on the rack diagram removes the name labels that cover the device drawings. Devices without a drawing keep their name.
+  - **Updated automatically every week**, downloading only the models that changed. A model you edited is not overwritten and existing devices are not touched. Offline hosts can import a file.
+- **Racks have a colour**: gray, white or black for standard and industrial cabinets, chosen when adding or editing a rack. The page, exported images and the embedded rack diagram all follow it. Gray is the default and existing racks look the same.
+- **Asset lifecycle** (migration 0273): devices now have an asset status, asset tag, purchase date, and the end of warranty and support.
+  - **Status**: planned, in use, in stock or retired. Anything other than "in use" is marked next to the name in the list.
+  - **Notices**: administrators are notified 90, 30 and 7 days before the end of warranty or support, and on the day. Devices ending together share one notice, and retired devices are left out.
+  - **Filter the list** by devices ending within 90 days, already ended or without dates, and search by asset tag.
+  - **In bulk**: select several devices and set them together, or import from CSV or Excel.
+  - The AI chat and MCP can look it up too.
+- **Find rack space and reserve it** (migration 0269): "Find space and reserve" on the Racks page.
+  - **Find space**: enter how many U and watts you need, or pick a model, to list the racks that fit with their free units. When power data is incomplete it says so instead of claiming there is enough.
+  - **Reserve**: reserved units are hatched on the rack diagram and no other device can be placed there. A reservation can expire and is then released by itself.
+  - **When the device arrives**: click the reserved space and choose the device; it is placed there and the reservation ends.
+  - The rack tool in AI chat and MCP can also find space and show reservations.
+- **DNS can be granted per server and per zone** (user: with the Cloudflare integration, it must be possible to set who sees which; migration 0267). The advanced grants under "Admin → Permissions" have three new types, all read only:
+  - **DNS server**: every zone on that server. One Cloudflare account is one server, including its tunnels.
+  - **DNS zone**: only the records, encryption and certificates, and DNS changes of that zone. Tunnels are not shown, because they belong to the whole account.
+  - **Global data**: firewalls, NAT, VPN, virtualization, VLAN, VRF, certificates and all DNS, granted only as a whole.
+  - **The same everywhere**: DNS records, search, Investigate, AI chat and MCP filter with the same grants. When you may see a record but not the IP it points to, it says "No permission to view" instead of claiming there is no match.
+- **Firewalls can be granted one by one, and virtualization platforms per cluster** (migration 0268). Showing someone a single firewall used to require granting all "Global data". The advanced grants under "Admin → Permissions" have two new types, both read only:
+  - **Firewall / router**: the rules and objects of that device, plus the NAT rules and site-to-site VPNs synced from it. Every supported vendor can be chosen. NAT rules and VPNs created by hand belong to no device and still need "Global data".
+  - **Virtualization platform**: the virtual machines of that cluster and the Proxmox VE host firewall.
+  - **The menu shows only the pages with something to see**, and search, AI chat and MCP filter with the same grants. Addresses written in rules and network cards are still shown, but the IP records and devices behind them are linked only with their own permission.
+- **The DNS Records page has Cloudflare tabs**: tunnels, encryption and certificates, and DNS changes, following the grants. Without Cloudflare the page looks the same as before.
+- **The Sunshine remote desktop tells you which part is slow** (user: when the picture is not smooth, it must be possible to see where right away): click the fps figure in the toolbar while connected.
+  - It names the slow part (the PC, the network, the jt-ipam server, decoding, display or the browser) and suggests what to do.
+  - A timeline shows the time spent in each part over the last 30 or 120 seconds.
+- **A site-wide frame rate limit for the Sunshine remote desktop** (user: administrators must be able to set the highest fps): in the Sunshine card of System Settings, 30 to 240, **30 by default**. Each PC already had its own limit; the lower of the two applies, from the next connection. After upgrading, connections run at 30 at most until this setting is raised in System Settings.
+
+### Changed
+- **Grants such as "all subnets" no longer include global data such as firewalls and DNS**: grant "Global data" separately.
+  - The upgrade adds it for the accounts and groups that could see this data, so what they see does not change. Importing an export from an older version does the same.
+  - The built-in roles include it (except Department Administrator, as before).
+
+### Fixed
+- **The list of system packages guacd needs is now verified before it is installed**: it is downloaded from the same place as the program, and only the program used to be checked.
+- **The audit chain could be reported as broken after actions from IPv6 addresses**, when the address was written differently from how the database returns it.
+- **The decode time of the Sunshine remote desktop could stay at 0**: after a jump in the PC's frame times, the statistic no longer updated.
+- **The virtualization page did not open for non-admins**: accounts with permission got an error and empty lists, because the page also read the connection settings that only administrators may see.
+- **The menu of non-admins had a "Firewall (OPNsense)" item that led nowhere**: that page is for administrators only and is no longer listed.
+- **The NAT and virtualization pages offered non-admins buttons that were then refused**: only administrators can make these changes, so other accounts now only get "View".
+- **Permissions took long to open with many objects**: it now opens first and loads the object lists in the background.
+- **Permissions listed only the first 500 objects**: with more subnets or devices, the rest could not be chosen, and existing grants on them showed only part of an ID.
+- **On phones, the close button of dialogs was below the title on the left**: it is back on the title line, on the right.
+- **Sunshine pairing data is now stored encrypted**: in 1.0.32 it was in a file of the gateway, protected by file permissions only (the installation guide wrongly said it was encrypted).
+  - It is now encrypted in the database, handed to the gateway only when used, and removed afterwards.
+  - Backups and the system export include it, so moving to another host does not need pairing again.
+  - The upgrade moves existing pairings automatically and then deletes the old file. Nothing has to be paired again.
+
 ## [1.0.32] - 2026-12-24
 
 ### Added

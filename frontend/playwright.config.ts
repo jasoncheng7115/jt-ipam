@@ -28,6 +28,8 @@ export default defineConfig({
   workers: 1,
   reporter: process.env.CI ? "github" : "list",
 
+  // 機器忙的時候（同時跑後端測試）5 秒不夠；E2E_EXPECT_MS 可以放寬
+  expect: { timeout: Number(process.env.E2E_EXPECT_MS || 5000) },
   use: {
     baseURL,
     trace: "on-first-retry",

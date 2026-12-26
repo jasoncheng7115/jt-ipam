@@ -13,7 +13,7 @@ from app.models.user import Group, UserGroupMember
 from app.services import sunshine as S
 from app.services import sunshine_gateway as G
 from app.services.permission import can_use_sunshine
-from tests.sunshine_helpers import DESKTOP, FakeRedis, make_host, make_ip, make_user, running_gateway
+from tests.sunshine_helpers import DESKTOP, FakeRedis, make_host, make_ip, make_user, pairings, running_gateway
 
 pytestmark = pytest.mark.anyio
 ADDR = "198.51.100.20"
@@ -51,6 +51,15 @@ async def test_off_by_default_and_bad_values_are_clamped(db_session) -> None:
     await S.save_settings(db_session, S.Settings(enabled=True, capacity=99, idle_minutes=0, max_minutes=60), updated_by=None)
     got = await S.load_settings(db_session)
     assert (got.capacity, got.idle_minutes, got.max_minutes) == (4, 5, 60)
+    assert got.max_fps == 30                               # 沒設過＝30（使用者 2026-12-25 指定的預設）
+
+
+async def test_site_frame_rate_limit_and_the_pc_limit_use_the_lower_one(db_session) -> None:
+    await S.save_settings(db_session, S.Settings(enabled=True, max_fps=30), updated_by=None)
+    host = await make_host(db_session, await make_ip(db_session))
+    host.max_fps = 120
+    assert S.limits_of(host, await S.load_settings(db_session))["fps"] == 30
+    assert S.limits_of(host, S.Settings(max_fps=240))["fps"] == 120
 
 
 async def test_turning_it_off_stops_everything(db_session) -> None:
@@ -201,7 +210,9 @@ async def test_renumbered_ip_freezes(db_session) -> None:
     assert S.binding_problem(host, ip) == "sun_not_paired" and host.frozen_reason == "address_changed"
 
 
-async def test_check_without_gateway(db_session) -> None:
+async def test_check_without_gateway(db_session, tmp_path, monkeypatch) -> None:
+    # 跑測試的主機自己可能裝了 Gateway
+    monkeypatch.setattr(S.gw.get_settings(), "sunshine_gateway_secret_file", str(tmp_path / "none"))
     ip = await make_ip(db_session)
     host = await make_host(db_session, ip)
     out = await S.check(host, ip)
@@ -239,7 +250,7 @@ async def test_pairing(db_session, gw) -> None:
     await _wait(redis, got["pairing_id"], "paired")
     await db_session.refresh(host)
     assert host.pair_state == "paired" and host.host_unique_id == gw.pcs[ADDR].unique_id
-    assert host.paired_address == ADDR and host.gateway_host_id in gw.hosts
+    assert host.paired_address == ADDR and await pairings(db_session) == {host.gateway_host_id}
     assert not [k for k in redis.store if k.startswith(("sun:pairing", "sun:pair-host"))]
 
 
@@ -252,7 +263,7 @@ async def test_wrong_pin_leaves_nothing_behind(db_session, gw) -> None:
     gw.pair_answer.set_result(False)
     assert (await _wait(redis, got["pairing_id"], "failed"))["error"] == "sun_pair_failed"
     await db_session.refresh(host)
-    assert host.pair_state == "unpaired" and not gw.hosts
+    assert host.pair_state == "unpaired" and not gw.hosts and not await pairings(db_session)
 
 
 async def test_cancel(db_session, gw) -> None:
@@ -312,7 +323,7 @@ async def test_pairing_again_replaces_the_old_key(db_session, gw) -> None:
     await _wait(redis, got["pairing_id"], "paired")
     await db_session.refresh(host)
     await db_session.refresh(kept)
-    assert host.gateway_host_id != old and old not in gw.hosts
+    assert host.gateway_host_id != old and await pairings(db_session) == {host.gateway_host_id} and old not in gw.hosts
     assert kept.gateway_host_id == host.gateway_host_id
 
 

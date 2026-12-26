@@ -13,6 +13,7 @@ const SRC = resolve(__dirname, "../..");
 const ALLOWED: Record<string, string> = {
   "utils/saveFile.ts": "存檔的唯一出口本身",
   "api/racks.ts": "機櫃嵌入圖的預覽（顯示用的物件網址，不是存檔）",
+  "api/deviceModels.ts": "裝置型號照片（顯示用的物件網址，不是存檔）",
   "components/SftpBrowser.vue": "SFTP 下載遠端主機的檔案；伺服器端逐檔稽核（sftp_download）",
   "rdweb/fileSave.ts": "RustDesk 網頁客戶端接收遠端檔案；檔案傳輸由 RustDesk 主控台事件記錄",
 };

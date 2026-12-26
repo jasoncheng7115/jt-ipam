@@ -55,13 +55,13 @@ def test_vendor_has_policy_and_address_tools(vendor: str) -> None:
 
     （OPNsense／pfSense 的規則走 `list_firewall_rules` 與別名工具，不在此列。）
     """
-    from app.mcp.tools import GLOBAL_READ_TOOLS, TOOLS
+    from app.mcp.tools import FIREWALL_SCOPED_TOOLS, TOOLS
 
     for suffix in VENDOR_TOOL_SUFFIXES[vendor]:
         name = f"list_{vendor}_{suffix}"
         assert name in TOOLS, f"AI 對話沒有 {name}"
-        # 防火牆政策是全域基礎設施資料：只被指派特定物件的帳號不該問得到
-        assert name in GLOBAL_READ_TOOLS, f"{name} 沒有歸進 GLOBAL_READ_TOOLS（權限會太鬆）"
+        # 防火牆政策只給看得到那一台防火牆的帳號（全域資料，或逐台授權）
+        assert name in FIREWALL_SCOPED_TOOLS, f"{name} 沒有歸進 FIREWALL_SCOPED_TOOLS（權限會太鬆）"
 
 
 # ─────────────────── 規則異動 ───────────────────

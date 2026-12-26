@@ -1,0 +1,14 @@
+[Unit]
+Description=jt-ipam device model library weekly update
+# No Requires= on the service: it would make `systemctl enable --now` (install / upgrade)
+# start the service right away, racing the installer's own import of the same data.
+
+[Timer]
+# One request for the latest version, one for the file list, then only the models that changed
+# (github.com/netbox-community/devicetype-library). Can be turned off in the web UI.
+OnCalendar=Tue *-*-* 04:15:00
+Persistent=true
+RandomizedDelaySec=2h
+
+[Install]
+WantedBy=timers.target

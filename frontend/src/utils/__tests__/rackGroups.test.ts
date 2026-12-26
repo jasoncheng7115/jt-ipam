@@ -22,6 +22,13 @@ describe("機櫃圖的裝置群組括線", () => {
     expect(groupBrackets([dev("b", 6, 1, grp, "rear")], "front")).toEqual([]);
   });
 
+  it("從這一面看得到背板的裝置（整櫃深）也框進括線，台數不重複算", () => {
+    const grp = g("g1", "HA", 2), ds = [dev("a", 5, 1, grp), dev("b", 6, 2, grp)];
+    expect(groupBrackets(ds, "rear", new Set(["a", "b"]))[0]).toMatchObject({ from: 5, to: 7, here: 2, total: 2 });
+    expect(groupBrackets(ds, "rear", new Set(["b"]))[0]).toMatchObject({ from: 6, to: 7, here: 2 });
+    expect(groupBrackets(ds, "rear", new Set())).toEqual([]);
+  });
+
   it("兩個群組的範圍重疊時分到不同的軌道，不重疊的共用第一條", () => {
     const g1 = g("g1", "A", 2), g2 = g("g2", "B", 2), g3 = g("g3", "C", 2);
     const out = groupBrackets([dev("a1", 1, 1, g1), dev("a2", 5, 1, g1), dev("b1", 3, 1, g2), dev("b2", 4, 1, g2),

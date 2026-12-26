@@ -1,4 +1,6 @@
-# jt-ipam v1.0.32
+# jt-ipam v1.0.33
+
+### An IPAM built for integration
 
 [![License](https://img.shields.io/github/license/jasoncheng7115/jt-ipam?color=blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/jasoncheng7115/jt-ipam)](https://github.com/jasoncheng7115/jt-ipam/commits/main)
@@ -135,6 +137,9 @@ Object-level permissions across **7 object types** (customer / section / subnet 
 
 - **Hierarchical cascade**: granting an upper level (e.g. a customer or section) automatically covers everything beneath it (subnets → IPs; locations → racks → devices)
 - **"All" wildcard** per object type
+- **DNS per server or zone** (one Cloudflare account counts as a server), read only
+- **Firewalls and routers one by one** (with the NAT and VPN synced from them) and **virtualization platforms per cluster**, read only
+- **"Global data"** (firewalls, NAT, VPN, virtualization, VLAN, VRF and all DNS) is a separate read-only grant; "all subnets" does not include it
 - **5 built-in roles**: System Administrator, Read-only Viewer, Network Operator, Auditor, Department Administrator
 - Visibility is enforced everywhere: list endpoints, global search, the topology graph, and every dropdown only ever show objects the principal may see. Deny-by-default.
 
@@ -337,3 +342,8 @@ origins would open a clickjacking surface.
 ## License
 
 AGPL-3.0-or-later. Commercial support: contact Jason Tools.
+
+### Device drawings
+
+Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+Heights, ports, power supplies and other specifications come from the [NetBox community's device type library](https://github.com/netbox-community/devicetype-library) (CC0). Common models it does not have are added by jt-ipam from the manufacturers' public specifications.

@@ -55,7 +55,7 @@ function hostCell(r: CfTunnel) {
   const body = r.host
     ? h("span", null, [links.ipById(r.host.ip_id, r.host.ip),
                        r.host.hostname ? h("span", { style: "opacity:.7" }, ` ${r.host.hostname}`) : null])
-    : h("span", { style: "opacity:.7" }, t("cf_tunnel.host_unknown"));
+    : h("span", { style: "opacity:.7" }, t(r.host_hidden ? "dns_records.target_hidden" : "cf_tunnel.host_unknown"));
   return h("span", { style: "display:inline-flex;align-items:center;gap:6px" }, [
     r.host_by ? h(NTooltip, null, { trigger: () => body, default: () => t(`cf_tunnel.host_by_${r.host_by}`) }) : body, edit]);
 }

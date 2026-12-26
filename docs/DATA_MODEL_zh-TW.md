@@ -126,11 +126,24 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 
 ### 4.1 `devices`（裝置）
 - `name`、`fqdn`、`primary_ip_id`（外鍵 ip_addresses，use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
+- 資產生命週期（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`，預設 `active`，由人維護）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。後兩個到期前會通知管理員，已除役的不通知。
+- 機架耳（migration 0274）：`rack_ears`（預設 `true`）記錄設備有沒有裝機架耳，只影響機櫃圖的畫法。
 - 機櫃擺放：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`；半 U 裝置共用一個 U）。
 
 ### 4.2 `locations`（＝機房）與 `racks`（機櫃）
 - **Location（機房）**：`name`（唯一）、`address`、`latitude`/`longitude`、`customer_id`、`floor_plan_path`（上傳的平面圖底圖；Location 同時當「機房」用）。
 - **Rack（機櫃）**：`location_id`、`name`、`u_height`（預設 42）、實體 `width_mm`/`depth_mm`（平面圖依真實腳印按比例呈現）、`seq`（由左到右排序）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、平面圖位置 `pos_x`/`pos_y`（0..1 比例）、`pos_rot`（任意旋轉角度）、`pos_w`/`pos_h`。
+- **RackReservation（機櫃預留，`rack_reservations`，migration 0269）**：`rack_id`、`u_position`、`u_size`、`rack_face`（空值＝前後都佔）、`name`、`device_model_id`、`customer_id`、`planning_w`（預計用電，找空位時一起扣掉）、`expires_at`（過了就不再佔位）、`description`、`created_by`。預留中的 U 位不能放別的裝置。
+
+### 4.2b `device_library` 與 `device_models`（裝置型號，migration 0269）
+- **device_library**：型號庫的完整內容，主鍵 `slug`。`path` 與 `blob_sha`（上游檔案的 git 雜湊，每週更新只下載不同的）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（連接埠、電源、插座、深度、重量、畫圖用的外形與插槽）、`front_image` / `rear_image`（不再使用）、`search`。`path` 開頭是 `jt-ipam/` 的是 jt-ipam 自己補的型號。可以隨時重新下載，所以不在系統匯出裡。
+- **device_models**：站台選用或自訂的型號。`library_slug`（來源，自訂的是空值）、`customized`（改過規格就不再跟著更新）、`device_type`、`u_height`、`full_depth`、`airflow`、`weight_kg`、`planning_w`、`components`、`front_image` / `rear_image`（上傳目錄裡的檔案）、`notes`。`devices.device_model_id` 指向這裡，刪除型號時清空，不影響裝置。
+
+### 4.2c `relay_nodes`、`relay_node_scopes`、`relay_sessions`（轉送節點，migration 0271）
+
+- **RelayNode（`relay_nodes`）**：`name`（唯一）、`public_url`（瀏覽器連線用的 `https://主機[:埠]`）、`enabled`（檢查全部通過才能打開）、`kinds`（`rdp`、`vnc`、`sunshine`）、`max_sessions`、`priority`（小的優先）、`all_subnets`、`tls_source`（`managed` 用 `certificate_id` 那張憑證，`file` 用節點上的檔案，`self_signed`）、`key_hash` 與 `enroll_hash`（節點金鑰與一次性登記碼的 SHA-256，不存原文）、`version`、`protocol`、`tls_mode`、`last_seen_at`、`status`（節點回報的元件、憑證與主機負載）、`verified_at`/`verified_url`（從管理員的瀏覽器測試通過的時間與當時的網址，網址改了就要重測）。
+- **RelayNodeScope（`relay_node_scopes`）**：`all_subnets` 關閉時負責的範圍，`object_type`（`section` 含下層、`subnet`）與 `object_id`。
+- **RelaySession（`relay_sessions`）**：經由節點的一次連線：節點、使用者、IP、`kind`、`status`（`connecting`、`active`、`closed`、`failed`）、`last_beat_at`、`stop_reason`（要節點結束它的原因）、`reason`、`detail`（埠、帳號名稱、流量；不含密碼）。Sunshine 的另外有 `sunshine_session_id`，PC 的使用權與收尾仍看 `sunshine_sessions`。結束的紀錄保留 90 天。
 
 ### 4.3 佈線：`device_ports`、`cables`、`cable_terminations`
 NetBox 風但精簡（一張多型 termination 表，不拆多表）。
@@ -273,7 +286,8 @@ NetBox 風但精簡（一張多型 termination 表，不拆多表）。
 
 ### 8.2 `permissions`：物件層級 RBAC（預設關閉，A01）
 物件層級授權：`(object_type, object_id, principal_type, principal_id, level)`。
-- `object_type` ∈ `customer / section / subnet / ip / device / rack / location`（7 種可授權物件）。
+- `object_type` ∈ `customer / section / subnet / ip / device / rack / location`（可以給讀取、編輯、管理）與 `infra / dns_server / dns_zone`（只有讀取，migration 0267）、`firewall / virt_cluster`（只有讀取，migration 0268）。
+- `infra` 是全域資料（防火牆、NAT、VPN、虛擬化、VLAN、VRF、全部 DNS），只有萬用授權。0267 以前任一類的萬用授權就隱含這個權限，升級時替那些對象補上 `infra`。`dns_server` 涵蓋它的網域。`firewall` 放任何一家防火牆或路由器整合的 ID（種類見 `services/nat_sources.SOURCES`），涵蓋 `source_origin` 指到它的 NAT 規則與 VPN 通道；`virt_cluster` 是 `virt_clusters.id`。
 - `object_id` NULL = 萬用（該類型全部）。
 - `principal_type` ∈ `user / group`；`level` ∈ `read / write / admin`。
 - `(object_type, object_id, principal_type, principal_id)` 唯一。未授權 = 無存取。`visible_ids()` 回 None（全部可見：admin 或萬用）/ set（限定）/ 空 set（無）；列表 / 詳細資料 / 搜尋 / 儀表板彙總 / 計數全部都要依此縮放。

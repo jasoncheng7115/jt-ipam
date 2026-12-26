@@ -129,8 +129,8 @@ async def test_hops_can_be_reordered_and_removed(client, auth_headers, db_sessio
 async def test_permissions(client, db_session) -> None:
     s = await _setup(db_session)
     viewer = await _user(db_session)
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user",
-                              principal_id=viewer.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=viewer.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     r = await client.get(f"/api/v1/addresses/{s['web'].id}/exposure-path", headers=_hdr(viewer))
     assert r.status_code == 200 and r.json()["can_edit"] is False

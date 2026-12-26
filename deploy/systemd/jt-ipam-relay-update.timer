@@ -1,0 +1,10 @@
+[Unit]
+Description=Keep the jt-ipam relay node up to date
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

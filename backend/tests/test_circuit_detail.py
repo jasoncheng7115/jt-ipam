@@ -209,8 +209,8 @@ async def test_hidden_subnets_do_not_leak_addresses(client, db_session) -> None:
     db_session.add(CircuitAddress(circuit_id=s["circuit"].id, subnet_id=s["wan"].id))
     viewer = await _user(db_session)
     # 萬用讀取裝置（過得了全域讀取門檻），但看不到那段子網路
-    db_session.add(Permission(object_type="device", object_id=None, principal_type="user",
-                              principal_id=viewer.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=viewer.id, level="read")
+                        for t in ("infra", "device")])
     other = Subnet(section_id=s["sec"].id, cidr="192.0.2.0/28")
     db_session.add(other)
     await db_session.flush()
@@ -230,8 +230,8 @@ async def test_hidden_subnets_do_not_leak_addresses(client, db_session) -> None:
 async def test_only_admins_write_and_writes_are_audited(client, auth_headers, db_session) -> None:
     s = await _setup(db_session)
     viewer = await _user(db_session)
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user",
-                              principal_id=viewer.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=viewer.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     cid = s["circuit"].id
     r = await client.post(f"/api/v1/circuits/{cid}/addresses", json={"target": "203.0.113.1"}, headers=_hdr(viewer))

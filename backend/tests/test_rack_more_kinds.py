@@ -172,7 +172,25 @@ def test_finishes_are_per_kind_with_a_default() -> None:
     assert normalize_finish("kallax", None) == "white"
     assert normalize_finish("kallax", "galvanized") == "white", "別的型態的顏色不適用就用預設"
     assert normalize_finish("angle_shelf", "white") == "white"
-    assert normalize_finish("rack", "white") is None, "沒有顏色選項的型態一律 None"
+    for kind in ("rack", "industrial"):
+        assert FINISHES[kind] == ("gray", "white", "black")
+        assert normalize_finish(kind, None) == "gray", "沒選就是原本的灰色"
+    assert normalize_finish("wire_shelf", "white") is None, "沒有顏色選項的型態一律 None"
+
+
+@pytest.mark.parametrize("kind", ["rack", "industrial"])
+@pytest.mark.parametrize("finish", ["white", "black"])
+def test_cabinet_colour_changes_only_the_cabinet(kind: str, finish: str) -> None:
+    from app.services.rack_svg import FINISH_COLORS, build_rack_svg
+    devs = [{"name": "sw", "type": "switch", "u_position": 1, "u_size": 1}]
+    plain, gray = (build_rack_svg("X", 6, devs, kind=kind, width_mm=800, finish=f) for f in (None, "gray"))
+    coloured = build_rack_svg("X", 6, devs, kind=kind, width_mm=800, finish=finish)
+    assert plain == gray, "沒選顏色跟灰色一樣，既有的嵌入圖不變"
+    for key in ("shell", "inner", "side", "post", "panel"):
+        assert f'fill="{FINISH_COLORS[kind][finish][key]}"' in coloured, key
+    import re
+    strip = lambda s: re.sub(r'(fill|stroke)="[^"]*"', "", s)  # noqa: E731
+    assert strip(coloured) == strip(plain), "只換顏色，不動位置與大小"
 
 
 @pytest.mark.anyio
@@ -184,6 +202,7 @@ async def test_diagram_carries_what_the_three_drawings_need(client, auth_headers
         {"name": "LACK-2", "kind": "lackrack", "u_height": 16, "width_mm": 550},
         {"name": "ANG-1", "kind": "angle_shelf", "u_height": 3, "finish": "white"},
         {"name": "R-STD", "kind": "rack", "u_height": 42},
+        {"name": "R-BLK", "kind": "rack", "u_height": 42, "finish": "black"},
     ):
         r = await client.post("/api/v1/racks", json=body, headers=auth_headers)
         assert r.status_code in (200, 201), r.text
@@ -214,7 +233,8 @@ async def test_diagram_carries_what_the_three_drawings_need(client, auth_headers
     assert ang["render_board_px_list"] == [ang["render_board_px"]] * 4
 
     std = await diag("R-STD")
-    assert std["finish"] is None and std["render_cols"] == 1
+    assert (await diag("R-BLK"))["finish"] == "black"
+    assert std["finish"] == "gray" and std["render_cols"] == 1
     assert std["render_top_px"] > 30, "頂板 50mm"
     assert std["render_board_px_list"][-1] > 45, "底座 75mm"
 

@@ -307,6 +307,8 @@ _INTEGRATION_URLS: tuple[tuple[str, str, str, str], ...] = (
     ("app.models.rustdesk", "RustDeskServer", "client_address", "rustdesk"),
     # 舊 pull 模式的掃描代理：伺服器主動連 agent_url
     ("app.models.scan_agent", "ScanAgent", "agent_url", "scan_agent"),
+    # 轉送節點：瀏覽器與 jt-ipam 連它的網址
+    ("app.models.relay_node", "RelayNode", "public_url", "relay_node"),
     # SNMP 收集目標的管理位址覆寫（0217）：掃描代理連這個位址讀設備。沒填覆寫時用裝置主要 IP，那是 IP 記錄本身
     ("app.models.snmp", "SnmpTarget", "ip_override", "snmp"),
     ("app.models.notification", "WebhookSubscription", "target_url", "webhook"),

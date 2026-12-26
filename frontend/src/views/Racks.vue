@@ -25,7 +25,7 @@ import {
   NSwitch,
 } from "naive-ui";
 import { NIcon } from "naive-ui";
-import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, LocationsIcon, PinIcon, CheckIcon, CopyIcon, RestoreIcon, SettingsIcon } from "@/icons";
+import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, LocationsIcon, PinIcon, CheckIcon, CopyIcon, RestoreIcon, ReservedIcon, SearchIcon, SettingsIcon } from "@/icons";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
 import { exportRacksSvg, exportRacksPng, exportRacksDrawio, type RackNameAlign } from "@/utils/rackGraphicsExport";
 import { getRackNameAlign } from "@/api/basic";
@@ -36,6 +36,9 @@ import { apiClient, apiErrMsg } from "@/api/client";
 import RackDiagram from "@/components/RackDiagram.vue";
 import RackPowerCard from "@/components/RackPowerCard.vue";
 import RackRoomToolbar from "@/components/RackRoomToolbar.vue";
+import RackSpaceModal from "@/components/RackSpaceModal.vue";
+import RackReservationModal, { type ReservationDraft } from "@/components/RackReservationModal.vue";
+import { listReservations, type Reservation } from "@/api/rackSpace";
 import { RACK_DEVICE_TYPES, rackTypeFill } from "@/utils/rackColors";
 import RackFloorPlan from "@/components/RackFloorPlan.vue";
 import {
@@ -747,6 +750,37 @@ async function refreshRackEverywhere(rackId: string) {
   const idx = roomDiagrams.value.findIndex((d) => d.rack_id === rackId);
   if (idx >= 0) roomDiagrams.value[idx] = fresh;
 }
+// ── 找空位與預留 ──
+const showSpace = ref(false);
+const showReserve = ref(false);
+const reserveDraft = ref<ReservationDraft | null>(null);
+const reserveEdit = ref<Reservation | null>(null);
+const spaceReload = ref(0);
+const roomHasPhotos = computed(() => roomDiagrams.value.some((d) => d.devices.some((x) => x.photo)));
+function openReserve(d: ReservationDraft) { reserveEdit.value = null; reserveDraft.value = d; showReserve.value = true; }
+function openReservation(r: Reservation) { reserveDraft.value = null; reserveEdit.value = r; showReserve.value = true; }
+async function onPickReservation(id: string, rackId: string) {
+  try {
+    const r = (await listReservations({ rack_id: rackId })).find((x) => x.id === id);
+    if (r) openReservation(r); else await refreshRackEverywhere(rackId);     // 剛被取消或到期：重畫就好
+  } catch (e) { msg.error(apiErrMsg(e)); }
+}
+/** 點空 U 位的視窗裡改成預留這個位置 */
+function reserveHere() {
+  if (!pickRackId.value || pickEmptyU.value == null) return;
+  showDevicePick.value = false;
+  openReserve({ rack_id: pickRackId.value, rack_name: rows.value.find((r) => r.id === pickRackId.value)?.name ?? "",
+    u_position: pickEmptyU.value, u_size: pickDeviceSize.value || 1, rack_face: null });
+}
+async function onReservationChanged(rackId: string) {
+  spaceReload.value += 1;
+  await refreshRackEverywhere(rackId);
+}
+function openRackFromSpace(rackId: string) {
+  showSpace.value = false;
+  roomId.value = null;
+  selected.value = rackId;
+}
 async function confirmPickDevice() {
   if (!pickDeviceId.value || !pickRackId.value || pickEmptyU.value == null) return;
   pickBusy.value = true;
@@ -856,6 +890,10 @@ function doMergedExport(key: string) {
           <template #icon><n-icon><LocationsIcon /></n-icon></template>
           {{ t("racks.manage_rooms") }}
         </n-button>
+        <n-button size="small" data-testid="rack-find-space" @click="showSpace = true">
+          <template #icon><n-icon><SearchIcon /></n-icon></template>
+          {{ t("rack_space.title") }}
+        </n-button>
         <n-space v-if="roomId" align="center" :size="6" :wrap-item="false" style="margin-left:8px">
           <span style="font-size:13px; opacity:.75">{{ t("racks.view_mode") }}</span>
           <n-radio-group v-model:value="rackViewMode" size="small">
@@ -886,7 +924,7 @@ function doMergedExport(key: string) {
             {{ t("common.cancel") }}
           </n-button>
         </n-space>
-        <rack-diagram :diagram="roomFocus" :editable="isAdmin" @pick-empty="onPickEmpty" />
+        <rack-diagram :diagram="roomFocus" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
         <RackPowerCard v-if="(roomFocus as any).rack_id" :rack-id="(roomFocus as any).rack_id" />
       </n-card>
 
@@ -896,7 +934,7 @@ function doMergedExport(key: string) {
           <!-- 合併單卡：所有機櫃排進同一張卡（去各櫃外框，加小標題） -->
           <n-card v-if="mergedView" :title="t('racks.merged_title')">
             <!-- 控制元件放在卡片內文最上方（標題列不放控制元件） -->
-            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear"
+            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
             <div class="rack-row">
               <div v-for="d in roomDiagrams" :key="d.rack_id" class="merged-rack">
@@ -906,7 +944,7 @@ function doMergedExport(key: string) {
                 <rack-diagram :diagram="d" :show-legend="false" :editable="isAdmin"
                               :floor-align-to="maxRoomU" :face="mergedFace" :shared-zoom="roomZoom" :controls="false"
                               @measured="onRackMeasured" @update:face="mergedFace = $event"
-                              bare @pick-empty="onPickEmpty" />
+                              bare @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
               </div>
             </div>
             <div class="rack-legend-shared">
@@ -916,14 +954,14 @@ function doMergedExport(key: string) {
           </n-card>
           <!-- 各自一張卡片（預設） -->
           <template v-else>
-            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear"
+            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
             <div class="rack-row">
               <rack-diagram v-for="d in roomDiagrams" :key="d.rack_id" :diagram="d"
                             :show-legend="false" :editable="isAdmin" :floor-align-to="maxRoomU"
                             :face="mergedFace" :shared-zoom="roomZoom"
                             @measured="onRackMeasured" @update:face="mergedFace = $event"
-                            @pick-empty="onPickEmpty" />
+                            @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
             </div>
             <!-- 整排機櫃共用一個圖例（不用每櫃都重複） -->
             <div class="rack-legend-shared">
@@ -940,7 +978,7 @@ function doMergedExport(key: string) {
 
     <!-- 單一機櫃模式 -->
     <n-spin v-else :show="diagramLoading">
-      <rack-diagram v-if="diagram" :diagram="diagram" :editable="isAdmin" @pick-empty="onPickEmpty" />
+      <rack-diagram v-if="diagram" :diagram="diagram" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
       <n-card v-else-if="!selected" :title="t('racks.diagram_title')">
         <p style="opacity: 0.7">{{ t("racks.diagram_empty") }}</p>
       </n-card>
@@ -1189,9 +1227,10 @@ function doMergedExport(key: string) {
           <div v-if="levelPlan" class="level-plan">
             <div v-if="levelPlan.blockers.length" class="level-plan__blocked">
               <b>{{ t("racks.level_blocked") }}</b>
-              <div v-for="b in levelPlan.blockers" :key="b.device_id">
+              <div v-for="b in levelPlan.blockers" :key="b.device_id ?? b.name">
                 • {{ b.name }}（{{ levelUnit(b.u_position) }}）
                 <span v-if="b.reason === 'spans'">{{ t("racks.level_blocked_spans") }}</span>
+                <span v-if="b.reason === 'reserved'">{{ t("racks.level_blocked_reserved") }}</span>
               </div>
             </div>
             <template v-else>
@@ -1237,12 +1276,16 @@ function doMergedExport(key: string) {
       </n-form-item>
       <p style="font-size:12px; opacity:.6; margin:0 0 8px">{{ pickUsesLevels ? t("racks.place_device_hint_level") : t("racks.place_device_hint") }}</p>
       <n-space justify="end">
+        <n-button v-if="!pickUsesLevels" data-testid="rack-reserve-here" @click="reserveHere"><template #icon><n-icon><ReservedIcon /></n-icon></template>{{ t("rack_space.reserve_here") }}</n-button>
         <n-button @click="showDevicePick = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}</n-button>
         <n-button type="primary" :disabled="!pickDeviceId" :loading="pickBusy" @click="confirmPickDevice"><template #icon><n-icon><CheckIcon /></n-icon></template>
           {{ t("common.confirm") }}
         </n-button>
       </n-space>
     </n-modal>
+    <RackSpaceModal v-model:show="showSpace" :location-id="roomId" :location-options="locationOptions" :can-reserve="isAdmin" :reload="spaceReload"
+                    @open-rack="openRackFromSpace" @reserve="openReserve" @edit="openReservation" />
+    <RackReservationModal v-model:show="showReserve" :reservation="reserveEdit" :draft="reserveDraft" @changed="onReservationChanged" />
   </n-space>
 </template>
 

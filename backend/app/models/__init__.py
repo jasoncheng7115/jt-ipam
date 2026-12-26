@@ -60,6 +60,7 @@ from app.models.custom_field import CustomFieldDefinition
 from app.models.customer import Customer
 from app.models.device import Device
 from app.models.device_group import DeviceGroup
+from app.models.device_model import DeviceLibraryEntry, DeviceModel
 from app.models.dhcp import DHCPExclusion, DHCPPoolRange
 from app.models.dhcp_sighting import DHCPSighting
 from app.models.dhcp_standalone import IscDhcpServer, KeaDhcpServer
@@ -133,7 +134,9 @@ from app.models.pve_firewall import (
     PVEFirewallRule,
     PVEFirewallState,
 )
+from app.models.rack_reservation import RackReservation
 from app.models.recog import RecogDatabase
+from app.models.relay_node import RelayNode, RelayNodeScope, RelaySession
 from app.models.rustdesk import RustDeskAuditEvent, RustDeskPeer, RustDeskPeerDelete, RustDeskServer
 from app.models.scan_agent import ScanAgent
 from app.models.scan_agent_cycle import ScanAgentCycle
@@ -209,6 +212,8 @@ __all__ = [
     "DNSZone",
     "Device",
     "DeviceGroup",
+    "DeviceLibraryEntry",
+    "DeviceModel",
     "DevicePort",
     "DevicePowerPort",
     "DevicePowerProfile",
@@ -292,6 +297,10 @@ __all__ = [
     "Provider",
     "ProxmoxInstance",
     "Rack",
+    "RackReservation",
+    "RelayNode",
+    "RelayNodeScope",
+    "RelaySession",
     "SSHCredential",
     "ScanAgent",
     "ScanAgentCycle",

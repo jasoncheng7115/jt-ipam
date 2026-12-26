@@ -101,10 +101,10 @@ async def test_seed_default_roles_idempotent(db_session):
     assert n1 == len(P.DEFAULT_ROLES)          # 6：10-22 加入戰情室檢視者
     n2 = await P.seed_default_roles(db_session)
     assert n2 == 0
-    # 系統管理員 角色有 7 個 wildcard admin 授權
+    # 系統管理員 角色有 7 個 wildcard admin 授權，加上全域資料（只有讀取）
     from sqlalchemy import select
     admin_grp = (await db_session.execute(select(Group).where(Group.name == "系統管理員"))).scalar_one()
     grants = (await db_session.execute(
         select(Permission).where(Permission.principal_id == admin_grp.id, Permission.object_id.is_(None))
     )).scalars().all()
-    assert len(grants) == 7 and all(x.level == "admin" for x in grants)
+    assert {g.object_type: g.level for g in grants} == {**dict.fromkeys(P.OBJECT_TYPES, "admin"), "infra": "read"}

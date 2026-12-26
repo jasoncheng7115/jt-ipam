@@ -26,7 +26,8 @@ export class TimestampUnwrapper {
     if (d > HALF) d -= WRAP;
     this.last = raw;
     const discontinuity = Math.abs(d) > MAX_STEP_US;
-    this.us += discontinuity ? frameUs : d;
+    // 保持整數：解碼器會去掉小數，帶著小數就再也對不回送進去的那一張
+    this.us += discontinuity ? Math.round(frameUs) : d;
     return { us: this.us, discontinuity };
   }
 }

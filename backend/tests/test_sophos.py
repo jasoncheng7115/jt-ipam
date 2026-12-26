@@ -337,8 +337,8 @@ async def test_non_admin_cannot_manage_but_read_all_viewer_sees_rules(client, db
              password_hash=hash_password("TestPassword2026!"), auth_provider="local", is_active=True, is_admin=False)
     db_session.add(u)
     await db_session.flush()
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=u.id,
-                              level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=u.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     h = {"Authorization": f"Bearer {issue_access_token(u)}"}
     assert (await client.post("/api/v1/sophos", headers=h, json={

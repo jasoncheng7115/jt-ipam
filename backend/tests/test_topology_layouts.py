@@ -39,7 +39,8 @@ async def _viewer(s) -> dict:
              password_hash=hash_password("TestPassword2026!"), auth_provider="local", is_active=True, is_admin=False)
     s.add(u)
     await s.flush()
-    s.add(Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=u.id, level="read"))
+    s.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=u.id, level="read")
+               for t in ("infra", "subnet")])
     await s.commit()
     return {"Authorization": f"Bearer {issue_access_token(u)}"}
 

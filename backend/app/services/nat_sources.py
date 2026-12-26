@@ -14,6 +14,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sqlin import in_values
+
 #: 種類 → (顯示名稱, "模組:類別")
 SOURCES: dict[str, tuple[str, str]] = {
     "opnsense": ("OPNsense", "app.models.firewall:OPNsenseFirewall"),
@@ -55,6 +57,30 @@ async def instance_names(session: AsyncSession) -> dict[uuid.UUID, str]:
         m = _model(kind)
         out.update({r[0]: r[1] for r in (await session.execute(select(m.id, m.name))).all()})
     return out
+
+
+async def instances(session: AsyncSession) -> list[tuple[uuid.UUID, str, str]]:
+    """每個登記的整合實例：(id, 名稱, 廠牌顯示名稱)，依廠牌與名稱排。"""
+    out: list[tuple[uuid.UUID, str, str]] = []
+    for kind in SOURCES:
+        m = _model(kind)
+        out += [(i, n, label(kind)) for i, n in (await session.execute(select(m.id, m.name).order_by(m.name))).all()]
+    return out
+
+
+async def kinds_of(session: AsyncSession, ids: set[uuid.UUID] | None) -> set[str]:
+    """這些實例（None＝全部）屬於哪幾種整合。"""
+    out = set()
+    for kind in SOURCES if ids is None or ids else ():
+        m = _model(kind)
+        stmt = select(m.id).limit(1)
+        if await session.scalar(stmt if ids is None else stmt.where(in_values(m.id, ids))):
+            out.add(kind)
+    return out
+
+
+def models() -> tuple[Any, ...]:
+    return tuple(_model(kind) for kind in SOURCES)
 
 
 def parse_origin(origin: str | None) -> tuple[str, uuid.UUID | None]:

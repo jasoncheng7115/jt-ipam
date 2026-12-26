@@ -9,18 +9,24 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import (
+    CurrentUser,
+    FirewallDataScope,
+    firewall_data_scope,
+    require_admin,
+)
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.models.nat import NATTranslation
 from app.schemas.base import Paginated, StrictModel
 from app.schemas.nat import NATCreate, NATRead, NATUpdate
+from app.services.permission import filter_visible, firewall_origin_cond, visible_ip_ids
 
 
 class _NATBulkDeletePayload(StrictModel):
     ids: list[uuid.UUID]
 
-router = APIRouter(prefix="/nat", tags=["nat"], dependencies=[Depends(require_global_read)])
+router = APIRouter(prefix="/nat", tags=["nat"], dependencies=[Depends(firewall_data_scope)])
 
 
 def _parse_origin(
@@ -92,10 +98,20 @@ def _parse_origin(
     return origin, None, origin
 
 
+def _drop_hidden_links(m: NATRead, ips: set[uuid.UUID], devices: set[uuid.UUID]) -> None:
+    if m.src_ip_id not in ips:
+        m.src_ip_id = None
+    if m.dst_ip_id not in ips:
+        m.dst_ip_id = None
+    if m.device_id not in devices:
+        m.device_id = None
+
+
 @router.get("", response_model=Paginated[NATRead])
 async def list_nat(
-    _user: CurrentUser,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallDataScope,
     type: str | None = Query(None),
     device_id: uuid.UUID | None = Query(None),
     ip_id: uuid.UUID | None = Query(None, description="篩選 src 或 dst 指向此 IP 的規則"),
@@ -106,6 +122,9 @@ async def list_nat(
 ) -> Paginated[NATRead]:
     stmt = select(NATTranslation)
     cstmt = select(func.count()).select_from(NATTranslation)
+    mine = firewall_origin_cond(NATTranslation.source_origin, scope)
+    if mine is not None:
+        stmt, cstmt = stmt.where(mine), cstmt.where(mine)
     if type is not None:
         stmt = stmt.where(NATTranslation.type == type)
         cstmt = cstmt.where(NATTranslation.type == type)
@@ -195,13 +214,19 @@ async def list_nat(
         dev_name = {i: n for i, n in (await session.execute(
             select(Device.id, Device.name).where(in_values(Device.id, dev_ids)))).all()}
 
+    # 只看得到某幾台防火牆的帳號：規則寫的位址照樣顯示（那是防火牆的資料），
+    # 但對應的 IP 記錄與裝置要另外有權限才給連結
+    seen_ips = ip_ids if scope is None else await visible_ip_ids(session, user, ip_ids)
+    seen_devs = dev_ids if scope is None else set(await filter_visible(
+        session, user=user, object_type="device", object_ids=list(dev_ids)))
     items: list[NATRead] = []
     for r in rows:
         kind, fw_id, label = _parse_origin(r.source_origin, fw_names)
         m = NATRead.model_validate(r)
         m.src_ip = ip_text.get(r.src_ip_id) if r.src_ip_id else None
         m.dst_ip = ip_text.get(r.dst_ip_id) if r.dst_ip_id else None
-        m.device_name = dev_name.get(r.device_id) if r.device_id else None
+        m.device_name = dev_name.get(r.device_id) if r.device_id in seen_devs else None
+        _drop_hidden_links(m, seen_ips, seen_devs)
         m.source_kind = kind
         m.source_firewall_id = fw_id
         m.source_label = label
@@ -213,13 +238,21 @@ async def list_nat(
 @router.get("/{nat_id}", response_model=NATRead)
 async def get_nat(
     nat_id: uuid.UUID,
-    _user: CurrentUser,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallDataScope,
 ) -> NATRead:
-    obj = await session.get(NATTranslation, nat_id)
+    stmt = select(NATTranslation).where(NATTranslation.id == nat_id)
+    mine = firewall_origin_cond(NATTranslation.source_origin, scope)
+    obj = await session.scalar(stmt if mine is None else stmt.where(mine))
     if obj is None:
         raise HTTPException(404, detail="NAT not found")
-    return NATRead.model_validate(obj)
+    m = NATRead.model_validate(obj)
+    if scope is not None:
+        _drop_hidden_links(m, await visible_ip_ids(session, user, {obj.src_ip_id, obj.dst_ip_id}),
+                           set(await filter_visible(session, user=user, object_type="device",
+                                                    object_ids=[i for i in (obj.device_id,) if i])))
+    return m
 
 
 @router.post("", response_model=NATRead, status_code=201,

@@ -45,8 +45,10 @@ def test_answers_follow_the_users_language() -> None:
 
 
 def test_admin_pages_integrations_and_conditions_are_marked() -> None:
-    iso = next(m for m in ui_map.search(["全部子網路"], "zh-TW")["matches"] if m["label"] == "全部子網路")
-    assert iso["menu"] == ["管理", "外部系統整合", "ISOinsight"] and iso["admin_only"] is True
+    hits = [m for m in ui_map.search(["全部子網路"], "zh-TW")["matches"] if m["label"] == "全部子網路"]
+    assert ["管理", "外部系統整合", "ISOinsight"] in [m["menu"] for m in hits]
+    assert ["管理", "轉送節點"] in [m["menu"] for m in hits]
+    assert all(m["admin_only"] for m in hits)
     req = ui_map.search(["IP 申請"], "zh-TW")["pages"][0]
     assert req["menu"] == ["IP 申請"] and req["admin_only"] is False, "前一個選單項目的條件不可以套到下一個"
     fw = next(p for p in ui_map.build()[0] if p.route == "pfsense_fw")

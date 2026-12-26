@@ -1136,6 +1136,17 @@ async def _run() -> int:
             await session.rollback()
             log.error("credential expiry check failed: %s", exc)
 
+        # ── 裝置保固／停止支援即將到期 ──（同一個門檻只通知一次，同一輪合成一則）
+        try:
+            from app.services.device_lifecycle import check_device_lifecycle
+            stats = await check_device_lifecycle(session)
+            await session.commit()
+            if stats.get("notified"):
+                log.info("device lifecycle: %s", stats)
+        except Exception as exc:
+            await session.rollback()
+            log.error("device lifecycle check failed: %s", exc)
+
         # ── 網域：RDAP（到期日、NS、註冊商）每個網域大約一天查一次；到期通知每輪檢查（同一門檻只發一次）──
         try:
             from app.services import domains as _dom_svc

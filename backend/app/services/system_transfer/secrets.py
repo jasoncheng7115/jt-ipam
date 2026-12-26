@@ -129,6 +129,7 @@ COLUMN_SECRETS: dict[str, list[tuple[str, str, str, Callable[[dict[str, Any]], b
         ("token", "token_enc", "token_nonce", _aad_id("k8s_cluster:{id}:token")),
         ("client_key", "client_key_enc", "client_key_nonce", _aad_id("k8s_cluster:{id}:client_key")),
     ],
+    "sunshine_pairings": [("data", "data_enc", "data_nonce", _aad_id("sunshine_pairing:{id}"))],
     "checkmk_instances": [
         ("api_secret", "api_secret_enc", "api_secret_nonce",
          _aad_id("checkmk_instance:{id}:api_secret")),

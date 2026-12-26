@@ -9,7 +9,7 @@ import { getServerIdentity, type ServerIdentity } from "@/api/certificates";
 
 export type TrustMode = "pinned" | "ca" | "insecure";
 
-export function useAgentTrust(opts: { explicitCa?: boolean } = {}) {
+export function useAgentTrust(opts: { explicitCa?: boolean; noInsecure?: boolean } = {}) {
   const { t } = useI18n();
   const serverId = ref<ServerIdentity | null>(null);
   const mode = ref<TrustMode>("ca");
@@ -52,7 +52,8 @@ export function useAgentTrust(opts: { explicitCa?: boolean } = {}) {
   const options = computed(() => [
     { value: "pinned" as const, label: t("certTrust.mode_pinned"), disabled: !serverId.value?.available },
     { value: "ca" as const, label: t("certTrust.mode_ca"), disabled: false },
-    { value: "insecure" as const, label: t("certTrust.mode_insecure"), disabled: false },
+    // 轉送節點會拿到私鑰與連線用的密碼，沒有驗證伺服器就不執行，所以不給這個選項
+    ...(opts.noInsecure ? [] : [{ value: "insecure" as const, label: t("certTrust.mode_insecure"), disabled: false }]),
   ]);
 
   return { serverId, mode, load, linux, windows, options };

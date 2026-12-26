@@ -9,12 +9,17 @@ import { RACK_SLOTS, WIDTH_PARTS, spanFor, slotFor, partsFor, posFor, usesLevels
 import { useI18n } from "vue-i18n";
 import {
   NModal, NForm, NFormItem, NInput, NInputNumber, NInputGroup, NSelect, NSpace, NIcon,
-  NButton, NSpin, useMessage,
+  NButton, NCheckbox, NSpin, NTooltip, useMessage,
 } from "naive-ui";
 import {
-  createDevice, updateDevice, type Device, listLocations, listRacks, type Location, type Rack,
+  createDevice, updateDevice, type Device, type DeviceLifecycle, listLocations, listRacks, type Location, type Rack,
 } from "@/api/basic";
 import { getRackDiagram, type RackDiagram } from "@/api/racks";
+import DeviceModelPicker, { type PickedModel } from "@/components/DeviceModelPicker.vue";
+import { applyDeviceModel, useLibraryModel } from "@/api/deviceModels";
+import { useAuthStore } from "@/stores/auth";
+import JtDatePicker from "@/components/JtDatePicker.vue";
+import { LIFECYCLES } from "@/utils/deviceLifecycle";
 import CustomFieldInputs from "@/components/CustomFieldInputs.vue";
 import { resolveRackLocation } from "@/utils/rackLocation";
 import { useIpOptions } from "@/composables/useIpOptions";
@@ -35,6 +40,31 @@ const { t } = useI18n();
 const msg = useMessage();
 const { options: customerOptions, ensureLoaded: ensureCustomersLoaded } = useCustomers();
 
+// ── 裝置型號：選了就補 U 數與廠牌型號，存檔後再加連接埠與電源 ──
+const auth = useAuthStore();
+const isAdmin = computed(() => !!auth.me?.is_admin);
+const modelId = ref<string | null>(null);
+const picked = ref<PickedModel | null>(null);
+const addParts = ref(true);
+const hasParts = computed(() => !!picked.value && picked.value.ports + picked.value.power > 0);
+function onPickModel(m: PickedModel | null) {
+  const last = picked.value;
+  picked.value = m;
+  modelId.value = m?.id ?? null;
+  if (!m) return;
+  // 空的才補；上一次從型號帶進來的可以換掉，自己打的不動
+  const f = form.value;
+  if (!f.vendor.trim() || f.vendor === last?.manufacturer) f.vendor = m.manufacturer;
+  if (!f.model.trim() || f.model === last?.model) f.model = m.model;
+  const units = m.u_height ? Math.max(1, Math.ceil(m.u_height)) : null;
+  if (units && (f.u_size == null || (last && f.u_size === Math.max(1, Math.ceil(last.u_height))))) f.u_size = units;
+  if (m.device_type && !props.device) f.type = m.device_type;
+}
+const detectFrom = computed(() => ({ device_id: props.device?.id, ip_id: form.value.primary_ip_id ?? undefined,
+  vendor: form.value.vendor.trim() || undefined, model: form.value.model.trim() || undefined }));
+const modelUnits = computed(() => (picked.value?.u_height ? Math.max(1, Math.ceil(picked.value.u_height)) : null));
+const saving = ref(false);
+
 const locations = ref<Location[]>([]);
 const racks = ref<Rack[]>([]);
 
@@ -42,13 +72,19 @@ const form = ref<{
   name: string; fqdn: string; type: string; vendor: string; model: string; serial: string;
   description: string; location_id: string | null; rack_id: string | null;
   u_position: number | null; u_size: number | null;
-  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number;
+  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean;
   customer_id: string | null; primary_ip_id: string | null;
+  lifecycle: DeviceLifecycle; asset_tag: string;
+  purchased_on: string | null; warranty_until: string | null; support_until: string | null;
 }>({
   name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
   location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-  rack_slot: 0, rack_slot_span: RACK_SLOTS, customer_id: null, primary_ip_id: null,
+  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, customer_id: null, primary_ip_id: null, ...emptyAsset(),
 });
+function emptyAsset() {
+  return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null };
+}
+const lifecycleOpts = computed(() => LIFECYCLES.map((v) => ({ label: t(`devices.life_${v}`), value: v })));
 
 const typeOpts = ["server", "switch", "router", "firewall", "ap", "storage", "ipmi",
   "patch_panel", "pdu", "ups", "workstation", "other"]
@@ -116,8 +152,10 @@ function fillForm(d: Device | null) {
       location_id: d.location_id, rack_id: d.rack_id, u_position: d.u_position, u_size: d.u_size,
       rack_face: (d as any).rack_face ?? null,
       rack_slot: (d as any).rack_slot ?? 0,
-      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS,
+      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true,
       customer_id: d.customer_id ?? null, primary_ip_id: (d as any).primary_ip_id ?? null,
+      lifecycle: d.lifecycle ?? "active", asset_tag: d.asset_tag ?? "", purchased_on: d.purchased_on ?? null,
+      warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null,
     };
     // 既有資料還原成介面上的「寬度 + 第幾格」
     widthParts.value = partsFor((d as any).rack_slot_span);
@@ -128,13 +166,19 @@ function fillForm(d: Device | null) {
     form.value = {
       name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
       location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-      rack_slot: 0, rack_slot_span: RACK_SLOTS, customer_id: null, primary_ip_id: null,
+      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, customer_id: null, primary_ip_id: null, ...emptyAsset(),
     };
   }
 }
 
 watch(() => props.show, (v) => {
-  if (v) { fillForm(props.device); uPickerDiagram.value = null; void loadLists(); }
+  if (!v) return;
+  fillForm(props.device);
+  picked.value = null;
+  addParts.value = true;
+  modelId.value = props.device?.device_model_id ?? null;
+  uPickerDiagram.value = null;
+  void loadLists();
 });
 
 function onLocationChange() {
@@ -171,6 +215,12 @@ const uHalf = computed<Record<number, Occupant[]>>(() => {
     const v1 = v0 + Number((d as any).rack_vslot_span ?? RACK_SLOTS);
     for (let u = d.u_position; u < d.u_position + d.u_size; u++)
       (m[u] ??= []).push({ name: d.name, h0, h1, v0, v1 });
+  }
+  // 預留的 U 位也不能選（只擋這台要放的那一面）
+  for (const r of uPickerDiagram.value?.reservations ?? []) {
+    if (r.rack_face && r.rack_face !== (form.value.rack_face ?? "front")) continue;
+    for (let u = r.u_position; u < r.u_position + r.u_size; u++)
+      (m[u] ??= []).push({ name: t("rack_space.reserved_label", { name: r.name }), h0: 0, h1: RACK_SLOTS, v0: 0, v1: RACK_SLOTS });
   }
   return m;
 });
@@ -239,7 +289,14 @@ async function submit() {
   const loc = resolveRackLocation(form.value.rack_id, form.value.location_id, racks.value);
   if (!loc.ok) { msg.error(t("devices.error_location_mismatch")); return; }
   form.value.location_id = loc.location_id;
+  saving.value = true;
   try {
+    // 型號庫裡還沒選用過的型號：先加進站台
+    if (picked.value && !picked.value.id && picked.value.slug) {
+      const m = await useLibraryModel(picked.value.slug);
+      picked.value = { ...picked.value, id: m.id };
+      modelId.value = m.id;
+    }
     const payload = {
       name: form.value.name, fqdn: form.value.fqdn || null, type: form.value.type,
       vendor: form.value.vendor?.trim() || null, model: form.value.model?.trim() || null,
@@ -248,20 +305,32 @@ async function submit() {
       u_position: form.value.u_position, u_size: form.value.u_size,
       rack_face: form.value.rack_id ? form.value.rack_face : null,
       rack_slot: form.value.rack_id ? slotFor(widthParts.value, widthPos.value) : 0,
-      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS,
+      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears,
       // 層架才有層內位置；機櫃一律整層佔滿，與改版前行為相同
       rack_vslot: (form.value.rack_id && rackUsesLevels.value)
         ? slotFor(heightParts.value, heightPos.value) : 0,
       rack_vslot_span: (form.value.rack_id && rackUsesLevels.value)
         ? spanFor(heightParts.value) : RACK_SLOTS,
-      customer_id: form.value.customer_id, primary_ip_id: form.value.primary_ip_id,
+      customer_id: form.value.customer_id, primary_ip_id: form.value.primary_ip_id, device_model_id: modelId.value,
+      lifecycle: form.value.lifecycle, asset_tag: form.value.asset_tag.trim() || null, purchased_on: form.value.purchased_on,
+      warranty_until: form.value.warranty_until, support_until: form.value.support_until,
       ...cfPart(),
     };
-    if (props.device) await updateDevice(props.device.id, payload);
-    else await createDevice(payload);
+    const dev = props.device ? await updateDevice(props.device.id, payload) : await createDevice(payload);
+    if (picked.value && modelId.value && hasParts.value && addParts.value && isAdmin.value) {
+      try {
+        const plan = await applyDeviceModel(dev.id, { device_model_id: modelId.value, set_u: false, set_names: false });
+        if (plan.ports.length || plan.power.length) msg.success(t("device_models.parts_added", { p: plan.ports.length, w: plan.power.length }));
+        else if (plan.network_ports_skipped || plan.power_skipped) msg.info(t("device_models.parts_kept"));
+      } catch (e) {
+        // 裝置已經存好了，只有連接埠沒加上：講清楚，不要讓人以為整筆失敗又存一次
+        msg.warning(t("device_models.parts_failed", { e: apiErrMsg(e) }), { duration: 10000, closable: true });
+      }
+    }
     emit("saved");
     emit("update:show", false);
-  } catch (e: any) { msg.error(e?.response?.data?.detail ?? t("errors.server")); }
+  } catch (e) { msg.error(apiErrMsg(e)); }
+  finally { saving.value = false; }
 }
 </script>
 
@@ -279,6 +348,17 @@ async function submit() {
       <n-form-item :label="t('devices.type')"
                    :feedback="form.type === 'workstation' ? t('devices.type_workstation_hint') : undefined">
         <n-select v-model:value="form.type" :options="typeOpts" />
+      </n-form-item>
+      <n-form-item :label="t('device_models.pick')">
+        <DeviceModelPicker :model-id="modelId" :detect-from="detectFrom" @pick="onPickModel" />
+        <template v-if="picked" #feedback>
+          <div class="dev-model" data-testid="device-model-summary">
+            <span>{{ t("device_models.summary", { u: picked.u_height, p: picked.ports, w: picked.power }) }}{{ picked.weight_kg ? t("device_models.summary_kg", { kg: picked.weight_kg }) : "" }}</span>
+            <span v-if="modelUnits && form.u_size && form.u_size !== modelUnits" class="dev-model__warn">{{ t("device_models.u_differs", { now: form.u_size, n: modelUnits }) }}</span>
+            <n-checkbox v-if="hasParts && isAdmin" v-model:checked="addParts" size="small" data-testid="device-model-parts">{{ t("device_models.add_parts") }}</n-checkbox>
+            <span v-else-if="hasParts">{{ t("device_models.parts_admin_only") }}</span>
+          </div>
+        </template>
       </n-form-item>
       <n-space>
         <n-form-item :label="t('devices.vendor')" style="min-width: 220px">
@@ -337,6 +417,14 @@ async function submit() {
                       :disabled="!form.rack_id" :consistent-menu-width="false" />
           </div>
         </n-form-item>
+        <n-form-item v-if="form.rack_id && !rackUsesLevels" :label="t('devices.rack_ears_label')">
+          <n-tooltip :style="{ maxWidth: '340px' }">
+            <template #trigger>
+              <n-checkbox v-model:checked="form.rack_ears" data-testid="device-rack-ears">{{ t("devices.rack_ears") }}</n-checkbox>
+            </template>
+            {{ t("devices.rack_ears_hint") }}
+          </n-tooltip>
+        </n-form-item>
         <!-- 層內的上下位置：層架一層放得下疊起來的兩三台，也可以不放滿。
              機櫃沒有這個概念（一台就是佔滿整個 U），所以只在層架類出現。 -->
         <n-form-item v-if="rackUsesLevels" class="slot-col" :label="t('devices.rack_height')">
@@ -348,6 +436,23 @@ async function submit() {
           </div>
         </n-form-item>
       </div>
+
+      <h4 style="margin: 8px 0 4px 0">{{ t("devices.asset_section") }}</h4>
+      <div class="dev-row">
+        <n-form-item :label="t('devices.lifecycle')">
+          <n-select v-model:value="form.lifecycle" :options="lifecycleOpts" data-testid="device-lifecycle" />
+        </n-form-item>
+        <n-form-item :label="t('devices.asset_tag')">
+          <n-input v-model:value="form.asset_tag" :maxlength="128" data-testid="device-asset-tag" />
+        </n-form-item>
+      </div>
+      <div class="dev-row dev-dates">
+        <n-form-item v-for="k in (['purchased_on', 'warranty_until', 'support_until'] as const)" :key="k" :label="t(`devices.${k}`)">
+          <JtDatePicker v-model:formatted-value="form[k]" type="date" value-format="yyyy-MM-dd" clearable
+                        style="width: 100%" :placeholder="t('common.not_specified')" :data-testid="`device-${k}`" />
+        </n-form-item>
+      </div>
+      <p class="dev-hint">{{ t("devices.asset_hint") }}</p>
 
       <n-form-item :label="t('nav.customers')" style="margin-top: 8px">
         <n-select v-model:value="form.customer_id" :options="customerOptions"
@@ -362,7 +467,7 @@ async function submit() {
       <n-button @click="emit('update:show', false)">
         <template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}
       </n-button>
-      <n-button type="primary" @click="submit">
+      <n-button type="primary" :loading="saving" :disabled="saving" data-testid="device-save" @click="submit">
         <template #icon><n-icon><SaveIcon /></n-icon></template>{{ t("common.save") }}
       </n-button>
     </n-space>
@@ -398,7 +503,11 @@ async function submit() {
 .slot-pair > *:first-child { flex: 0 0 76px; min-width: 0; }
 .slot-pair > *:last-child { flex: 1 1 auto; min-width: 0; }
 
+.dev-model { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 0 18px; font-size: 12px; }
+.dev-model__warn { color: #d08a10; }
 .dev-row { display: flex; gap: 12px; }
+.dev-hint { margin: -14px 0 8px; font-size: 12px; opacity: .65; }
+@media (max-width: 640px) { .dev-dates { flex-direction: column; gap: 0; } }
 .dev-row > * { flex: 1 1 0; min-width: 0; }
 /* 「佔寬／佔高」欄位裡是兩個下拉併排，需要的寬度比單一下拉多；平均分會把右邊那個
    擠成「第 …」。連同下拉選單的 consistent-menu-width=false，兩邊都看得到全文。 */

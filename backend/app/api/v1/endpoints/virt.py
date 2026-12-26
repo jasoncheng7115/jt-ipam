@@ -7,11 +7,11 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field, HttpUrl, field_validator
-from sqlalchemy import String, func, select
+from sqlalchemy import String, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import CurrentUser, VirtScope, require_admin, virt_scope
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.sqlin import in_values
@@ -24,8 +24,9 @@ from app.models.virt import (
 )
 from app.schemas.base import Paginated, StrictModel
 from app.services import proxmox as proxmox_service
+from app.services.permission import visible_ip_ids
 
-router = APIRouter(prefix="/virt", tags=["virtualization"], dependencies=[Depends(require_global_read)])
+router = APIRouter(prefix="/virt", tags=["virtualization"], dependencies=[Depends(virt_scope)])
 
 
 class ClusterRead(StrictModel):
@@ -169,13 +170,15 @@ class ProxmoxInstanceRead(StrictModel):
 async def list_clusters(
     _user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: VirtScope,
     page: int = Query(1, ge=1, le=10_000), page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[ClusterRead]:
+    cond = true() if scope is None else in_values(VirtCluster.id, scope)
     rows = list((await session.execute(
-        select(VirtCluster).order_by(VirtCluster.name)
+        select(VirtCluster).where(cond).order_by(VirtCluster.name)
         .offset((page - 1) * page_size).limit(page_size)
     )).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(VirtCluster)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(VirtCluster).where(cond)) or 0)
     cust_names: dict[Any, str] = {}
     cust_ids = [r.customer_id for r in rows if r.customer_id]
     if cust_ids:
@@ -306,13 +309,17 @@ async def delete_cluster(
 
 @router.get("/vms", response_model=Paginated[VMRead])
 async def list_vms(
-    _user: CurrentUser,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: VirtScope,
     cluster_id: uuid.UUID | None = Query(None),
     page: int = Query(1, ge=1, le=10_000), page_size: int = Query(100, ge=1, le=500),
 ) -> Paginated[VMRead]:
     stmt = select(VirtualMachine)
     cstmt = select(func.count()).select_from(VirtualMachine)
+    if scope is not None:
+        stmt = stmt.where(in_values(VirtualMachine.cluster_id, scope))
+        cstmt = cstmt.where(in_values(VirtualMachine.cluster_id, scope))
     if cluster_id is not None:
         stmt = stmt.where(VirtualMachine.cluster_id == cluster_id)
         cstmt = cstmt.where(VirtualMachine.cluster_id == cluster_id)
@@ -377,6 +384,15 @@ async def list_vms(
                     it.ips_by_mac = [str(h)]
                     it.ip_links = {**it.ip_links, str(h): str(it.primary_ip_id)}
 
+    if scope is not None:
+        # 只看得到某幾個叢集的帳號：平台回報的網卡位址照樣顯示，IPAM 的記錄與裝置要另外有權限
+        linked = {uuid.UUID(i) for it in items for i in it.ip_links.values()} | {it.primary_ip_id for it in items if it.primary_ip_id}
+        ok = await visible_ip_ids(session, user, linked)
+        for it in items:
+            it.ip_links = {ip: i for ip, i in it.ip_links.items() if uuid.UUID(i) in ok}
+            if it.primary_ip_id not in ok:
+                it.primary_ip_id, it.ips_by_mac = None, []
+
     return Paginated[VMRead](items=items, total=total, page=page, page_size=page_size)
 
 
@@ -385,7 +401,12 @@ async def list_vm_interfaces(
     vm_id: uuid.UUID,
     _user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: VirtScope,
 ) -> list[VMInterfaceRead]:
+    if scope is not None:
+        cid = await session.scalar(select(VirtualMachine.cluster_id).where(VirtualMachine.id == vm_id))
+        if cid not in scope:
+            raise HTTPException(404, detail="VM not found")
     rows = list((await session.execute(
         select(VMInterface).where(VMInterface.vm_id == vm_id)
         .order_by(VMInterface.name)
@@ -619,6 +640,7 @@ async def delete_proxmox(
 async def pve_firewall(
     _user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: VirtScope,
     vmid: int | None = Query(None),
     posture: str | None = Query(None),
     limit: int = Query(500, ge=1, le=2000),
@@ -634,15 +656,22 @@ async def pve_firewall(
         PVEFirewallRule,
         PVEFirewallState,
     )
+    from app.models.virt import ProxmoxInstance, VirtCluster
 
-    st_stmt = select(PVEFirewallState)
+    def _mine(model: Any) -> Any:
+        """只看得到某幾個叢集時，四張表都要依實例所屬的叢集過濾。"""
+        if scope is None:
+            return true()
+        return model.instance_id.in_(select(ProxmoxInstance.id).where(in_values(ProxmoxInstance.cluster_id, scope)))
+
+    st_stmt = select(PVEFirewallState).where(_mine(PVEFirewallState))
     if vmid is not None:
         st_stmt = st_stmt.where(PVEFirewallState.vmid == vmid)
     if posture:
         st_stmt = st_stmt.where(PVEFirewallState.posture == posture)
     states = list((await session.execute(st_stmt.limit(limit))).scalars().all())
 
-    r_stmt = select(PVEFirewallRule)
+    r_stmt = select(PVEFirewallRule).where(_mine(PVEFirewallRule))
     if vmid is not None:
         # 該 guest 的規則 ＋ 上層（叢集／節點）規則都要看得到，否則會以為它沒有任何管制
         r_stmt = r_stmt.where(
@@ -656,7 +685,6 @@ async def pve_firewall(
     # 叢集名稱自動指派）。還沒對應到叢集的實例退回顯示 API 位址的主機名。
     from urllib.parse import urlsplit
 
-    from app.models.virt import ProxmoxInstance, VirtCluster
     inst_names: dict[uuid.UUID, str | None] = {}
     for i_id, cname, api_url in (await session.execute(
         select(ProxmoxInstance.id, VirtCluster.name, ProxmoxInstance.api_url)
@@ -664,12 +692,12 @@ async def pve_firewall(
     )).all():
         inst_names[i_id] = cname or (urlsplit(str(api_url)).hostname or None)
 
-    groups = list((await session.execute(select(PVEFirewallGroup))).scalars().all())
-    ipsets = list((await session.execute(select(PVEFirewallIPSet).limit(limit))).scalars().all())
+    groups = list((await session.execute(select(PVEFirewallGroup).where(_mine(PVEFirewallGroup)))).scalars().all())
+    ipsets = list((await session.execute(select(PVEFirewallIPSet).where(_mine(PVEFirewallIPSet)).limit(limit))).scalars().all())
 
     counts: dict[str, int] = {}
     for s_ in (await session.execute(
-            select(PVEFirewallState.posture, func.count())
+            select(PVEFirewallState.posture, func.count()).where(_mine(PVEFirewallState))
             .group_by(PVEFirewallState.posture))).all():
         counts[str(s_[0])] = int(s_[1])
 

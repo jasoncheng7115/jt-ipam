@@ -371,6 +371,14 @@ async def run_checks(session: AsyncSession) -> Report:
                                 title_key="doctor.c_recog", detail_key="doctor.d_check_failed",
                                 params={"detail": str(exc)[:200]}))
 
+    # 11b) 裝置型號庫：隨附一份，每週更新
+    try:
+        rep.checks.append(await _device_library_check(session))
+    except Exception as exc:
+        rep.checks.append(Check("device_library", "裝置型號庫", "warn", f"檢查本身失敗：{exc}"[:200],
+                                title_key="doctor.c_devlib", detail_key="doctor.d_check_failed",
+                                params={"detail": str(exc)[:200]}))
+
     # 12) 每日備份：pg_dump 被擋住時備份曾經靜靜失敗了六週（2026-10-08 發現）；bad 會經系統告警通知管理員
     try:
         chk = await _backup_check()
@@ -588,6 +596,34 @@ async def _recog_check(session: AsyncSession) -> Check:
     return Check("recog", "Recog 指紋庫（選用）", "ok", f"版本 {st['release']}，{st['fingerprints']} 條指紋",
                  title_key="doctor.c_recog", detail_key="doctor.d_recog_ok",
                  params={"release": st["release"], "count": st["fingerprints"]})
+
+
+_DEVLIB_FIX = ("sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; source /etc/jt-ipam/backend.env; set +a; "
+               ".venv/bin/python -m app.cli.device_library update'")
+
+
+async def _device_library_check(session: AsyncSession) -> Check:
+    from app.services import device_library as lib
+    st = await lib.status(session)
+    if not st["installed"]:
+        return Check("device_library", "裝置型號庫", "warn", "尚未匯入：新增裝置時不能從型號庫選型號，要自己填 U 數與連接埠",
+                     _DEVLIB_FIX, title_key="doctor.c_devlib", detail_key="doctor.d_devlib_missing", fix_key="doctor.f_devlib",
+                     params={"cmd": _DEVLIB_FIX})
+    try:
+        last = st.get("last_ok_at") or st.get("updated_at")
+        age = (datetime.now(UTC) - datetime.fromisoformat(last)).days if last else None
+    except ValueError:
+        age = None
+    # 關掉自動更新是管理員的決定，不警告
+    if st["auto_update"] and age is not None and age > _RECOG_STALE_DAYS:
+        return Check("device_library", "裝置型號庫", "warn",
+                     f"{st['models']} 個型號；已經 {age} 天沒有成功更新：{st.get('error') or '排程沒有執行'}",
+                     "確認這台主機連得到 github.com，並檢查 sudo systemctl status jt-ipam-device-library-refresh.timer；"
+                     "不想更新可以在「裝置型號」頁關閉自動更新",
+                     title_key="doctor.c_devlib", detail_key="doctor.d_devlib_stale", fix_key="doctor.f_devlib_stale",
+                     params={"count": st["models"], "days": age, "error": st.get("error") or ""})
+    return Check("device_library", "裝置型號庫", "ok", f"{st['models']} 個型號",
+                 title_key="doctor.c_devlib", detail_key="doctor.d_devlib_ok", params={"count": st["models"]})
 
 
 async def _guacd_check(session: AsyncSession) -> Check | None:

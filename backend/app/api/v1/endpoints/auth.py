@@ -488,30 +488,19 @@ async def me(
         # 讀 migration 目錄
         out.schema_behind = bool(getattr(request.app.state, "schema_behind", False))
     # has_visibility：任一類型有可見範圍即 True（零權限→False）
-    # has_global_read：管理員或任一類型有「萬用」授權（visible_ids 回 None）→ True
+    # has_global_read：管理員或有「全域資料」（infra）授權 → True
     if user.is_admin:
         out.has_visibility = True
         out.has_global_read = True
         out.can_edit = True
-        out.create_types = ["customer", "section", "subnet", "ip", "device", "rack", "location"]
-        out.visible_types = ["subnet", "device", "customer", "section", "rack", "location"]
+        from app.services.permission import GRANT_TYPES, OBJECT_TYPES
+        out.create_types = list(OBJECT_TYPES)
+        out.visible_types = [t for t in GRANT_TYPES if t != "ip"]
     else:
-        from app.services.permission import has_any_write, visible_ids
-        has_vis = False
-        has_global = False
-        visible: list[str] = []
-        for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-            v = await visible_ids(session, user=user, object_type=ot)
-            if v is None:
-                has_global = True
-                has_vis = True
-                visible.append(ot)
-            elif v:
-                has_vis = True
-                visible.append(ot)
-        out.visible_types = visible
-        out.has_visibility = has_vis
-        out.has_global_read = has_global
+        from app.services.permission import has_any_write, visible_types
+        out.visible_types = await visible_types(session, user)
+        out.has_visibility = bool(out.visible_types)
+        out.has_global_read = "infra" in out.visible_types
         out.can_edit = await has_any_write(session, user=user)
         from app.services.permission import creatable_types
         out.create_types = await creatable_types(session, user=user)

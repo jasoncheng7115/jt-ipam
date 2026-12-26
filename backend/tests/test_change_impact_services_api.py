@@ -77,8 +77,8 @@ async def test_services_need_global_read_and_admin_to_edit(client, db_session) -
     u = await _user(db_session)
     r = await client.get(URL, headers=_hdr(u))
     assert r.status_code == 403 and r.json()["detail"]["code"] == "impact_services_global_read"
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=u.id,
-                              level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=u.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     assert (await client.get(URL, headers=_hdr(u))).status_code == 200
     assert (await client.post(URL, headers=_hdr(u), json=_body("X", []))).status_code == 403

@@ -88,9 +88,23 @@ class RackDeviceSlot(StrictModel):
     # 層內的垂直格位：層架一層可以疊放、也可以不放滿。0 貼著層板，往上長
     rack_vslot: int = 0
     rack_vslot_span: int = RACK_SLOTS
+    rack_ears: bool = True
     # 裝置群組（堆疊／HA／叢集）：{id, name, kind, role, order, total, elsewhere: [{rack_id, rack_name, count}],
     # unracked}；機櫃圖把同組成員用同色括線標起來，別的機櫃還有成員就標出來
     group: dict[str, Any] | None = None
+    # 連了型號：{id, full_depth, front, rear（這一面有沒有上傳照片）}（GET /device-models/{id}/image/front）；畫面用照片代替色塊
+    photo: dict[str, Any] | None = None
+
+
+class RackReservationSlot(StrictModel):
+    """圖上的預留區段（斜線）。"""
+    id: uuid.UUID
+    name: str
+    u_position: int
+    u_size: int
+    rack_face: str | None = None      # None＝前後都留
+    expires_at: datetime | None = None
+    planning_w: int | None = None
 
 
 class RackDiagram(StrictModel):
@@ -130,6 +144,7 @@ class RackDiagram(StrictModel):
     numbering: str = "top-down"
     face: str = "front"
     devices: list[RackDeviceSlot]
+    reservations: list[RackReservationSlot] = []
     conflicts: list[dict[str, Any]]    # 同一 U 被多 device 佔用 / 越界
 
 
@@ -164,6 +179,20 @@ async def _group_info(session: AsyncSession, devices: list[Any], rack_id: uuid.U
             out[d.id] = {"id": str(g.id), "name": g.name, "kind": g.kind, "role": d.group_role,
                          "order": d.group_order, **per_group[g.id]}
     return out
+
+
+async def _photos(session: AsyncSession, devices: list[Any]) -> dict[uuid.UUID, dict[str, Any]]:
+    from app.models.device_model import DeviceModel
+    from app.services.device_models import image_path
+    ids = {d.device_model_id for d in devices if d.device_model_id}
+    if not ids:
+        return {}
+    out = {}
+    for m in (await session.execute(select(DeviceModel).where(in_values(DeviceModel.id, ids)))).scalars():
+        # 沒有上傳照片的也要回：前端用型號的規格畫設備圖
+        out[m.id] = {"id": str(m.id), "full_depth": m.full_depth, **{s: image_path(m, s) is not None for s in ("front", "rear")}}
+    return out
+
 
 @router.get(
     "/{rack_id}/diagram",
@@ -217,6 +246,9 @@ async def rack_diagram(
                 fallback_ip[ip.device_id] = str(ip.ip).split("/")[0]
 
     group_info = await _group_info(session, devices, rack_id)
+    photos = await _photos(session, devices)
+    from app.services.rack_space import reservations_of
+    reserved = await reservations_of(session, [rack_id])
     slots: list[RackDeviceSlot] = []
     # 占位以 (安裝方向, U) 為 key：前/後同 U 不算衝突（落地機櫃可前後各掛一台）
     # key=(安裝方向, U, 半格 L/R)：full 同時占 L+R；half 只占一邊 → 一左一右同 U 不衝突
@@ -275,7 +307,9 @@ async def rack_diagram(
                 rack_slot_span=span,
                 rack_vslot=int(getattr(d, "rack_vslot", 0) or 0),
                 rack_vslot_span=int(getattr(d, "rack_vslot_span", RACK_SLOTS) or RACK_SLOTS),
+                rack_ears=d.rack_ears,
                 group=group_info.get(d.id),
+                photo=photos.get(d.device_model_id) if d.device_model_id else None,
             )
         )
 
@@ -333,6 +367,7 @@ async def rack_diagram(
         numbering=rack.numbering,
         face=rack.face,
         devices=slots,
+        reservations=[RackReservationSlot.model_validate(r) for r in reserved],
         conflicts=conflicts,
     )
 

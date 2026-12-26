@@ -34,7 +34,8 @@ test("選機房 → 那一間的機櫃都畫出來；改成挑一個機櫃 → �
   await page.getByTestId("dash-racks-save").click();
   await expect(card).toContainText("測試機房 A");
   await expect(card.locator(".dr-rack").filter({ hasText: "KALLAX-24" })).toBeVisible({ timeout: 15_000 });
-  expect(await card.locator(".dr-rack").count()).toBeGreaterThan(2);
+  // 機櫃是一座一座載入的：第一座出現時其他座可能還沒畫
+  await expect.poll(() => card.locator(".dr-rack").count(), { timeout: 15_000 }).toBeGreaterThan(2);
   // 整排同一個縮放比例：以前每台各自縮到放得下，42U 被縮小、3 層層架維持原尺寸，看起來一樣高
   await expect.poll(async () => new Set(await card.locator(".rack-wrap").evaluateAll(
     (els) => els.map((e) => getComputedStyle(e).transform))).size, { timeout: 10_000 }).toBe(1);

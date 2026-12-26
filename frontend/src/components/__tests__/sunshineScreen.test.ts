@@ -318,6 +318,44 @@ describe("SunshineScreen", () => {
     expect(on()).toBe(true);
   });
 
+  it("更新率可以點：打開慢在哪一段，焦點回到畫面；再點一次或按關閉都會收起來", async () => {
+    HTMLCanvasElement.prototype.getContext = (() => new Proxy({}, { get: () => () => {}, set: () => true })) as never;
+    open(); await flush(); await goLive();
+    const rate = by("sun-rate");
+    expect(rate.element.tagName).toBe("BUTTON");
+    expect(rate.attributes("aria-expanded")).toBe("false");
+    expect(by("sun-trace").exists()).toBe(false);
+    await rate.trigger("click"); await flush();
+    expect(rate.attributes("aria-expanded")).toBe("true");
+    expect(by("sun-trace").exists()).toBe(true);
+    expect(document.activeElement).toBe(by("sun-canvas").element);
+    ws().bin = [];
+    await by("sun-canvas").trigger("keydown", { code: "KeyA", key: "a" });
+    expect(ws().input.filter((m) => m.t === "key")).toHaveLength(1);
+    await rate.trigger("click"); await flush();
+    expect(by("sun-trace").exists()).toBe(false);
+    await rate.trigger("click"); await flush();
+    await by("sun-trace-close").trigger("click"); await flush();
+    expect(by("sun-trace").exists()).toBe(false);
+    expect(document.activeElement).toBe(by("sun-canvas").element);
+  });
+
+  it.each([
+    ["zh-TW", "已自動降低畫質（目前 9.0 Mbit/s）。"], ["en-US", "Quality was lowered automatically (now 9.0 Mbit/s)."],
+  ])("自動降低畫質的提示（%s）：分不出是線路還是電腦太忙，不可以指名線路", async (locale, text) => {
+    open(undefined, locale); await flush(); await goLive();
+    await pass(5);
+    const old = ws();
+    for (let i = 1; i < 12 && !old.text.some((m) => (m as { t: string }).t === "leave"); i++) {
+      old.video(true, 1500 * (i + 1));            // 不是自己要的關鍵畫格
+      await pass(1);
+    }
+    old.json({ t: "ended", reason: "user" }); await flush();
+    expect(ws()).not.toBe(old);
+    await goLive();                               // 調降之後重新連上
+    expect(by("sun-lowered").text()).toContain(text);
+  });
+
   it("遊戲控制器：沒有接上時提示按任一鍵", async () => {
     open(undefined, "en-US"); await flush(); await goLive();
     await by("sun-pads").trigger("click"); await pass(1);

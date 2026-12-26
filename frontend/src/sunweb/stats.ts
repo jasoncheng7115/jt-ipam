@@ -76,7 +76,8 @@ export class DelayTracker {
   /** frameUs：要求的更新率一個畫格的間隔（微秒） */
   constructor(frameUs: number) { this.gapMs = 2 * frameUs / 1000; }
 
-  push(now: number, us: number): void {
+  /** 回傳這一張比最順的時候晚多少（毫秒，已扣掉重送間隔） */
+  push(now: number, us: number): number {
     const raw = now - us / 1000;
     this.expire(now);
     const base = this.mins.length ? this.mins[0].v : raw;
@@ -87,6 +88,7 @@ export class DelayTracker {
       this.addMin(now, Math.max(v, base));
     } else this.addMin(now, raw);
     this.recent.add(now, v);
+    return Math.max(0, v - this.mins[0].v);
   }
 
   /** 過去 2 秒的中位數（毫秒）；沒有資料時是 0 */

@@ -1239,7 +1239,7 @@ async def get_address_hostname_sources(
     # 「最後一次有人回報」要看 reports 的 last_seen_at；沒有逐台記錄的（手動）退回 observed_at
     reports = await reports_by_source(session, address_id)
     # 掃描代理的名稱是查反解來的：有全域讀取權限的人看得到是哪一筆 PTR（與 /dns 同一個門檻）
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
     from app.services.reverse_dns import explain_reverse_name
     scanned = next((r.hostname for r in rows if r.source == "scanner"), None)
     rdns = (await explain_reverse_name(session, ip=str(obj.ip), name=scanned, current=obj.hostname)

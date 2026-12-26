@@ -8,17 +8,31 @@
  * - 角鋼：post＝立柱正面、edge＝另一片翼（從正面看是外緣一條暗邊）、beam＝鋼橫桿、hole＝葫蘆孔
  * - KALLAX：frame＝外框與隔板、cell＝格子裡面（沒有背板，看到的是更深一點的內側）
  * - LACK：wood＝桌面與桌腳
+ * - 機櫃：shell＝櫃體外殼、edge＝外殼與設備區的框線、inner＝設備區、side＝走線空間、tick＝理線槽刻線、
+ *   post＝安裝孔立柱、panel＝頂板與底座、line＝頂板與底座的框線
  */
 import type { RackFinish } from "@/api/racks";
 
 /** 各型態可選的顏色，第一個是預設（台灣角鋼以黑色最常見、KALLAX／LACK 以白色最常見）。 */
 export const FINISHES: Record<string, RackFinish[]> = {
+  rack: ["gray", "white", "black"],
+  industrial: ["gray", "white", "black"],
   angle_shelf: ["black", "white", "galvanized"],
   kallax: ["white", "black_brown", "oak"],
   lackrack: ["white", "black", "brown"],
 };
 
 export const FINISH_COLORS: Record<string, Record<string, Record<string, string>>> = {
+  rack: {
+    gray: { shell: "#f7f8f9", edge: "#888", inner: "#f5f5f5", side: "#eceef0", tick: "#c4c9cf", post: "#c3c8ce", panel: "#cdd2d8", line: "#888" },
+    white: { shell: "#fdfdfd", edge: "#8a9098", inner: "#fafafa", side: "#f6f7f8", tick: "#d5d9dd", post: "#f4f5f6", panel: "#f3f4f6", line: "#8a9098" },
+    black: { shell: "#3a3d42", edge: "#1a1c1f", inner: "#e6e7e9", side: "#2e3136", tick: "#55595f", post: "#3c4046", panel: "#26282c", line: "#0f1113" },
+  },
+  industrial: {
+    gray: { shell: "#f7f8f9", edge: "#888", inner: "#eceef1", side: "#eceef0", tick: "#c4c9cf", post: "#c3c8ce", panel: "#8a9098", line: "#5a5f69" },
+    white: { shell: "#fdfdfd", edge: "#8a9098", inner: "#fafafa", side: "#f6f7f8", tick: "#d5d9dd", post: "#f4f5f6", panel: "#f3f4f6", line: "#8a9098" },
+    black: { shell: "#3a3d42", edge: "#1a1c1f", inner: "#e6e7e9", side: "#2e3136", tick: "#55595f", post: "#3c4046", panel: "#26282c", line: "#0f1113" },
+  },
   angle_shelf: {
     black: { post: "#303338", edge: "#1c1e21", beam: "#35383d", hole: "rgba(255,255,255,0.32)" },
     white: { post: "#eceef0", edge: "#c3c8cd", beam: "#e3e6e9", hole: "rgba(0,0,0,0.38)" },

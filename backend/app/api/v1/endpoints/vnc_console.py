@@ -39,14 +39,14 @@ from app.core.console_guard import (
 )
 from app.core.db import SessionLocal, get_session
 from app.core.rate_limit import _redis_client
-from app.core.security import envelope_decrypt
 from app.core.tickets import take_once
-from app.core.ui_error import detail_of, ui_detail
+from app.core.ui_error import UiError, detail_of, ui_detail
 from app.core.ws_timeouts import HANDSHAKE_TIMEOUT, WsTimeout, receive_text_within
 from app.models.address import IPAddress
 from app.models.ssh_credential import SSHCredential
 from app.models.user import User
 from app.services import console_route
+from app.services.console_credentials import load_saved
 from app.services.permission import can_use_vnc
 
 try:  # 與 RDP 同一個選用 aardwolf
@@ -197,18 +197,6 @@ async def issue_vnc_ticket(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
-    from app.services import console_engine
-    # 預設 guacd；這台的 guacd 處理不了 VNC 時退回內建引擎（見 services/console_engine.py）
-    engine = await console_engine.resolve(session, "vnc", fallbacks=[("builtin", VNC_AVAILABLE)])
-    if engine == "guacd":
-        # guacd 引擎不需要 aardwolf
-        from app.services import guacd as guac
-        try:
-            await guac.require("vnc")
-        except guac.GuacdError as exc:
-            raise HTTPException(status_code=503, detail=exc.ui()) from exc
-    elif not VNC_AVAILABLE:
-        raise HTTPException(status_code=503, detail=vnc_unavailable_detail())
     from app.core.rate_limit import limit_per_ip
 
     await limit_per_ip(request, name="vnc")
@@ -228,6 +216,25 @@ async def issue_vnc_ticket(
         ).limit(1)
     )).first()
 
+    from app.services import console_engine, relay_consoles
+    try:
+        via_node = await relay_consoles.offer(session, kind="vnc", ip=ip, user=user, request=request)
+    except UiError as exc:
+        raise HTTPException(status_code=503, detail=detail_of(exc, "relay_no_node")) from exc
+    if via_node is not None:
+        return {**via_node, "ws_path": f"/api/v1/addresses/{ip.id}/vnc/ws", "engine": "guacd",
+                "default_port": _DEFAULT_PORT, "has_saved_creds": saved is not None}
+    # 預設 guacd；這台的 guacd 處理不了 VNC 時退回內建引擎（見 services/console_engine.py）
+    engine = await console_engine.resolve(session, "vnc", fallbacks=[("builtin", VNC_AVAILABLE)])
+    if engine == "guacd":
+        # guacd 引擎不需要 aardwolf
+        from app.services import guacd as guac
+        try:
+            await guac.require("vnc")
+        except guac.GuacdError as exc:
+            raise HTTPException(status_code=503, detail=exc.ui()) from exc
+    elif not VNC_AVAILABLE:
+        raise HTTPException(status_code=503, detail=vnc_unavailable_detail())
     ticket = secrets.token_urlsafe(32)
     # 引擎寫進票證：WebSocket 照這個用，不自己再判斷（guacd 剛好起落時兩邊會講不同協定）
     payload = json.dumps({"user_id": str(user.id), "ip_id": str(ip.id), **ticket_fields(request), "engine": engine})
@@ -379,33 +386,15 @@ async def vnc_ws(websocket: WebSocket, address_id: uuid.UUID, ticket: str = "") 
 
         used_cred_id: uuid.UUID | None = None
         if credential_id:
-            from app.api.v1.endpoints.ssh_credentials import cred_aad
-            async with SessionLocal() as s:
-                try:
-                    cred = await s.get(SSHCredential, uuid.UUID(str(credential_id)))
-                except ValueError:
-                    cred = None
-                if (cred is None or cred.owner_user_id != user_id or cred.protocol != "vnc"
-                        or (cred.target_ip_id is not None and str(cred.target_ip_id) != str(address_id))):
-                    await send({"type": "error",
-                                **ui_detail("console_no_saved_password", "找不到可用的已存密碼")})
-                    await websocket.close()
-                    return
-                used_cred_id = cred.id
-                username = (cred.username or "").strip()
-                secrets_enc = dict(cred.secrets_enc or {})
             try:
-                password = envelope_decrypt(secrets_enc["password"], aad=cred_aad(user_id, "password"))
-            except Exception:
-                await send({"type": "error",
-                            **ui_detail("console_saved_password_decrypt", "已存密碼解密失敗")})
+                async with SessionLocal() as s:
+                    saved = await load_saved(s, credential_id, user_id=user_id, protocol="vnc", address_id=address_id)
+                    await s.commit()
+            except UiError as exc:
+                await send({"type": "error", **ui_detail(exc.code or "", str(exc))})
                 await websocket.close()
                 return
-            async with SessionLocal() as s:
-                c2 = await s.get(SSHCredential, used_cred_id)
-                if c2 is not None:
-                    c2.last_used_at = datetime.now(UTC)
-                    await s.commit()
+            used_cred_id, username, password = saved.id, saved.username, saved.password
 
         if username and engine != "guacd":
             # 內建引擎（aardwolf）只會送密碼；默默忽略帳號的話，使用者只會看到「認證失敗」而不知道為什麼

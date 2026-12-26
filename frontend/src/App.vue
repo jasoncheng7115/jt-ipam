@@ -465,8 +465,10 @@ html[data-theme="light"] .n-card > .n-card-header {
   /* 卡片標題列：標題與「操作按鈕區(header-extra)」改上下堆疊，
      避免長標題(如 192.168.123.0/24)被按鈕擠到一字一行 */
   .n-card > .n-card-header { flex-wrap: wrap; row-gap: 8px; }
-  .n-card > .n-card-header > .n-card-header__main { flex: 1 1 100%; min-width: 0; }
-  .n-card > .n-card-header > .n-card-header__extra {
+  /* 留位置給對話框的關閉鈕，它才會跟標題同一行；沒有關閉鈕時標題照樣佔滿 */
+  .n-card > .n-card-header > .n-card-header__main { flex: 1 1 calc(100% - 48px); min-width: 0; }
+  .n-card > .n-card-header > .n-card-header__close { order: 1; }
+  .n-card > .n-card-header > .n-card-header__extra { order: 2;
     flex: 1 1 100%; margin-left: 0 !important; justify-content: flex-start;
   }
   .n-card > .n-card-header > .n-card-header__extra .n-space { justify-content: flex-start; }

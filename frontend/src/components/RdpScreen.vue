@@ -20,6 +20,7 @@ import {
 } from "@/api/rdp";
 import { buildSendKeysMenu, makeSendCombo, KEY_COMBOS } from "@/composables/useSendKeys";
 import GuacView from "@/components/GuacView.vue";
+import { consoleEndpoint } from "@/utils/relayWs";
 import { consoleEngineLabel } from "@/utils/consoleEngine";
 import { DisplayIcon, CancelIcon, RefreshIcon, DeleteIcon, ChevronDownIcon, ExpandIcon, KeyIcon, PasteIcon } from "@/icons";
 import ConsoleDisconnectedOverlay from "@/components/ConsoleDisconnectedOverlay.vue";
@@ -126,7 +127,7 @@ let sessionCfg: Record<string, unknown> | null = null;  // 本次連線憑證，
 const guacRef = ref<InstanceType<typeof GuacView> | null>(null);
 // 狀態列的「引擎」標示（這次連線實際用的引擎，來自票證）
 const engineLabel = ref("");
-const guacSession = ref<{ key: number; url: string; config: Record<string, unknown>;
+const guacSession = ref<{ key: number; url: string; relay: string; config: Record<string, unknown>;
   fixedSize: [number, number] | null } | null>(null);
 function applyScale() {
   const c = canvasEl.value, box = canvasBoxEl.value;
@@ -286,9 +287,11 @@ async function startSession(w: number, h: number) {
   engineLabel.value = consoleEngineLabel(ticket.engine);
   if (ticket.engine === "guacd") {
     // 解析度選「自動」就讓 guacd 跟著視窗大小走（display-update），選固定值就固定
+    const to = consoleEndpoint(ticket, buildRdpWsUrl);
+    viaJump.value = "";
     guacSession.value = {
-      key: Date.now(), url: buildRdpWsUrl(ticket.ws_path, ticket.ticket),
-      config: { ...(sessionCfg || {}) },
+      key: Date.now(), url: to.url, relay: to.relay,
+      config: { ...(sessionCfg || {}), ...to.hello },
       fixedSize: form.resolution === "auto" ? null : [w, h],
     };
     return;
@@ -479,7 +482,7 @@ onBeforeUnmount(teardown);
           <n-tag v-if="hostname" size="small" :bordered="false" round>{{ hostname }}</n-tag>
           <span class="conn-proto conn-proto--rdp">RDP</span>
           <n-tag v-if="viaJump" size="small" type="warning" :bordered="false" round>
-            {{ viaKind === "agent" ? t("relay.via_agent") : t("jump_hosts.via") }}：{{ viaJump }}
+            {{ viaKind === "agent" ? t("relay.via_agent") : viaKind === "node" ? t("relayNodes.via") : t("jump_hosts.via") }}：{{ viaJump }}
           </n-tag>
           <n-tag v-if="deviceName" size="small" type="info" :bordered="false" round>{{ deviceName }}</n-tag>
           <n-tag v-if="engineLabel" size="small" :bordered="false" round class="conn-engine"
@@ -522,7 +525,7 @@ onBeforeUnmount(teardown);
       <div ref="canvasBoxEl" class="rdp-canvas-box"
            :class="{ 'rdp-full': fullHeight, 'rdp-fit': scaleMode === 'fit', 'rdp-native': scaleMode !== 'fit', 'term-dim': phase === 'closed', 'rdp-guac-box': !!guacSession }">
         <GuacView v-if="guacSession" :key="guacSession.key" ref="guacRef" class="rdp-guac"
-                  :ws-url="guacSession.url" :config="guacSession.config" protocol="rdp"
+                  :ws-url="guacSession.url" :relay="guacSession.relay" :config="guacSession.config" protocol="rdp"
                   :scale-mode="scaleMode" :fixed-size="guacSession.fixedSize" :resize-remote="true"
                   @connected="phase = 'connected'" @closed="phase = 'closed'" @error="onGuacError"
                   @via-jump="(v: string, k: string) => { viaJump = v; viaKind = k || 'jump'; }" @notice="(m: string) => msg.warning(m)" />

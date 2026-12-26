@@ -5,11 +5,11 @@ import { filterTunnels, tunnelWarnings } from "@/utils/cloudflareTunnels";
 const svc = (o: Partial<CfService> = {}): CfService => ({
   hostname: "wiki.example.com", path: null, service: "http://192.0.2.10:8080", scheme: "http", host: "192.0.2.10", port: 8080,
   serves: true, no_tls_verify: false, access_required: false, open_to_all: null, login: null, published: true, names: ["wiki.example.com"],
-  resolved_by: "address", target: { ip_id: "i1", ip: "192.0.2.10", hostname: "wiki01", subnet_id: "s", device_id: null }, ...o });
+  resolved_by: "address", target: { ip_id: "i1", ip: "192.0.2.10", hostname: "wiki01", subnet_id: "s", device_id: null }, target_hidden: false, ...o });
 const tun = (o: Partial<CfTunnel> = {}): CfTunnel => ({
   id: "t1", tunnel_id: "11111111-2222-4333-8444-555555555555", name: "hq-main", status: "healthy", up: true, server_id: "s1",
   server: "Cloudflare", account: null, config_source: "cloudflare", config_ok: true, active_at: null, inactive_at: null,
-  last_seen_at: null, host: null, host_by: null, connectors: [], services: [svc()], routes: [], names: [], ...o });
+  last_seen_at: null, host: null, host_hidden: false, host_by: null, connectors: [], services: [svc()], routes: [], names: [], ...o });
 
 describe("tunnelWarnings", () => {
   it("正常的 tunnel 沒有要注意的事", () => {

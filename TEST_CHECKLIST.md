@@ -316,6 +316,8 @@ to see what a customer sees.**
 - [ ] Mobile sidebar (`frontend/e2e/mobile-sidebar.spec.ts`, 390×844): collapsed to zero width with the content
   starting at the left edge; the top-left button opens it over the content; picking a page or tapping the
   dimmed area closes it; desktop is unchanged
+- [ ] Dialogs at phone width (`frontend/e2e/mobile-dialog-header.spec.ts`): the close button is on the title line, on the right; cards with extra
+  buttons still show them below the title
 - [ ] Rack diagrams on phones (`frontend/e2e/mobile-rack.spec.ts`): pan left / right when wider than the
   screen; the Front / Rear toolbar stays inside the card
 - [ ] **Every screen at phone width** (`frontend/e2e/mobile-all-routes.spec.ts`, 390px, routes parsed from the
@@ -429,6 +431,7 @@ the reverse proxy dropped the WebSocket upgrade.
 
 ## 5k. Docs and website: **every release** (user request 2026-10-08: "update everything that should be updated", "check these from now on, as a pre-release step and with guards")
 
+- [ ] When a new kind of remote connection or major feature is added: register its three names in `MAJOR_FEATURES` in `tests/test_docs_site_coverage.py` (nothing is checked until it is registered, which is how the homepage missed Sunshine), and check both "In-browser remote console" texts on the homepage, the console list in the adoption guide and the rate limit table in the API manual.
 - [ ] `tests/test_docs_site_coverage.py` is green: every site page has matching zh/en/ja paragraph counts, every integration's
   product name appears in features / index / all three READMEs, major features appear on the index and READMEs, docs have no
   full-width slash or em dash
@@ -2871,7 +2874,102 @@ happy path of "an upload succeeded" is not enough.
 - [ ] **System transfer**: groups, members and shared IPs come back after export / import (replace and merge)
 - [ ] **AI**: get_device returns the group (members, role, shared IPs), get_ip_detail returns `device_group`
 
+## 7o. Device model library, finding and reserving rack space (0269): **when models, device editing, the rack diagram or U checks change**
+
+Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_space.py`; browser `e2e/rack-models-space.spec.ts`, `e2e/library-browse.spec.ts`, `e2e/rack-faceplates.spec.ts` (creates its own data), drawings `src/faceplate/__tests__/faceplate.test.ts` (seed the data first).
+
+- [ ] After a fresh install and after an upgrade, Devices → Models has over 18,000 models without Internet access, and the system diagnosis has no warning
+- [ ] Run `python -m app.cli.device_library update` against GitHub for real: the second run answers "up_to_date"; delete or damage two or three rows and run it again, and only those are fetched
+- [ ] GitHub answers 403 (60 requests an hour): the reason is printed, the data stays, and the timer tries again an hour later
+- [ ] Offline: `export` on another host, `update --file` here; damaged or unrelated files are refused and the data stays
+- [ ] Add a device with a model: make, model and U height are filled in; with the box ticked an admin gets all ports and power supplies, and no name contains braces
+- [ ] Non-admin with a model: no option to add ports, and saving works
+- [ ] Find models for existing devices: exact matches ticked, similar ones not; virtual machines (Standard PC and the like) are not listed; U heights already entered do not change
+- [ ] A model with an edited specification is marked Custom and keeps it after a library update; "Restore library values" brings it back
+- [ ] "Add from library" lists models as soon as it opens; maker, height and text filters combine; models ticked earlier stay ticked when the filter changes; models already added cannot be ticked
+- [ ] The model field when editing a device, finding space and reserving: options appear without typing and more load on scrolling; a model chosen with "Browse" is filled in
+- [ ] Device drawings: realistic, line drawing and hidden all work, are readable in dark and light, and do not cover the name; the choice survives a reload
+- [ ] Rack ears cover the holes on both sides; turning off "Rack ears" in the device editor leaves only the chassis within the opening; devices on shelves have no such option
+- [ ] Rear view: full-depth devices show their rear panel without ears; if another device is mounted at the rear of the same units, that one is shown instead of overlapping
+- [ ] Drawings of devices taller than 1U are fully visible; the lower half is not covered by the background colour
+- [ ] After changing `models.txt` or the library, `locate.test.ts` still passes: every physical port, power inlet and outlet of a drawn model has a socket (used to attach cables in the physical connection diagram)
+- [ ] After changing the shape rules (`device_shape.py`) or the conversion: raise `FORMAT_VERSION` and rebuild the bundled file; after an upgrade existing sites get the shapes and slots by themselves, and models with edited specifications stay as they are
+- [ ] Models we add ourselves (`device_models_extra.txt`): every group names its source; they are still there after a weekly update and after an offline import; when the community data gains the same model, that one is used; the Models tab says how many were added
+- [ ] Check one camera, access point, desktop device, NAS, vertical PDU, DIN rail device and chassis: each is recognisable in both the realistic and the line style
+- [ ] "Detect" on the device form: a device with hardware details from LibreNMS, OCS or SNMP gets the right model; a virtual machine is told that nothing matches; without integration data and without a make and model it says what to do
+- [ ] When the members of a device group are full depth and have drawings, the rear view also shows the group bracket and label with the same count as the front; with drawings hidden, the rear shows neither these devices nor the bracket
+- [ ] "Hide names" on the rack diagram removes only the labels on device drawings; the choice survives a reload; the toolbar of a whole room has the same button
+- [ ] Rack colours: with gray, white or black on standard and industrial cabinets, the page (light and dark), the SVG / PNG / draw.io exports and the embedded diagram all change; racks without a choice look as before; shelves do not offer gray
+- [ ] Browsing the library: the list of makers and the list of models are clearly separated; "Front" and "Rear" line up to the left of the drawings
+- [ ] PowerStore, Everpure, QSAN and ThinkSystem DE can be found; chassis of different heights in one series (2U12, 2U24, 4U60) have different drawings
+- [ ] The notice about device drawings (our own, not manufacturer images) is in the library window, the model editor and the version page, and in the README, the installation guide and the website
+- [ ] An uploaded picture takes precedence over the drawing, and deleting it brings the drawing back; choosing a model downloads no picture from GitHub
+- [ ] Find space: units taken by a device or a reservation are not free; incomplete power data shows "Unknown"; a hint appears when a device in the rack has no U position
+- [ ] Reserve: hatching and name on the diagram; dragging another device there or entering that U in the device dialog is refused and names the reservation
+- [ ] An expired reservation no longer holds the space; placing a device from a reservation ends it and the device is in that position
+- [ ] Read-only account: sees reservations of the racks it can see, without reserve, place or delete buttons, and the API refuses too
+- [ ] System export and import: site models, reservations and the link from devices are all there; uploaded picture files are not part of the export; after an import the drawing is shown and nothing reports an error
+
+## 7p. Relay nodes (0271): **when the node program, its installer, RDP/VNC/Sunshine tickets or connection pages, the CSP or the nginx files change**
+
+Automated: `tests/test_relay_nodes.py`, `test_relay_node_program.py`, `test_relay_sunshine.py`, `test_relay_package.py`, `test_relay_gateway_launcher.py`, `test_spa_serving.py`;
+browser: `e2e/relay-node.spec.ts` (needs a clean systemd container as the node, and the pages served with the shipped `deploy/nginx/jt-ipam.conf`).
+
+- [ ] **Without a node nothing changes**: RDP, VNC and Sunshine tickets have no `relay` (or null) and connections go through jt-ipam; nothing has to be configured after an upgrade
+- [ ] **Fresh installation of a node**: paste the command on a clean Debian and a clean RHEL-family host; the service starts and reports every 2 seconds. It refuses to run on a jt-ipam server. A used or expired registration code does not work; running it again on the same host replaces the key
+- [ ] **Updates**: sign a new package and run `systemctl start jt-ipam-relay-update.service`; the node switches to it, waiting while someone is connected. Lists with a wrong signature or an older serial are not installed
+- [ ] **Made-up tickets never reach jt-ipam**: while someone who is not signed in sends the node many false first messages, empty fragments or huge messages, open connections are not affected
+- [ ] A node host without internet access at first: the node itself is installed and says which component is missing, and adds it within an hour once the network works; a minimal Rocky 9 does not reinstall every 5 minutes
+- [ ] A changed `.deps` list of guacd is refused, on nodes and on the jt-ipam server
+- [ ] Settings survive being written and read back unchanged (the `=` at the end of the fingerprint was lost once, and the node could never update again)
+- [ ] **Checklist**: an expired certificate, a wrong name, a self-signed certificate or a component that does not run are listed with the reason, and the node cannot be enabled until everything passes; a new address needs a new test
+- [ ] **Test from the browser**: page not served, blocked by the CSP, node unreachable and refused by the node each have their own explanation that says where to look
+- [ ] RDP and VNC through a node show a picture and accept input, and the toolbar says "Via relay node"; a password typed by the user never appears in what is sent to jt-ipam
+- [ ] **Sunshine through a node**: picture, sound and input work and the "where is it slow" panel works; leaving, ending the application, idling, taking over from another device and an administrator's disconnect are explained as with a direct connection; the application on the PC ends at the configured time
+- [ ] Disabling the account, signing out, withdrawing the permission and "Disconnect" by an administrator end the connection on the node within seconds, with the reason
+- [ ] Stop the node's service: its connections end, the list shows the problem, new connections use another node or jt-ipam (or are refused with the reason), and a notification is sent after 90 seconds. When jt-ipam is down for more than 15 seconds the node ends its connections too
+- [ ] With two nodes the less busy one is used; a node for selected subnets comes before a node for all of them
+- [ ] Replace the certificate under certificate distribution: the node uses the new one within 5 minutes and open connections continue
+- [ ] **nginx**: after an upgrade the CSP of pages such as `/rdp/<id>` lists the enabled nodes, every security header appears once, and other pages keep their CSP; the block is not added twice; `nginx -t` passes
+- [ ] **IP change assessment**: when the address of a node is written with an IP, assessing that IP lists the relay node and links to its page
+- [ ] After `setup.sh uninstall` the services, the user and the files are gone
+
+## 7q. Asset lifecycle (0273): **when device fields, the device list, the device import or expiry notices change**
+
+Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils/__tests__/deviceLifecycle.test.ts`; browser `e2e/device-lifecycle.spec.ts`.
+
+- [ ] After an upgrade every existing device is "in use" and the other fields are empty; an integration sync does not change them
+- [ ] Editing a device: status, asset tag and the three dates can be saved and cleared; at phone width each date has its own row
+- [ ] List filters "ends within 90 days", "ended" and "no dates": retired devices are left out, the date columns appear next to the name, and the export matches the filter
+- [ ] In stock, planned and retired devices are marked next to the name; "n days left" and "ended n days ago" agree with today's date
+- [ ] Set in bulk: only ticked fields change, a ticked empty date is cleared; devices without write permission are listed and the others are changed
+- [ ] Export, edit, import: the status is understood in three languages; dates as 2027-03-31, 2027/3/31 or an Excel date cell; 31/03/2027 is refused, not guessed
+- [ ] Notices: one for a whole batch, once at 90, 30 and 7 days and on the day; clicking it opens the filtered list; switched off in the notification settings nothing is sent; a changed date is announced again
+
 ## 8. Recent feature spot-checks
+
+- [ ] **Encrypted Sunshine pairing data** (`tests/test_sunshine_gateway.py`, `tests/test_relay_gateway_launcher.py`; migration 0270): after upgrading from 1.0.32 the PC connects without pairing again and `/var/lib/jt-ipam-sunshine-gateway/server/data.json` is gone; during a connection `/run/jt-ipam-sunshine-gateway/pc` holds only that PC's data and is empty 90 seconds after it ends; after a system export to another host no pairing is needed; pairing again and unpairing still work
+
+- [ ] **Sunshine: which part is slow** (`src/sunweb/__tests__/trace.test.ts`, `tests/test_sunshine_trace.py`, `e2e/sunshine-player.spec.ts`): with a real PC, click the fps figure; with the PC's CPU fully used it says the PC is slow; a still desktop is never reported as slow; the closed panel does not affect smoothness; readable at phone width;
+  with the browser and the server on the same machine and that machine kept busy (software decoding, load 20) it may only blame the browser, decoding or display, **never the network**, even though the round trip grows too; with a throttled network and an idle computer it says network, and an occasional busy moment does not change that or make it flip back and forth; when quality is lowered automatically the notice says "lowered automatically" and does not blame the connection
+
+- [ ] **Sunshine site-wide frame rate limit** (`tests/test_sunshine_service.py`, `e2e/sunshine-admin.spec.ts`): with 30 for the site and 120 for the PC, the menu in the player ends at 30 and asking for 120 through the API still gives 30; the PC's settings window points out the site limit; it is 30 when it was never set
+
+- [ ] **DNS grants per server and zone, and global data** (`tests/test_rbac_dns_objects.py`, `e2e/dns-permissions.spec.ts`; migration 0267):
+  - An account granted one zone: DNS records, type counts, the source drop-down, search, Investigate and the four MCP DNS tools contain only that zone; Cloudflare tunnels are not shown
+  - An account granted one DNS server (or Cloudflare account): all its zones and tunnels; internal hosts without permission read "No permission to view"
+  - A new account with only "all subnets": NAT, firewalls, DNS and VPN answer 403 and are not in the menu; they appear after granting "Global data"
+  - Upgrade: accounts and groups that could see global data see the same afterwards; a grant on all IPs is not extended. Importing an export older than 0267 does the same, but gives nothing to accounts that were already on this server
+  - Write or admin cannot be granted on these three types; deleting a DNS server, or a zone that disappears, also deletes the grants on it
+  - With more than 500 subnets or devices, the ones after the first 500 can still be chosen in Permissions
+
+- [ ] **Grants per firewall and per virtualization cluster** (`tests/test_rbac_firewall_virt_objects.py`, `e2e/firewall-virt-permissions.spec.ts`; migration 0268):
+  - An account granted one firewall: its rules and objects, plus the NAT rules and VPNs synced from it; opening another firewall by ID answers 403 and its NAT rules answer 404; VLAN, VRF, circuits and virtualization stay 403
+  - An account granted one cluster: its VMs, network cards and PVE firewall (states, rules, groups, IP sets and counts of that cluster only)
+  - "All firewalls": every device, but not the NAT rules and VPNs created by hand
+  - IP records and devices without permission: the address text is shown without a link; the VPN detail page hides contacts and circuits
+  - The menu lists only integration pages with something to see; search and the firewall and VM tools in AI chat and MCP filter the same way, and `check_ip_exposure`, which spans all firewalls, still needs global data
+  - Deleting an integration or cluster also deletes the grants on it; a non-admin with only "Global data" can open the virtualization page
 
 - [ ] **Kubernetes integration** (`tests/test_k8s.py`, `tests/test_k8s_real.py`, `e2e/k8s.spec.ts`): run every item of "7f-3. Kubernetes integration"; both the k3s and kind targets must pass
 

@@ -24,6 +24,7 @@
 | Node | 22 LTS | 無 | 只用來建置前端；`jt-ipam.sh` 安裝時會裝 NodeSource 22（只有 Ubuntu 26.04 內建 22），升級時會把較舊的 Node 換成 22。RHEL 系用發行版自己的 Node 22（EL9 是 `nodejs:22` 模組串流） |
 | guacd | jt-ipam 為該 OS 編的版本 | 無 | **必要**：RDP/VNC 主控台的連線引擎，`jt-ipam.sh` 會裝（見下方 guacd 一節）；舊引擎 aardwolf 改為選用 |
 | Recog | 最新發佈版 | 無 | **選用**：IP 探測用來認出設備與 OS 版本的指紋庫；`jt-ipam.sh` 會下載、每週檢查新版（見下方 Recog 一節） |
+| 裝置型號庫 | 隨附，每週更新 | 無 | **選用**：設備的 U 數、連接埠、電源等規格（NetBox 社群的公開資料；見下方「裝置型號庫」一節） |
 | Sunshine Gateway | moonlight-web-stream 3.1.0 | 無 | **選用**：在瀏覽器操作裝有 Sunshine 的 PC（含遊戲控制器）；`jt-ipam.sh` 會下載並核對，預設不開放（見下方 Sunshine 一節） |
 | 中文字型 | `fonts-noto-cjk`（RHEL 系：`google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`） | 無 | **PDF 報告需要**：後端產生 PDF 時內嵌的中文/日文字型（下載約 60 MB）。`jt-ipam.sh` 安裝與升級時都會裝；升級時連不到 apt 鏡像只會警告，PDF 匯出會說明缺字型（DOCX/ODT 照常可用），之後用 `sudo apt install fonts-noto-cjk` 補上 |
 | SNMP 用戶端工具 | `snmp`（net-snmp；RHEL 系：`net-snmp-utils`） | 無 | **選用**：本機掃描代理做 SNMP 收集（收集者「伺服器」）要用的 `snmpget`/`snmpbulkwalk`。`jt-ipam.sh` 安裝與升級時都會裝（升級裝不起來只會警告）；遠端掃描代理由它的安裝腳本安裝（apt 是 `snmp`、dnf 是 `net-snmp-utils`、apk 是 `net-snmp-tools`）。沒裝時那台代理就只是沒有 SNMP 能力 |
@@ -499,6 +500,23 @@ OS 版本。沒有安裝時探測照常運作，只是認得比較少。
 - 離線主機：從 [發佈頁](https://github.com/rapid7/recog/releases) 下載 `recog-content-<版本>.zip`，再執行
   `sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --recog-zip <檔案>`（或 `install --recog-zip <檔案>`）。
 
+### 裝置型號庫（選用）
+
+設備的高度、連接埠與電源來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0，公眾領域），在「裝置 → 型號」頁使用。
+它沒有的常見型號由 jt-ipam 補上，隨升級更新，每週更新不會動到。
+
+- 設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
+- `jt-ipam.sh install` 與 `upgrade` 會匯入隨附的一份，不需要網路。
+- `jt-ipam-device-library-refresh.timer` 每週二檢查一次，只下載有變動的型號（需要對外 HTTPS 連到 `api.github.com` 與
+  `raw.githubusercontent.com`）。GitHub 對匿名請求每個對外位址每小時限 60 次，遇到上限會在一小時後重試。
+  「型號」頁可以關掉自動更新或立即更新；系統診斷在沒安裝、或太久沒更新成功時會提出警告。
+- 離線主機：在另一台連得到網路的 jt-ipam 匯出，複製過去再匯入。
+
+```bash
+sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library export /tmp/device-library.json.gz'
+sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library update --file /tmp/device-library.json.gz'
+```
+
 ### 外部 DNS 解析（選用）
 
 「對外開放服務」的 FQDN 頁籤可以顯示每個名稱從網際網路上查到什麼。到「管理 → 系統設定」的「DNS 解析器」卡片設定：
@@ -887,6 +905,76 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --guacd-tarball ./jt-ipam-guacd-...
 授權：guacd 是 Apache-2.0。每個預編檔都附 LICENSE、NOTICE，以及寫明確切原始碼與編譯腳本的 SOURCE 檔。
 這些是 jt-ipam 編譯的版本，不是 Apache 官方發行版。
 
+## 轉送節點（選用）
+
+RDP、VNC、Sunshine 遠端桌面的畫面預設都經過 jt-ipam 主機。同時連線多、主機負擔重，或某個機房離 jt-ipam 很遠時，
+可以在別台主機裝**轉送節點**，瀏覽器就直接連到那台節點。沒有節點時不需要做任何設定，行為跟以前一樣。
+
+- 帳號、權限、稽核與設定都還在 jt-ipam。節點用一次性的票證向 jt-ipam 換取那一次連線要的內容，不保存密碼。
+- SSH、SFTP、BMC 等主控台，以及經由跳板主機或掃描代理的連線，不使用轉送節點。
+- Sunshine 的配對、狀態查詢與結束程式仍然由 jt-ipam 主機做，所以 **jt-ipam 主機與節點都要連得到那台 PC**。
+
+### 需要準備的東西
+
+| 項目 | 說明 |
+|---|---|
+| 一台 Linux 主機 | Debian 12 / 13、Ubuntu 22.04 / 24.04 / 26.04、RHEL / Rocky / AlmaLinux 9 與 10；要有 systemd，**不能是 jt-ipam 主機本身** |
+| 一個名稱 | 使用者的瀏覽器解析得到，例如 `relay1.example.com` |
+| 一張憑證 | 涵蓋這個名稱、瀏覽器信任的憑證。可以用「管理 → 憑證派送」裡的（續約後節點自動換上），或放在節點主機上的檔案 |
+
+| 方向 | 埠 |
+|---|---|
+| 瀏覽器 → 節點 | 節點的 HTTPS 埠（預設 443，或網址上寫的埠） |
+| 節點 → jt-ipam | jt-ipam 的 HTTPS |
+| 節點 → 目標主機 | RDP 3389、VNC 5900 起，Sunshine 見下面的「[網路](#網路)」 |
+
+jt-ipam 不會主動連線到節點。
+
+### 安裝與啟用
+
+1. 「管理 → 轉送節點」按「新增」，填入瀏覽器連線用的網址（例如 `https://relay1.example.com`）並選憑證。
+2. 儲存之後畫面會出現安裝指令，到節點主機以 root 執行。登記碼 30 分鐘內有效，只能用一次。
+3. 回到清單按「檢查」，再按「從這個瀏覽器測試」。
+4. 全部通過之後按「啟用」，之後的新連線就會由節點處理。連線畫面的工具列會寫「經由轉送節點」。
+
+可以裝不只一台。指定了區段或子網路的節點優先，再看優先順序，再選負擔最輕的。
+同一頁可以決定負責的節點都不能用時要改由 jt-ipam 主機處理（預設），還是拒絕連線。
+
+### 節點主機上的設定
+
+設定在 `/etc/jt-ipam-relay.env`，改過之後執行 `sudo systemctl restart jt-ipam-relay-node`：
+
+| 設定 | 說明 |
+|---|---|
+| `JT_IPAM_RELAY_LISTEN` | 監聽的位址與埠，預設 `:443`（或網址上的埠） |
+| `JT_IPAM_RELAY_ALLOW` | 這台節點只能連到這些網段，用逗號分隔；空白代表照 jt-ipam 給的連。jt-ipam 改不了這一項 |
+| `JT_IPAM_RELAY_CERT`、`JT_IPAM_RELAY_CERT_KEY` | 使用主機上的憑證檔案時的路徑。檔案更換後 5 分鐘內自動套用，不必重新啟動 |
+
+```bash
+sudo /opt/jt-ipam-relay/setup.sh update       # 立即更新（平常每 5 分鐘自動檢查，有人連線時會等他們結束）
+sudo /opt/jt-ipam-relay/setup.sh uninstall    # 移除；網頁上的節點也要刪除
+journalctl -u jt-ipam-relay-node -n 50 --no-pager
+```
+
+jt-ipam 升級之後節點會自己跟上，不需要到每一台主機處理。節點只安裝有 jt-ipam 簽章的版本，也不會裝回舊版。
+有人連線時最多等 24 小時就會更新；guacd 或 Sunshine Gateway 下載失敗時，每小時會再試一次。
+
+> **節點主機要像 jt-ipam 主機一樣保護。** 連線期間，節點會用到那一次的帳號密碼與 Sunshine 配對資料。
+> 懷疑節點主機被入侵時，請刪除節點，更換經由它連線過的帳號密碼，並重新配對用過的 Sunshine PC。
+> 在「管理 → 稽核記錄」可以查到哪些連線經過這個節點。
+主機不能上網時，把安裝指令最後的 `bash` 改成
+`bash -s -- --guacd-tarball <檔案> --sunshine-tarball <檔案>`，檔案的取得方式跟離線的 jt-ipam 主機相同。
+
+### jt-ipam 的 nginx 設定
+
+瀏覽器只能連到頁面安全設定（CSP）允許的地方，所以連線頁要由 jt-ipam 後端送出，後端才能把啟用中的節點列進去。
+`jt-ipam.sh upgrade` 會自動替 nginx 設定加上標示為 `jt-ipam-console-pages` 的區塊。
+
+**jt-ipam 前面還有你自己的反向代理時**，要自己加上同樣的區塊（在
+[`deploy/nginx/jt-ipam-external-proxy.conf`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/nginx/jt-ipam-external-proxy.conf)
+裡找 `jt-ipam-console-pages`），而且這幾種頁面不可以覆寫 `Content-Security-Policy`：`/rdp/`、`/vnc/`、`/sunshine/`、`/relay-check/`。
+沒有加時，「從這個瀏覽器測試」會直接說明是這個原因；不使用轉送節點就不受影響。
+
 ## Sunshine 遠端桌面（選用，Beta）
 
 在瀏覽器裡用 PC 做 3D 繪圖、玩遊戲或操作它的桌面，支援遊戲控制器（最多 4 個、含震動）、遊戲滑鼠與最高 120 fps。
@@ -942,7 +1030,7 @@ jt-ipam 主機要連得到 PC 的下列埠（基準埠 47989 改過時，其他�
 
 - 使用者的電腦只需要連到 jt-ipam 的 HTTPS，**不需要開到 PC 的任何埠**。
 - Sunshine 的管理頁（TCP 47990）jt-ipam 用不到，建議維持只能從那台 PC 本機開啟。
-- 目前不支援跳板主機與掃描代理中繼：jt-ipam 主機要能直接連到 PC。
+- 目前不支援跳板主機與掃描代理中繼：jt-ipam 主機要能直接連到 PC。使用[轉送節點](#轉送節點選用)時，節點也要連得到。
 - jt-ipam 前面還有別的反向代理時，要允許 WebSocket，並關掉緩衝。
 
 ### 權限
@@ -950,7 +1038,7 @@ jt-ipam 主機要連得到 PC 的下列埠（基準埠 47989 改過時，其他�
 - **能不能連是獨立的**：只有 IP 的 Sunshine 設定裡列出的使用者與群組可以連，系統管理員也要列進去。能看到這個 IP、能用 RDP 或 VNC 都不代表可以連。
   名單裡的人另外要有這個子網路的檢視權限，才找得到這個 IP。
 - 設定與配對：系統管理員，或對那個子網路有管理權限的人。
-- 同一台 PC 同時只讓一個人連。全站同時連線數、閒置與單次最長時間在系統設定調整。
+- 同一台 PC 同時只讓一個人連。全站同時連線數、閒置與單次最長時間、每秒畫面數上限（預設 30）在系統設定調整；每台 PC 可以再設得更低。
 - 開始、結束、失敗、配對與設定變更都有稽核；按鍵與畫面內容不會記錄。
 
 ### 中斷與結束
@@ -958,6 +1046,15 @@ jt-ipam 主機要連得到 PC 的下列埠（基準埠 47989 改過時，其他�
 - **暫時離開**（關掉分頁也一樣）：PC 上的程式照項目設定的時間保留（預設 30 分鐘），時間內可以接回去；時間到了由 jt-ipam 結束。
 - **結束並關閉程式**：Sunshine 的工作階段與它開的程式一起結束，PC 上改過的螢幕設定（例如虛擬螢幕）會還原。PC 不會關機，也不會登出。
 - 虛擬螢幕這種一定要還原的項目，把「中斷連線之後」設成「很快結束（虛擬螢幕用）」。
+
+### 畫面不順時：看慢在哪一段
+
+連線中點工具列上的 fps 數字，會打開「慢在哪一段」：
+
+- 最上面直接寫慢在哪裡（PC、PC 到伺服器的網路、jt-ipam 伺服器、伺服器到這台電腦的網路、解碼、顯示、瀏覽器）與建議的處理方式。
+- 時間軸顯示最近 30 或 120 秒每一段花的時間；點某一條可以看那個時間點的數字。
+- 數字是「比最近最順的時候多了多少」，不是從按下按鍵到畫面改變的總時間。
+- 只在瀏覽器裡計算，不會另外儲存。
 
 ### 主機資源
 
@@ -975,8 +1072,8 @@ jt-ipam 主機要連得到 PC 的下列埠（基準埠 47989 改過時，其他�
 
 - PC 上已經有人用原生 Moonlight 連線時，jt-ipam 會顯示忙碌，不會搶走。反過來，jt-ipam 開始之後才加入的原生 Moonlight，jt-ipam 分辨不出來，時間到或按「結束並關閉程式」會一起結束。
 - 登出 jt-ipam 會中斷進行中的連線；已經中斷、程式還留著的，照原本的時間結束。
-- 配對資料存在 `/var/lib/jt-ipam-sunshine-gateway`，用 `/etc/jt-ipam/sunshine-gateway.secret` 加密，不在每日備份裡。
-  換主機還原，或這個檔案不見時，每台 PC 都要重新配對；項目與名單不受影響。
+- 配對資料由 jt-ipam **加密**存在資料庫，用到時才交給 Gateway（寫在記憶體檔案系統，用完就刪），跟著每日備份與系統匯出走，換主機不必重新配對。
+  從 1.0.32 升級時會自動把 Gateway 舊檔裡的配對搬過來，舊檔（沒有加密）隨後刪除。
 - 在 jt-ipam 解除配對後，PC 的 Sunshine 仍列著 `jt-ipam`，要的話到 Sunshine 管理頁移除。
 - 不支援麥克風、HDR 與雙向剪貼簿（可以把文字送到 PC）。
 

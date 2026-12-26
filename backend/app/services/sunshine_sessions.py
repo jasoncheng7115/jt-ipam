@@ -34,7 +34,7 @@ log = logging.getLogger("jt_ipam.sunshine")
 
 STALE_AFTER = timedelta(seconds=15)
 RESERVE_FOR = timedelta(seconds=60)
-SUPERSEDE_WAIT = 5.0                 # 等自己的舊連線讓出來
+SUPERSEDE_WAIT = 8.0                 # 等自己的舊連線讓出來（經由轉送節點的每 2 秒才問一次）
 CANCEL_WAIT = 10.0                   # 結束程式後，等 PC 回報沒有執行中的項目
 GIVE_UP_AFTER = timedelta(hours=24)
 KEEP_HISTORY = timedelta(days=90)
@@ -83,7 +83,7 @@ def _close(row: SunshineSession, reason: str, now: datetime, *, status: str = "c
 async def _close_stale(session: AsyncSession, now: datetime) -> None:
     for r in (await session.execute(select(SunshineSession).where(
             SunshineSession.status.in_(LIVE_STATUSES), SunshineSession.heartbeat_at < now - STALE_AFTER,
-    ).with_for_update())).scalars():
+    ).with_for_update(skip_locked=True))).scalars():      # 正被鎖著的就是有人在用
         _close(r, "lost", now)
     await session.flush()                             # 先放掉唯一鍵，再讓別筆佔用
 
@@ -104,7 +104,7 @@ async def claim(session_id: uuid.UUID, user_id: uuid.UUID) -> SunshineSession:
                 await s.commit()
                 raise SessionError("sun_ticket_invalid")
             live = (await s.execute(select(SunshineSession).where(
-                SunshineSession.status.in_(LIVE_STATUSES)).with_for_update())).scalars().all()
+                SunshineSession.status.in_(LIVE_STATUSES)).order_by(SunshineSession.id).with_for_update())).scalars().all()
             same_pc = next((r for r in live if r.host_unique_id == row.host_unique_id), None)
             error: SessionError | None = None
             if same_pc is not None and same_pc.user_id == user_id:
@@ -205,6 +205,18 @@ async def beat(session_id: uuid.UUID) -> Stop | None:
     return Stop(got[0], got[1]) if got[0] else None
 
 
+#: 別的地方要這條停的原因 → 給瀏覽器看的
+_SHOWN = {"superseded": "superseded", "admin": "admin", "revoked": "revoked", "removed": "revoked"}
+
+
+def stop_answer(stop: Stop) -> tuple[str, str | None, bool]:
+    """（記在紀錄裡的原因, 給瀏覽器看的, 可不可以再接續）。沒有給瀏覽器看的＝直接關閉，播放器會自己重連。"""
+    if stop.reason == "user":                         # 自己在連線列表按的
+        return ("user_quit" if stop.quit else "left"), "user", not stop.quit
+    shown = _SHOWN.get(stop.reason)
+    return (stop.reason if shown else "lost"), shown, False
+
+
 async def record(session_id: uuid.UUID, **values: Any) -> None:
     """更新狀態、協商結果或統計（只限還在進行中的）。"""
     async with SessionLocal() as s:
@@ -215,10 +227,15 @@ async def record(session_id: uuid.UUID, **values: Any) -> None:
 
 async def finish(session_id: uuid.UUID, reason: str, *, failed: bool = False) -> None:
     async with SessionLocal() as s:
-        row = await s.get(SunshineSession, session_id, with_for_update=True)
-        if row is not None and row.status in LIVE_STATUSES:
-            _close(row, reason, datetime.now(UTC), status="failed" if failed else "closed")
+        await finish_in(s, session_id, reason, failed=failed)
         await s.commit()
+
+
+async def finish_in(s: AsyncSession, session_id: uuid.UUID, reason: str, *, failed: bool = False) -> SunshineSession | None:
+    row = await s.get(SunshineSession, session_id, with_for_update=True, populate_existing=True)
+    if row is not None and row.status in LIVE_STATUSES:
+        _close(row, reason, datetime.now(UTC), status="failed" if failed else "closed")
+    return row
 
 
 # ── 背景收尾（每個行程都跑，靠列鎖不重複）──

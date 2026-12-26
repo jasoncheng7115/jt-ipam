@@ -13,13 +13,14 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import CurrentUser, FirewallScope, firewall_scope, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.sqlin import in_values
 from app.core.ui_error import detail_of
 from app.models.paloalto import PaloAltoAddressObject, PaloAltoFirewall, PaloAltoPolicy
 from app.schemas.base import Paginated
@@ -31,7 +32,7 @@ router = APIRouter(prefix="/paloalto", tags=["paloalto"],
                    dependencies=[Depends(require_admin)])
 # 政策 / 位址物件屬「全域基礎設施資料」→ 唯讀檢視給具全域讀取權者
 view_router = APIRouter(prefix="/paloalto", tags=["paloalto"],
-                        dependencies=[Depends(require_global_read)])
+                        dependencies=[Depends(firewall_scope)])
 
 
 async def _get_or_404(session: AsyncSession, fw_id: uuid.UUID) -> PaloAltoFirewall:
@@ -46,13 +47,15 @@ async def _get_or_404(session: AsyncSession, fw_id: uuid.UUID) -> PaloAltoFirewa
 @view_router.get("", response_model=Paginated[PaloAltoRead])
 async def list_firewalls(
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[PaloAltoRead]:
-    stmt = (select(PaloAltoFirewall).order_by(PaloAltoFirewall.name)
+    cond = true() if scope is None else in_values(PaloAltoFirewall.id, scope)
+    stmt = (select(PaloAltoFirewall).where(cond).order_by(PaloAltoFirewall.name)
             .offset((page - 1) * page_size).limit(page_size))
     rows = list((await session.execute(stmt)).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(PaloAltoFirewall)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(PaloAltoFirewall).where(cond)) or 0)
     return Paginated[PaloAltoRead](
         items=[PaloAltoRead.model_validate(r) for r in rows],
         total=total, page=page, page_size=page_size,

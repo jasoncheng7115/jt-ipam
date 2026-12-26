@@ -167,7 +167,7 @@ async def _change(session: AsyncSession) -> dict[str, Any]:
 
 async def build(session: AsyncSession, *, user: Any, cfg: dict[str, Any], page: int = 1,
                 now: datetime | None = None) -> dict[str, Any]:
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
 
     now = now or datetime.now(UTC)
     from app.services.warroom.common import full_access

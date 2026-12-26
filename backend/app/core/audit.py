@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -106,6 +107,15 @@ async def _get_prev_hash(session: AsyncSession) -> bytes:
     return last if last is not None else _genesis_hash()
 
 
+def _plain_ip(value: str | None) -> str | None:
+    """資料庫讀回來會是的樣子。雜湊用的是寫入時的文字：IPv6 的大小寫、縮寫或介面名稱（fe80::1%eth0）
+    跟讀回來的不同時，驗證就會說鏈斷了；不是位址的值則會讓整筆交易失敗。"""
+    try:
+        return str(ipaddress.ip_address((value or "").split("%")[0]))
+    except ValueError:
+        return None
+
+
 async def append_audit(
     session: AsyncSession,
     *,
@@ -124,6 +134,7 @@ async def append_audit(
     """
     from app.models.audit import AuditLog  # local import 避免循環
 
+    actor_ip = _plain_ip(actor_ip)
     # 取 advisory lock 序列化鏈寫入（同一交易內釋放）
     await session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": _AUDIT_LOCK_KEY})
 

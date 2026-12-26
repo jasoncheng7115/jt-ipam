@@ -56,6 +56,11 @@ class LevelPlan:
         }
 
 
+async def _reservations(session: AsyncSession, rack_id: uuid.UUID) -> list[Any]:
+    from app.services.rack_space import reservations_of
+    return await reservations_of(session, [rack_id])
+
+
 def _shifted(pos: int, op: str, at: int) -> int:
     """這台的起始層在操作後變成第幾層。"""
     if op == "remove":
@@ -124,6 +129,13 @@ async def plan_level_op(
                 "u_size": size, "from": pos, "to": new_pos,
             })
 
+    # 預留的空間跟裝置一樣：跨在要刪的那一層上就擋，在上面的跟著移
+    for r in await _reservations(session, rack_id):
+        top = r.u_position + r.u_size - 1
+        if op == "remove" and r.u_position <= at <= top:
+            plan.blockers.append({"device_id": None, "name": r.name, "u_position": r.u_position,
+                                  "u_size": r.u_size, "reason": "reserved"})
+
     # 逐層高度：刪的那層要記下來，復原時才放得回去
     heights = level_heights_mm(getattr(rack, "kind", None), rack.row_height_mm,
                                rack.level_heights, old) if not uses_rack_units(rack.kind) else []
@@ -162,6 +174,9 @@ async def apply_level_op(
         dev = by_id.get(m["device_id"])
         if dev is not None:
             dev.u_position = m["to"]
+
+    for r in await _reservations(session, rack_id):
+        r.u_position = _shifted(r.u_position, op, at)
 
     if not uses_rack_units(getattr(rack, "kind", None)):
         heights = [int(h) for h in level_heights_mm(

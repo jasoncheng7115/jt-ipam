@@ -122,6 +122,75 @@ describe("播放器的流程", () => {
     vi.restoreAllMocks();
   });
 
+  it.each([60, 30])("時間戳不連續之後，解碼時間照樣更新（%i fps）", async (fps) => {
+    await goLive({ ...READY, fps });
+    vi.advanceTimersByTime(3000);
+    await flush();
+    const decode = (raw: number, ms: number) => {
+      ws().video(false, raw);
+      vi.advanceTimersByTime(ms);
+      const c = FakeDecoder.last.chunks;
+      FakeDecoder.last.output(c[c.length - 1].timestamp);
+      raf.tick();
+    };
+    decode(ts + 3_000_000_000, 7);             // 主機重新開始計時
+    decode(ts + 3_000_020_000, 7);
+    vi.advanceTimersByTime(1000 - 14);
+    expect(state.stats.decodeMs).toBe(7);
+  });
+
+  describe("慢在哪一段（5.4）", () => {
+    const cell = () => p.trace.cells(performance.now(), 1)[0];
+    it("收到、解碼、畫出、後端的 trace 都接上；重新連線後時間軸還在", async () => {
+      await goLive();
+      vi.advanceTimersByTime(1000);
+      ws().video(false, ts + 30_000);
+      vi.advanceTimersByTime(7);
+      FakeDecoder.last.output(30_000);          // 第一張是 0
+      expect(cell().seg[4]).toBe(0);
+      expect(cell().seg[3]).toBe(7);
+      ws().json({ t: "trace", span: 500, frames: [[ts + 30_000, 10, 13]], audio: [100, 70], rtt: 6, lag: 2 });
+      ws().json({ t: "rtt", ms: 9, var_ms: 1 });
+      expect(cell()).toMatchObject({ audio: 70, rtt: 6, lag: 2, hostRtt: 9 });
+      expect(cell().seg.slice(0, 3)).toEqual([0, 3, 3]);
+      ws().drop();
+      vi.advanceTimersByTime(1000);
+      await flush();
+      ws().open(); ws().json(READY);
+      expect(p.trace.cells(performance.now(), 8).some((c) => c.audio === 70)).toBe(true);
+    });
+    it("丟掉的畫格分得出是解碼還是顯示", async () => {
+      await goLive();
+      FakeDecoder.last.output(5); FakeDecoder.last.output(6); FakeDecoder.last.output(7);   // 同一個影格內：中間那張被取代
+      FakeDecoder.last.decodeQueueSize = 9;
+      frame(false); frame(false);
+      expect(cell()).toMatchObject({ lostPaint: 1, lostDecode: 2 });
+      raf.tick();
+    });
+    it("瀏覽器被占住時記下晚了多久；斷線之後停下來", async () => {
+      await goLive();
+      vi.advanceTimersByTime(500);
+      expect(cell().late).toBe(0);
+      ws().drop();
+      const n = vi.getTimerCount();
+      vi.advanceTimersByTime(50);
+      expect(vi.getTimerCount()).toBe(n);
+      expect(p.trace.snapshot(performance.now()).extra.late.over).toBe(false);
+    });
+    it("分頁轉到背景：不記，也不下結論", async () => {
+      await goLive();
+      vi.advanceTimersByTime(4000);
+      expect(p.trace.snapshot(performance.now()).verdict).not.toBe("collecting");
+      const v = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+      document.dispatchEvent(new Event("visibilitychange"));
+      expect(p.trace.snapshot(performance.now()).verdict).toBe("collecting");
+      v.mockRestore();
+      document.dispatchEvent(new Event("visibilitychange"));
+      vi.advanceTimersByTime(3000);
+      expect(p.trace.snapshot(performance.now()).verdict).not.toBe("collecting");
+    });
+  });
+
   describe("自動重連（6.3）", () => {
     it("間隔 1、2、4、8 秒共 4 次，每次都是新票券；用完就停", async () => {
       await goLive();

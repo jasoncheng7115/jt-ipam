@@ -45,7 +45,7 @@ ALLOWED_CLIENT_OPCODES = frozenset({
 _MAX_INSTRUCTION_CHARS = 1 << 20
 
 #: Guacamole 協定的狀態碼（guacamole-common 的 GuacamoleStatus）→ 我們的錯誤代碼
-_STATUS_CODES: dict[int, str] = {
+STATUS_CODES: dict[int, str] = {
     0x0200: "guacd_server_error",
     0x0201: "guacd_server_busy",
     0x0202: "guacd_upstream_timeout",
@@ -403,7 +403,7 @@ def _from_error_instruction(ins: list[str]) -> GuacdError:
         status = 0
     if "host key" in message.lower():
         return GuacdError("guacd_host_key_mismatch", message, status=status)
-    return GuacdError(_STATUS_CODES.get(status, "guacd_upstream_error"), message, status=status)
+    return GuacdError(STATUS_CODES.get(status, "guacd_upstream_error"), message, status=status)
 
 
 # ───────────────────────── 轉送 ─────────────────────────

@@ -10,13 +10,19 @@
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { RACK_SLOTS, usesLevels, rackPixelHeight, slotNotation, boardList } from "@/utils/rackSlots";
-import { finishColors, keyholeTile, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
+import { finishColors, normalizeFinish, keyholeTile, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import { NCard, NEmpty, NAlert, NSpace, NTooltip, NButton, NButtonGroup, NIcon, NDropdown, NSlider, NPopover } from "naive-ui";
 import { otherFaceHints, type FaceHint } from "@/utils/rackOtherFace";
 import { groupBrackets, type GroupBracket, type RackGroupInfo } from "@/utils/rackGroups";
-import type { RackDiagram } from "@/api/racks";
+import type { RackDiagram, RackReservationSlot } from "@/api/racks";
+import ModelPhoto from "@/components/ModelPhoto.vue";
+import { usePlateStyle } from "@/composables/usePlateStyle";
+import ModelFaceplate from "@/components/ModelFaceplate.vue";
+import PlateStylePicker from "@/components/PlateStylePicker.vue";
+import RackNamesToggle from "@/components/RackNamesToggle.vue";
+import { fmtDate } from "@/utils/datetime";
 import { rackTypeFill as colorFor, RACK_DEVICE_TYPES } from "@/utils/rackColors";
 import { exportRacksDrawio, exportRacksPng, exportRacksSvg,
   type ExportDiagram } from "@/utils/rackGraphicsExport";
@@ -47,6 +53,8 @@ const isWood = computed(() => rackKind.value === "wood_shelf");
 const isAngle = computed(() => rackKind.value === "angle_shelf");
 const isKallax = computed(() => rackKind.value === "kallax");
 const isLack = computed(() => rackKind.value === "lackrack");
+/** 標準與工業機櫃的顏色（層架類另有自己的配色，見 finishVars） */
+const cabinetFinish = computed(() => (["rack", "industrial"].includes(rackKind.value) ? normalizeFinish(rackKind.value, (props.diagram as any)?.finish) : null));
 /** 表面顏色換成 CSS 變數（配色與匯出、嵌入圖共用 utils/rackFinish.ts 那一份） */
 const finishVars = computed<Record<string, string>>(() => {
   const c = finishColors(rackKind.value, (props.diagram as any)?.finish);
@@ -426,6 +434,7 @@ const emit = defineEmits<{
   (e: "measured", rackId: string, px: number): void;
   /** 外部控制檢視面時（機房整排），點提示的「切換到背面」要請外層切 */
   (e: "update:face", face: "front" | "rear"): void;
+  (e: "pick-reservation", id: string, rackId: string): void;
 }>();
 const hoveredId = ref<string | null>(null);   // hover 某 U → 整台裝置點亮+框線
 
@@ -453,6 +462,10 @@ interface DevPart {
   is_mid: boolean;     // device 垂直中間格（顯示名字 → 跨多 U 置中）
   primary_ip: string | null;
   group: RackGroupInfo | null;   // 裝置群組（堆疊／HA／叢集）
+  photo: string | null;          // 要畫設備圖時的型號 id
+  uploaded: boolean;             // 有人上傳過這一面的照片
+  side: "front" | "rear";        // 看到的是設備的哪一面
+  ears: boolean;                 // 畫不畫機架耳
 }
 interface Cell {
   u: number;                       // 1-based, top-most U
@@ -485,6 +498,43 @@ const conflictLines = computed<string[]>(() => {
   });
 });
 
+/**
+ * 設備圖：連了型號的裝置，有上傳照片用照片，沒有就畫型號的設備圖。正面含機架耳（往外蓋住機櫃孔位），背面只有機箱。只有標準機櫃、佔滿整列的裝置畫照片（層架與並排的裝置比例對不上）；
+ * 裝在機櫃背面的裝置，從背面看到的是它自己的正面；從另一面看到的是它的背板（見 throughIds）。
+ */
+const { plateStyle, showNames } = usePlateStyle();
+const photosOn = computed(() => plateStyle.value !== "off");
+function photoOf(d: any): string | null {
+  if (!d.photo || isShelf.value || isKallax.value) return null;
+  return Number(d.rack_slot_span ?? RACK_SLOTS) === RACK_SLOTS ? String(d.photo.id) : null;
+}
+/** 從這一面看得到背板的裝置：裝在另一面、機身是整櫃深、那幾 U 這一面沒有別的裝置 */
+const throughIds = computed(() => {
+  const ds: any[] = props.compact || !photosOn.value ? [] : props.diagram?.devices ?? [], here = effFace.value;
+  const taken = new Set(ds.filter((d) => (d.rack_face ?? "front") === here).flatMap((d) => Array.from({ length: d.u_size }, (_, i) => d.u_position + i)));
+  return new Set(ds.filter((d) => (d.rack_face ?? "front") !== here && photoOf(d) && d.photo.full_depth === true
+    && !Array.from({ length: d.u_size }, (_, i) => d.u_position + i).some((u) => taken.has(u))).map((d) => d.device_id as string));
+});
+const hasPhotos = computed(() => !props.compact && (props.diagram?.devices ?? []).some((d) => photoOf(d)));
+
+/** 預留的區段（這一面看得到的）：蓋在空的 U 位上，斜線底。縮圖不畫。 */
+interface PlacedReservation extends RackReservationSlot { headU: number; height: number }
+const placedReservations = computed<PlacedReservation[]>(() => {
+  if (!props.diagram || props.compact) return [];
+  const out: PlacedReservation[] = [];
+  for (const r of props.diagram.reservations ?? []) {
+    if (r.rack_face && r.rack_face !== effFace.value) continue;
+    // 畫在最上面那一列裡，往下跨滿整段（跟裝置名稱同一種做法，不用另外算框的內距）
+    const rows = cells.value.filter((c) => c.u >= r.u_position && c.u < r.u_position + r.u_size);
+    if (rows.length) out.push({ ...r, headU: rows[0].u, height: rows.reduce((a, c) => a + c.px, 0) - rows[rows.length - 1].board });
+  }
+  return out;
+});
+function reservationTitle(r: RackReservationSlot): string {
+  const where = r.u_size > 1 ? `U${r.u_position}–U${r.u_position + r.u_size - 1}` : `U${r.u_position}`;
+  return t("rack_space.tip", { name: r.name, where }) + (r.expires_at ? t("rack_space.tip_until", { d: fmtDate(r.expires_at) }) : "");
+}
+
 const cells = computed<Cell[]>(() => {
   if (!props.diagram) return [];
   // 層架多一列：最上面那片板的**上面**（第 u_height + 1 層），標「頂」不標數字
@@ -499,11 +549,12 @@ const cells = computed<Cell[]>(() => {
     u_size: d.u_size, is_top: false, is_bottom: false, is_mid: false, run: 1, runPx: 0, runBoard: 0,
     slot: Number(d.rack_slot ?? 0), span: Number(d.rack_slot_span ?? RACK_SLOTS),
   vslot: Number(d.rack_vslot ?? 0), vspan: Number(d.rack_vslot_span ?? RACK_SLOTS),
-    primary_ip: d.primary_ip, group: d.group ?? null,
+    primary_ip: d.primary_ip, group: d.group ?? null, photo: photoOf(d), uploaded: !!(throughIds.value.has(d.device_id) ? d.photo?.rear : d.photo?.front),
+    side: throughIds.value.has(d.device_id) ? "rear" : "front", ears: d.rack_ears !== false && !throughIds.value.has(d.device_id),
   });
   for (const d of props.diagram.devices) {
     // 只顯示目前檢視面（正/背）的裝置；未標面者視為正面
-    if (((d.rack_face ?? "front") as string) !== effFace.value) continue;
+    if (((d.rack_face ?? "front") as string) !== effFace.value && !throughIds.value.has(d.device_id)) continue;
     for (let u = d.u_position; u < d.u_position + d.u_size; u++) {
       if (!map[u]) continue;
       map[u].parts.push(mk(d));
@@ -577,7 +628,7 @@ const kallaxCols = computed(() => (isKallax.value ? Math.max(1, Number((props.di
 const otherFace = computed<"front" | "rear">(() => (effFace.value === "front" ? "rear" : "front"));
 const faceHints = computed<PlacedHint[]>(() => {
   if (!props.diagram || props.compact) return [];
-  const hints = otherFaceHints(props.diagram.devices as any, effFace.value, rackKind.value, kallaxCols.value);
+  const hints = otherFaceHints(props.diagram.devices.filter((d: any) => !throughIds.value.has(d.device_id)) as any, effFace.value, rackKind.value, kallaxCols.value);
   if (!hints.length) return [];
   // 每一列在畫面上的 y（由上往下累加）
   const pos = new Map<number, { top: number; px: number; board: number; cell: Cell }>();
@@ -634,7 +685,7 @@ const GROUP_LANE_PX = 10;
 const GROUP_LABEL_PX = 150;
 const placedGroups = computed<PlacedGroup[]>(() => {
   if (!props.diagram || props.compact) return [];
-  const brackets = groupBrackets(props.diagram.devices as any, effFace.value);
+  const brackets = groupBrackets(props.diagram.devices as any, effFace.value, throughIds.value);
   if (!brackets.length) return [];
   const pos = new Map<number, { top: number; px: number; board: number }>();
   let acc = 0;
@@ -732,6 +783,8 @@ function goGroup(id: string) {
                     :format-tooltip="(v: number) => Math.round(v * 100) + '%'" style="width: 110px" />
           <span class="zoom-ctl__val">{{ Math.round(zoom * 100) }}%</span>
         </span>
+        <plate-style-picker v-if="hasPhotos" size="tiny" />
+        <rack-names-toggle v-if="hasPhotos" size="tiny" />
         <n-dropdown trigger="click" :options="exportOptions" :disabled="exporting" @select="onExport">
           <n-button size="tiny" :loading="exporting" :disabled="exporting" :title="t('rack_diagram.export_svg_hint')">
             <template #icon><n-icon><ExportIcon /></n-icon></template>
@@ -774,7 +827,8 @@ function goGroup(id: string) {
         </div>
         <div class="rack-frame"
              :class="{ 'is-shelf': isShelf, 'is-wire': isWire, 'is-industrial': isIndustrial, 'is-wood': isWood,
-                       'is-angle': isAngle, 'is-kallax': isKallax, 'is-lack': isLack }"
+                       'is-angle': isAngle, 'is-kallax': isKallax, 'is-lack': isLack,
+                       'fin-white': cabinetFinish === 'white', 'fin-black': cabinetFinish === 'black' }"
              :style="{ '--rd-col-w': colPx + 'px', '--rd-side': sidePx + 'px', '--rd-row-h': rowPx + 'px',
                        '--rd-board': boardPx + 'px', '--rd-post-top': postTop + 'px',
                        '--rd-floor': floorPx + 'px', '--rd-top': topPx + 'px',
@@ -825,11 +879,13 @@ function goGroup(id: string) {
                     @mouseleave="hoveredId = null"
                     @click.stop="goDevice(p.id)"
                   >
-                    <span v-if="p.is_mid" class="d-name-span"
+                    <component :is="p.uploaded ? ModelPhoto : ModelFaceplate" v-if="p.is_top && p.photo && photosOn && !compact" class="d-photo" :class="{ 'd-eared': p.ears }"
+                               :model-id="p.photo" :side="p.side" :no-ears="p.ears ? undefined : true" hide-name stretch :style="{ height: p.runPx - p.runBoard + 'px' }" />
+                    <span v-if="p.is_mid && (showNames || !p.photo || !photosOn || compact)" class="d-name-span"
                           :class="{ 'd-name-span-half': p.span < 12 }"
                           :style="{ height: (p.vslot || p.vspan < RACK_SLOTS)
                                               ? '100%' : (p.runPx - p.runBoard) + 'px' }">
-                      <span class="d-name" :class="{ 'd-name-half': p.span < 12 }">{{ p.name }}</span>
+                      <span class="d-name" :class="{ 'd-name-half': p.span < 12, 'd-name-photo': !!p.photo && photosOn && !compact }">{{ p.name }}</span>
                     </span>
                   </div>
                 </template>
@@ -883,6 +939,13 @@ function goGroup(id: string) {
                    @click="editable && props.diagram && emit('pick-empty', cell.u, props.diagram.rack_id, g.slot)">
                 <span v-if="editable && g.span >= 3" class="u-plus">＋</span>
               </div>
+              <template v-for="r in placedReservations" :key="'rv' + r.id">
+                <button v-if="r.headU === cell.u" type="button" class="u-reserved" data-testid="rack-reservation"
+                        :class="{ 'is-static': !editable }" :title="reservationTitle(r)" :style="{ height: r.height + 'px' }"
+                        @click.stop="editable && diagram && emit('pick-reservation', r.id, diagram.rack_id)">
+                  <span class="u-reserved__n">{{ t("rack_space.reserved_label", { name: r.name }) }}</span>
+                </button>
+              </template>
             </div>
           </template>
         </div>
@@ -970,6 +1033,22 @@ function goGroup(id: string) {
 
 <style scoped>
 .rd-card-title { display: inline-flex; align-items: center; gap: 8px; }
+/* 預留的 U 位：斜線底，跟裝置的實心色塊分得開 */
+.u-reserved { position: absolute; top: 0; left: 0; width: 100%; z-index: 2; box-sizing: border-box; padding: 0 8px;
+  display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; font: 600 12px/1.2 system-ui, sans-serif;
+  border: 1px dashed rgba(208, 138, 16, .9); border-radius: 2px;
+  background: repeating-linear-gradient(135deg, rgba(208, 138, 16, .26) 0 6px, rgba(208, 138, 16, .1) 6px 12px); }
+.u-reserved:hover, .u-reserved:focus-visible { border-style: solid; }
+.u-reserved.is-static { cursor: default; }
+.u-reserved__n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; padding: 2px 6px;
+  border-radius: 3px; background: rgba(0, 0, 0, .62); }
+/* 型號照片蓋在色塊上，名稱留一塊半透明底才看得清楚 */
+/* 設備區 250px 就是兩支立柱之間的開口（450mm）；機箱在開口裡面，含耳朵的面板（482.6mm）往外蓋到立柱的孔：
+   孔位中心在開口外 5px，耳朵再往外 5px。2px 是裝置外框。 */
+/* z-index：跨多 U 的圖會往下伸到後面幾格，那幾格是後面才畫的，不墊高就被它們的底色蓋住下半部 */
+.d-photo { color: rgba(255, 255, 255, .85); position: absolute; left: 0; top: calc(-1 * var(--rd-border, 2px)); width: 100%; object-fit: fill; pointer-events: none; z-index: 1; }
+.d-photo.d-eared { left: -12px; width: calc(100% + 24px); max-width: none; }
+.d-name-photo { background: rgba(0, 0, 0, .62); color: #fff; padding: 1px 5px; border-radius: 3px; font-size: 11px; }
 /* 裝置群組軌：括線開口朝左（朝向機櫃裡的成員），每台成員一個刻度；標籤在所有軌道的右邊 */
 .side-rail { flex: 0 0 auto; }
 .side-rail__in { position: relative; }
@@ -1043,37 +1122,48 @@ function goGroup(id: string) {
      腳會壓到下面的圖例（LackRack 桌下 44mm 最明顯），並排時也會以框的下緣而不是地面對齊。 */
   margin-bottom: var(--rd-floor, 0px);
 }
+/* 機櫃顏色：灰色是原本的樣子（下面各處的預設值），白色與黑色只換這一組變數 */
+.rack-frame.fin-white {
+  --cab-border: #8a9098; --cab-foot: #d3d7db; --cab-hole: rgba(40, 44, 50, 0.45); --cab-tick: rgba(120, 126, 134, 0.28);
+  --cab-roof: linear-gradient(180deg, #ffffff, #eceef0); --cab-base: linear-gradient(180deg, #f6f7f8, #dfe2e5);
+  --cab-post: #cfd4d9 0, #ffffff 3px, #d9dde1 8px; --cab-side: linear-gradient(#f6f7f8, #f6f7f8);
+}
+.rack-frame.fin-black {
+  --cab-border: #0f1113; --cab-foot: #1c1e21; --cab-hole: rgba(255, 255, 255, 0.38); --cab-tick: rgba(255, 255, 255, 0.14);
+  --cab-roof: linear-gradient(180deg, #3f4349, #26282c); --cab-base: linear-gradient(180deg, #2b2e32, #17191b);
+  --cab-post: #2a2d31 0, #4b5057 3px, #33363b 8px; --cab-side: linear-gradient(#2e3136, #2e3136); --cab-inner: rgba(0, 0, 0, 0.10);
+}
 /* 標準機櫃：畫成箱體 —— 兩側是有安裝孔的立柱（19 吋機櫃的方孔條），
    不是一條細框線。孔距 1U 三孔是實物的樣子，這裡用等距近似即可。 */
 .rack-frame:not(.is-shelf):not(.is-industrial):not(.is-lack) {
   border-width: 2px;
-  border-color: rgba(120, 126, 134, 0.85);
+  border-color: var(--cab-border, rgba(120, 126, 134, 0.85));
   /* 外框＝櫃體側板；側板與立柱之間是走線空間（--rd-side，由外寬算出），立柱與設備區在正中 */
   padding-left: calc(9px + var(--rd-side, 0px)); padding-right: calc(9px + var(--rd-side, 0px));
   position: relative;
   background:
     /* 頂板（--rd-top）與底座（--rd-base，最下面那一 U 底下那片板）：整個櫃寬的實心板。
        以前只有外框那條線，使用者說「近乎只有一條線，不合理」。畫在最上層蓋住立柱與走線刻線。 */
-    linear-gradient(180deg, #dfe2e6, #c3c8ce) 0 0 / 100% calc(4px + var(--rd-top, 0px)) no-repeat,
-    linear-gradient(180deg, #c3c8ce, #aab0b7) 0 100% / 100% calc(4px + var(--rd-base, 0px)) no-repeat,
+    var(--cab-roof, linear-gradient(180deg, #dfe2e6, #c3c8ce)) 0 0 / 100% calc(4px + var(--rd-top, 0px)) no-repeat,
+    var(--cab-base, linear-gradient(180deg, #c3c8ce, #aab0b7)) 0 100% / 100% calc(4px + var(--rd-base, 0px)) no-repeat,
     /* 安裝孔**只在兩側立柱上**。第一版寫成整片 100% 寬的橫向漸層，
        結果整個櫃體都是橫條紋 —— 圖磚要限制在 8px 的立柱寬度內。 */
     radial-gradient(circle at 4px 7px,
-      rgba(40, 44, 50, 0.5) 0 1.3px, transparent 1.6px) var(--rd-side, 0px) 0 / 8px 14px repeat-y,
+      var(--cab-hole, rgba(40, 44, 50, 0.5)) 0 1.3px, transparent 1.6px) var(--rd-side, 0px) 0 / 8px 14px repeat-y,
     radial-gradient(circle at 4px 7px,
-      rgba(40, 44, 50, 0.5) 0 1.3px, transparent 1.6px) calc(100% - var(--rd-side, 0px)) 0 / 8px 14px repeat-y,
-    linear-gradient(90deg, #cfd3d8 0, #e8ebee 3px, #c3c8ce 8px)
+      var(--cab-hole, rgba(40, 44, 50, 0.5)) 0 1.3px, transparent 1.6px) calc(100% - var(--rd-side, 0px)) 0 / 8px 14px repeat-y,
+    linear-gradient(90deg, var(--cab-post, #cfd3d8 0, #e8ebee 3px, #c3c8ce 8px))
       var(--rd-side, 0px) 0 / 8px 100% no-repeat,
-    linear-gradient(270deg, #cfd3d8 0, #e8ebee 3px, #c3c8ce 8px)
+    linear-gradient(270deg, var(--cab-post, #cfd3d8 0, #e8ebee 3px, #c3c8ce 8px))
       calc(100% - var(--rd-side, 0px)) 0 / 8px 100% no-repeat,
     /* 走線空間：淡底＋每 14px 一道理線槽的刻線，看得出「這裡是走線用的」 */
-    repeating-linear-gradient(180deg, rgba(120, 126, 134, 0.35) 0 2px, transparent 2px 14px)
+    repeating-linear-gradient(180deg, var(--cab-tick, rgba(120, 126, 134, 0.35)) 0 2px, transparent 2px 14px)
       0 0 / var(--rd-side, 0px) 100% no-repeat,
-    repeating-linear-gradient(180deg, rgba(120, 126, 134, 0.35) 0 2px, transparent 2px 14px)
+    repeating-linear-gradient(180deg, var(--cab-tick, rgba(120, 126, 134, 0.35)) 0 2px, transparent 2px 14px)
       100% 0 / var(--rd-side, 0px) 100% no-repeat,
-    linear-gradient(rgba(127, 127, 127, 0.10), rgba(127, 127, 127, 0.10)) 0 0 / var(--rd-side, 0px) 100% no-repeat,
-    linear-gradient(rgba(127, 127, 127, 0.10), rgba(127, 127, 127, 0.10)) 100% 0 / var(--rd-side, 0px) 100% no-repeat,
-    rgba(127, 127, 127, 0.04);
+    var(--cab-side, linear-gradient(rgba(127, 127, 127, 0.10), rgba(127, 127, 127, 0.10))) 0 0 / var(--rd-side, 0px) 100% no-repeat,
+    var(--cab-side, linear-gradient(rgba(127, 127, 127, 0.10), rgba(127, 127, 127, 0.10))) 100% 0 / var(--rd-side, 0px) 100% no-repeat,
+    var(--cab-inner, rgba(127, 127, 127, 0.04));
 }
 /* 機櫃的頂板與底座要占高度：頂板＝內距上緣，底座＝最下面那一 U 的下框（透明，
    露出上面那層底座背景）。U 與 U 之間沒有板，照舊是一條虛線。 */
@@ -1089,31 +1179,33 @@ function goGroup(id: string) {
   bottom: calc(-1 * var(--rd-floor, 7px));
   height: var(--rd-floor, 7px);
   background: linear-gradient(90deg,
-    #b3b9c1 0 9px, transparent 9px,
-    transparent calc(100% - 9px), #b3b9c1 calc(100% - 9px));
+    var(--cab-foot, #b3b9c1) 0 9px, transparent 9px,
+    transparent calc(100% - 9px), var(--cab-foot, #b3b9c1) calc(100% - 9px));
   pointer-events: none;
 }
 .rack-frame.is-industrial::after {
   background: linear-gradient(90deg,
-    #6f767e 0 11px, transparent 11px,
-    transparent calc(100% - 11px), #6f767e calc(100% - 11px));
+    var(--cab-foot, #6f767e) 0 11px, transparent 11px,
+    transparent calc(100% - 11px), var(--cab-foot, #6f767e) calc(100% - 11px));
 }
 
 /* 工業機櫃：箱體更厚重，立柱也更寬 */
 .rack-frame.is-industrial {
   padding-left: calc(11px + var(--rd-side, 0px)); padding-right: calc(11px + var(--rd-side, 0px));
   background:
-    linear-gradient(180deg, #9aa1a9, #7d848c) 0 0 / 100% calc(4px + var(--rd-top, 0px)) no-repeat,
-    linear-gradient(180deg, #7d848c, #656c74) 0 100% / 100% calc(4px + var(--rd-base, 0px)) no-repeat,
-    linear-gradient(90deg, #838a93 0, #a7aeb6 4px, #6f767e 10px)
+    var(--cab-roof, linear-gradient(180deg, #9aa1a9, #7d848c)) 0 0 / 100% calc(4px + var(--rd-top, 0px)) no-repeat,
+    var(--cab-base, linear-gradient(180deg, #7d848c, #656c74)) 0 100% / 100% calc(4px + var(--rd-base, 0px)) no-repeat,
+    linear-gradient(90deg, var(--cab-post, #838a93 0, #a7aeb6 4px, #6f767e 10px))
       var(--rd-side, 0px) 0 / 10px 100% no-repeat,
-    linear-gradient(270deg, #838a93 0, #a7aeb6 4px, #6f767e 10px)
+    linear-gradient(270deg, var(--cab-post, #838a93 0, #a7aeb6 4px, #6f767e 10px))
       calc(100% - var(--rd-side, 0px)) 0 / 10px 100% no-repeat,
-    repeating-linear-gradient(180deg, rgba(90, 95, 105, 0.35) 0 2px, transparent 2px 14px)
+    repeating-linear-gradient(180deg, var(--cab-tick, rgba(90, 95, 105, 0.35)) 0 2px, transparent 2px 14px)
       0 0 / var(--rd-side, 0px) 100% no-repeat,
-    repeating-linear-gradient(180deg, rgba(90, 95, 105, 0.35) 0 2px, transparent 2px 14px)
+    repeating-linear-gradient(180deg, var(--cab-tick, rgba(90, 95, 105, 0.35)) 0 2px, transparent 2px 14px)
       100% 0 / var(--rd-side, 0px) 100% no-repeat,
-    rgba(90, 95, 105, 0.10);
+    var(--cab-side, linear-gradient(transparent, transparent)) 0 0 / var(--rd-side, 0px) 100% no-repeat,
+    var(--cab-side, linear-gradient(transparent, transparent)) 100% 0 / var(--rd-side, 0px) 100% no-repeat,
+    var(--cab-inner, rgba(90, 95, 105, 0.10));
 }
 /* 一般層架（issue #30）：沒有機櫃導軌，畫成層板 —— 每一層下緣一條實線，兩側不封邊。 */
 .rack-frame.is-shelf {
@@ -1124,7 +1216,7 @@ function goGroup(id: string) {
 
 /* 工業機櫃：箱體，比標準機櫃厚重 —— 粗外框 + 深色底。 */
 .rack-frame.is-industrial {
-  border: 4px solid rgba(90, 95, 105, 0.85);
+  border: 4px solid var(--cab-border, rgba(90, 95, 105, 0.85));
   border-radius: 3px;
   /* 不設 background：上面那段畫立柱與走線區。以前這裡的 background 蓋掉了它，
      工業機櫃的立柱從來沒畫出來過。 */

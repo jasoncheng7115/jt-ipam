@@ -200,7 +200,7 @@ export const INTEGRATION_PAGE: Record<string, string> = {
   checkpoint: "checkpoint", mikrotik: "mikrotik", proxmox: "virt_admin", esxi: "esxi_admin", hyperv: "hyperv_admin", openstack: "openstack_admin", k8s: "k8s_admin", zabbix: "zabbix", checkmk: "checkmk",
   wazuh: "wazuh", dns_server: "dns", kea_dhcp: "kea_dhcp", isc_dhcp: "isc_dhcp", technitium: "technitium_dhcp",
   windows_dhcp: "windows_dhcp", ocs: "ocs", adguard: "adguard", isoinsight: "isoinsight", rustdesk: "rustdesk",
-  scan_agent: "scan_agents", webhook: "webhooks", snmp: "snmp",
+  scan_agent: "scan_agents", relay_node: "relay_nodes", webhook: "webhooks", snmp: "snmp",
 };
 
 /** 節點 → 原始物件的頁面；找不到合適的頁就回 null（不要給一個點了會 404 的連結） */

@@ -13,7 +13,7 @@ PRODUCT: dict[str, str] = {
     "paloalto": "Palo Alto", "sophos": "Sophos", "vyos": "VyOS", "openwrt": "OpenWrt", "draytek": "DrayTek Vigor", "draytek_acs": "VigorACS", "checkpoint": "Check Point", "mikrotik": "MikroTik", "proxmox": "Proxmox VE",
     "esxi": "VMware ESXi", "cert_push": "憑證推送", "hyperv": "Hyper-V", "openstack": "OpenStack", "zabbix": "Zabbix", "checkmk": "Checkmk", "k8s": "Kubernetes", "wazuh": "Wazuh", "dns_server": "DNS", "kea_dhcp": "Kea DHCP",
     "isc_dhcp": "ISC DHCP", "technitium": "Technitium", "windows_dhcp": "Windows DHCP", "ocs": "OCS Inventory",
-    "adguard": "AdGuard Home", "isoinsight": "ISOinsight", "rustdesk": "RustDesk", "scan_agent": "掃描代理",
+    "adguard": "AdGuard Home", "isoinsight": "ISOinsight", "rustdesk": "RustDesk", "scan_agent": "掃描代理", "relay_node": "轉送節點",
     "cert_agent": "憑證代理", "webhook": "Webhook", "snmp": "SNMP",
 }
 

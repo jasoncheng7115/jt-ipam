@@ -163,8 +163,8 @@ async def test_permissions_follow_the_cert_pages(client, db_session) -> None:
                               principal_id=scoped.id, level="read"))
     # 萬用讀取（唯讀檢視者）：看得到代理，推送目標仍只有管理員
     viewer, hv = await _user(db_session)
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user",
-                              principal_id=viewer.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=viewer.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
 
     r = await client.get(f"/api/v1/addresses/{addr.id}", headers=hs)

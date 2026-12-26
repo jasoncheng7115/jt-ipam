@@ -9,7 +9,9 @@
 """
 from __future__ import annotations
 
+import gzip
 import importlib.util
+import io
 import struct
 import zlib
 from pathlib import Path
@@ -96,3 +98,32 @@ def test_screenshot_metadata(pf) -> None:  # type: ignore[no-untyped-def]
     pf.failures.clear()
     pf.check_blob("c.bin", b"\0\1\2\3", pf.load_denylist())
     assert pf.failures, "看不了內容的二進位檔不發佈"
+
+
+def _check(pf, data: bytes) -> list[str]:  # type: ignore[no-untyped-def]
+    pf.failures.clear()
+    pf.check_blob("lib.json.gz", data, pf.load_denylist())
+    return list(pf.failures)
+
+
+def test_compressed_text_is_unpacked_and_checked(pf) -> None:  # type: ignore[no-untyped-def]
+    """隨附的型號庫是壓縮檔：看得到內容才放行，藏在壓縮檔裡的私有名稱一樣要攔到。"""
+    ok = gzip.compress(b'{"a": 1}', mtime=0)
+    assert _check(pf, ok) == []
+    assert any("srv-42" not in f and "private item" in f for f in _check(pf, gzip.compress(b'{"a": "srv-42"}', mtime=0)))
+    named = io.BytesIO()
+    with gzip.GzipFile(filename="srv-42.json", fileobj=named, mode="wb") as fh:
+        fh.write(b"{}")
+    assert _check(pf, named.getvalue()), "檔頭帶檔名"
+    assert _check(pf, ok + b"tail") and _check(pf, ok[:-4]) and _check(pf, gzip.compress(b"\0\xff\xfe", mtime=0))
+
+
+def test_bundled_files_are_not_ignored_by_git() -> None:
+    """隨附的資料檔放進被 .gitignore 排除的目錄（data/）會安靜地消失，全新安裝才發現沒有型號庫。"""
+    import subprocess
+
+    from app.services.device_library import BUNDLED
+    if not (ROOT / ".git").exists():
+        pytest.skip("不是 git 工作目錄")
+    r = subprocess.run(["git", "-C", str(ROOT), "check-ignore", "-q", str(BUNDLED)], check=False)
+    assert BUNDLED.is_file() and r.returncode == 1

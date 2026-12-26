@@ -8,6 +8,7 @@ import { createTempAdmin, deleteTempUser, type TempUser } from "./helpers/tempAd
 
 const ADMIN_USER = process.env.E2E_ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
+test.use({ actionTimeout: 45_000 });
 const SHOTS = process.env.E2E_SHOTS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
 test.describe.configure({ mode: "serial" });
@@ -37,8 +38,8 @@ async function noRawKeys(page: Page) {
   expect(await page.locator("body").innerText()).not.toMatch(/\b(sunshine|errors)\.[a-z_]+/);
 }
 async function putSettings(request: APIRequestContext, enabled: boolean) {
-  const { capacity, idle_minutes, max_minutes } = before as Record<string, number>;
-  const r = await request.put("/api/v1/sunshine/settings", { headers: H, data: { enabled, capacity, idle_minutes, max_minutes } });
+  const { capacity, idle_minutes, max_minutes, max_fps } = before as Record<string, number>;
+  const r = await request.put("/api/v1/sunshine/settings", { headers: H, data: { enabled, capacity, idle_minutes, max_minutes, max_fps } });
   expect(r.ok(), await r.text()).toBeTruthy();
 }
 
@@ -46,7 +47,7 @@ async function putSettings(request: APIRequestContext, enabled: boolean) {
 async function playPc(page: Page) {
   const pc = { config: null as any, asked: 0, busy: null as any };
   const body = () => ({
-    can_connect: !!pc.config?.users.length, can_manage: true, site_enabled: true, paired: pc.config?.pair_state === "paired",
+    can_connect: !!pc.config?.users.length, can_manage: true, site_enabled: true, site_max_fps: 30, paired: pc.config?.pair_state === "paired",
     host_name: pc.config?.host_name ?? null, busy: pc.busy,
     apps: (pc.config?.apps ?? []).map((a: any, i: number) => ({ id: `item${i}`, name: a.name, note: a.note, end_mode: a.end_mode, keep_seconds: a.keep_seconds })),
     limits: pc.config ? { width: pc.config.max_width, height: pc.config.max_height, fps: pc.config.max_fps, bitrate_kbps: pc.config.max_bitrate_kbps } : null,
@@ -102,11 +103,18 @@ test("系統設定可以打開，並看得到 Gateway 的狀態", async ({ page,
   const card = page.getByTestId("ss-sunshine");
   await card.scrollIntoViewIfNeeded();
   await expect(card.getByTestId("sunshine-gateway")).toHaveText(/執行中|沒有回應|未安裝/, { timeout: 30_000 });
-  await expect(card.locator("input")).toHaveCount(0);              // 關著的時候不列時間上限
+  await expect(card.locator(".n-input-number")).toHaveCount(0);            // 關著的時候不列時間上限
   await card.getByTestId("sunshine-site-switch").click();
-  await expect(card.locator("input")).toHaveCount(3);
+  await expect(card.locator(".n-input-number input")).toHaveCount(3);
   await noRawKeys(page);
   if (SHOTS) await card.screenshot({ path: `${SHOTS}/sun-settings.png` });
+  // 全站每秒畫面數上限：改了就存
+  await card.getByTestId("sunshine-site-fps").click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/sunshine/settings") && r.request().method() === "PUT");
+  await page.locator(".n-base-select-option", { hasText: "144 fps" }).click();
+  expect((await saved).ok()).toBeTruthy();
+  await expect(card.getByTestId("sunshine-site-fps")).toContainText("144 fps");
+  expect((await (await request.get("/api/v1/sunshine/settings", { headers: H })).json()).max_fps).toBe(144);
   expect((await (await request.get("/api/v1/sunshine/settings", { headers: H })).json()).enabled).toBe(true);
 });
 
@@ -130,10 +138,14 @@ test("設定一台 PC：配對、選項目、加人、存檔，再從 IP 頁開�
   await box.getByTestId("sunshine-add-app").click();
   await page.getByText("Desktop", { exact: true }).last().click();
   await expect(box.getByTestId("sunshine-approved")).toHaveCount(1);
+  await expect(box).not.toContainText("全站上限是");
+  await box.locator(".n-form-item", { hasText: "每秒畫面數" }).locator(".n-base-selection").click();
+  await page.locator(".n-base-select-option", { hasText: "60 fps" }).click();
   await box.getByTestId("sunshine-people").click();
   await page.keyboard.type(who.username);
   await page.locator(".n-base-select-option").filter({ hasText: who.username }).first().click();
   await page.keyboard.press("Escape");
+  await expect(box).toContainText("全站上限是 30 fps");              // 這台設 60，實際照全站的
   await noRawKeys(page);
   await shot(page, "sun-setup");
   await page.getByTestId("sunshine-save").click();

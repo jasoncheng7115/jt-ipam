@@ -48,7 +48,9 @@ CATEGORY: dict[str, str] = {
     # core — IPAM
     "customers": "core",
     "locations": "core",
+    "device_models": "core",               # 站台用到的裝置型號（圖片檔不隨匯出檔搬，更新型號庫時自動補抓）
     "racks": "core",
+    "rack_reservations": "core",
     "sections": "core",
     "vrfs": "core",
     "vlan_domains": "core",
@@ -158,7 +160,12 @@ CATEGORY: dict[str, str] = {
     "isoinsight_leases": "synced",
     "isoinsight_sync_runs": "operational",
     "rustdesk_servers": "integrations",
-    # Sunshine 的 PC 設定與誰可以連；配對金鑰在 Gateway 的資料目錄，搬到別台後要重新配對
+    # 轉送節點：金鑰只存雜湊，搬到別台後節點照樣認得（網址不變的話）；連線紀錄是歷史
+    "relay_nodes": "integrations",
+    "relay_node_scopes": "integrations",
+    "relay_sessions": "operational",
+    # Sunshine 的 PC 設定、配對資料與誰可以連：搬到別台後不必重新配對
+    "sunshine_pairings": "integrations",
     "sunshine_hosts": "integrations",
     "sunshine_grants": "integrations",
     "fortigate_firewalls": "integrations",
@@ -287,6 +294,7 @@ CATEGORY: dict[str, str] = {
     "oui_vendors": "oui",
     # Recog 指紋庫：每一列是一整個指紋檔，合併匯入時整檔覆蓋，不會出現兩版混在一起
     "recog_databases": "oui",
+    "device_library": "oui",               # 社群裝置型號庫：每一列是一個型號，可重新匯入
     # 中央機密（特別處理；分類僅供 validate 檢查完整性）
     ENCRYPTED_SECRETS_TABLE: "_secrets",
 }

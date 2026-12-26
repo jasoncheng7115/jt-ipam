@@ -145,6 +145,10 @@ export function formatSummary(kind: string, summary: any, t: T): string {
     if (summary.status === "up_to_date") return t("tasks.summary.recog_up_to_date", { v: summary.release || "—" });
     return "—";
   }
+  if (kind === "device_library.refresh") {
+    if (summary.status === "updated") return t("tasks.summary.devlib_updated", { n: num(summary.changed), r: num(summary.removed), m: num(summary.models) });
+    return summary.models ? t("tasks.summary.devlib_up_to_date", { m: num(summary.models) }) : "—";
+  }
   if (kind === "geoip.refresh") {
     if (summary.error === "not_configured") return t("tasks.summary.geoip_not_configured");
     const res = (summary.results || {}) as Record<string, { ok?: boolean; error?: string }>;
@@ -262,7 +266,7 @@ export function formatSummary(kind: string, summary: any, t: T): string {
 }
 
 export const TEXT_SUMMARY_KINDS = new Set(["ip.identify", "rustdesk.sync", "isc_dhcp.sync", "isoinsight.sync", "checkpoint.sync", "checkpoint_gaia.sync",
-                                    "oui.refresh", "recog.refresh", "geoip.refresh"]);
+                                    "oui.refresh", "recog.refresh", "geoip.refresh", "device_library.refresh"]);
 
 /** 一筆作業的結論：失敗講錯誤（沒有錯誤訊息也要講清楚是失敗），成功講摘要 */
 export function taskResultText(task: Pick<BackgroundTask, "kind" | "status" | "summary" | "error">, t: T): string {
@@ -315,6 +319,9 @@ export function summaryChips(kind: string, summary: any, t: T): SummaryChip[] | 
       }
       if (summary.status === "up_to_date") return [{ label: t("tasks.chip.up_to_date", { v: summary.release || "—" }), type: "default" }];
       return [];
+    case "device_library.refresh":
+      return summary.status === "updated"
+        ? [c("updated", num(summary.changed), "warning"), c("models", num(summary.models))] : summary.models ? [c("models", num(summary.models))] : [];
     case "geoip.refresh": {
       if (summary.error === "not_configured") return [{ label: t("tasks.chip.not_configured"), type: "warning" }];
       const res = (summary.results || {}) as Record<string, { ok?: boolean }>;

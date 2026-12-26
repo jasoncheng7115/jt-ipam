@@ -12,13 +12,20 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import (
+    CurrentUser,
+    FirewallScope,
+    firewall_scope,
+    require_admin,
+    require_global_read,
+)
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.sqlin import in_values
 from app.core.ui_error import detail_of, ui_detail
 from app.models.draytek import (
     SSH_WARNING_VERSION,
@@ -43,7 +50,7 @@ from app.services import draytek_acs as acs_svc
 from app.services.background_tasks import spawn_task
 
 router = APIRouter(prefix="/draytek", tags=["draytek"], dependencies=[Depends(require_admin)])
-view_router = APIRouter(prefix="/draytek", tags=["draytek"], dependencies=[Depends(require_global_read)])
+view_router = APIRouter(prefix="/draytek", tags=["draytek"], dependencies=[Depends(firewall_scope)])
 
 #: 改了就要重新確認警語的欄位（連線對象或身分變了）
 _REACK_FIELDS = ("host", "port", "username")
@@ -145,7 +152,7 @@ async def _spawn_sync(session: AsyncSession, user: Any, request: Request, *, kin
 
 
 # ─────────────────── VigorACS 3 ───────────────────
-@view_router.get("/acs", response_model=Paginated[DrayTekACSRead])
+@view_router.get("/acs", response_model=Paginated[DrayTekACSRead], dependencies=[Depends(require_global_read)])
 async def list_acs(
     session: Annotated[AsyncSession, Depends(get_session)],
     page: int = Query(1, ge=1, le=10_000),
@@ -238,7 +245,7 @@ async def sync_acs(
                              obj_id=acs_id, label=a.name, model=DrayTekACS, sync=acs_svc.sync_instance)
 
 
-@view_router.get("/acs/{acs_id}/devices")
+@view_router.get("/acs/{acs_id}/devices", dependencies=[Depends(require_global_read)])
 async def list_acs_devices(
     acs_id: uuid.UUID, session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
@@ -291,12 +298,14 @@ async def fetch_host_key(
 @view_router.get("", response_model=Paginated[DrayTekRouterRead])
 async def list_routers(
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[DrayTekRouterRead]:
-    rows = list((await session.execute(select(DrayTekRouter).order_by(DrayTekRouter.name)
+    cond = true() if scope is None else in_values(DrayTekRouter.id, scope)
+    rows = list((await session.execute(select(DrayTekRouter).where(cond).order_by(DrayTekRouter.name)
                                        .offset((page - 1) * page_size).limit(page_size))).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(DrayTekRouter)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(DrayTekRouter).where(cond)) or 0)
     return Paginated[DrayTekRouterRead](items=[_router_read(r) for r in rows],
                                         total=total, page=page, page_size=page_size)
 

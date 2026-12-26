@@ -84,12 +84,13 @@ async def upsert_scheduled_task(
 # 系統診斷用「最後一筆排程作業」判斷 jt-ipam-sync.timer 有沒有在跑，這幾種要排除，
 # 否則代理每 5 分鐘一列會把停擺的排程遮掉。
 NOT_SYNC_TIMER_KINDS = ("ip.identify", "rustdesk.sync", "isc_dhcp.sync",
-                        "oui.refresh", "recog.refresh", "geoip.refresh")
+                        "oui.refresh", "recog.refresh", "geoip.refresh", "device_library.refresh")
 
 # 資料庫更新（沒有對應的整合物件）在作業頁上的目標名稱；也是 upsert 的鍵，所以要固定
 REFRESH_LABELS = {
     "oui.refresh": "Wireshark manuf",
     "recog.refresh": "Recog",
+    "device_library.refresh": "Device library",
     "geoip.refresh": "MaxMind GeoIP",
 }
 

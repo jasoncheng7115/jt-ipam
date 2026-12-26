@@ -31,7 +31,7 @@ async def topology(
 ) -> dict[str, Any]:
     """拓樸圖。只被授權部分物件的帳號（2026-10-09 起）也看得到，但只有看得到的裝置、子網路與
     兩端都看得到的連線；VPN、虛擬機與 Tunnel 不畫（回應的 hidden_layers）。零權限帳號仍是 403。"""
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
     limited = not await has_global_read(session, _user)
     return await build_topology(
         session,

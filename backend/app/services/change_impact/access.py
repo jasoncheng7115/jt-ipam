@@ -39,8 +39,7 @@ class Viewer:
 
 
 async def viewer(session: AsyncSession, user: Any) -> Viewer:
-    from app.mcp.tools import has_global_read
-    from app.services.permission import visible_ids
+    from app.services.permission import has_global_read, visible_ids
     vis = {t: await visible_ids(session, user=user, object_type=t) for t in _TYPES}  # type: ignore[arg-type]
     return Viewer(user=user, is_admin=bool(getattr(user, "is_admin", False)),
                   global_read=await has_global_read(session, user), vis=vis)

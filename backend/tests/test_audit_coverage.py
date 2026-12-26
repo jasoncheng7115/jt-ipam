@@ -50,6 +50,10 @@ EXEMPT: dict[str, str] = {
     "user.py::extend": "phpIPAM 相容 API 的 session 延長",
     # 只是預約＋換票證；真正連上或失敗時由 WebSocket 寫 sunshine.session_start / session_failed
     "sunshine_console.py::create_session": "換發單次票證，連線的開始、失敗與結束都由同檔案的 WebSocket 稽核",
+    # 轉送節點：連線的開始與結束由 services/relay_nodes.py（mark_connected / close）稽核
+    "relay_node_agent.py::beat": "節點每 2 秒回報一次，只更新自己的狀態與自己那幾條連線的時間；節點的設定異動另有稽核",
+    "relay_node_agent.py::redeem": "用單次票證換連線內容；連線開始由 services/relay_nodes.py 稽核（actor 是開連線的人）",
+    "relay_node_agent.py::end": "回報自己的連線結束；由 services/relay_nodes.py 稽核",
     # 寄出通知本身就會留下通知記錄
     "addresses.py::notify_stale": "寄送失聯提醒，通知本身即記錄",
 }

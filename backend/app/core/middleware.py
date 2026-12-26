@@ -33,6 +33,12 @@ _CSP: Final[str] = (
 )
 
 
+def csp(*, connect: list[str] | None = None, frame_ancestors: str = "'none'") -> str:
+    """同一份 CSP，只放寬要連的轉送節點（connect）與能不能被自己的頁面內嵌。"""
+    out = _CSP.replace("connect-src 'self';", " ".join(["connect-src 'self'", *(connect or [])]) + ";")
+    return out.replace("frame-ancestors 'none';", f"frame-ancestors {frame_ancestors};")
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """注入 OWASP 推薦 headers（A05）。"""
 

@@ -95,7 +95,7 @@ async def _enabled(session: AsyncSession) -> None:
 
 
 async def _require_reader(session: AsyncSession, user: User) -> None:
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
     if not user.is_admin and not await has_global_read(session, user):
         raise HTTPException(403, detail=ui_detail("impact_services_global_read",
                                                   "Services are shared infrastructure; global read is required"))

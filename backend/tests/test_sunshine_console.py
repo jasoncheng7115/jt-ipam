@@ -174,6 +174,42 @@ async def test_a_whole_session(env) -> None:
     assert logs["sunshine.session_start"]["app"] == "Desktop" and logs["sunshine.session_end"]["reason"] == "left"
 
 
+async def test_where_the_time_goes(env, monkeypatch) -> None:
+    """每一段花多久：畫格的時間戳原樣帶出來，播放器才接得上自己的時間；瀏覽器回覆探測之後才有來回時間。"""
+    monkeypatch.setattr(con, "TRACE_EVERY", 0.1)
+    monkeypatch.setattr(con, "LAG_EVERY", 0.01)
+    await env.setup()
+    ws = await env.play(env.ann)
+    await until(lambda: b"\x10probe-1" in ws.blobs)
+    await asyncio.sleep(0.02)
+    ws.blob(b"\x10probe-1")
+
+    def seen(cond) -> bool:
+        return any(cond(m) for m in ws.texts if m["t"] == "trace")
+    await until(lambda: seen(lambda m: m["frames"]) and seen(lambda m: m["audio"][0] == 1)
+                and seen(lambda m: (m["rtt"] or 0) >= 20))
+    ts, came, went = next(m["frames"][0] for m in ws.texts if m["t"] == "trace" and m["frames"])
+    assert ts == 0 and 0 <= came <= went
+    ws.text(t="leave")
+    await env.done()
+
+
+async def test_a_broken_measurement_never_ends_the_session(env, monkeypatch) -> None:
+    monkeypatch.setattr(con, "TRACE_EVERY", 0.02)
+    monkeypatch.setattr(con, "LAG_EVERY", 0.01)
+
+    def boom(*_a: Any) -> None:
+        raise ValueError("measurement")
+    monkeypatch.setattr(con.Trace, "take", boom)
+    await env.setup()
+    ws = await env.play(env.ann)
+    await asyncio.sleep(0.2)
+    assert ws.closed is None
+    ws.text(t="leave")
+    await env.done()
+    assert (await env.row()).end_reason == "left"
+
+
 async def test_quit_ends_the_application(env) -> None:
     await env.setup()
     ws = await env.play(env.ann, "vmon")

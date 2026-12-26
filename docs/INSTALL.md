@@ -27,6 +27,7 @@ the preferred mode**; see [§2.7](#27-optional-docker-compose-not-the-preferred-
 | Node | 22 LTS | None | only for building the frontend; `jt-ipam.sh` installs NodeSource 22 on install (only Ubuntu 26.04 ships 22 itself) and moves an older Node to 22 on upgrade. The RHEL family uses its own Node 22 (the `nodejs:22` module stream on EL9) |
 | guacd | jt-ipam build for this OS | None | **Required**: the RDP / VNC console engine. `jt-ipam.sh` installs it (see [guacd](#guacd-console-engine-default-for-rdp--vnc)); aardwolf, the old engine, is optional |
 | Recog | latest release | None | **Optional**: fingerprint database the IP probe uses to recognise devices and OS versions; downloaded by `jt-ipam.sh`, checked weekly (see [Recog](#recog-fingerprint-database-optional)) |
+| Device model library | bundled, updated weekly | None | **Optional**: U heights, ports, power supplies and other specifications of devices (public data from the NetBox community; see [Device model library](#device-model-library-optional)) |
 | Sunshine gateway | moonlight-web-stream 3.1.0 | None | **Optional**: use a PC running Sunshine in the browser, gamepads included; downloaded and checked by `jt-ipam.sh`, off by default (see the Sunshine section below) |
 | CJK font | `fonts-noto-cjk` (RHEL family: `google-noto-sans-cjk-ttc-fonts` / `google-noto-sans-cjk-fonts`) | None | **Needed for PDF reports**: the Chinese / Japanese font the backend embeds into PDF exports (about 60 MB download). `jt-ipam.sh` installs it on install and upgrade; if apt cannot reach a mirror the upgrade only warns, PDF export then says the font is missing (DOCX / ODT still work). Fix later with `sudo apt install fonts-noto-cjk` |
 | SNMP client tools | `snmp` (net-snmp; RHEL family: `net-snmp-utils`) | None | **Optional**: `snmpget` / `snmpbulkwalk` for SNMP collection by the local scan agent (collector "server"). `jt-ipam.sh` installs it on install and upgrade (the upgrade only warns if it cannot); remote scan agents get it from their installer (`snmp` on apt, `net-snmp-utils` on dnf, `net-snmp-tools` on apk). Without it that agent simply has no SNMP capability |
@@ -530,6 +531,25 @@ still works; it just identifies less.
   [releases page](https://github.com/rapid7/recog/releases), then
   `sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --recog-zip <file>` (or `install --recog-zip <file>`).
 
+### Device model library (optional)
+
+Heights, ports and power supplies of devices come from the
+[NetBox community's device type library](https://github.com/netbox-community/devicetype-library) (CC0, public domain), used on the Devices → Models page.
+Common models it does not have are added by jt-ipam and arrive with upgrades; the weekly update does not touch them.
+
+- Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+- `jt-ipam.sh install` and `upgrade` import a bundled copy; no Internet access is needed.
+- `jt-ipam-device-library-refresh.timer` checks every Tuesday and downloads only the models that changed (outbound HTTPS
+  to `api.github.com` and `raw.githubusercontent.com`). GitHub allows 60 anonymous requests an hour per public address;
+  when the limit is reached the timer tries again an hour later. The Models page can turn automatic updates off or update
+  now, and the system diagnosis warns when the library is missing or has not been updated for too long.
+- Offline hosts: export from another jt-ipam that has Internet access, copy the file over and import it.
+
+```bash
+sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library export /tmp/device-library.json.gz'
+sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library update --file /tmp/device-library.json.gz'
+```
+
 ### External DNS resolution (optional)
 
 The FQDN tab of **Exposed services** can show what each name resolves to on the internet. Set it up under
@@ -935,6 +955,77 @@ Licensing: guacd is Apache-2.0, and each package includes its LICENSE, NOTICE an
 naming the exact source and build scripts. These builds are made by jt-ipam; they are not
 official Apache releases.
 
+## Relay nodes (optional)
+
+The pictures of RDP, VNC and Sunshine remote desktops pass through the jt-ipam server by default. When there are many
+connections, when the server is busy, or when a site is far from jt-ipam, install a **relay node** on another host and
+browsers connect to that node directly. Without a node there is nothing to configure and nothing changes.
+
+- Accounts, permissions, auditing and settings stay with jt-ipam. A node exchanges a one-time ticket for what that one connection needs, and stores no passwords.
+- SSH, SFTP, BMC and the other consoles, and connections through a jump host or a scan agent, do not use relay nodes.
+- Pairing with Sunshine, checking its state and ending applications are still done by the jt-ipam server, so **both the jt-ipam server and the node must reach that PC**.
+
+### What you need
+
+| Item | Notes |
+|---|---|
+| A Linux host | Debian 12 / 13, Ubuntu 22.04 / 24.04 / 26.04, RHEL / Rocky / AlmaLinux 9 or 10, with systemd. **Not the jt-ipam server itself** |
+| A name | One the users' browsers can resolve, for example `relay1.example.com` |
+| A certificate | Covers that name and is trusted by the browsers. Use one from **Admin → Certificates**, or files on the node. With the first, the node picks up renewals by itself |
+
+| Direction | Port |
+|---|---|
+| Browser → node | The node's HTTPS port (443, or the port in the address) |
+| Node → jt-ipam | jt-ipam's HTTPS port |
+| Node → target computers | RDP 3389, VNC 5900 and up; for Sunshine see "[Network](#network)" below |
+
+jt-ipam never connects to the node.
+
+### Install and enable
+
+1. In Admin → Relay nodes choose "Add", enter the address browsers will use (for example `https://relay1.example.com`) and select a certificate.
+2. After saving, the install command appears. Run it as root on the node. The registration code is valid for 30 minutes and works once.
+3. Back in the list choose "Check", then "Test from this browser".
+4. When everything passes choose "Enable". New connections then go through the node, and the toolbar of the connection says "Via relay node".
+
+You can install several nodes. Nodes limited to sections or subnets come first, then the priority counts, then the least busy node.
+On the same page you decide what happens when no responsible node is available: the jt-ipam server takes over (default), or the connection is refused.
+
+### Settings on the node
+
+They are in `/etc/jt-ipam-relay.env`; run `sudo systemctl restart jt-ipam-relay-node` after a change:
+
+| Setting | Notes |
+|---|---|
+| `JT_IPAM_RELAY_LISTEN` | Address and port to listen on, `:443` by default (or the port in the address) |
+| `JT_IPAM_RELAY_ALLOW` | The only networks this node may connect to, separated by commas; empty means whatever jt-ipam asks for. jt-ipam cannot change this |
+| `JT_IPAM_RELAY_CERT`, `JT_IPAM_RELAY_CERT_KEY` | Paths, when you use certificate files on the host. Changed files are picked up within 5 minutes without a restart |
+
+```bash
+sudo /opt/jt-ipam-relay/setup.sh update       # update now (it checks every 5 minutes and waits for open connections)
+sudo /opt/jt-ipam-relay/setup.sh uninstall    # remove; delete the node in the web UI as well
+journalctl -u jt-ipam-relay-node -n 50 --no-pager
+```
+
+After jt-ipam is upgraded the nodes follow by themselves. They only install releases signed by jt-ipam and never go back to an older one.
+While someone is connected an update waits, for 24 hours at most. If guacd or the Sunshine gateway could not be downloaded, the node tries again every hour.
+
+> **Protect a node like the jt-ipam server itself.** During a connection the node uses its account and password, or the Sunshine pairing of that PC.
+> If you suspect that a node was compromised, delete it, change the passwords that were used through it, and pair the Sunshine PCs again.
+> The connections that went through the node are listed under **Admin → Audit Log**.
+On hosts without internet access, replace the final `bash` of the install command with
+`bash -s -- --guacd-tarball <file> --sunshine-tarball <file>`; the files are the same as for an offline jt-ipam server.
+
+### nginx on the jt-ipam server
+
+A browser only connects to places the page's security policy (CSP) allows, so the jt-ipam backend sends the connection
+pages itself and lists the enabled nodes. `jt-ipam.sh upgrade` adds a block marked `jt-ipam-console-pages` to the nginx site.
+
+**If your own reverse proxy sits in front of jt-ipam**, add the same block there (look for `jt-ipam-console-pages` in
+[`deploy/nginx/jt-ipam-external-proxy.conf`](https://github.com/jasoncheng7115/jt-ipam/blob/main/deploy/nginx/jt-ipam-external-proxy.conf)),
+and do not replace `Content-Security-Policy` for `/rdp/`, `/vnc/`, `/sunshine/` and `/relay-check/`.
+Without it, "Test from this browser" tells you that this is the reason. Sites without relay nodes are not affected.
+
 ## Sunshine remote desktop (optional, Beta)
 
 Do 3D drawing, play games or work on a PC's desktop in a browser: gamepads (up to 4, with vibration), a game mouse mode and
@@ -1001,7 +1092,7 @@ The jt-ipam host must reach these ports on the PC (they all move together when t
   administrators have to be listed too. Being able to see the IP, or to use RDP or VNC, does not grant it. People on the
   list also need read access to the subnet, otherwise they cannot find the IP.
 - Settings and pairing: administrators, or people with admin access to that subnet.
-- Only one person at a time per PC. The site-wide number of connections, the idle time and the maximum length are in the system settings.
+- Only one person at a time per PC. The site-wide number of connections, the idle time, the maximum length and the highest frame rate (30 by default) are in the system settings; each PC can be set lower.
 - Start, end, failures, pairing and settings changes are audited. Keystrokes and pictures are never recorded.
 
 ### Disconnecting and ending
@@ -1009,6 +1100,15 @@ The jt-ipam host must reach these ports on the PC (they all move together when t
 - **Leave for now** (closing the tab does the same): the program on the PC is kept for the time set for that application (30 minutes by default) and can be picked up again; after that jt-ipam ends it.
 - **End and close program**: ends the Sunshine session and the program it opened, and restores display settings changed on the PC (a virtual monitor, for example). The PC is not shut down and nobody is signed out.
 - For applications that must be restored every time, such as a virtual monitor, set "After disconnecting" to "End soon (for virtual monitors)".
+
+### When the picture is not smooth: see which part is slow
+
+While connected, click the fps figure in the toolbar to open "Which part is slow":
+
+- The top line says where it is slow (the PC, the network from the PC to the server, the jt-ipam server, the network from the server to this computer, decoding, display or the browser) and what to do about it.
+- The timeline shows the time spent in each part over the last 30 or 120 seconds. Click a bar for the figures at that moment.
+- The figures are how much longer it took than at the smoothest recent moment, not the total time from a key press to the picture changing.
+- Everything is worked out in the browser and nothing extra is stored.
 
 ### Host resources
 
@@ -1027,8 +1127,8 @@ Video is not transcoded; the PC's graphics card does the encoding.
 - When somebody already uses the PC with a native Moonlight client, jt-ipam shows it as busy and does not take over. A native
   client that joins after jt-ipam started cannot be told apart: it ends together with the session when the time is up or "End and close program" is chosen.
 - Signing out of jt-ipam disconnects a running connection. A program that was already kept after a disconnect still ends at its original time.
-- Pairing data is stored in `/var/lib/jt-ipam-sunshine-gateway`, encrypted with `/etc/jt-ipam/sunshine-gateway.secret`, and is not part of the daily backup.
-  After restoring on another host, or when that file is lost, every PC has to be paired again; applications and people are kept.
+- Pairing data is stored **encrypted** in the jt-ipam database and handed to the gateway only when it is used (on a memory file system, removed afterwards). It is part of the daily backup and of the system export, so moving to another host does not need pairing again.
+  Upgrading from 1.0.32 moves the pairings out of the gateway's old file automatically; that file (not encrypted) is then deleted.
 - After unpairing in jt-ipam, Sunshine on the PC still lists `jt-ipam`; remove it on the Sunshine admin page if you want.
 - No microphone, HDR or two-way clipboard (text can be sent to the PC).
 

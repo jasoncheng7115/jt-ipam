@@ -36,6 +36,7 @@ PRODUCT_NAMES: dict[str, list[str]] = {
 #: 主要功能：(中文, 英文, 日文) 名稱，首頁與三份 README 都要寫到
 MAJOR_FEATURES: list[tuple[str, str, str]] = [
     ("IP 變更評估", "IP change assessment", "IP 変更の影響評価"),
+    ("Sunshine 遠端桌面", "Sunshine remote desktop", "Sunshine リモートデスクトップ"),   # 2026-12-25 使用者發現首頁漏了
 ]
 
 

@@ -39,6 +39,8 @@ public_router = APIRouter(prefix="/system", tags=["system"])
 # 需要登入且具全域讀取（不是 admin 專屬）的系統層唯讀資訊
 view_router = APIRouter(prefix="/system", tags=["system"],
                         dependencies=[Depends(require_global_read)])
+#: 整合是否已設定：逐台授權防火牆或叢集的帳號也要（只回他看得到的那些），所以在端點裡判斷
+presence_router = APIRouter(prefix="/system", tags=["system"])
 
 
 class HostnamePrecedenceOut(StrictModel):
@@ -1384,8 +1386,7 @@ from sqlalchemy import select as _select
 from app.models.permission import Permission as _Permission
 from app.models.user import Group as _Group
 from app.models.user import User as _User
-
-_OBJ_TYPES = ("customer", "section", "subnet", "ip", "device", "rack", "location")
+from app.services.permission import GRANT_TYPES, READ_ONLY_TYPES, ObjectType
 
 
 class PermissionGrantOut(StrictModel):
@@ -1398,7 +1399,7 @@ class PermissionGrantOut(StrictModel):
 
 
 class PermissionGrantCreate(StrictModel):
-    object_type: _Literal["customer", "section", "subnet", "ip", "device", "rack", "location"]
+    object_type: ObjectType
     object_id: _uuid.UUID | None = None   # None = 全部（wildcard）
     principal_type: _Literal["user", "group"]
     principal_id: _uuid.UUID
@@ -1422,6 +1423,14 @@ async def permissions_summary(session: Annotated[AsyncSession, Depends(get_sessi
             .group_by(_Permission.principal_id))).all():
         out.setdefault(str(pid), {"roles": [], "grants": 0})["grants"] = int(n)
     return out
+
+
+@router.get("/permissions/firewalls")
+async def grantable_firewalls(session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
+    """可以逐台授權的防火牆與路由器（各家整合合在一起，給權限頁挑選）。"""
+    from app.services.nat_sources import instances
+    return {"items": [{"id": str(i), "name": name, "vendor": vendor}
+                      for i, name, vendor in await instances(session)]}
 
 
 @router.get("/permissions", response_model=list[PermissionGrantOut])
@@ -1448,6 +1457,10 @@ async def upsert_permission(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> PermissionGrantOut:
     from fastapi import HTTPException
+    if payload.object_type in READ_ONLY_TYPES and payload.level != "read":
+        raise HTTPException(422, detail=ui_detail("perm_read_only_type", "this type can only be granted for reading"))
+    if payload.object_type == "infra" and payload.object_id is not None:
+        raise HTTPException(422, detail=ui_detail("perm_infra_all_only", "global data can only be granted as a whole"))
     # principal 必須存在
     if payload.principal_type == "group":
         if await session.get(_Group, payload.principal_id) is None:
@@ -1527,7 +1540,8 @@ async def list_roles(
     return {"roles": [{
         "id": str(g.id), "name": g.name, "is_builtin": g.is_builtin,
         "member_count": int(counts.get(g.id, 0)),
-    } for g in rows], "object_types": list(_OBJ_TYPES), "levels": ["read", "write", "admin"]}
+    } for g in rows], "object_types": list(GRANT_TYPES), "read_only_types": list(READ_ONLY_TYPES),
+        "levels": ["read", "write", "admin"]}
 
 
 # ─────────────────── 版本資訊 ───────────────────
@@ -1825,6 +1839,18 @@ async def get_version_info() -> dict[str, Any]:
         }
     except SQLAlchemyError:
         info["recog"] = None
+    try:
+        from app.services import device_library
+        async with SessionLocal() as s:
+            dl = await device_library.status(s)
+        info["host"]["optional_tools"]["device_library"] = {
+            "present": dl["installed"],
+            "package": "Device model library (github.com/netbox-community/devicetype-library)",
+            "used_by": "Device models — rack units, ports, power and weight of known products",
+            "version": dl["commit_date"][:10] if dl["commit_date"] else None,
+        }
+    except SQLAlchemyError:
+        pass
     # MAC 製造商資料庫（Wireshark manuf，每月排程更新）：跟 Recog 一樣是下載來的資料庫。
     # 表是空的時候 IP 清單、MAC 歷程、異常偵測的製造商欄全部空白，卻沒有地方講（2026-10-06 使用者）。
     try:
@@ -2267,8 +2293,29 @@ async def test_notification_channel(
 
 
 # ── 整合是否已設定（給側邊選單用）──────────────────────────────────
-@view_router.get("/integration-presence")
+async def _granted_presence(session: AsyncSession, user: CurrentUser) -> dict[str, bool]:
+    from app.core.sqlin import in_values
+    from app.models.virt import VirtCluster
+    from app.services import permission as perm
+    from app.services.nat_sources import kinds_of
+    fw, virt = await perm.firewall_scope(session, user), await perm.virt_scope(session, user)
+    zones = await perm.dns_zone_scope(session, user)
+    if fw == set() and virt == set() and zones == set():
+        raise HTTPException(403, detail="Global resource requires full visibility")
+    out = dict.fromkeys(await kinds_of(session, fw), True)
+    stmt = _select(VirtCluster.type).distinct()
+    types = set() if virt == set() else set((await session.execute(
+        stmt if virt is None else stmt.where(in_values(VirtCluster.id, virt)))).scalars())
+    out.update({key: kind in types for key, kind in (
+        ("proxmox", "proxmox"), ("esxi", "vmware"), ("hyperv", "hyper-v"), ("openstack", "openstack"))})
+    out["dns"] = zones is None or bool(zones)
+    return {k: bool(v) for k, v in out.items()} | {
+        k: False for k in ("opnsense", "pfsense", "fortigate", "paloalto", "mikrotik") if k not in out}
+
+
+@presence_router.get("/integration-presence")
 async def integration_presence(
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, bool]:
     """各整合是否至少設定了一台。
@@ -2278,8 +2325,14 @@ async def integration_presence(
     管理選單的「外部系統整合」子樹也用它在已設定的整合名稱後面加圖示（使用者 2026-10-07）。
     只回布林值、不回任何實例內容，所以掛 global_read 就夠（無需 admin），
     否則具全域讀取的非 admin 會看不到自己有權限看的選單。
+    沒有全域讀取、但被授權某幾台防火牆、某幾個叢集或某些 DNS 網域的帳號：只回他看得到的那些，
+    其他整合不透露這個站台有沒有。
     """
     from sqlalchemy import select
+
+    from app.services.permission import has_global_read
+    if not await has_global_read(session, user):
+        return await _granted_presence(session, user)
 
     from app.models.adguard import AdGuardInstance
     from app.models.certificate import CertAgent

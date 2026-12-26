@@ -2,7 +2,7 @@
 /** 系統設定 Sunshine 卡片的內容：全站開關、同時連線數、時間上限，以及 Gateway 有沒有在跑。改了就存。 */
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { NAlert, NInputNumber, NSwitch, NTag, useMessage } from "naive-ui";
+import { NAlert, NInputNumber, NSelect, NSwitch, NTag, useMessage } from "naive-ui";
 import { apiErrMsg } from "@/api/client";
 import { Sunshine, type SunshineSettings, type SunshineSettingsRead } from "@/api/sunshineAdmin";
 
@@ -13,16 +13,17 @@ const saving = ref(false);
 const numbers = [
   { key: "capacity", min: 1, max: 4 }, { key: "idle_minutes", min: 5, max: 240 }, { key: "max_minutes", min: 15, max: 1440 },
 ] as const;
+const rates = [30, 60, 90, 120, 144, 240].map((v) => ({ label: `${v} fps`, value: v }));
 
 onMounted(async () => {
   try { cfg.value = await Sunshine.settings(); } catch (e) { msg.error(apiErrMsg(e)); }
 });
 async function save(change: Partial<SunshineSettings>) {
   if (!cfg.value) return;
-  const { enabled, capacity, idle_minutes, max_minutes } = cfg.value;
+  const { enabled, capacity, idle_minutes, max_minutes, max_fps } = cfg.value;
   saving.value = true;
   try {
-    cfg.value = await Sunshine.saveSettings({ enabled, capacity, idle_minutes, max_minutes, ...change });
+    cfg.value = await Sunshine.saveSettings({ enabled, capacity, idle_minutes, max_minutes, max_fps, ...change });
     msg.success(t("common.saved"));
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
 }
@@ -57,6 +58,13 @@ async function save(change: Partial<SunshineSettings>) {
         <div class="ctl">
           <n-input-number :value="cfg[n.key]" :min="n.min" :max="n.max" :update-value-on-input="false" :disabled="saving"
                           size="small" style="width: 140px" @update:value="(v: number | null) => v && save({ [n.key]: v })" />
+        </div>
+      </div>
+      <div class="row">
+        <div class="text"><label>{{ t("sunshine.sys_max_fps") }}</label><div class="hint">{{ t("sunshine.sys_max_fps_hint") }}</div></div>
+        <div class="ctl">
+          <n-select :value="cfg.max_fps" :options="rates" :disabled="saving" size="small" style="width: 140px"
+                    data-testid="sunshine-site-fps" @update:value="(v: number) => save({ max_fps: v })" />
         </div>
       </div>
       <div class="hint">{{ t("sunshine.sys_counts", { hosts: cfg.hosts, live: cfg.live }) }}</div>

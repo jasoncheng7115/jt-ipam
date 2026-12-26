@@ -1,10 +1,13 @@
 import { apiClient } from "@/api/client";
+import type { RelayOffer } from "@/utils/relayWs";
 
 export interface SunshineSession {
   session_id: string;
   ticket: string;
   expires_at: string;
+  /** 改連轉送節點（relay）時是空的 */
   ws_path: string;
+  relay?: RelayOffer | null;
   /** IP 記錄上的作業系統（linux、windows 等）；不知道時是 null */
   host_os: string | null;
   limits?: { width: number; height: number; fps: number; bitrate_kbps: number };

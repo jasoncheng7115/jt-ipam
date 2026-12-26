@@ -34,7 +34,7 @@ describe("sunshine helpers", () => {
   });
 
   it("starts a new PC enabled with the defaults", () => {
-    expect(sunshineForm(null)).toMatchObject({ revision: 0, enabled: true, base_port: 47989, max_fps: 60, apps: [], user_ids: [] });
+    expect(sunshineForm(null)).toMatchObject({ revision: 0, enabled: true, base_port: 47989, max_fps: 30, apps: [], user_ids: [] });
   });
 
   it("notices changed content but not a new revision or another order", () => {

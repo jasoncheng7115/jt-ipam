@@ -126,11 +126,24 @@ i.e. the agent's capability ceiling, intersected with the subnet's chosen method
 
 ### 4.1 `devices`
 - `name`, `fqdn`, `primary_ip_id` (FK ip_addresses, use_alter), `type` (`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`), `vendor`, `model`, `serial`, `customer_id`, `custom_fields`.
+- Asset lifecycle (migration 0273): `lifecycle` (`planned`/`active`/`stock`/`retired`, default `active`, maintained by people), `asset_tag`, `purchased_on`, `warranty_until`, `support_until`. Administrators are notified before the last two; retired devices are left out.
+- Rack ears (migration 0274): `rack_ears` (default `true`) records whether the device has its mounting ears; it only affects how the rack diagram is drawn.
 - Rack placement: `location_id`, `rack_id`, `u_position`, `u_size`, `rack_face` (`front`/`rear`), `rack_side` (`full`/`left`/`right`; half-U devices share one U).
 
 ### 4.2 `locations` (= data centre / room) and `racks`
 - **Location**: `name` (unique), `address`, `latitude`/`longitude`, `customer_id`, `floor_plan_path` (uploaded floor-plan background; a location doubles as a "room").
 - **Rack**: `location_id`, `name`, `u_height` (default 42), physical `width_mm`/`depth_mm` (for to-scale floor-plan footprints), `seq` (left-to-right ordering), `numbering` (`top-down`/`bottom-up`), `face` (`front`/`rear`), floor-plan placement `pos_x`/`pos_y` (0..1 ratio), `pos_rot` (arbitrary rotation degrees), `pos_w`/`pos_h`.
+- **RackReservation** (`rack_reservations`, migration 0269): `rack_id`, `u_position`, `u_size`, `rack_face` (null means both faces), `name`, `device_model_id`, `customer_id`, `planning_w` (expected load, subtracted when looking for space), `expires_at` (after which it no longer holds the space), `description`, `created_by`. No other device can be placed on reserved units.
+
+### 4.2b `device_library` and `device_models` (device models, migration 0269)
+- **device_library**: the full content of the model library, keyed by `slug`. `path` and `blob_sha` (the upstream file's git hash, so the weekly update downloads only what differs), `manufacturer`, `model`, `part_number`, `u_height`, `data` (ports, power supplies, outlets, depth, weight, shape and slots for the drawings), `front_image` / `rear_image` (no longer used) and `search`. Rows whose `path` starts with `jt-ipam/` are models added by jt-ipam. It can be downloaded again at any time, so it is not part of a system export.
+- **device_models**: the models a site chose or defined. `library_slug` (where it came from; null for a custom model), `customized` (an edited specification no longer follows updates), `device_type`, `u_height`, `full_depth`, `airflow`, `weight_kg`, `planning_w`, `components`, `front_image` / `rear_image` (files in the upload directory) and `notes`. `devices.device_model_id` points here and is cleared when the model is deleted; the device is not affected.
+
+### 4.2c `relay_nodes`, `relay_node_scopes`, `relay_sessions` (relay nodes, migration 0271)
+
+- **RelayNode** (`relay_nodes`): `name` (unique), `public_url` (`https://host[:port]` for browsers), `enabled` (only when every check passes), `kinds` (`rdp`, `vnc`, `sunshine`), `max_sessions`, `priority` (lower first), `all_subnets`, `tls_source` (`managed` uses the certificate in `certificate_id`, `file` uses files on the node, `self_signed`), `key_hash` and `enroll_hash` (SHA-256 of the node key and the one-time registration code; the originals are not stored), `version`, `protocol`, `tls_mode`, `last_seen_at`, `status` (components, certificate and host load reported by the node), `verified_at`/`verified_url` (when the test from an admin's browser passed, and for which address; a new address needs a new test).
+- **RelayNodeScope** (`relay_node_scopes`): what the node handles when `all_subnets` is off: `object_type` (`section`, including the ones below, or `subnet`) and `object_id`.
+- **RelaySession** (`relay_sessions`): one connection through a node: node, user, IP, `kind`, `status` (`connecting`, `active`, `closed`, `failed`), `last_beat_at`, `stop_reason` (why the node has to end it), `reason`, `detail` (port, user name, traffic; never passwords). Sunshine rows also have `sunshine_session_id`; the reservation of the PC and the clean-up stay in `sunshine_sessions`. Ended rows are kept for 90 days.
 
 ### 4.3 Cabling: `device_ports`, `cables`, `cable_terminations`
 NetBox-style but condensed (one polymorphic termination table instead of per-type tables).
@@ -273,7 +286,8 @@ Talks to the **management server** (Security Management Server / Multi-Domain, R
 
 ### 8.2 `permissions`: object-level RBAC (deny by default, A01)
 Object-level authorization: `(object_type, object_id, principal_type, principal_id, level)`.
-- `object_type` ∈ `customer / section / subnet / ip / device / rack / location` (the 7 grantable types).
+- `object_type` ∈ `customer / section / subnet / ip / device / rack / location` (may be read, written or administered) and `infra / dns_server / dns_zone` (read only, migration 0267) and `firewall / virt_cluster` (read only, migration 0268).
+- `infra` = global data (firewalls, NAT, VPN, virtualization, VLAN, VRF, all DNS); it only exists as a wildcard. Before 0267 any wildcard on another type implied it; the migration adds the `infra` row for those principals. `dns_server` covers its zones. `firewall` holds the ID of one firewall or router integration of any vendor (the kinds in `services/nat_sources.SOURCES`) and covers the NAT rules and VPN tunnels whose `source_origin` names it; `virt_cluster` = `virt_clusters.id`.
 - `object_id` NULL = wildcard (all objects of that type).
 - `principal_type` ∈ `user / group`; `level` ∈ `read / write / admin`.
 - Unique on `(object_type, object_id, principal_type, principal_id)`. Anything not granted = no access. `visible_ids()` returns None (all visible: admin or wildcard) / a set (limited) / empty set (none); every list / detail / search / dashboard aggregate / count must scope to it.

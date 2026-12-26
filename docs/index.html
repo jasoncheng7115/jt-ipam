@@ -82,6 +82,8 @@
     padding:96px 0 66px;border-bottom:1px solid var(--line);text-align:center}
   .hero h1{font-size:clamp(34px,5.6vw,56px);margin:0 auto 22px;max-width:13em;
     line-height:1.14;letter-spacing:-0.5px}
+  .hero h1 em{font-style:normal;color:var(--green)}
+  .hero-sub{margin:0 auto 16px;color:var(--ink);font-weight:700;font-size:clamp(19px,2.7vw,26px);line-height:1.4}
   .hero .lead{font-size:clamp(15.5px,1.9vw,18.5px);color:var(--muted);max-width:600px;margin:0 auto;line-height:1.85}
   .hero-points{list-style:none;padding:0;margin:30px auto 0;max-width:860px;display:flex;
     flex-wrap:wrap;justify-content:center;gap:10px}
@@ -559,10 +561,15 @@
 
 <header class="hero">
   <div class="wrap">
+    <!-- 標語：跟 <title> 同一句（META），改了要一起改；tests/test_docs_slogan.py 會比對 -->
     <h1>
+      <span class="zh">為<em>整合</em>而生的 IPAM</span>
+      <span class="en">An IPAM built for <em>integration</em></span><span class="ja"><em>連携</em>のために作られた IPAM</span>
+    </h1>
+    <p class="hero-sub">
       <span class="zh">別再用試算表管 IP 了</span>
       <span class="en">Stop tracking your IPs in spreadsheets</span><span class="ja">IP 管理を表計算で続けるのはもうやめませんか</span>
-    </h1>
+    </p>
     <p class="lead">
       <span class="zh">團隊共用一份 Excel 登錄公司 IP，最後總是拿錯版本、蓋掉別人剛改的內容、用到衝突 IP 服務掛掉…… 這種痛苦，您肯定經歷過。</span>
       <span class="en">A shared Excel file for company IPs always ends in wrong versions, overwritten edits, and outages from duplicate IPs; you've surely been there.</span><span class="ja">会社の IP を 1 つの Excel でチームが共用すると、最後はいつも版を取り違え、他人の編集を上書きし、IP の重複でサービスが止まります。きっと経験があるはずです。</span>
@@ -768,7 +775,7 @@
         <div class="w-row"><span class="w-k"><span class="zh">監控</span><span class="en">Monitoring</span><span class="ja">監視</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-librenms"><i>LibreNMS</i></a><a class="w-i" href="integrations.html#ig-zabbix"><i>Zabbix</i></a><a class="w-i" href="integrations.html#ig-checkmk"><i>Checkmk</i></a><a class="w-i" href="integrations.html#ig-snmp"><i>SNMP</i></a></span></div>
         <div class="w-row"><span class="w-k"><span class="zh">虛擬化</span><span class="en">Virtualization</span><span class="ja">仮想化</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-proxmox"><i>Proxmox VE</i></a><a class="w-i" href="integrations.html#ig-vmware"><i>VMware ESXi / vCenter</i></a><a class="w-i" href="integrations.html#ig-hyperv"><i>Hyper-V / SCVMM</i></a><a class="w-i" href="integrations.html#ig-openstack"><i>CubeCOS / OpenStack</i></a><a class="w-i" href="integrations.html#ig-k8s"><i>Kubernetes</i></a></span></div>
         <div class="w-row"><span class="w-k"><span class="zh">資安與資產</span><span class="en">Security &amp; inventory</span><span class="ja">セキュリティと資産</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-wazuh"><i>Wazuh</i></a><a class="w-i" href="integrations.html#ig-ocs"><i>OCS Inventory NG</i></a><a class="w-i" href="integrations.html#ig-rustdesk"><i>RustDesk Server</i></a></span></div>
-        <div class="w-row"><span class="w-k"><span class="zh">參考資料</span><span class="en">Reference data</span><span class="ja">参照データ</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-ripe"><i>RIPE</i></a><a class="w-i" href="integrations.html#ig-twnic"><i>TWNIC</i></a><a class="w-i" href="integrations.html#ig-geoip"><i>MaxMind GeoIP</i></a><a class="w-i" href="integrations.html#ig-oui"><i>IEEE OUI</i></a><a class="w-i" href="integrations.html#ig-recog"><i>Recog</i></a></span></div>
+        <div class="w-row"><span class="w-k"><span class="zh">參考資料</span><span class="en">Reference data</span><span class="ja">参照データ</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-ripe"><i>RIPE</i></a><a class="w-i" href="integrations.html#ig-twnic"><i>TWNIC</i></a><a class="w-i" href="integrations.html#ig-geoip"><i>MaxMind GeoIP</i></a><a class="w-i" href="integrations.html#ig-oui"><i>IEEE OUI</i></a><a class="w-i" href="integrations.html#ig-recog"><i>Recog</i></a><a class="w-i" href="integrations.html#ig-devlib"><i>NetBox Device Type Library</i></a></span></div>
         <div class="w-row"><span class="w-k"><span class="zh">匯入與遷移</span><span class="en">Import &amp; migration</span><span class="ja">取り込みと移行</span></span><span class="w-v"><a class="w-i" href="integrations.html#ig-phpipam"><i>phpIPAM</i></a><a class="w-i" href="integrations.html#ig-csv"><i>CSV</i></a></span></div>
       </div>
       <div class="w-core"><span class="w-leds" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i class="on"></i><i></i><i class="on"></i></span><b>jt-ipam</b><small><span class="zh">IPAM 中樞<br>在自家機房</span><span class="en">IPAM hub<br>on-prem</span><span class="ja">IPAM ハブ<br>自社設備内</span></small></div>
@@ -1195,9 +1202,10 @@ cd jt-ipam/deploy/docker &amp;&amp; <span class="g">./offline-export.sh</span>  
 <footer>
   <div class="wrap foot-in">
     <div>
-      <strong style="color:#e8f0fb">jt-ipam</strong> · <span class="zh">為整合而生的 IPAM</span><span class="en">self-hosted, integration-focused IPAM</span><span class="ja">自社運用で連携に強い IPAM</span><br>
+      <strong style="color:#e8f0fb">jt-ipam</strong> · <span class="zh">為整合而生的 IPAM</span><span class="en">an IPAM built for integration</span><span class="ja">連携のために作られた IPAM</span><br>
       <span style="opacity:.7">AGPL-3.0 · © Jason Cheng</span>
       <div style="margin-top:6px;opacity:.75;max-width:460px"><span class="zh">資安問題請依 <a href="https://github.com/jasoncheng7115/jt-ipam/blob/main/SECURITY_zh-TW.md" target="_blank" rel="noopener">SECURITY.md</a> 私下通報，不要開公開 issue。</span><span class="en">Please report security issues privately as described in <a href="https://github.com/jasoncheng7115/jt-ipam/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a>, not in a public issue.</span><span class="ja">セキュリティの問題は <a href="https://github.com/jasoncheng7115/jt-ipam/blob/main/SECURITY_ja.md" target="_blank" rel="noopener">SECURITY.md</a> に従って非公開で報告してください（公開の issue には書かないでください）。</span></div>
+      <div style="margin-top:6px;opacity:.6;font-size:.9em;max-width:460px"><span class="zh">設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。</span><span class="en">Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.</span><span class="ja">機器図は、公開されている製品仕様をもとに jt-ipam が独自に描いたイメージ図です。メーカーの画像ではなく、メーカーのロゴも含みません。製品名と商標は各所有者に帰属し、機種の識別のためだけに使用しています。</span></div>
     </div>
     <div>
       <a href="https://github.com/jasoncheng7115/jt-ipam" target="_blank" rel="noopener">GitHub</a> ·

@@ -52,10 +52,22 @@ export interface ReadyInfo {
   keepSeconds: number;
 }
 
+/** 5.4：伺服器這一端每 0.5 秒的量測。時間都是伺服器時鐘的毫秒，起點不明，只能相減 */
+export interface TraceInfo {
+  span: number;
+  /** [線上的時間戳原值, 收到, 交出] */
+  frames: [number, number, number][];
+  /** [封包數, 最長間隔] */
+  audio: [number, number | null];
+  rtt: number | null;
+  lag: number;
+}
+
 export type ServerText =
   | { t: "stage"; stage: StageName }
   | ({ t: "ready" } & ReadyInfo)
   | { t: "rtt"; ms: number; varMs: number }
+  | ({ t: "trace" } & TraceInfo)
   | { t: "notice"; code: string; params: Record<string, unknown> }
   | { t: "error"; code: string; params: Record<string, unknown>; detail: string }
   | { t: "ended"; reason: string; resumable: boolean };
@@ -129,6 +141,21 @@ function str(v: unknown): string {
 function obj(v: unknown): Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 }
+const isMs = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+/** 少了欄位或型別不對就整則不要：半套的數字會讓結論指到錯的地方 */
+function parseTrace(m: Record<string, unknown>): TraceInfo | null {
+  const { span, frames, audio, rtt, lag } = m;
+  if (!isMs(span) || !isMs(lag) || !(rtt === null || isMs(rtt))) return null;
+  if (!Array.isArray(audio) || !isMs(audio[0]) || !(audio[1] === null || isMs(audio[1]))) return null;
+  if (!Array.isArray(frames)) return null;
+  const rows: TraceInfo["frames"] = [];
+  for (const f of frames as unknown[]) {
+    if (!Array.isArray(f) || !isMs(f[0]) || !isMs(f[1]) || !isMs(f[2])) return null;
+    rows.push([f[0], f[1], f[2]]);
+  }
+  return { span, frames: rows, audio: [audio[0], audio[1]], rtt, lag };
+}
 export function isCodecName(v: unknown): v is CodecName {
   return v === "h264" || v === "hevc" || v === "av1";
 }
@@ -153,6 +180,7 @@ export function parseText(raw: string): ServerText | null {
       };
     }
     case "rtt": return { t: "rtt", ms: num(m.ms), varMs: num(m.var_ms) };
+    case "trace": { const v = parseTrace(m); return v && { t: "trace", ...v }; }
     case "notice": return { t: "notice", code: str(m.code), params: obj(m.params) };
     case "error": return { t: "error", code: str(m.code), params: obj(m.params), detail: str(m.detail) };
     case "ended": return { t: "ended", reason: str(m.reason), resumable: m.resumable === true };

@@ -12,8 +12,8 @@ What is checked:
   The list is required: without it nothing is published (generic checks alone are not enough);
 - keys and tokens, mailboxes other than the documentation / public ones, session links, words that close a GitHub
   issue by themselves;
-- screenshots: PNG text chunks and JPEG EXIF / comments (tool names, paths, user names); other binary files are
-  refused;
+- screenshots: PNG text chunks and JPEG EXIF / comments (tool names, paths, user names); compressed text is
+  unpacked and checked; other binary files are refused;
 - pushed commits and tags: author, committer and tagger are the public identity.
 
 Nothing is rewritten: a finding is fixed in the source, so the published tree is the tested tree.
@@ -167,6 +167,21 @@ def check_jpeg(name: str, data: bytes, da) -> None:  # type: ignore[no-untyped-d
         i += 2 + n
 
 
+def check_gzip(name: str, data: bytes, da) -> None:  # type: ignore[no-untyped-def]
+    """A compressed text file (the bundled device library): unpack it and check the text like any other file.
+    One plain gzip member, no stored file name or comment, nothing after it, at most 64 MB of UTF-8 text."""
+    if data[3:4] != b"\0":
+        fail("privacy", f"{name}: gzip header with a file name or comment (write it with gzip.compress(…, mtime=0))")
+    d = zlib.decompressobj(zlib.MAX_WBITS | 16)
+    try:
+        body = d.decompress(data, 64 * 1024 * 1024)
+        if not d.eof or d.unused_data or d.unconsumed_tail:
+            raise ValueError("more data than allowed")
+        scan_text(name, body.decode("utf-8"), da)
+    except (zlib.error, ValueError) as exc:     # UnicodeDecodeError is a ValueError
+        fail("privacy", f"{name}: a compressed file that cannot be checked ({exc.__class__.__name__})")
+
+
 def check_blob(name: str, data: bytes, da) -> None:  # type: ignore[no-untyped-def]
     if b"\0" not in data[:8192]:
         scan_text(name, data.decode("utf-8", "replace"), da)
@@ -174,8 +189,10 @@ def check_blob(name: str, data: bytes, da) -> None:  # type: ignore[no-untyped-d
         check_png(name, data, da)
     elif data[:3] == b"\xff\xd8\xff":
         check_jpeg(name, data, da)
+    elif data[:3] == b"\x1f\x8b\x08":
+        check_gzip(name, data, da)
     else:
-        fail("privacy", f"{name}: a binary file that cannot be checked (only PNG and JPEG are published)")
+        fail("privacy", f"{name}: a binary file that cannot be checked (only PNG, JPEG and compressed text are published)")
 
 
 # ── modes ──

@@ -60,7 +60,7 @@ from app.core.sqlin import in_values
 from app.models.address import IPAddress
 from app.models.subnet import Subnet
 from app.models.user import User
-from app.services.permission import visible_ids
+from app.services.permission import dns_zone_scope, has_global_read, visible_ids
 
 logger = logging.getLogger(__name__)
 
@@ -131,15 +131,6 @@ def _text(v: Any, n: int = 200) -> str | None:
 def _compact(d: dict[str, Any]) -> dict[str, Any]:
     """拿掉沒有值的欄位（None、空字串、空清單）。False 與 0 是事實，保留。"""
     return {k: v for k, v in d.items() if v is not None and v != "" and v != [] and v != {}}
-
-
-async def _global_read(session: AsyncSession, user: User) -> bool:
-    if getattr(user, "is_admin", False):
-        return True
-    for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-        if await visible_ids(session, user=user, object_type=ot) is None:
-            return True
-    return False
 
 
 @dataclass
@@ -776,11 +767,13 @@ async def _console_durations(c: _Ctx, opens: list[Any]) -> dict[Any, float]:
 async def _sec_dns(c: _Ctx) -> list[dict[str, Any]]:
     """DNS：哪些名字指到這裡。"""
     from app.models.dns import DNSRecord
+    zones = await dns_zone_scope(c.session, c.user)       # DNS 可以逐網域授權
     return [
         {"name": n, "type": t, "value": v}
         for n, t, v in (await c.session.execute(
             select(DNSRecord.name, DNSRecord.type, DNSRecord.value)
-            .where(DNSRecord.value == c.ip).limit(MAX_ROWS)
+            .where(DNSRecord.value == c.ip, *([] if zones is None else [in_values(DNSRecord.zone_id, zones)]))
+            .limit(MAX_ROWS)
         )).all()
     ]
 
@@ -940,7 +933,7 @@ async def collect_dossier(
         return {"found": False, "ip": ip}
 
     ipa, subnet = rows[0]
-    gread = await _global_read(session, user)
+    gread = await has_global_read(session, user)
     admin = bool(getattr(user, "is_admin", False))
     c = _Ctx(session=session, user=user, ip=ip, ipa=ipa, subnet=subnet, gread=gread, admin=admin,
              restricted=vis is not None)
@@ -1024,9 +1017,11 @@ async def collect_dossier(
             if v:
                 out[key] = v
 
+    if gread or await dns_zone_scope(session, user):
+        out["dns"] = await _safe(c, "dns", _sec_dns) or []
+
     # ── 全域基礎設施：只有全域讀取（降級，不是整個擋掉）
     if gread:
-        out["dns"] = await _safe(c, "dns", _sec_dns) or []
         out["nat"] = await _safe(c, "nat", _sec_nat) or []
         out["firewall_rules"] = await _safe(c, "firewall_rules", _sec_firewall_rules) or []
         for key, fn in (("public_names", _sec_public_names), ("firewall_refs", _sec_firewall_refs),

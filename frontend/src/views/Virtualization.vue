@@ -244,7 +244,8 @@ async function refresh() {
   loading.value = true;
   try {
     [allClusters.value, allVms.value, proxmox.value]
-      = await Promise.all([Virt.clusters(), Virt.vms(), Virt.proxmox()]);
+      // 連線設定只有管理員讀得到：一起要的話，非管理員會因為這一支 403 而整頁空白
+      = await Promise.all([Virt.clusters(), Virt.vms(), _authBtn.me?.is_admin ? Virt.proxmox() : Promise.resolve([])]);
   } catch (e) { msg.error(apiErrMsg(e)); }
   finally { loading.value = false; }
 }
@@ -420,7 +421,8 @@ const clusterCols = computed<DataTableColumns<any>>(() => autoSort([
   { title: t("sections.description"), key: "description" },
   {
     title: t("common.actions"), key: "actions", width: 100, className: "col-actions",
-    render: (r) => h(NSpace, { size: 2, wrapItem: false, wrap: false }, () => [
+    // 異動叢集要管理員：其他帳號不擺按下去才被拒絕的按鈕
+    render: (r) => !_authBtn.me?.is_admin ? "—" : h(NSpace, { size: 2, wrapItem: false, wrap: false }, () => [
       iconAction(EditIcon, t("common.edit"), () => openClusterEdit(r)),
       h(NPopconfirm, { onPositiveClick: () => delCluster(r.id) }, {
         trigger: () => h(NTooltip, null, {
@@ -639,7 +641,7 @@ onMounted(() => {
           <n-button @click="refresh" :loading="loading">
             <template #icon><n-icon><RefreshIcon /></n-icon></template>{{ t("common.refresh") }}
           </n-button>
-          <n-button type="primary" :disabled="_authBtn.me?.can_edit === false" @click="openClusterCreate">
+          <n-button type="primary" :disabled="!_authBtn.me?.is_admin" @click="openClusterCreate">
             <template #icon><n-icon><PlusIcon /></n-icon></template>
             {{ t("virt.add_cluster") }}
           </n-button>

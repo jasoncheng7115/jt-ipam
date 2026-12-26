@@ -263,7 +263,8 @@ def test_header_and_type_aliases_match_the_ui_labels() -> None:
     cols = {"name": "common.name", "type": "devices.type", "vendor": "devices.vendor", "model": "devices.model",
             "location": "devices.location", "rack": "devices.rack", "unit": "nav.customers",
             "serial": "devices.serial", "u_position": "devices.u_position", "u_size": "devices.u_size",
-            "rack_face": "devices.rack_face"}
+            "rack_face": "devices.rack_face",
+            **{k: f"devices.{k}" for k in ("lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until")}}
     for loc in ("zh-TW", "en-US", "ja-JP"):
         d = json.loads((root / f"{loc}.json").read_text(encoding="utf-8"))
         def get(k, d=d):
@@ -276,5 +277,7 @@ def test_header_and_type_aliases_match_the_ui_labels() -> None:
         assert di._norm(get("devices.virtuality")) in di._IGNORED
         for code in di.TYPE_LABELS:
             assert di._TYPE_MAP.get(di._norm(get(f"devices.type_{code}"))) == code, (loc, code)
+        for code in di.LIFECYCLE_LABELS:
+            assert di._LIFE_MAP.get(di._norm(get(f"devices.life_{code}"))) == code, (loc, code)
         for face in ("front", "rear"):
             assert di._FACE_MAP.get(di._norm(get(f"devices.rack_face_{face}"))) == face, (loc, face)

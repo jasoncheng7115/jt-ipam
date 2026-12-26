@@ -68,7 +68,7 @@ def _iso(v: datetime | None) -> str | None:
 
 
 async def _global_read(session: AsyncSession, user: Any) -> bool:
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
     return await has_global_read(session, user)
 
 

@@ -35,7 +35,7 @@ from app.services.address import (
     IPNotInSubnet,
 )
 from app.services.oui import vendor_for_mac
-from app.services.permission import filter_visible, visible_ids
+from app.services.permission import dns_zone_scope, filter_visible, has_global_read, visible_ids
 from app.services.subnet import find_first_free_address, find_free_addresses, get_usage
 
 
@@ -787,7 +787,7 @@ async def check_dns_consistency(
     from app.models.dns import DNSServer, DNSZone
     from app.services.public_dns import internal_only
     # 只看 IPAM 有對應的類型，公開 DNS 不對帳（與 GET /dns/consistency 一致）
-    ipam_types = and_(DNSRecord.type.in_(("A", "AAAA", "PTR")), internal_only())
+    ipam_types = and_(DNSRecord.type.in_(("A", "AAAA", "PTR")), internal_only(), *await _dns_zone_conds(session, user))
     rows = (
         await session.execute(
             select(DNSRecord.consistency_state, func.count())
@@ -884,6 +884,7 @@ async def stats_overview(session: AsyncSession, *, user: User) -> dict[str, Any]
 
 async def list_racks(
     session: AsyncSession, *, user: User, limit: int = 200, location_id: str | None = None,
+    find_u: int | None = None, find_w: int | None = None,
 ) -> dict[str, Any]:
     """列出機櫃／層架（含所在地點、已掛裝置、每一列還剩多少空間）。問某機房要帶 location_id。
 
@@ -895,6 +896,14 @@ async def list_racks(
     還有空、還剩多少比例）與每台裝置的橫向／層內位置。
     """
     limit = max(1, min(int(limit), 500))
+    if find_u:                      # 找空位：跟畫面「找空位」同一份計算（含預留與電力）
+        from app.services import rack_space
+        from app.services.permission import has_global_read
+        v = await visible_ids(session, user=user, object_type="rack")
+        return await rack_space.find_space(
+            session, u_size=max(1, min(int(find_u), 60)), rack_face=None, power_w=int(find_w) if find_w else None,
+            location_id=_as_uuid(location_id, "location_id") if location_id else None,
+            visible_racks=None if v is None else set(v), with_power=await has_global_read(session, user), limit=min(limit, 50))
     stmt = (select(Rack, Location.name)
             .outerjoin(Location, Location.id == Rack.location_id))
     scope = "all"
@@ -928,9 +937,15 @@ async def list_racks(
             .order_by(Device.rack_id, Device.u_position)
         )).all():
             devs_by_rack.setdefault(rid, []).append(tuple(dev))
+    # 還沒過期的預留：那幾列不能再說是空的
+    from app.services import rack_space as _space
+    reserved: dict[Any, list[Any]] = {}
+    for rv in await _space.reservations_of(session, [r.id for r, _n in rows]) if rows else []:
+        reserved.setdefault(rv.rack_id, []).append(rv)
     out = []
     for rack, loc_name in rows:
         devs = devs_by_rack.get(rack.id, [])
+        resv = reserved.get(rack.id, [])
         kind = getattr(rack, "kind", None)
         levels = not uses_rack_units(kind)
         # 層架最上面那片板的上面也放得下 → 可放的位置比層數多一列
@@ -945,7 +960,7 @@ async def list_racks(
                     * (float(vsp or RACK_SLOTS) / RACK_SLOTS))
             for u in range(int(pos), int(pos) + int(sz or 1)):
                 area[u] = min(1.0, area.get(u, 0.0) + frac)
-        occupied_rows = set(area)
+        occupied_rows = set(area) | {u for r in resv for u in range(r.u_position, r.u_position + r.u_size)}
         used_u = len(occupied_rows)
         free_u = max(placeable - used_u, 0)
         # 完全空的列（給「還能放多大的裝置」參考）
@@ -962,6 +977,8 @@ async def list_racks(
                                                   rack.level_heights, int(rack.u_height or 0))]
                 if levels else None),
             "location": loc_name, "device_count": len(devs),
+            "reservations": [{"name": r.name, "u_position": r.u_position, "u_size": r.u_size, "rack_face": r.rack_face,
+                              "expires_at": r.expires_at.isoformat() if r.expires_at else None} for r in resv],
             "used_u": used_u, "free_u": free_u, "free_u_rows": free_rows,
             # 還有空位、但不是全空的那幾列（一層並排／疊放多台時最需要知道的就是這個）
             "rows_with_space": [
@@ -1039,10 +1056,18 @@ async def list_locations(
             **({"summary": summary} if summary is not None else {})}
 
 
+def _lifecycle(d: Device) -> dict[str, Any]:
+    """資產生命週期；日期與資產編號沒填的不列（多數裝置沒有，省字數）。"""
+    dates = {k: getattr(d, k) for k in ("purchased_on", "warranty_until", "support_until")}
+    return {"lifecycle": d.lifecycle, **({"asset_tag": d.asset_tag} if d.asset_tag else {}),
+            **{k: v.isoformat() for k, v in dates.items() if v is not None}}
+
+
 async def list_devices(
     session: AsyncSession, *, user: User,
     name: str | None = None, type: str | None = None, limit: int = 100,
     location_id: str | None = None, rack_id: str | None = None, group: str | None = None,
+    lifecycle: str | None = None, due: str | None = None,
 ) -> dict[str, Any]:
     """列出/搜尋裝置（可給 name 子字串或 type 過濾）：畫面「裝置」清單的欄位（主要 IP、類型、虛實、
     製造商、型號、序號、地點、機櫃、單位、說明）＋機櫃位置與 IP 數。其餘（各 IP 明細、VLAN、連接埠、
@@ -1057,6 +1082,12 @@ async def list_devices(
         stmt = stmt.where(Device.name.ilike(f"%{name}%"))
     if type:
         stmt = stmt.where(Device.type == type)
+    if lifecycle:
+        stmt = stmt.where(Device.lifecycle == lifecycle)
+    if due in ("soon", "expired", "missing"):
+        from app.services.device_lifecycle import due_condition
+        from app.services.domains import today as local_today
+        stmt = stmt.where(due_condition(due, local_today()))
     scope = "all"
     if location_id:
         stmt = stmt.where(Device.location_id == _as_uuid(location_id, "location_id"))
@@ -1109,7 +1140,7 @@ async def list_devices(
             "id": str(d.id), "name": d.name, "type": d.type, "fqdn": d.fqdn,
             "primary_ip": ip_map.get(d.id),
             "is_virtual": (d.name or "").strip().lower() in vm_names,
-            "vendor": d.vendor, "model": d.model, "serial": d.serial,
+            "vendor": d.vendor, "model": d.model, "serial": d.serial, **_lifecycle(d),
             "description": d.description, "ip_count": ip_n.get(d.id, 0),
             "customer": custs.get(d.customer_id),
             "location": locs.get(d.location_id),
@@ -1282,7 +1313,7 @@ async def get_device(
     return {
         "id": str(dev.id), "name": dev.name, "type": dev.type, "type_source": dev.type_source,
         "fqdn": dev.fqdn, "primary_ip": primary_ip, "is_virtual": is_virtual, "virt_vm": virt_vm,
-        "vendor": dev.vendor, "model": dev.model, "serial": dev.serial,
+        "vendor": dev.vendor, "model": dev.model, "serial": dev.serial, **_lifecycle(dev),
         "description": dev.description,
         "customer": cust.name if cust else None,
         "location": loc.name if loc else None,
@@ -1402,6 +1433,15 @@ async def list_customers(
     return {"customers": out, "count": len(out), **_page(total, len(out))}
 
 
+async def _seen_devices(session: AsyncSession, user: User, ids: Any, *, limited: bool) -> set[Any]:
+    """帶裝置名稱時用：逐台授權的帳號只給它看得到的裝置。"""
+    want = {i for i in ids if i}
+    if not limited or not want:
+        return want
+    vis = await visible_ids(session, user=user, object_type="device")
+    return want if vis is None else want & vis
+
+
 async def list_nat(
     session: AsyncSession, *, user: User, limit: int = 100,
     subnet_cidr: str | None = None, subnet_id: str | None = None,
@@ -1415,6 +1455,12 @@ async def list_nat(
         in_scope = select(IPAddress.id).where(in_values(IPAddress.subnet_id, scope_ids))
         stmt = stmt.where(NATTranslation.src_ip_id.in_(in_scope)
                           | NATTranslation.dst_ip_id.in_(in_scope))
+    # 只看得到某幾台防火牆的帳號：只有那幾台同步來的規則（同 REST /nat）
+    from app.services.permission import firewall_data_scope, firewall_origin_cond
+    fw_scope = await firewall_data_scope(session, user)
+    mine = firewall_origin_cond(NATTranslation.source_origin, fw_scope)
+    if mine is not None:
+        stmt = stmt.where(mine)
     total = await _count_rows(session, stmt)
     rows = list((await session.execute(
         stmt.order_by(NATTranslation.name).limit(limit)
@@ -1422,7 +1468,8 @@ async def list_nat(
     ip_ids = {i for r in rows for i in (r.src_ip_id, r.dst_ip_id) if i}
     ips = {i: _inet_host(v) for i, v in (await session.execute(
         select(IPAddress.id, IPAddress.ip).where(in_values(IPAddress.id, ip_ids)))).all()} if ip_ids else {}
-    devs = await _names_for_ids(session, Device, {r.device_id for r in rows})
+    devs = await _names_for_ids(session, Device, await _seen_devices(
+        session, user, {r.device_id for r in rows}, limited=fw_scope is not None))
     fw_names = await _firewall_name_map(session)
     out = []
     for r in rows:
@@ -1503,11 +1550,16 @@ async def list_vpn_tunnels(session: AsyncSession, *, user: User, limit: int = 20
     from app.models.physical import VPNTunnel
 
     lim = _clamp_limit(limit)
-    total = await _count_rows(session, select(VPNTunnel))
+    from app.services.permission import firewall_data_scope, firewall_origin_cond
+    fw_scope = await firewall_data_scope(session, user)
+    mine = firewall_origin_cond(VPNTunnel.source_origin, fw_scope)
+    stmt = select(VPNTunnel) if mine is None else select(VPNTunnel).where(mine)
+    total = await _count_rows(session, stmt)
     rows = list((await session.execute(
-        select(VPNTunnel).order_by(VPNTunnel.name).limit(lim)
+        stmt.order_by(VPNTunnel.name).limit(lim)
     )).scalars().all())
-    dev_ids = {d for t in rows for d in (t.a_device_id, t.b_device_id) if d}
+    dev_ids = await _seen_devices(session, user, {d for t in rows for d in (t.a_device_id, t.b_device_id)},
+                                  limited=fw_scope is not None)
     # 解析每台 device 的名稱與管理 IP（讓答案能說「VPN 做在哪台裝置 / 哪個 IP 上」）
     names: dict[Any, str] = {}
     dev_pip: dict[Any, Any] = {}
@@ -1543,7 +1595,7 @@ async def list_vpn_tunnels(session: AsyncSession, *, user: User, limit: int = 20
     from app.models.advanced import Contact, ContactAssignment, ContactRole
     from app.services.circuit_links import circuits_carrying
     contacts: dict[Any, list[dict[str, Any]]] = {}
-    if rows:
+    if rows and fw_scope is None:      # 聯絡人與電路是全域資料：逐台授權的帳號不給
         for asg, who, role in (await session.execute(
                 select(ContactAssignment, Contact, ContactRole)
                 .join(Contact, Contact.id == ContactAssignment.contact_id)
@@ -1558,7 +1610,7 @@ async def list_vpn_tunnels(session: AsyncSession, *, user: User, limit: int = 20
     for t in rows:
         source, fw = _sync_origin(t.source_origin, fw_names)
         carried = []
-        for side, ep in (("a", t.a_endpoint), ("b", t.b_endpoint)):
+        for side, ep in (("a", t.a_endpoint), ("b", t.b_endpoint)) if fw_scope is None else ():
             carried += [{"side": side, "circuit": c.cid} for c in await circuits_carrying(session, ep)]
         out.append({
             "id": str(t.id), "name": t.name, "type": t.type, "status": t.status,
@@ -1609,15 +1661,22 @@ async def recent_ip_changes(
         **_page(min(n, _COUNT_CAP), len(rows)), "total_is_lower_bound": n > _COUNT_CAP}
 
 
+async def _dns_zone_conds(session: AsyncSession, user: User) -> list[Any]:
+    """只看使用者被授權的 DNS 網域；看得到全部時沒有條件。"""
+    scope = await dns_zone_scope(session, user)
+    return [] if scope is None else [in_values(DNSRecord.zone_id, scope)]
+
+
 async def dns_lookup(session: AsyncSession, *, user: User, name: str) -> dict[str, Any]:
     """用名稱（hostname / FQDN 子字串）查 DNS 紀錄：每筆帶 TTL、所在 zone 與 DNS 伺服器、一致性、對應的 IPAM 位址。"""
     from app.models.dns import DNSServer, DNSZone
     stmt = (select(DNSRecord, DNSZone.name, DNSServer.name, DNSServer.type)
             .join(DNSZone, DNSZone.id == DNSRecord.zone_id).join(DNSServer, DNSServer.id == DNSZone.server_id)
-            .where(DNSRecord.name.ilike(f"%{name}%")))
+            .where(DNSRecord.name.ilike(f"%{name}%"), *await _dns_zone_conds(session, user)))
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(DNSRecord.name, DNSRecord.type).limit(50))).all()
     ip_ids = {r.ipam_address_id for r, *_ in rows if r.ipam_address_id}
+    ip_ids = set(await filter_visible(session, user=user, object_type="ip", object_ids=list(ip_ids)))
     ips = {i: _inet_host(v) for i, v in (await session.execute(
         select(IPAddress.id, IPAddress.ip).where(in_values(IPAddress.id, ip_ids)))).all()} if ip_ids else {}
     return {**_page_meta(total, len(rows)), "count": total, "records": [{
@@ -2545,11 +2604,15 @@ async def list_firewalls(session: AsyncSession, *, user: User, limit: int = 200)
     lim = _clamp_limit(limit, 200)
     total = 0
     rows: list[tuple[str, Any]] = []
+    from app.services.permission import firewall_scope
+    fw_scope = await firewall_scope(session, user)
+    limited = not await has_global_read(session, user)
     for vendor, model in _firewall_vendor_models():
-        total += await _count_rows(session, select(model))
+        base = select(model) if fw_scope is None else select(model).where(in_values(model.id, fw_scope))
+        total += await _count_rows(session, base)
         if len(rows) < lim:
             rows.extend((vendor, f) for f in (await session.execute(
-                select(model).order_by(model.name).limit(lim - len(rows)))).scalars().all())
+                base.order_by(model.name).limit(lim - len(rows)))).scalars().all())
     scope_ids: list[Any] = []
     for _v, f in rows:
         scope_ids.extend(getattr(f, "scope_subnet_ids", None) or [])
@@ -2602,8 +2665,18 @@ async def list_firewalls(session: AsyncSession, *, user: User, limit: int = 200)
                          "routeros_version": f.routeros_version, "board_name": f.board_name,
                          "cpu_load_limit": f.cpu_load_limit, "section_delay_ms": f.section_delay_ms,
                          "max_response_mb": f.max_response_mb})
+        if limited:       # 逐台授權的帳號：限定範圍的子網路、機房、單位與裝置要另外有權限，這裡不列
+            for k in ("scope_subnets", "scope_location", "scope_customer", "iface_subnet_map", "device"):
+                item.pop(k, None)
         out.append(item)
     return {**_page_meta(total, len(out)), "firewalls": out}
+
+
+async def _only_firewalls(session: AsyncSession, user: User, stmt: Any, column: Any) -> Any:
+    """只留這個帳號看得到的防火牆與路由器（column＝整合實例 id 的欄位）；全部都看得到就不加條件。"""
+    from app.services.permission import firewall_scope
+    ids = await firewall_scope(session, user)
+    return stmt if ids is None else stmt.where(in_values(column, ids))
 
 
 def _firewall_vendor_models() -> tuple[tuple[str, Any], ...]:
@@ -2640,6 +2713,7 @@ async def list_mikrotik_rules(
         stmt = stmt.where(MikroTikRouter.name == router_name)
     if table in ("filter", "nat", "mangle"):
         stmt = stmt.where(MikroTikRule.table_name == table)
+    stmt = await _only_firewalls(session, user, stmt, MikroTikRouter.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         MikroTikRouter.name, MikroTikRule.table_name, MikroTikRule.position).limit(_clamp_limit(limit)))).all()
@@ -2670,6 +2744,7 @@ async def list_mikrotik_address_lists(
         stmt = stmt.where(MikroTikRouter.name == router_name)
     if list_name:
         stmt = stmt.where(MikroTikAddressList.list_name == list_name)
+    stmt = await _only_firewalls(session, user, stmt, MikroTikRouter.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         MikroTikAddressList.list_name, MikroTikAddressList.address).limit(_clamp_limit(limit, 300)))).all()
@@ -2751,6 +2826,7 @@ async def list_fortigate_policies(
         stmt = stmt.where(FortiGateFirewall.name == firewall_name)
     if vdom:
         stmt = stmt.where(FortiGatePolicy.vdom == vdom)
+    stmt = await _only_firewalls(session, user, stmt, FortiGateFirewall.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         FortiGateFirewall.name, FortiGatePolicy.vdom, FortiGatePolicy.policyid).limit(_clamp_limit(limit)))).all()
@@ -2774,6 +2850,7 @@ async def list_fortigate_addresses(
         stmt = stmt.where(FortiGateFirewall.name == firewall_name)
     if vdom:
         stmt = stmt.where(FortiGateAddressObject.vdom == vdom)
+    stmt = await _only_firewalls(session, user, stmt, FortiGateFirewall.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(
         stmt.order_by(FortiGateFirewall.name, FortiGateAddressObject.vdom, FortiGateAddressObject.name)
@@ -2801,6 +2878,7 @@ async def list_paloalto_policies(
         stmt = stmt.where(PaloAltoFirewall.name == firewall_name)
     if vsys:
         stmt = stmt.where(PaloAltoPolicy.vsys == vsys)
+    stmt = await _only_firewalls(session, user, stmt, PaloAltoFirewall.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         PaloAltoFirewall.name, PaloAltoPolicy.vsys, PaloAltoPolicy.position).limit(_clamp_limit(limit)))).all()
@@ -2826,6 +2904,7 @@ async def list_paloalto_addresses(
         stmt = stmt.where(PaloAltoFirewall.name == firewall_name)
     if vsys:
         stmt = stmt.where(PaloAltoAddressObject.vsys == vsys)
+    stmt = await _only_firewalls(session, user, stmt, PaloAltoFirewall.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(
         stmt.order_by(PaloAltoFirewall.name, PaloAltoAddressObject.vsys, PaloAltoAddressObject.name)
@@ -2853,6 +2932,7 @@ async def list_checkpoint_rules(
         stmt = stmt.where(CheckPointServer.name == server_name)
     if layer:
         stmt = stmt.where(CheckPointRule.layer == layer)
+    stmt = await _only_firewalls(session, user, stmt, CheckPointServer.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         CheckPointServer.name, CheckPointRule.domain, CheckPointRule.package, CheckPointRule.layer,
@@ -2879,6 +2959,7 @@ async def list_checkpoint_objects(
         stmt = stmt.where(CheckPointServer.name == server_name)
     if name:
         stmt = stmt.where(CheckPointObject.name.ilike(f"%{name}%"))
+    stmt = await _only_firewalls(session, user, stmt, CheckPointServer.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         CheckPointServer.name, CheckPointObject.domain, CheckPointObject.name).limit(_clamp_limit(limit, 300)))).all()
@@ -2913,6 +2994,7 @@ async def list_firewall_rules(
         OPNsenseFirewall, OPNsenseFirewall.id == OPNsenseRule.firewall_id)
     if fw_id is not None:
         stmt = stmt.where(OPNsenseRule.firewall_id == fw_id)
+    stmt = await _only_firewalls(session, user, stmt, OPNsenseFirewall.id)
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(
         OPNsenseFirewall.name, OPNsenseRule.sequence).limit(_clamp_limit(limit)))).all()
@@ -2934,6 +3016,7 @@ async def list_firewall_aliases(session: AsyncSession, *, user: User, limit: int
     members_cap = 50      # 封鎖清單類的別名動輒上千個成員，逐一列出會擠掉其他別名
     mstmt = select(OPNsenseAliasMapping, OPNsenseFirewall.name).join(
         OPNsenseFirewall, OPNsenseFirewall.id == OPNsenseAliasMapping.firewall_id)
+    mstmt = await _only_firewalls(session, user, mstmt, OPNsenseFirewall.id)
     total = await _count_rows(session, mstmt)
     maps = (await session.execute(mstmt.order_by(
         OPNsenseFirewall.name, OPNsenseAliasMapping.alias_name).limit(lim))).all()
@@ -2941,6 +3024,8 @@ async def list_firewall_aliases(session: AsyncSession, *, user: User, limit: int
         OPNsenseFirewall, OPNsenseFirewall.id == OPNsenseSyncedAlias.firewall_id)
     pstmt = select(PfSenseSyncedAlias, PfSenseFirewall.name).join(
         PfSenseFirewall, PfSenseFirewall.id == PfSenseSyncedAlias.firewall_id)
+    ostmt = await _only_firewalls(session, user, ostmt, OPNsenseFirewall.id)
+    pstmt = await _only_firewalls(session, user, pstmt, PfSenseFirewall.id)
     s_total = await _count_rows(session, ostmt) + await _count_rows(session, pstmt)
     synced: list[dict[str, Any]] = []
 
@@ -3073,6 +3158,9 @@ async def list_dns_zones(session: AsyncSession, *, user: User, limit: int = 200)
     """DNS 區域清單：所在 DNS 伺服器、關聯子網路、記錄數。"""
     from app.models.dns import DNSServer, DNSZone
     stmt = select(DNSZone, DNSServer.name, DNSServer.type).join(DNSServer, DNSServer.id == DNSZone.server_id)
+    scope = await dns_zone_scope(session, user)
+    if scope is not None:
+        stmt = stmt.where(in_values(DNSZone.id, scope))
     total = await _count_rows(session, stmt)
     rows = (await session.execute(stmt.order_by(DNSServer.name, DNSZone.name).limit(_clamp_limit(limit)))).all()
     cidrs = await _subnet_cidr_map(session, [i for z, _n, _t in rows for i in (z.associated_subnet_ids or [])])
@@ -3104,7 +3192,8 @@ async def list_dns_records(
     from app.models.dns import DNSRecord, DNSServer, DNSZone
     from app.services.public_dns import internal_only
     stmt = (select(DNSRecord, DNSZone.name, DNSServer.name, DNSServer.type)
-            .join(DNSZone, DNSZone.id == DNSRecord.zone_id).join(DNSServer, DNSServer.id == DNSZone.server_id))
+            .join(DNSZone, DNSZone.id == DNSRecord.zone_id).join(DNSServer, DNSServer.id == DNSZone.server_id)
+            .where(*await _dns_zone_conds(session, user)))
     if name:
         pat = f"%{name.strip()}%"
         stmt = stmt.where(_or(DNSRecord.name.ilike(pat), DNSRecord.value.ilike(pat)))
@@ -3675,6 +3764,11 @@ async def list_vms(
     if scope_ids is not None:
         stmt = stmt.where(VirtualMachine.primary_ip_id.in_(
             select(IPAddress.id).where(in_values(IPAddress.subnet_id, scope_ids))))
+    from app.services.permission import virt_scope, visible_ip_ids
+    clusters_seen = await virt_scope(session, user)
+    if clusters_seen is not None:
+        stmt = stmt.where(in_values(VirtualMachine.cluster_id, clusters_seen))
+    limited = not await has_global_read(session, user)
     total = await _count_rows(session, stmt)
     rows = list((await session.execute(stmt.order_by(VirtualMachine.name).limit(_clamp_limit(limit)))).scalars().all())
     # 一次撈齊（以前每台 VM 各查網卡、IP、裝置 —— 兩百台就是六百次查詢）
@@ -3684,13 +3778,16 @@ async def list_vms(
                 in_values(VMInterface.vm_id, [v.id for v in rows])).order_by(VMInterface.name))).scalars().all():
             ifaces.setdefault(i.vm_id, []).append(i)
     ip_ids = {v.primary_ip_id for v in rows if v.primary_ip_id}
+    if limited:           # 逐個叢集授權的帳號：IPAM 的位址與裝置要另外有權限（網卡回報的位址照樣給）
+        ip_ids = await visible_ip_ids(session, user, ip_ids)
     ips = {i: _inet_host(x) for i, x in (await session.execute(
         select(IPAddress.id, IPAddress.ip).where(in_values(IPAddress.id, ip_ids)))).all()} if ip_ids else {}
-    devs = await _names_for_ids(session, Device, {v.device_id for v in rows})
+    devs = await _names_for_ids(session, Device, await _seen_devices(
+        session, user, {v.device_id for v in rows}, limited=limited))
     clusters = await _names_for_ids(session, VirtCluster, {v.cluster_id for v in rows})
     # 平台（proxmox／vmware／hyper-v／openstack）：「這台是哪個平台的 VM」不必從叢集名稱猜
     platforms = await _names_for_ids(session, VirtCluster, {v.cluster_id for v in rows}, attr="type")
-    tenants = await _names_for_ids(session, Tenant, {v.tenant_id for v in rows})
+    tenants = await _names_for_ids(session, Tenant, set() if limited else {v.tenant_id for v in rows})
     vlans = await _names_for_ids(session, VLAN, {i.vlan_id for lst in ifaces.values() for i in lst}, attr="number")
     out = [{
         "id": str(v.id), "name": v.name,
@@ -5404,14 +5501,16 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_racks": {
         "fn": list_racks,
         "description": (
-            "Racks and shelving units with location, device count, used/free rows and each device's position. Shelf kinds (shelf, wire_shelf, "
-            "wood_shelf, angle_shelf, kallax) count LEVELS not U: use rows_label and rows_with_space before "
-            "saying a row is full."),
+            "Racks and shelving units: used/free rows, device positions, reservations. Shelf kinds count LEVELS "
+            "not U: use rows_label and rows_with_space before saying a row is full. "
+            "Where a new device fits: find_u."),
         "parameters": {
             "type": "object",
             "properties": {
                 "limit": {"type": "integer", "minimum": 1, "maximum": 500},
-                "location_id": {"type": "string", "description": "Restrict to one location (機房); otherwise all racks"},
+                "location_id": {"type": "string", "description": "One location"},
+                "find_u": {"type": "integer", "description": "U"},
+                "find_w": {"type": "integer", "description": "Watts"},
             },
         },
     },
@@ -5427,7 +5526,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_devices": {
         "fn": list_devices,
         "description": (
-            "List or search devices (name substring, type, device group). Rows have the device-list columns. "
+            "List devices (name substring, device group). Rows have the device-list columns. "
             "Ports, power, VLANs and integrations are in get_device; for shelving units call list_racks."),
         "parameters": {
             "type": "object",
@@ -5435,9 +5534,11 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "name": {"type": "string"},
                 "type": {"type": "string"},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 500},
-                "location_id": {"type": "string", "description": "Restrict to one location (機房)"},
-                "rack_id": {"type": "string", "description": "Restrict to one rack"},
-                "group": {"type": "string", "description": "device group (stack/HA) name; * lists every grouped device (which groups exist)"},
+                "location_id": {"type": "string", "description": "one location (機房)"},
+                "rack_id": {"type": "string"},
+                "group": {"type": "string", "description": "device group (stack/HA) name; * = every grouped device"},
+                "lifecycle": {"type": "string", "enum": ["planned", "active", "stock", "retired"]},
+                "due": {"type": "string", "enum": ["soon", "expired", "missing"], "description": "warranty / support end"},
             },
         },
     },
@@ -6058,19 +6159,19 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "calc_aggregate": {
         "fn": calc_aggregate,
-        "description": "Collapse/aggregate multiple CIDRs (comma- or space-separated) into the minimal set.",
+        "description": "Aggregate CIDRs (comma- or space-separated) into the minimal set.",
         "parameters": {"type": "object", "properties": {
             "cidrs": {"type": "string", "description": "e.g. '192.168.0.0/24, 198.51.100.0/24'"}},
             "required": ["cidrs"]},
     },
     "calc_netmask": {
         "fn": calc_netmask,
-        "description": "Convert between prefix length (24 or /24) and dotted netmask (255.255.255.0); returns wildcard/hostmask.",
+        "description": "Convert between prefix length and dotted netmask; returns wildcard/hostmask.",
         "parameters": {"type": "object", "properties": {"value": {"type": "string"}}, "required": ["value"]},
     },
     "calc_mac_format": {
         "fn": calc_mac_format,
-        "description": "Normalise a MAC into colon/dash/cisco-dot/bare forms; returns OUI, locally-administered & multicast bits.",
+        "description": "Normalise a MAC into every notation; returns OUI, locally-administered & multicast bits.",
         "parameters": {"type": "object", "properties": {"mac": {"type": "string"}}, "required": ["mac"]},
     },
     "calc_fqdn": {
@@ -6097,7 +6198,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "geoip_locate": {
         "fn": geoip_locate,
-        "description": "Geolocate a public IP with the local MaxMind database (an admin downloads it in system settings).",
+        "description": "Geolocate a public IP (MaxMind database; an admin downloads it in system settings).",
         "parameters": {"type": "object", "properties": {"ip": {"type": "string"}}, "required": ["ip"]},
     },
     "power_calc": {
@@ -6178,7 +6279,7 @@ TOOLS: dict[str, dict[str, Any]] = {
         "description": (
             "Power: panels, feeds, outlets with the device power supplies plugged in, and device power ports. "
             "rack_id for one rack. fail_feeds (ids or names) simulates those feeds losing power."),
-        "parameters": {"type": "object", "properties": {"rack_id": {"type": "string", "description": "Restrict to one rack"}, "fail_feeds": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
+        "parameters": {"type": "object", "properties": {"rack_id": {"type": "string"}, "fail_feeds": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "list_ocs_computers": {
         "fn": list_ocs_computers,
@@ -6253,10 +6354,9 @@ UTILITY_TOOLS: frozenset[str] = frozenset({
 
 
 GLOBAL_READ_TOOLS: frozenset[str] = frozenset({
-    "list_vlans", "list_vrfs", "list_nat", "list_firewalls", "list_firewall_rules",
-    "list_firewall_aliases", "list_dns_servers", "list_dns_zones", "list_dns_records",
-    "check_dns_consistency", "dns_lookup",
-    "list_vms", "list_wireless_links", "list_vpn_tunnels",
+    "list_vlans", "list_vrfs",
+    "list_dns_servers",
+    "list_wireless_links",
     # Kubernetes 的節點、佔用位址、集區、名稱（REST /k8s 的唯讀檢視是 require_global_read）
     "list_k8s",
     "list_arp", "list_fdb", "list_circuits", "list_domains", "list_providers", "list_asns",
@@ -6265,13 +6365,29 @@ GLOBAL_READ_TOOLS: frozenset[str] = frozenset({
     # get_topology 不在這裡（2026-10-09）：與 REST /topology 相同，只被授權部分物件的帳號也看得到
     # 自己範圍內的那一塊（build_topology 的 scope_limited）
     "list_attack_surface",
-    "list_dhcp_ranges", "list_fortigate_policies", "list_fortigate_addresses",
-    "list_paloalto_policies", "list_paloalto_addresses",
-    "list_checkpoint_rules", "list_checkpoint_objects",
-    "list_mikrotik_rules", "list_mikrotik_address_lists",
-    # NAT 與防火牆規則是全域基礎設施資料 —— 與 list_nat / list_firewall_rules 同一層，
-    # 不能因為它是「以 IP 為單位查」就鬆一級（改端點權限時要同步收 MCP，這裡踩過）。
+    "list_dhcp_ranges",
+    # 一個 IP 在每一台防火牆上的暴露：跨全部防火牆，所以是全域資料，逐台授權的帳號不能用
+    # （不能因為它是「以 IP 為單位查」就鬆一級，改端點權限時要同步收 MCP，這裡踩過）。
     "check_ip_exposure",
+})
+
+
+# 防火牆與路由器可以逐台授權：至少看得到一台才能呼叫，工具內再依防火牆過濾（與 REST 的 firewall_scope 相同）
+FIREWALL_SCOPED_TOOLS: frozenset[str] = frozenset({
+    "list_nat", "list_firewalls", "list_firewall_rules", "list_firewall_aliases", "list_vpn_tunnels",
+    "list_fortigate_policies", "list_fortigate_addresses", "list_paloalto_policies", "list_paloalto_addresses",
+    "list_checkpoint_rules", "list_checkpoint_objects", "list_mikrotik_rules", "list_mikrotik_address_lists",
+})
+
+
+# 虛擬化平台可以逐個叢集授權（與 REST /virt 的 virt_scope 相同）
+VIRT_SCOPED_TOOLS: frozenset[str] = frozenset({"list_vms"})
+
+
+# DNS 可以逐網域授權：至少看得到一個網域才能呼叫，工具內再依網域過濾（與 REST /dns 的 dns_scope 相同）。
+# DNS 伺服器清單帶連線設定，仍是全域資料
+DNS_SCOPED_TOOLS: frozenset[str] = frozenset({
+    "list_dns_zones", "list_dns_records", "check_dns_consistency", "dns_lookup",
 })
 
 
@@ -6295,21 +6411,8 @@ async def has_no_visibility(session: AsyncSession, user: User) -> bool:
     """非管理員且對所有物件類型都無可見範圍 → AI 對話不該回任何 IPAM 資料。"""
     if getattr(user, "is_admin", False):
         return False
-    for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-        v = await visible_ids(session, user=user, object_type=ot)
-        if v is None or v:   # None=全部可見、或非空集合 → 有可見範圍
-            return False
-    return True
-
-
-async def has_global_read(session: AsyncSession, user: User) -> bool:
-    """admin 或任一物件類型有「萬用」授權（visible_ids 回 None）→ 可讀全域基礎設施。"""
-    if getattr(user, "is_admin", False):
-        return True
-    for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-        if await visible_ids(session, user=user, object_type=ot) is None:
-            return True
-    return False
+    from app.services.permission import visible_types
+    return not await visible_types(session, user)
 
 
 async def authorize_tool(session: AsyncSession, user: User, name: str) -> str | None:
@@ -6318,7 +6421,8 @@ async def authorize_tool(session: AsyncSession, user: User, name: str) -> str | 
     - 純計算工具：永遠放行
     - 異動工具：需 admin
     - 管理資料唯讀工具（巡檢／異常）：需 admin
-    - 全域基礎設施工具：需 admin 或萬用讀取
+    - 全域基礎設施工具：需 admin 或「全域資料」授權
+    - DNS 工具：需至少看得到一個網域；防火牆與虛擬化工具：需至少看得到一台或一個叢集
     - 其餘（逐物件資料）：需至少有可見範圍；工具內部再依 visible_ids 過濾
     """
     if name in UTILITY_TOOLS:
@@ -6336,6 +6440,14 @@ async def authorize_tool(session: AsyncSession, user: User, name: str) -> str | 
         return "permission_denied: 你目前沒有可檢視的資源權限，請聯絡管理員指派。"
     if name in GLOBAL_READ_TOOLS and not await has_global_read(session, user):
         return "permission_denied: 此為全域基礎設施資料，僅限管理員或具全域讀取權限者檢視。"
+    if name in DNS_SCOPED_TOOLS and await dns_zone_scope(session, user) == set():
+        return "permission_denied: 你沒有任何 DNS 網域的檢視權限，請聯絡管理員指派。"
+    if name in FIREWALL_SCOPED_TOOLS or name in VIRT_SCOPED_TOOLS:
+        from app.services.permission import firewall_scope, virt_scope
+        if name in FIREWALL_SCOPED_TOOLS and await firewall_scope(session, user) == set():
+            return "permission_denied: 你沒有任何防火牆的檢視權限，請聯絡管理員指派。"
+        if name in VIRT_SCOPED_TOOLS and await virt_scope(session, user) == set():
+            return "permission_denied: 你沒有任何虛擬化平台的檢視權限，請聯絡管理員指派。"
     return None
 
 

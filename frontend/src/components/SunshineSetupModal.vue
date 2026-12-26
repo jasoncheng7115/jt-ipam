@@ -147,6 +147,9 @@ const size = computed({
   get: () => `${form.value.max_width}x${form.value.max_height}`,
   set: (v: string) => { [form.value.max_width, form.value.max_height] = v.split("x").map(Number); },
 });
+/** 全站上限比這台設的低：存得進去，但實際照全站的，要講出來 */
+const fpsCapped = computed(() => (host.value && form.value.max_fps > host.value.site_max_fps
+  ? t("sunshine.fps_capped", { n: host.value.site_max_fps }) : undefined));
 const rates = computed(() => [...new Set([30, 60, 90, 120, 144, 240, form.value.max_fps])].sort((a, b) => a - b)
   .map((v) => ({ label: `${v} fps`, value: v })));
 
@@ -347,7 +350,9 @@ const stages = computed(() => {
             <h4>{{ t("sunshine.sec_limits") }}</h4>
             <div class="grid">
               <n-form-item :label="t('sunshine.max_size')"><n-select v-model:value="size" :options="sizes" /></n-form-item>
-              <n-form-item :label="t('sunshine.max_fps')"><n-select v-model:value="form.max_fps" :options="rates" /></n-form-item>
+              <n-form-item :label="t('sunshine.max_fps')" :validation-status="fpsCapped ? 'warning' : undefined">
+                <n-select v-model:value="form.max_fps" :options="rates" />
+              </n-form-item>
               <n-form-item :label="t('sunshine.max_bitrate')">
                 <n-input-number :value="form.max_bitrate_kbps / 1000" :min="1" :max="150" style="width: 100%"
                                 @update:value="(v: number | null) => v && (form.max_bitrate_kbps = Math.round(v * 1000))">
@@ -358,6 +363,7 @@ const stages = computed(() => {
                 <n-input-number v-model:value="form.base_port" :min="1024" :max="65514" :show-button="false" style="width: 100%" />
               </n-form-item>
             </div>
+            <n-alert v-if="fpsCapped" type="warning" :bordered="false" style="margin: 8px 0" data-testid="sunshine-fps-capped">{{ fpsCapped }}</n-alert>
             <div class="hint">{{ t("sunshine.limits_hint") }}</div>
           </section>
         </n-form>

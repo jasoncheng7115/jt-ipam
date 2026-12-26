@@ -43,7 +43,7 @@ import {
   AdminIcon, AuditIcon, UsersIcon, GroupsIcon, CustomFieldsIcon, CustomersIcon, AnomalyIcon,
   AiAuditIcon, ChatHistoryIcon, ChangeImpactIcon,
   IntegrationsIcon, OkIcon, DnsIcon, LibreNMSIcon, FirewallIcon, WindowsDhcpIcon, KeaDhcpIcon, IscDhcpIcon, IsoInsightIcon, TechnitiumIcon, RustDeskIcon, WazuhIcon,
-  ScanAgentsIcon, SnmpIcon, WebhooksIcon, LockIcon, KeyIcon,
+  ScanAgentsIcon, RelayNodesIcon, SnmpIcon, WebhooksIcon, LockIcon, KeyIcon,
   MigrationIcon, ImportIcon, PluginsIcon, ExportIcon, TerminalIcon, TestIcon,
   // topbar / user menu
   LogoutIcon, AccountIcon, LanguageIcon, ThemeDarkIcon, ThemeLightIcon, ThemeAutoIcon, MenuIcon, CheckIcon, ListIcon,
@@ -309,7 +309,8 @@ const menuOptions = computed<MenuOption[]>(() => {
           ? [{ label: () => t("nav.dns_records"), key: "adv-dns-records", icon: renderIcon(DnsIcon) }] : []),
         ...(intgPresence.value.cert_agents
           ? [{ label: () => t("nav.cert_status"), key: "adv-cert-status", icon: renderIcon(LockIcon) }] : []),
-        ...(intgPresence.value.opnsense
+        // OPNsense 的頁面是管理員的設定頁：非管理員點進去只會被擋回來
+        ...(intgPresence.value.opnsense && me.value?.is_admin
           ? [{ label: () => t("nav.firewall"), key: "firewall", icon: renderIcon(FirewallIcon) }] : []),
         ...(intgPresence.value.pfsense
           ? [{ label: () => t("nav.pfsense_fw"), key: "pfsense_fw", icon: renderIcon(FirewallIcon) }] : []),
@@ -378,6 +379,7 @@ const menuOptions = computed<MenuOption[]>(() => {
           },
           { label: () => t("nav.event_rules"),  key: "event_rules",    icon: renderIcon(WebhooksIcon) },
           { label: () => t("nav.scan_agents"),   key: "scan_agents",    icon: renderIcon(ScanAgentsIcon) },
+          { label: () => t("nav.relay_nodes"),   key: "relay_nodes",    icon: renderIcon(RelayNodesIcon) },
           { label: () => t("nav.certificates"),  key: "certificates",   icon: renderIcon(LockIcon) },
           { label: () => t("nav.webhooks"),      key: "webhooks",       icon: renderIcon(WebhooksIcon) },
           { label: () => t("nav.migration"),     key: "migration",      icon: renderIcon(MigrationIcon) },
@@ -405,7 +407,18 @@ const menuOptions = computed<MenuOption[]>(() => {
   // 後端對這些端點也會 403（VLAN/VRF/NAT/防火牆/DNS/虛擬化/站對站 VPN…）。
   if (!me.value?.is_admin && me.value?.has_global_read === false) {
     const hide = new Set(["vlans", "vrfs", "nat", "phase3"]);
-    return base.filter((o) => !hide.has(o.key as string));
+    const kept = base.filter((o) => !hide.has(o.key as string));
+    // DNS、防火牆與路由器、虛擬化平台可以逐件授權：看得到任何一件，就把「進階」裡對應的頁面放到外層
+    // （哪些整合有東西可看由 intgPresence 決定，後端只回這個帳號看得到的）
+    const granted = new Set([
+      ...(auth.canSee("dns_zone") ? ["adv-dns-records"] : []),
+      ...(auth.canSee("firewall") ? ["pfsense_fw", "fortigate_fw", "paloalto_fw", "mikrotik_fw", "nat", "vpn-tunnels"] : []),
+      ...(auth.canSee("virt_cluster") ? ["virt", "virt_vmware", "virt_hyperv", "virt_openstack"] : []),
+    ]);
+    const advanced = (base.find((o) => o.key === "phase3") as { children?: MenuOption[] } | undefined)?.children ?? [];
+    const at = kept.findIndex((o) => o.key === "tools");
+    kept.splice(at < 0 ? kept.length : at, 0, ...advanced.filter((o) => granted.has(o.key as string)));
+    return kept;
   }
   return base;
 });

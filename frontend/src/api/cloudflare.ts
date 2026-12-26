@@ -24,13 +24,15 @@ export interface CfService {
   /** 公開 DNS 上有沒有名稱用到它；null＝不知道 */
   published: boolean | null; names: string[];
   resolved_by: "address" | "dns" | "hostname" | "tunnel_host" | "ambiguous" | null; target: CfHost | null;
+  /** 對到了內部主機，但這個帳號沒有權限看那筆 IP */
+  target_hidden: boolean;
 }
 export interface CfTunnel {
   id: string; tunnel_id: string; name: string; status: string; up: boolean | null;
   server_id: string; server: string; account: string | null;
   config_source: string | null; config_ok: boolean;
   active_at: string | null; inactive_at: string | null; last_seen_at: string | null;
-  host: CfHost | null; host_by: "manual" | "connector" | "name" | null;
+  host: CfHost | null; host_hidden: boolean; host_by: "manual" | "connector" | "name" | null;
   connectors: CfConnector[]; services: CfService[];
   routes: { network: string; comment: string | null; virtual_network: string | null }[];
   names: { name: string; served: boolean | null }[];

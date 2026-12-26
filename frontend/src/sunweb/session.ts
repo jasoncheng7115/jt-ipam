@@ -8,7 +8,7 @@ import { CONSOLE_REVOKED } from "@/utils/wsError";
 import { hostEndError, sunError, type SunError } from "./errors";
 import {
   buildKeyframeRequest, isProbe, parseBinary, parseText, startMessage, statsMessage,
-  type ReadyInfo, type StageName, type StartOptions, type StatsSummary,
+  type ReadyInfo, type StageName, type StartOptions, type StatsSummary, type TraceInfo,
 } from "./protocol";
 
 const OPEN_TIMEOUT_MS = 10_000;
@@ -31,6 +31,7 @@ export interface SessionHandlers {
   rumble(id: number, low: number, high: number): void;
   triggerRumble(id: number, left: number, right: number): void;
   rtt(ms: number): void;
+  trace(m: TraceInfo): void;
   notice(code: string, params: Record<string, unknown>): void;
   /** 每 10 秒要送給後端的摘要 */
   stats(): StatsSummary;
@@ -145,6 +146,7 @@ export class SunSession {
         this.on.ready(m);
         break;
       case "rtt": this.on.rtt(m.ms); break;
+      case "trace": this.on.trace(m); break;
       case "notice": this.on.notice(m.code, m.params); break;
       case "error": this.fail(sunError(m.code, m.detail, m.params)); break;
       case "ended": this.end({ kind: "ended", reason: m.reason }); break;

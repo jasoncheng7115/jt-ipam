@@ -75,7 +75,9 @@ def _body(name: str) -> str:
 
 
 def _defined() -> set[str]:
-    return set(re.findall(r"^([a-z_][a-z0-9_]*)\(\) \{", SCRIPT.read_text(encoding="utf-8"), re.M))
+    # jt-ipam.sh 自己的，加上它 source 進來、跟轉送節點共用的兩份
+    files = (SCRIPT, SCRIPT.parent / "guacd/install.sh", SCRIPT.parent / "sunshine-gateway/install.sh")
+    return {f for p in files for f in re.findall(r"^([a-z_][a-z0-9_]*)\(\) \{", p.read_text(encoding="utf-8"), re.M)}
 
 
 def _steps(body: str) -> set[str]:

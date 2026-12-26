@@ -30,6 +30,7 @@ from app.api.v1.endpoints import (
     dashboard,
     device_groups,
     device_import,
+    device_models,
     devices,
     dhcp,
     dhcp_standalone,
@@ -71,7 +72,10 @@ from app.api.v1.endpoints import (
     plugins,
     preferences,
     rack_diagram,
+    rack_space,
     rdp_console,
+    relay_node_agent,
+    relay_nodes,
     reports,
     rustdesk,
     rustdesk_agent,
@@ -162,6 +166,8 @@ api_v1_router.include_router(vlans.router)
 api_v1_router.include_router(vrfs.router)
 # device_import 要在 devices 之前：`/devices/import-template` 不能被 `/devices/{device_id}` 吃掉
 api_v1_router.include_router(device_import.router)
+api_v1_router.include_router(device_models.router)
+api_v1_router.include_router(device_models.device_router)
 api_v1_router.include_router(devices.router)
 api_v1_router.include_router(device_groups.router)
 api_v1_router.include_router(locations.router)
@@ -175,6 +181,7 @@ api_v1_router.include_router(oui.router)
 api_v1_router.include_router(search.router)
 api_v1_router.include_router(ip_requests.router)
 api_v1_router.include_router(ip_changes.router)
+api_v1_router.include_router(rack_space.router)
 api_v1_router.include_router(rack_diagram.router)
 api_v1_router.include_router(rack_diagram.admin_router)
 api_v1_router.include_router(migration.router)
@@ -189,6 +196,8 @@ api_v1_router.include_router(warroom.admin_router)
 api_v1_router.include_router(import_external.router)
 api_v1_router.include_router(scan_agents.router)
 api_v1_router.include_router(scan_agent_relay.router)
+api_v1_router.include_router(relay_nodes.router)
+api_v1_router.include_router(relay_node_agent.router)
 api_v1_router.include_router(certificates.router)
 api_v1_router.include_router(agent_trust.router)
 api_v1_router.include_router(cert_agents.router)
@@ -205,11 +214,13 @@ api_v1_router.include_router(ai.router)
 api_v1_router.include_router(advanced.router)
 api_v1_router.include_router(circuit_detail.router)
 api_v1_router.include_router(circuit_detail.device_router)
+api_v1_router.include_router(circuit_detail.vpn_router)
 api_v1_router.include_router(domains.router)
 api_v1_router.include_router(ip_path.router)
 api_v1_router.include_router(maintenance.router)
 api_v1_router.include_router(virt.router)
 api_v1_router.include_router(physical.router)
+api_v1_router.include_router(physical.vpn_router)
 api_v1_router.include_router(topology_layouts.router)
 api_v1_router.include_router(topology.router)
 api_v1_router.include_router(plugins.router)
@@ -265,6 +276,7 @@ api_v1_router.include_router(adguard.router)
 api_v1_router.include_router(system_settings_ep.router)
 api_v1_router.include_router(system_settings_ep.public_router)
 api_v1_router.include_router(system_settings_ep.view_router)
+api_v1_router.include_router(system_settings_ep.presence_router)
 api_v1_router.include_router(system_transfer_ep.router)
 api_v1_router.include_router(client_diag.router)
 api_v1_router.include_router(graylog_dsv_ep.admin_router)

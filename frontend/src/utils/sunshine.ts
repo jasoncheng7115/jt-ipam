@@ -23,7 +23,7 @@ export function sunshineStream(r: Pick<SunshineSessionRow, "stream" | "stats">):
   return `${s.codec.toUpperCase()} · ${s.width}×${s.height} · ${s.fps} fps${rate}`;
 }
 
-const DEFAULTS = { enabled: true, base_port: 47989, max_width: 1920, max_height: 1080, max_fps: 60, max_bitrate_kbps: 20000 };
+const DEFAULTS = { enabled: true, base_port: 47989, max_width: 1920, max_height: 1080, max_fps: 30, max_bitrate_kbps: 20000 };
 
 /** 設定內容轉成表單；還沒有設定過就用預設值（開著，存檔就能用） */
 export function sunshineForm(c: SunshineConfig | null): SunshineHostWrite {

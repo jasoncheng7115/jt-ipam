@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.sqlin import in_values
 from app.models.cloudflare import CfZoneSecurity
 from app.models.dns import DNSServer, DNSZone
 from app.services.cloudflare import CloudflareClient, CloudflareError
@@ -170,7 +172,8 @@ def _fill(z: ZoneTLS, mine: list[PublicName], now: datetime) -> None:
     z.expires_at = min(ends, default=None)
 
 
-async def load(session: AsyncSession, names: dict[str, PublicName]) -> list[ZoneTLS]:
+async def load(session: AsyncSession, names: dict[str, PublicName], *,
+               zone_ids: set[uuid.UUID] | None = None) -> list[ZoneTLS]:
     """啟用中的 Cloudflare 整合讀到的網域。同一個網域兩個整合都讀到時，留資料比較新的。"""
     by_zone: dict[str, list[PublicName]] = defaultdict(list)
     for n in names.values():
@@ -181,7 +184,8 @@ async def load(session: AsyncSession, names: dict[str, PublicName]) -> list[Zone
     for s, z, server in (await session.execute(
             select(CfZoneSecurity, DNSZone, DNSServer).join(DNSZone, DNSZone.id == CfZoneSecurity.zone_id)
             .join(DNSServer, DNSServer.id == DNSZone.server_id)
-            .where(DNSServer.enabled.is_(True), DNSServer.type == "cloudflare")
+            .where(DNSServer.enabled.is_(True), DNSServer.type == "cloudflare",
+                   *([] if zone_ids is None else [in_values(DNSZone.id, zone_ids)]))
             .order_by(DNSZone.name, CfZoneSecurity.tried_at.desc().nulls_last()))).all():
         if z.name in out:
             continue

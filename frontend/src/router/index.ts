@@ -63,6 +63,13 @@ const routes: RouteRecordRaw[] = [
     component: () => import("@/views/SunshineConsole.vue"),
   },
   {
+    // 管理頁測試轉送節點時內嵌的空白頁（後端送出時 CSP 只准連那個節點）
+    path: "/relay-check/:id",
+    name: "relay-check",
+    component: () => import("@/views/RelayCheck.vue"),
+    meta: { public: true },      // 沒有上層頁面給的票證就什麼都不做
+  },
+  {
     // 戰情室（大螢幕看板，2026-10-21）：不套 MainLayout、不走登入守衛 —— 電視可以只帶顯示權杖，
     // 頁面自己判斷（有權杖用權杖；沒有就照一般登入流程）
     path: "/warroom",
@@ -172,6 +179,7 @@ const routes: RouteRecordRaw[] = [
       { path: "my-chat-history", name: "my_chat_history", component: () => import("@/views/MyChatHistory.vue") },
       { path: "permissions", name: "permissions", component: () => import("@/views/Permissions.vue"), meta: { admin: true } },
       { path: "scan-agents", name: "scan_agents", component: () => import("@/views/ScanAgents.vue"), meta: { admin: true } },
+      { path: "relay-nodes", name: "relay_nodes", component: () => import("@/views/RelayNodes.vue"), meta: { admin: true } },
       { path: "certificates", name: "certificates", component: () => import("@/views/Certificates.vue"), meta: { admin: true } },
       { path: "webhooks", name: "webhooks", component: () => import("@/views/Webhooks.vue"), meta: { admin: true } },
       { path: "nat", name: "nat", component: () => import("@/views/NAT.vue") },

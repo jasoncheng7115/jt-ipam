@@ -1854,6 +1854,7 @@ NOTIFY_EVENTS: tuple[tuple[str, bool, bool], ...] = (
     ("cert.expiring", True, False),        # 憑證即將到期 / 已過期
     # API 權杖、對外 MCP 金鑰、DSV／機櫃嵌入權杖即將到期（14／7／1 天與當天各一次）
     ("credential.expiring", True, False),
+    ("device.lifecycle", True, False),     # 裝置保固或停止支援即將到期（90／30／7 天與當天，合成一則）
     ("domain.expiring", True, False),      # 網域即將到期 / 已到期（30／14／7／1 天與當天各一次）
     ("maintenance.started", True, False),  # 維護排程開始（範圍內告警暫時靜音）
     ("maintenance.ended", True, False),    # 維護排程結束（附期間靜音幾則、仍未恢復幾則）
@@ -1887,6 +1888,7 @@ NOTIFY_EVENTS: tuple[tuple[str, bool, bool], ...] = (
     # RustDesk 客戶端回報的告警（密碼一分鐘錯 6 次、累計 30 次、允許清單違規…）；同一台同一類 10 分鐘內只發一次
     ("rustdesk.alarm", True, False),
     ("sunshine.quit_failed", True, False),     # 斷線後結束不了 PC 上的程式，虛擬螢幕可能沒還原（sunshine_sessions）
+    ("relay_node.offline", True, False),       # 啟用中的轉送節點超過 90 秒沒有回報（relay_nodes）
     # IP 變更評估：送審通知審核人（跟 IP 申請一樣預設連 Email）、覆核結果通知建立者
     ("change_impact.submitted", True, True),
     ("change_impact.reviewed", True, False),

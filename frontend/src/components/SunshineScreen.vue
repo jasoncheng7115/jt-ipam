@@ -6,7 +6,7 @@
  * - 全螢幕時工具列蓋在畫面上並自動收起：滑鼠移到上緣、Ctrl+Alt+Shift+T、或觸控裝置上緣的小把手才出現
  * - 選單開著時遊戲控制器照樣能用；選單關掉之後焦點要回到畫面，否則鍵盤不會送到主機
  */
-import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   NAlert, NButton, NButtonGroup, NDropdown, NIcon, NInput, NModal, NPopconfirm, NPopover, NSlider, NSpace, NSpin,
@@ -15,9 +15,10 @@ import {
 import { apiErrMsg } from "@/api/client";
 import ConnElapsed from "@/components/ConnElapsed.vue";
 import ConsoleDisconnectedOverlay from "@/components/ConsoleDisconnectedOverlay.vue";
+import SunshineTrace from "@/components/SunshineTrace.vue";
 import {
   CancelIcon, CheckIcon, ChevronDownIcon, ExpandIcon, FullscreenIcon, GameMouseIcon, GamepadIcon, KeyIcon, LogoutIcon,
-  PasteIcon, QualityIcon, ReduceIcon, RefreshIcon, ResolutionIcon, SendIcon, SoundIcon, SoundOffIcon, renderIcon,
+  NetDiagIcon, PasteIcon, QualityIcon, ReduceIcon, RefreshIcon, ResolutionIcon, SendIcon, SoundIcon, SoundOffIcon, renderIcon,
 } from "@/icons";
 import type { SunError } from "@/sunweb/errors";
 import { MAX_PADS } from "@/sunweb/gamepad";
@@ -30,6 +31,7 @@ import {
   type SunPrefs,
 } from "@/sunweb/quality";
 import { TEXT_MAX_CHARS, textLength } from "@/sunweb/text";
+import type { LatencyTrace } from "@/sunweb/trace";
 import { WakeLock } from "@/sunweb/wakeLock";
 import { fmtClock } from "@/utils/datetime";
 import { sunshineKeep } from "@/utils/sunshine";
@@ -117,6 +119,16 @@ const overlay = computed<{ title: string; hint: string } | null>(() => {
     : [t(te(`sunweb.ended_${why}`) ? `sunweb.ended_${why}` : "sunweb.ended_unknown")];
   return { title: t("sunweb.ended_title"), hint: sentences(...lines, t("sunweb.reconnect_hint")) };
 });
+
+// ── 慢在哪一段（5.4）：資料由播放器一直收集，面板開著時才讀 ──
+
+const trace = shallowRef<LatencyTrace | null>(null);
+const traceOpen = ref(false);
+/** 焦點回到畫面，操作遠端才不會中斷 */
+function toggleTrace() {
+  traceOpen.value = !traceOpen.value;
+  focusScreen();
+}
 
 // ── 選單 ──
 
@@ -422,6 +434,7 @@ onMounted(() => {
     hotkey: onHotkey,
     inside: (v) => { inside.value = v; },
   });
+  trace.value = player.trace;
   player.start();
 });
 onBeforeUnmount(() => {
@@ -451,9 +464,15 @@ onBeforeUnmount(() => {
           <span class="sun-title">{{ title }}</span>
           <template v-if="live">
             <n-tag v-if="codecText" size="small" :bordered="false" round data-testid="sun-codec">{{ codecText }}</n-tag>
-            <span class="sun-rate" data-testid="sun-rate">
-              {{ t("sunweb.rate", { fps: state.stats.fps, mbps: mbps(state.stats.kbps) }) }}
-            </span>
+            <n-tooltip :delay="200">
+              <template #trigger>
+                <button type="button" class="sun-rate" :aria-expanded="traceOpen" data-testid="sun-rate" @click="toggleTrace">
+                  <n-icon :component="NetDiagIcon" />
+                  {{ t("sunweb.rate", { fps: state.stats.fps, mbps: mbps(state.stats.kbps) }) }}
+                </button>
+              </template>
+              {{ t("sunweb.trace_open") }}
+            </n-tooltip>
           </template>
           <ConnElapsed :active="live" :paused="resuming" />
         </span>
@@ -655,7 +674,8 @@ onBeforeUnmount(() => {
                 tabindex="0" data-testid="sun-canvas" />
       </div>
 
-      <div v-if="live" class="sun-notices">
+      <SunshineTrace v-if="live && traceOpen && trace" :trace="trace" @close="toggleTrace" />
+      <div v-if="live" class="sun-notices" :class="{ 'sun-notices-low': traceOpen }">
         <n-button v-if="state.audio === 'suspended' && !silent" size="small" type="primary" data-testid="sun-enable-sound"
                   @click="player?.resumeAudio(); focusScreen()">
           <template #icon><n-icon :component="SoundIcon" /></template>{{ t("sunweb.sound_enable") }}
@@ -762,7 +782,10 @@ onBeforeUnmount(() => {
 .sun-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .sun-title { opacity: .7; font-variant-numeric: tabular-nums; }
 /* 數字每秒在變，給固定寬度，後面的項目與換行位置才不會跟著跳 */
-.sun-rate { font-variant-numeric: tabular-nums; min-width: 126px; }
+.sun-rate { font: inherit; font-variant-numeric: tabular-nums; min-width: 142px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 6px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.sun-rate:hover, .sun-rate[aria-expanded="true"] { background: rgba(128, 128, 128, .22); }
+.sun-rate:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 .sun-stats-row { display: flex; padding: 0 2px 4px 13px; }
 .sun-stats { font-size: 11px; opacity: .7; line-height: 16px; font-variant-numeric: tabular-nums; }
 .sun-detail { margin-top: 4px; font-size: 12px; opacity: .8; word-break: break-word; }
@@ -781,6 +804,9 @@ onBeforeUnmount(() => {
 /* 提示浮在畫面上緣，不佔版面，出現與消失時畫面才不會跳動 */
 .sun-notices { position: absolute; z-index: 20; top: 10px; left: 0; right: 0; padding: 0 10px; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 8px; }
+/* 「慢在哪一段」開著時讓開：寬的畫面排到它右邊，窄的改到下緣，不蓋住結論 */
+.sun-notices-low { left: 470px; }
+@media (max-width: 900px) { .sun-notices-low { left: 0; top: auto; bottom: 10px; } }
 .sun-notices > * { pointer-events: auto; max-width: min(640px, 100%); }
 /* 深色主題的提示底色是半透明的，蓋在畫面上會看不清楚，所以墊一層不透明的底 */
 .sun-notice { box-shadow: 0 4px 16px rgba(0, 0, 0, .35); background-color: v-bind("theme.popoverColor") !important;

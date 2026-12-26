@@ -12,7 +12,17 @@ from app.models.notification import Notification
 from app.models.sunshine import SunshineHost, SunshineSession
 from app.services import sunshine as S
 from app.services import sunshine_sessions as SS
-from tests.sunshine_helpers import DESKTOP, VMON, FakeRedis, make_host, make_ip, make_user, running_gateway
+from tests.sunshine_helpers import (
+    DESKTOP,
+    VMON,
+    FakeRedis,
+    add_pairing,
+    make_host,
+    make_ip,
+    make_user,
+    pairings,
+    running_gateway,
+)
 
 pytestmark = pytest.mark.anyio
 ADDR, ADDR2 = "198.51.100.20", "198.51.100.21"
@@ -162,7 +172,8 @@ async def test_capacity_and_one_per_person(db_session, gw, env) -> None:
     h2.apps = [dict(a) for a in env[2].apps]
     db_session.add(h2)
     await db_session.commit()
-    gw.hosts[77] = ADDR2
+    await add_pairing(db_session, 77, ADDR2)
+    await db_session.commit()
     gw.pcs[ADDR2].paired = True
     await _open(db_session, gw, ip, user)
     row = await _new(db_session, ip2, user)
@@ -346,16 +357,18 @@ async def test_kept_app_is_not_ended_while_someone_connects(db_session, gw, env)
 async def test_unused_pairings_are_removed(db_session, gw, env) -> None:
     _ip, _user, host = env
     redis = FakeRedis()
-    gw.hosts[5], gw.hosts[6] = ADDR2, ADDR2
+    for n in (5, 6):
+        await add_pairing(db_session, n, ADDR2)
+    await db_session.commit()
     gw.pc(ADDR2)
     await redis.set("sun:pair-host:6", "1")
     await SS.reconcile(redis)
-    assert set(gw.hosts) == {host.gateway_host_id, 6}     # 使用中的與配對到一半的留著
+    assert await pairings(db_session) == {host.gateway_host_id, 6}     # 使用中的與配對到一半的留著
     await S.unpair(db_session, host)
     await db_session.commit()
     await SS.reconcile(redis)
     await db_session.refresh(host)
-    assert set(gw.hosts) == {6} and host.gateway_host_id is None
+    assert await pairings(db_session) == {6} and host.gateway_host_id is None
 
 
 async def test_unpair_waits_until_the_app_is_ended(db_session, gw, env) -> None:
@@ -365,10 +378,10 @@ async def test_unpair_waits_until_the_app_is_ended(db_session, gw, env) -> None:
     await S.unpair(db_session, host)
     await db_session.commit()
     await SS.reconcile(FakeRedis())
-    assert gw.hosts                                   # 還要靠它結束程式
+    assert await pairings(db_session)                 # 還要靠它結束程式
     await SS.sweep()
     await SS.reconcile(FakeRedis())
-    assert gw.pcs[ADDR].cancels == 1 and not gw.hosts
+    assert gw.pcs[ADDR].cancels == 1 and not await pairings(db_session) and not gw.hosts
 
 
 async def test_old_history_is_purged(db_session, gw, env) -> None:

@@ -47,5 +47,6 @@ async def test_roles_endpoint(client, auth_headers, db_session):
     r = await client.get("/api/v1/system/roles", headers=auth_headers)
     assert r.status_code == 200
     body = r.json()
-    assert "object_types" in body and len(body["object_types"]) == 7
+    assert body["object_types"][:7] == ["customer", "section", "subnet", "ip", "device", "rack", "location"]
+    assert body["read_only_types"] == ["infra", "dns_server", "dns_zone", "firewall", "virt_cluster"] == body["object_types"][7:]
     assert any(role["id"] == str(g.id) for role in body["roles"])

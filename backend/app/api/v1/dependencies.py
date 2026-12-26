@@ -134,11 +134,9 @@ async def forbid_zero_visibility(
     有任一可見範圍（含唯讀檢視者的 wildcard）或管理員則放行。"""
     if user.is_admin:
         return
-    from app.services.permission import visible_ids
-    for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-        v = await visible_ids(session, user=user, object_type=ot)
-        if v is None or v:
-            return
+    from app.services.permission import visible_types
+    if await visible_types(session, user):
+        return
     raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No visible resources")
 
 
@@ -147,20 +145,88 @@ async def require_global_read(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> None:
     """全域基礎設施（VLAN / VRF / NAT / 防火牆 / DNS / 虛擬化 / 站對站 VPN / 佈線…）
-    這些不屬於 7 種可逐物件授權的類型，無法依物件範圍過濾。
-    僅「管理員」或「具萬用(全部)讀取權限者（如唯讀檢視者）」可讀；
-    只被指派特定物件（部門範圍）的帳號 → 403，不得窺見全域資料。"""
-    if user.is_admin:
+    這些無法逐件授權，看得到的是「管理員」或「有全域資料（infra）授權者（如唯讀檢視者）」；
+    其他帳號 → 403，不得窺見全域資料。DNS 可以逐網域授權，用 dns_scope。"""
+    from app.services.permission import has_global_read
+    if await has_global_read(session, user):
         return
-    from app.services.permission import visible_ids
-    for ot in ("subnet", "device", "customer", "section", "rack", "location"):
-        v = await visible_ids(session, user=user, object_type=ot)
-        if v is None:  # None = 萬用授權（全部可見）
-            return
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Global resource requires full visibility",
     )
+
+
+async def dns_scope(
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> set[uuid.UUID] | None:
+    """看得到哪些 DNS 網域（None＝全部）；一個都看不到 → 403。"""
+    from app.services.permission import dns_zone_scope
+    scope = await dns_zone_scope(session, user)
+    if scope is not None and not scope:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No visible DNS zones")
+    return scope
+
+
+DnsScope = Annotated[set[uuid.UUID] | None, Depends(dns_scope)]
+
+
+async def firewall_scope(
+    request: Request,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> set[uuid.UUID] | None:
+    """看得到哪些防火牆與路由器（None＝全部）；一台都看不到 → 403。
+
+    掛在各家的檢視 router 上：路徑帶某一台（fw_id／router_id）而它不在範圍內也是 403，
+    所以單台的端點不必各自檢查；清單端點要自己用這個範圍過濾。
+    """
+    from app.services import permission as svc
+    scope = await svc.firewall_scope(session, user)
+    if scope is None:
+        return None
+    raw = request.path_params.get("fw_id") or request.path_params.get("router_id")
+    denied = not scope
+    if raw and not denied:
+        try:
+            denied = uuid.UUID(str(raw)) not in scope
+        except ValueError:
+            denied = True
+    if denied:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No permission to view this firewall")
+    return scope
+
+
+FirewallScope = Annotated[set[uuid.UUID] | None, Depends(firewall_scope)]
+
+
+async def firewall_data_scope(
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> set[uuid.UUID] | None:
+    """NAT 與 VPN：None＝全部（含手動建立的）；否則只有這些防火牆同步來的。一台都看不到 → 403。"""
+    from app.services import permission as svc
+    if await svc.firewall_scope(session, user) == set():
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No visible firewalls")
+    return await svc.firewall_data_scope(session, user)
+
+
+FirewallDataScope = Annotated[set[uuid.UUID] | None, Depends(firewall_data_scope)]
+
+
+async def virt_scope(
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> set[uuid.UUID] | None:
+    """看得到哪些虛擬化叢集（None＝全部）；一個都看不到 → 403。"""
+    from app.services import permission as svc
+    scope = await svc.virt_scope(session, user)
+    if scope is not None and not scope:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No visible virtualization clusters")
+    return scope
+
+
+VirtScope = Annotated[set[uuid.UUID] | None, Depends(virt_scope)]
 
 
 def require_object_perm(

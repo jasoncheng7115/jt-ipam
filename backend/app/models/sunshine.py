@@ -1,6 +1,6 @@
 """Sunshine 遠端桌面：哪些 PC 可以連、誰可以連、每一次連線的紀錄。
 
-配對金鑰存在 Gateway 自己的資料目錄（只有那個服務帳號讀得到），這裡只留對應用的編號與主機識別。
+配對資料加密存在 sunshine_pairings，要用的時候才交給 Gateway；其他表只留編號與主機識別。
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     text,
@@ -67,6 +68,19 @@ class SunshineHost(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False, server_default=text("1"))
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True)
+
+
+class SunshinePairing(Base):
+    """和一台 PC 的配對：用戶端私鑰、用戶端憑證、PC 的憑證（JSON，加密）。編號就是別處的 gateway_host_id。"""
+
+    __tablename__ = "sunshine_pairings"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    address: Mapped[str] = mapped_column(String(64), nullable=False)
+    http_port: Mapped[int] = mapped_column(Integer, nullable=False)
+    data_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    data_nonce: Mapped[bytes | None] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
 
 
 class SunshineGrant(Base, UUIDPrimaryKeyMixin):

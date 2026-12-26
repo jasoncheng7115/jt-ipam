@@ -14,6 +14,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Guacamole from "@/vendor/guacamole/guacamole-common.js";
 import { wsErrorText, revokedCloseText } from "@/utils/wsError";
+import { relayUnreachable, reloadOnce, watchCsp } from "@/utils/relayWs";
 
 const props = withDefaults(defineProps<{
   wsUrl: string;
@@ -27,7 +28,9 @@ const props = withDefaults(defineProps<{
   resizeRemote?: boolean;
   /** 在 guacd 的剪貼簿與瀏覽器之間同步（SSH：複製、貼上都可以） */
   syncClipboard?: boolean;
-}>(), { scaleMode: "fit", fixedSize: null, resizeRemote: false, syncClipboard: false });
+  /** 經由哪個轉送節點（名稱）；空字串＝連 jt-ipam */
+  relay?: string;
+}>(), { relay: "", scaleMode: "fit", fixedSize: null, resizeRemote: false, syncClipboard: false });
 
 const emit = defineEmits<{
   (e: "connecting"): void;
@@ -54,6 +57,7 @@ function queueKey(pressed: 0 | 1, keysym: number) {
 }
 
 let ws: WebSocket | null = null;
+let unwatch: (() => void) | null = null;
 let tunnel: any = null;
 let client: any = null;
 let keyboard: any = null;
@@ -250,8 +254,14 @@ async function connect() {
   const [w, h] = props.fixedSize ?? boxSize();
   let tz = "";
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* noop */ }
+  let blocked = false, opened = false;
+  if (props.relay) {
+    unwatch = watchCsp(props.wsUrl, () => { blocked = true; });
+    emit("via-jump", props.relay, "node");
+  }
   ws = new WebSocket(props.wsUrl);
   ws.onopen = () => {
+    opened = true;
     ws?.send(JSON.stringify({ type: "config", ...props.config, width: w, height: h,
       dpi: props.fixedSize ? 96 : Math.round(96 * density), timezone: tz || undefined }));
   };
@@ -275,9 +285,17 @@ async function connect() {
   ws.onclose = (ev) => {
     const revoked = revokedCloseText(ev);
     if (revoked) fail(revoked);
+    else if (props.relay && !opened) return;        // 連都沒連上：由 onerror 說明原因
     else if (!finished) closed();
   };
-  ws.onerror = () => { if (!tunnel && !finished) fail(t("rdp.err_ws")); };
+  ws.onerror = () => {
+    if (tunnel || finished) return;
+    if (!props.relay || opened) { fail(t("rdp.err_ws")); return; }
+    // 擋下的事件比 error 晚一點到；節點啟用之前就開著的頁面，重新載入一次就好
+    setTimeout(() => {
+      if (!finished && !(blocked && reloadOnce())) fail(relayUnreachable(props.relay, props.wsUrl, blocked));
+    }, 200);
+  };
 }
 
 function acceptHostKey() { ws?.send(JSON.stringify({ type: "hostkey_accept" })); }
@@ -288,6 +306,7 @@ function rejectHostKey() {
 }
 
 function teardown() {
+  unwatch?.(); unwatch = null;
   if (resizeTimer) { clearTimeout(resizeTimer); resizeTimer = null; }
   ro?.disconnect(); ro = null;
   if (keyboard) { keyboard.onkeydown = null; keyboard.onkeyup = null; try { keyboard.reset(); } catch { /* noop */ } }

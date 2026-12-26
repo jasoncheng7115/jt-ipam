@@ -3,11 +3,17 @@ import { computed, h, onMounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import {
-  NCard, NSpace, NInput, NButton, NIcon, NTag, NDataTable, NCheckbox, NAlert, NSelect,
+  NCard, NSpace, NInput, NButton, NIcon, NTag, NDataTable, NCheckbox, NAlert, NSelect, NTabs, NTabPane,
   useMessage, type DataTableColumns, type SelectOption,
 } from "naive-ui";
 import { DnsIcon, SearchIcon, RefreshIcon } from "@/icons";
-import { listDnsRecords, listDNSServers, listDnsRecordTypeCounts, type DnsRecord } from "@/api/integrations";
+import { listDnsRecords, listDnsSources, listDnsRecordTypeCounts, type DnsRecord } from "@/api/integrations";
+import { listCfZones, listTunnels, type CfServer, type CfTunnel, type CfZone, type CfZoneServer } from "@/api/cloudflare";
+import CloudflareTunnels from "@/components/CloudflareTunnels.vue";
+import CloudflareZones from "@/components/CloudflareZones.vue";
+import PublicDnsChanges from "@/components/PublicDnsChanges.vue";
+import { filterTunnels } from "@/utils/cloudflareTunnels";
+import { filterZones } from "@/utils/cloudflareZones";
 import { autoSort } from "@/composables/useTableSort";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
 import { useTablePagination } from "@/composables/useTablePagination";
@@ -68,10 +74,10 @@ const pickerCols = computed(() => [
 
 async function loadServers() {
   try {
-    const res = await listDNSServers();
+    const sources = await listDnsSources();
     serverOptions.value = [
       { label: t("dns_records.all_servers"), value: "" },
-      ...res.items.map((s) => ({ label: s.name, value: s.id })),
+      ...sources.map((s) => ({ label: s.name, value: s.id })),
     ];
   } catch {
     serverOptions.value = [{ label: t("dns_records.all_servers"), value: "" }];
@@ -121,7 +127,7 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
       : h("span", { style: "font-family: monospace" }, r.value) },
   { title: t("dns_records.col_has_ip"), key: "matched_ip_id", width: 150,
     // 有 IP → A/AAAA 卻沒有 IP（紅字）→ 其他型別（—）
-    sortValue: (r: DnsRecord) => (r.matched_ip_id || (r.public && r.target_owner) ? 0 : r.public ? 2 : (r.type === "A" || r.type === "AAAA") ? 1 : null),
+    sortValue: (r: DnsRecord) => (r.matched_ip_id || (r.public && r.target_owner) ? 0 : r.target_hidden ? 1.5 : r.public ? 2 : (r.type === "A" || r.type === "AAAA") ? 1 : null),
     render: (r) => {
       if (r.matched_ip_id) {
         return h("a", {
@@ -129,6 +135,8 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
           onClick: () => router.push({ name: "address-detail", params: { id: r.matched_ip_id } }),
         }, "✓ " + t("dns_records.has_ip"));
       }
+      // 有登錄，只是這個帳號看不到那筆 IP：不可以說成「沒有 IP」
+      if (r.target_hidden) return h("span", { style: "opacity:.7" }, t("dns_records.target_hidden"));
       // 公開 DNS：值是公網位址，IPAM 通常沒有登錄；講它是我方哪裡（防火牆、公網網段），不是我方也照實說
       if (r.public) {
         if (r.type !== "A" && r.type !== "AAAA") return "—";
@@ -159,12 +167,37 @@ const allColumns = computed<DataTableColumns<DnsRecord>>(() => [
 const columns = computed<DataTableColumns<DnsRecord>>(() =>
   autoSort(orderColumns(allColumns.value.filter((c) => isVisible((c as any).key)))));
 
+// ── Cloudflare：看得到的帳號與網域（依授權，後端過濾）。都沒有時不出現頁籤 ──
+const tab = ref("records");
+const cfSearch = ref("");
+const cfLoading = ref(false);
+const tunnels = ref<CfTunnel[]>([]);
+const cfServers = ref<CfServer[]>([]);
+const cfZones = ref<CfZone[]>([]);
+const zoneServers = ref<CfZoneServer[]>([]);
+const changeTotal = ref<number | null>(null);
+const tunnelsShown = computed(() => filterTunnels(tunnels.value, cfSearch.value));
+const zonesShown = computed(() => filterZones(cfZones.value, cfSearch.value));
+const hasCloudflare = computed(() => !!(cfServers.value.length || cfZones.value.length));
+async function loadCloudflare() {
+  cfLoading.value = true;
+  try {
+    const [a, b] = await Promise.all([listTunnels(), listCfZones()]);
+    tunnels.value = a.tunnels; cfServers.value = a.servers;
+    cfZones.value = b.zones; zoneServers.value = b.servers;
+  } catch { /* 讀不到就不出現頁籤，紀錄照常顯示 */ } finally { cfLoading.value = false; }
+}
+function onTunnelChanged(c: CfTunnel) {
+  tunnels.value = tunnels.value.map((x) => (x.id === c.id ? c : x));
+}
+
 onMounted(() => {
   // 從全域搜尋點 DNS 記錄進來時，帶 ?q= 把該記錄名稱代入搜尋欄
   const qq = route.query.q;
   if (typeof qq === "string" && qq.trim()) q.value = qq.trim();
   loadServers();
   load();
+  void loadCloudflare();
 });
 </script>
 
@@ -176,6 +209,13 @@ onMounted(() => {
         <span>{{ t("dns_records.title") }} ({{ total }})</span>
       </n-space>
     </template>
+    <n-input v-if="tab !== 'records'" v-model:value="cfSearch" clearable style="width: 240px; margin-bottom: 10px"
+             :placeholder="t('common.search')">
+      <template #prefix><n-icon><SearchIcon /></n-icon></template>
+    </n-input>
+    <!-- 沒有 Cloudflare 時不顯示頁籤列，畫面跟以前一樣 -->
+    <n-tabs v-model:value="tab" type="line" :tab-style="hasCloudflare ? undefined : { display: 'none' }" data-testid="dns-tabs">
+    <n-tab-pane name="records" :tab="`${t('dns_records.title')} (${total})`" display-directive="show">
     <n-space vertical :size="14">
       <n-alert type="info" :show-icon="true">{{ t("dns_records.intro") }}</n-alert>
 
@@ -216,5 +256,17 @@ onMounted(() => {
         :pagination="pg" :row-key="(r: DnsRecord) => r.id"
       />
     </n-space>
+    </n-tab-pane>
+    <n-tab-pane v-if="cfServers.length" name="tunnel" :tab="`${t('surface.tab_tunnel')} (${tunnelsShown.length})`">
+      <CloudflareTunnels :tunnels="tunnels" :servers="cfServers" :loading="cfLoading" :search="cfSearch" @changed="onTunnelChanged" />
+    </n-tab-pane>
+    <n-tab-pane v-if="hasCloudflare" name="zones" :tab="`${t('surface.tab_zones')} (${zonesShown.length})`">
+      <CloudflareZones :zones="cfZones" :servers="zoneServers" :loading="cfLoading" :search="cfSearch" />
+    </n-tab-pane>
+    <n-tab-pane v-if="hasCloudflare" name="changes"
+                :tab="changeTotal === null ? t('surface.tab_changes') : `${t('surface.tab_changes')} (${changeTotal})`">
+      <PublicDnsChanges :search="cfSearch" @total="(n) => (changeTotal = n)" />
+    </n-tab-pane>
+    </n-tabs>
   </n-card>
 </template>

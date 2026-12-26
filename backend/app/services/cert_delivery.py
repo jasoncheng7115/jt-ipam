@@ -143,7 +143,7 @@ async def _push_targets(session: AsyncSession, *, ip_texts: list[str], hostnames
 async def for_host(session: AsyncSession, user: Any, *, ip_texts: list[str], device_id: uuid.UUID | None,
                    hostnames: list[str]) -> dict[str, Any] | None:
     """這台主機（一個 IP 或一台裝置的所有 IP）的憑證派送資訊；看不到或什麼都沒有回 None。"""
-    from app.mcp.tools import has_global_read
+    from app.services.permission import has_global_read
     agents: list[dict[str, Any]] = []
     targets: list[dict[str, Any]] = []
     if await has_global_read(session, user):

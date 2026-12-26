@@ -149,6 +149,7 @@ onMounted(load);
           </n-space>
         </div>
       </div>
+      <p class="ver-notice">{{ t("device_models.plate_notice") }}</p>
 
       <!-- 軟體物料清單：實際安裝的 Python 套件＋打包進畫面的 npm 套件 -->
       <div class="ver-sbom" data-testid="ver-sbom">
@@ -274,6 +275,7 @@ onMounted(load);
 /* 授權識別字比版本號長，而且中間有連字號 —— 不縮字級又不禁止斷行的話會被折成
    「AGPL-3.0-or-」＋「later」兩行，看起來像壞掉。 */
 .ver-tile__value--sm { font-size: 17px; letter-spacing: 0; white-space: nowrap; }
+.ver-notice { margin: 12px 0 0; font-size: 12px; opacity: .65; }
 .ver-tile--accent {
   background: linear-gradient(135deg, rgba(24,160,88,.14), rgba(20,184,166,.10));
   border-color: rgba(24,160,88,.35);

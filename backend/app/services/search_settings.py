@@ -22,7 +22,7 @@ CATALOG: dict[str, tuple[str, ...]] = {
     "vlan": ("number", "name"),
     "vm": ("name", "vmid"),
     "ip_address": ("ip", "hostname", "mac", "description", "owner", "note"),
-    "device": ("name", "serial", "description"),
+    "device": ("name", "serial", "asset_tag", "description"),
     "vpn": ("name", "peer"),
     "customer": ("name", "title"),
     "rack": ("name",),

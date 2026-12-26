@@ -29,14 +29,14 @@ interface GroupDevice {
 }
 
 export interface GroupBracket extends RackGroupInfo {
-  /** 這一面的成員占到的 U 範圍（含） */
+  /** 這一面看得到的成員占到的 U 範圍（含） */
   from: number;
   to: number;
   /** 這個機櫃裡（兩面都算）有幾台 */
   here: number;
   /** 範圍重疊的群組分到不同軌道，0 起算 */
   lane: number;
-  /** 這一面的成員，畫面由上往下（U 高的先） */
+  /** 這一面看得到的成員，畫面由上往下（U 高的先） */
   members: GroupDevice[];
   color: string;
 }
@@ -50,13 +50,14 @@ export function groupColor(id: string): string {
   return PALETTE[h % PALETTE.length];
 }
 
-export function groupBrackets(devices: GroupDevice[], face: "front" | "rear"): GroupBracket[] {
+/** `through`：裝在另一面、但這一面看得到背板的裝置（整櫃深），也算這一面的成員 */
+export function groupBrackets(devices: GroupDevice[], face: "front" | "rear", through?: ReadonlySet<string>): GroupBracket[] {
   const byGroup = new Map<string, { info: RackGroupInfo; here: number; members: GroupDevice[] }>();
   for (const d of devices) {
     if (!d.group || !(d.u_position > 0)) continue;
     const e = byGroup.get(d.group.id) ?? { info: d.group, here: 0, members: [] };
     e.here += 1;
-    if ((d.rack_face ?? "front") === face) e.members.push(d);
+    if ((d.rack_face ?? "front") === face || through?.has(d.device_id)) e.members.push(d);
     byGroup.set(d.group.id, e);
   }
   const out: GroupBracket[] = [];

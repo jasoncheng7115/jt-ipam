@@ -25,6 +25,7 @@ from app.models.subnet import Subnet
 from app.services.dns import DNSAdapterError, get_adapter
 from app.services.dns.base import DNSAdapter, DNSRecordOp
 from app.services.dns_compare import normalize_name, normalize_value
+from app.services.permission import purge_permissions_for_object
 from app.services.public_dns_changes import ChangeRun, announce
 
 #: 某個 zone 讀到 0 筆（A/AAAA/PTR）、本地卻有這麼多筆以上：當成讀取有問題，不刪
@@ -226,6 +227,7 @@ async def _drop_gone_zones(session: AsyncSession, server: DNSServer, remote: set
         .group_by(DNSRecord.zone_id))).all()} if changes.active and drop else {}
     for z in drop:
         changes.zone_removed(z.name, counts.get(z.id, 0))
+        await purge_permissions_for_object(session, object_type="dns_zone", object_id=z.id)
         await session.delete(z)
     await session.flush()
     return len(drop)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""測試用的假 Sunshine Gateway：照真正 Gateway 的 API 回答，PC 都是假的。
+"""測試用的假 Sunshine Gateway：照啟動器（agent/jt_ipam_relay.py gateway）與真正 Gateway 的 API 回答，PC 都是假的。
 
 單元測試直接用 `FakeGateway`；也可以單獨執行（給瀏覽器測試用）：
     python3 fake_gateway.py --port 18111 --secret 0123456789abcdef0123
@@ -14,6 +14,9 @@ import secrets
 from dataclasses import dataclass, field
 
 from aiohttp import WSMsgType, web
+
+
+PAIRING = {"client_private_key": "FAKE KEY", "client_certificate": "FAKE CERT", "server_certificate": "FAKE PC CERT"}
 
 
 @dataclass
@@ -37,10 +40,12 @@ class FakeGateway:
     def __init__(self, secret: str = "s" * 32) -> None:
         self.secret = secret
         self.tokens: set[str] = set()
-        self.logins = 0
         self.pcs: dict[str, FakePC] = {}
-        self.hosts: dict[int, str] = {}          # host_id → address
-        self.next_id = 2_150_337_724             # 真的編號會超過 32 位元有號整數
+        self.hosts: dict[int, str] = {}          # host_id → address（開著的行程）
+        self.opened: list[dict] = []             # 每次要求開行程帶的內容
+        self.legacy: dict[str, dict] = {}        # 舊版留下的配對檔
+        self.legacy_dropped = 0
+        self.problem: str | None = None
         self.pair_answer: asyncio.Future | None = None   # 測試設定配對結果（True／False）
         self.pin = "4821"
         self.requests: list[dict] = []           # 每次啟動串流收到的內容
@@ -57,12 +62,14 @@ class FakeGateway:
     def app(self) -> web.Application:
         app = web.Application(middlewares=[self._auth])
         r = app.router
-        r.add_post("/api/login", self._login)
-        r.add_get("/api/authenticate", self._ok)
-        r.add_get("/api/hosts", self._hosts)
+        r.add_get("/v1/health", self._health)
+        r.add_get("/v1/legacy", self._legacy)
+        r.add_delete("/v1/legacy", self._drop_legacy)
+        r.add_post("/v1/pc/{id}", self._open)
+        r.add_delete("/v1/pc/{id}", self._close)
+        r.add_get("/v1/pc/{id}/pairing", self._pairing)
+        r.add_post("/v1/pc/{id}/pairing", self._ok)
         r.add_get("/api/host", self._host)
-        r.add_post("/api/host", self._add)
-        r.add_delete("/api/host", self._delete)
         r.add_get("/api/apps", self._apps)
         r.add_post("/api/pair", self._pair)
         r.add_post("/api/host/cancel", self._cancel)
@@ -71,23 +78,43 @@ class FakeGateway:
 
     @web.middleware
     async def _auth(self, request, handler):
-        if request.path != "/api/login" and request.cookies.get("mlSession") not in self.tokens:
+        if request.path.startswith("/v1/"):
+            if request.headers.get("Authorization") != f"Bearer {self.secret}":
+                return web.json_response({"error": "wrong secret"}, status=401)
+        elif request.cookies.get("mlSession") not in self.tokens:
             raise web.HTTPUnauthorized
         return await handler(request)
 
-    async def _login(self, request):
+    async def _health(self, _request):
+        return web.json_response({"ok": self.problem is None, "problem": self.problem, "running": len(self.hosts)})
+
+    async def _legacy(self, _request):
+        return web.json_response({"hosts": self.legacy})
+
+    async def _drop_legacy(self, _request):
+        self.legacy, self.legacy_dropped = {}, self.legacy_dropped + 1
+        return web.json_response({})
+
+    async def _open(self, request):
         body = await request.json()
-        if body.get("password") != self.secret:
-            raise web.HTTPUnauthorized
-        self.logins += 1
+        self.opened.append(body)
+        self.hosts[int(request.match_info["id"])] = body["address"]
         token = secrets.token_hex(16)
         self.tokens.add(token)
-        resp = web.Response()
-        resp.set_cookie("mlSession", token)
-        return resp
+        return web.json_response({"port": request.url.port, "session": token})
+
+    async def _close(self, request):
+        self.hosts.pop(int(request.match_info["id"]), None)
+        return web.json_response({})
+
+    async def _pairing(self, request):
+        pc = self.pcs.get(self.hosts.get(int(request.match_info["id"]), ""))
+        if pc is None:
+            return web.json_response({"error": "no such process"}, status=404)
+        return web.json_response({"pairing": dict(PAIRING) if pc.paired else None})
 
     async def _ok(self, _request):
-        return web.Response()
+        return web.json_response({})
 
     def _by_id(self, raw) -> FakePC:
         address = self.hosts.get(int(raw))
@@ -105,23 +132,6 @@ class FakeGateway:
     async def _host(self, request):
         host_id = int(request.query["host_id"])
         return web.json_response({"host": self._detail(host_id, self._by_id(host_id))})
-
-    async def _hosts(self, _request):
-        return web.Response(text=json.dumps({"hosts": [{"host_id": i} for i in self.hosts]}) + "\n")
-
-    async def _add(self, request):
-        body = await request.json()
-        pc = self.pcs.get(body["address"])
-        if pc is None or not pc.online:
-            raise web.HTTPNotFound(text="host not found")
-        self.next_id += 1
-        self.hosts[self.next_id] = pc.address
-        return web.json_response({"host": self._detail(self.next_id, pc)})
-
-    async def _delete(self, request):
-        self._by_id(request.query["host_id"])
-        del self.hosts[int(request.query["host_id"])]
-        return web.Response()
 
     async def _apps(self, request):
         pc = self._by_id(request.query["host_id"])

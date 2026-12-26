@@ -43,7 +43,7 @@ async def _viewer_headers(session) -> dict[str, str]:
              password_hash="x", is_active=True, is_admin=False)
     session.add(u)
     await session.flush()
-    session.add(Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=u.id, level="read"))
+    session.add(Permission(object_type="infra", object_id=None, principal_type="user", principal_id=u.id, level="read"))
     await session.commit()
     return {"Authorization": f"Bearer {issue_access_token(u)}"}
 

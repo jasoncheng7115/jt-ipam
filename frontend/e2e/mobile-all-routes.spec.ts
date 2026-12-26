@@ -57,7 +57,7 @@ const ID_SOURCES: Record<string, string> = {
   "/rustdesk/:id": "/api/v1/addresses?q=10.20.0.12&page_size=1",
 };
 // 需要 PVE／BMC 目標，另有專屬 spec；/sunshine 一打開就會要求連線，手機寬度在 sunshine-player.spec 測
-const SKIP = new Set(["/login", "/novnc/:id", "/bmc/:id", "/sunshine/:id"]);
+const SKIP = new Set(["/login", "/novnc/:id", "/bmc/:id", "/sunshine/:id", "/relay-check/:id"]);
 
 async function resolveIds(page: Page, paths: string[]): Promise<{ urls: string[]; skipped: string[] }> {
   const token = await page.evaluate(() => sessionStorage.getItem("access_token"));

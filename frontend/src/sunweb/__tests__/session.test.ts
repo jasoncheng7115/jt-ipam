@@ -18,7 +18,7 @@ describe("連線（1、2.4、6.3、6.4）", () => {
     ends = [];
     h = {
       stage: vi.fn(), ready: vi.fn(), video: vi.fn(), audio: vi.fn(), rumble: vi.fn(), triggerRumble: vi.fn(),
-      rtt: vi.fn(), notice: vi.fn(), end: vi.fn((e: SessionEnd) => { ends.push(e); }),
+      rtt: vi.fn(), trace: vi.fn(), notice: vi.fn(), end: vi.fn((e: SessionEnd) => { ends.push(e); }),
       stats: vi.fn(() => ({ fps: 60, decodeMs: 1.25, delayMs: 3, dropped: 0, kbps: 9000 })),
     };
     s = new SunSession("wss://x/ws", START, h as unknown as SessionHandlers);
@@ -44,6 +44,10 @@ describe("連線（1、2.4、6.3、6.4）", () => {
     expect(h.stage).toHaveBeenCalledWith("gateway");
     expect(h.ready).toHaveBeenCalledWith(expect.objectContaining({ codec: "h264", endMode: "quit", keepSeconds: 60 }));
     expect(h.rtt).toHaveBeenCalledWith(3.5);
+    ws.json({ t: "trace", span: 500, frames: [[7, 1, 2]], audio: [100, 5], rtt: null, lag: 0 });
+    ws.json({ t: "trace", span: 500, frames: "x", audio: [100, 5], rtt: null, lag: 0 });
+    expect(h.trace).toHaveBeenCalledTimes(1);
+    expect(h.trace).toHaveBeenCalledWith(expect.objectContaining({ frames: [[7, 1, 2]], audio: [100, 5], rtt: null }));
     expect(h.notice).toHaveBeenCalledWith("sun_idle_soon", { seconds: 60 });
     expect(ends).toEqual([]);
   });

@@ -16,7 +16,8 @@ from app.services.rack import RackPlacementError as PlacementError
 __all__ = ["PlacementError", "check_placement", "create_device_checked", "link_primary_ip"]
 
 
-async def check_placement(session: AsyncSession, obj: Any, *, exclude_device_id: uuid.UUID | None = None) -> None:
+async def check_placement(session: AsyncSession, obj: Any, *, exclude_device_id: uuid.UUID | None = None,
+                          exclude_reservation_id: uuid.UUID | None = None) -> None:
     """放進機櫃時的防呆；位置不完整（沒有機櫃或 U 位）就不檢查。不合法時丟 PlacementError。"""
     if obj.rack_id is None or obj.u_position is None or obj.u_size is None:
         return
@@ -25,7 +26,7 @@ async def check_placement(session: AsyncSession, obj: Any, *, exclude_device_id:
         session, rack_id=obj.rack_id, u_position=obj.u_position, u_size=obj.u_size,
         rack_face=obj.rack_face, rack_slot=obj.rack_slot, rack_slot_span=obj.rack_slot_span,
         rack_vslot=obj.rack_vslot, rack_vslot_span=obj.rack_vslot_span,
-        exclude_device_id=exclude_device_id,
+        exclude_device_id=exclude_device_id, exclude_reservation_id=exclude_reservation_id,
     )
 
 

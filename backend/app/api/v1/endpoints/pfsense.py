@@ -9,12 +9,13 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import CurrentUser, FirewallScope, firewall_scope, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.sqlin import in_values
 from app.core.ui_error import detail_of
 from app.models.pfsense import PfSenseFirewall, PfSenseSyncedAlias
 from app.schemas.base import StrictModel
@@ -28,7 +29,7 @@ router = APIRouter(
 # 實例清單也在這裡：檢視頁要用它列出可選的防火牆；PfSenseRead 不含 API key
 # （只有 has_key 布林旗標）。異動與「即時連到設備抓 NAT」仍限 admin。
 view_router = APIRouter(
-    prefix="/pfsense", tags=["pfsense"], dependencies=[Depends(require_global_read)],
+    prefix="/pfsense", tags=["pfsense"], dependencies=[Depends(firewall_scope)],
 )
 
 
@@ -114,12 +115,14 @@ async def _get_or_404(session: AsyncSession, fw_id: uuid.UUID) -> PfSenseFirewal
 @view_router.get("")
 async def list_firewalls(
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict[str, Any]:
-    total = (await session.execute(select(func.count(PfSenseFirewall.id)))).scalar_one()
+    cond = true() if scope is None else in_values(PfSenseFirewall.id, scope)
+    total = (await session.execute(select(func.count(PfSenseFirewall.id)).where(cond))).scalar_one()
     rows = (await session.execute(
-        select(PfSenseFirewall).order_by(PfSenseFirewall.name).limit(limit).offset(offset)
+        select(PfSenseFirewall).where(cond).order_by(PfSenseFirewall.name).limit(limit).offset(offset)
     )).scalars().all()
     counts = dict((await session.execute(
         select(PfSenseSyncedAlias.firewall_id, func.count(PfSenseSyncedAlias.id))

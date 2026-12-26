@@ -6,6 +6,7 @@ A09 — 結構化日誌與 request id。
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -14,7 +15,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.phpipam.router import phpipam_router
@@ -48,6 +49,51 @@ class _MCPTrailingSlash:
             if scope.get("raw_path"):
                 scope["raw_path"] = bytes(scope["raw_path"]) + b"/"
         await self.app(scope, receive, send)
+
+
+def _mount_console_pages(app: FastAPI) -> None:
+    """RDP、VNC、Sunshine 的連線頁由後端送出，因為這幾頁的 CSP 要列出啟用中的轉送節點（其他頁面只准連自己）。
+
+    nginx 模式由專屬的 location 轉過來（deploy/nginx/jt-ipam.conf 的 jt-ipam-console-pages）。
+    `/relay-check/<節點>` 是管理頁內嵌的測試頁：節點還沒啟用也要連得到，所以只放行那一個節點，而且准許自己內嵌。
+    """
+    from pathlib import Path
+
+    from fastapi.responses import FileResponse
+
+    from app.core.middleware import csp
+
+    index = Path(__file__).resolve().parents[2] / "frontend" / "dist" / "index.html"
+
+    async def page(item: uuid.UUID, *, check: bool) -> Response:
+        from app.core.db import SessionLocal
+        from app.services import relay_nodes
+        if not index.is_file():
+            raise StarletteHTTPException(404)
+        origins: list[str] = []
+        try:
+            async with SessionLocal() as s:
+                origins = await relay_nodes.page_origins(s, only=item if check else None)
+        except Exception as exc:                       # 資料庫沒有回應時頁面照樣要開得起來（畫面會說明）
+            structlog.get_logger("app").warning("console_page_origins_failed", error=exc.__class__.__name__)
+        headers = {"Cache-Control": "no-cache",
+                   "Content-Security-Policy": csp(connect=origins, frame_ancestors="'self'" if check else "'none'")}
+        if check:
+            headers["X-Frame-Options"] = "SAMEORIGIN"
+        return FileResponse(index, media_type="text/html", headers=headers)
+
+    async def console_page(item: uuid.UUID) -> Response:
+        return await page(item, check=False)
+
+    async def check_page(item: uuid.UUID) -> Response:
+        return await page(item, check=True)
+
+    # 明確列出路徑：用 /{page}/{item} 會連 /assets/... 都接走
+    for name in ("rdp", "vnc", "sunshine"):
+        app.add_api_route(f"/{name}/{{item:uuid}}", console_page, methods=["GET", "HEAD"], include_in_schema=False,
+                          response_model=None)
+    app.add_api_route("/relay-check/{item:uuid}", check_page, methods=["GET", "HEAD"], include_in_schema=False,
+                      response_model=None)
 
 
 def _mount_spa(app: FastAPI) -> None:
@@ -201,7 +247,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             except Exception as exc:
                 log.warning("sunshine_sweep_failed", error=exc.__class__.__name__)
     sunshine_task = asyncio.create_task(_sunshine_loop())
+
+    async def _relay_loop() -> None:
+        # 轉送節點：不再回報的節點上的連線收掉、通知離線、清掉舊紀錄
+        from app.services import relay_nodes
+        n = 0
+        while True:
+            await asyncio.sleep(5)
+            n += 1
+            try:
+                await relay_nodes.sweep()
+                if n % 720 == 0:
+                    await relay_nodes.prune()
+            except Exception as exc:
+                log.warning("relay_sweep_failed", error=exc.__class__.__name__)
+    relay_task = asyncio.create_task(_relay_loop())
     yield
+    relay_task.cancel()
     sunshine_task.cancel()
     intel_task.cancel()
     log.info("shutdown")
@@ -263,6 +325,7 @@ def create_app() -> FastAPI:
     # nginx 模式由 nginx 出 dist，這個 mount 打不到；direct 模式跳過 nginx，
     # 沒有這段的話 UI 無人供應 —— 客戶開 https://host:8443/ 只拿到
     # {"detail":"Not Found"}（2026-08-17 客戶回報）。掛在最後，API route 永遠優先。
+    _mount_console_pages(app)
     _mount_spa(app)
 
     # ── Exception handlers ──

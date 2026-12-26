@@ -36,6 +36,15 @@ describe("2.1 時間戳還原", () => {
     // 之後以新的值為基準繼續
     expect(b.push(10_000_001 + FRAME, FRAME)).toEqual({ us: 2 * FRAME, discontinuity: false });
   });
+  it("一個畫格的間隔除不盡（60、30 fps）：結果仍是整數，解碼器才對得回來", () => {
+    for (const fps of [60, 30]) {
+      const u = new TimestampUnwrapper();
+      u.push(0, 1e6 / fps);
+      const { us } = u.push(3_000_000_000, 1e6 / fps);
+      expect(us).toBe(Math.round(1e6 / fps));
+      expect(u.push(3_000_033_333, 1e6 / fps).us).toBe(us + 33_333);
+    }
+  });
   it("大幅往回跳也是不連續", () => {
     const u = new TimestampUnwrapper();
     u.push(3_000_000_000, FRAME);

@@ -164,7 +164,8 @@ async def test_hidden_far_end_is_redacted(client, db_session) -> None:
     db_session.add(u)
     await db_session.flush()
     # 萬用子網路讀取＝可以進實體模組（全域讀取），但裝置只看得到交換器
-    db_session.add_all([Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=u.id, level="read"),
+    db_session.add_all([*(Permission(object_type=t, object_id=None, principal_type="user", principal_id=u.id, level="read")
+                          for t in ("infra", "subnet")),
                         Permission(object_type="device", object_id=p["Gi1/0/1"].device_id, principal_type="user",
                                    principal_id=u.id, level="read")])
     await db_session.commit()

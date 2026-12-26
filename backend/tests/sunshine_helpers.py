@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import uuid
 from collections.abc import AsyncIterator
@@ -10,11 +11,13 @@ from pathlib import Path
 from typing import Any
 
 from aiohttp.test_utils import TestServer
+from sqlalchemy import select
 
+from app.core.security import encrypt_secret
 from app.models.address import IPAddress
 from app.models.section import Section
 from app.models.subnet import Subnet
-from app.models.sunshine import SunshineGrant, SunshineHost
+from app.models.sunshine import SunshineGrant, SunshineHost, SunshinePairing
 from app.models.user import User
 
 _path = Path(__file__).resolve().parents[2] / "scripts" / "sunshine-test-target" / "fake_gateway.py"
@@ -77,6 +80,18 @@ async def make_ip(db, ip: str = "198.51.100.20") -> IPAddress:
     return row
 
 
+async def add_pairing(db, host_id: int, address: str) -> None:
+    """已經存下來的配對資料（重複給同一個編號就換掉）。"""
+    enc, nonce = encrypt_secret(json.dumps(fake.PAIRING), aad=f"sunshine_pairing:{host_id}".encode())
+    await db.merge(SunshinePairing(id=host_id, address=address, http_port=47989, data_enc=enc, data_nonce=nonce))
+    await db.flush()
+
+
+async def pairings(db) -> set[int]:
+    """資料庫裡存著的配對編號。"""
+    return set((await db.execute(select(SunshinePairing.id))).scalars())
+
+
 async def make_host(db, ip: IPAddress, gw: Any = None, *, grant: list[User] = (), paired: bool = True,  # type: ignore[assignment]
                     **kw: Any) -> SunshineHost:
     """一台已配對的 PC；給了假 Gateway 就一併在那邊建好。"""
@@ -89,7 +104,7 @@ async def make_host(db, ip: IPAddress, gw: Any = None, *, grant: list[User] = ()
         if gw is not None:
             uid = (gw.pcs.get(address) or gw.pc(address)).unique_id
             gw.pcs[address].paired = True
-            gw.hosts[2_150_337_724] = address
+            await add_pairing(db, 2_150_337_724, address)
         host.host_unique_id = uid
     db.add(host)
     await db.flush()
@@ -112,7 +127,7 @@ async def running_gateway(tmp_path: Path, monkeypatch: Any) -> AsyncIterator[Any
     secret.write_text(gw.secret + "\n")
     monkeypatch.setattr(get_settings(), "sunshine_gateway_url", f"http://127.0.0.1:{server.port}")
     monkeypatch.setattr(get_settings(), "sunshine_gateway_secret_file", str(secret))
-    sunshine_gateway._tokens.clear()
+    sunshine_gateway._drafts.clear()
 
     async def nothing(_address: str, _port: int) -> None: ...
     monkeypatch.setattr(sunshine_gateway, "clear_pending", nothing)      # 測試位址連不到，別等逾時

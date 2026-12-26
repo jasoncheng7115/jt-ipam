@@ -97,7 +97,7 @@ onMounted(load);
         </n-descriptions>
       </n-card>
 
-      <n-card v-if="data" data-testid="vpn-contacts">
+      <n-card v-if="data && !data.limited" data-testid="vpn-contacts">
         <template #header>
           <span style="display:inline-flex;align-items:center;gap:8px">
             <n-icon :size="18"><UsersIcon /></n-icon>{{ t("circuits.contacts") }}
@@ -107,7 +107,7 @@ onMounted(load);
                             :title="t('vpn_detail.contacts_hint')" :admin="isAdmin" @changed="load" />
       </n-card>
 
-      <n-card v-if="data" data-testid="vpn-carriers">
+      <n-card v-if="data && !data.limited" data-testid="vpn-carriers">
         <template #header>
           <span style="display:inline-flex;align-items:center;gap:8px">
             <n-icon :size="18"><PhysicalIcon /></n-icon>{{ t("vpn_detail.carriers") }}

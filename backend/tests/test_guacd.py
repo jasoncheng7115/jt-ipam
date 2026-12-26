@@ -281,7 +281,7 @@ def test_every_guacd_error_code_is_translated() -> None:
     import json
     from pathlib import Path
     root = Path(__file__).resolve().parents[2] / "frontend" / "src" / "i18n"
-    codes = set(guac._FALLBACK) | set(guac._STATUS_CODES.values())
+    codes = set(guac._FALLBACK) | set(guac.STATUS_CODES.values())
     for loc in ("zh-TW", "en-US", "ja-JP"):
         errors = json.loads((root / f"{loc}.json").read_text(encoding="utf-8"))["errors"]
         missing = sorted(c for c in codes if c not in errors)

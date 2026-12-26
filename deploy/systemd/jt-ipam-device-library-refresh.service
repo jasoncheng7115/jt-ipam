@@ -1,0 +1,22 @@
+[Unit]
+Description=jt-ipam device model library weekly update
+After=network-online.target jt-ipam-backend.service
+Wants=network-online.target
+# GitHub limits anonymous requests per public address (60 an hour, shared by everyone behind
+# the same NAT): try again an hour later, at most 4 times, instead of waiting a week.
+StartLimitIntervalSec=12h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+User=jtipam
+Group=jtipam
+WorkingDirectory=/opt/jt-ipam/backend
+EnvironmentFile=/etc/jt-ipam/backend.env
+# Optional data: a failed update is logged and leaves the installed library untouched.
+ExecStart=/opt/jt-ipam/backend/.venv/bin/python -m app.cli.device_library update
+TimeoutStartSec=30min
+Restart=on-failure
+RestartSec=1h
+StandardOutput=journal
+StandardError=journal

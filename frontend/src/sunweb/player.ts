@@ -23,6 +23,7 @@ import { SunSession, type SessionEnd } from "./session";
 import { CongestionDetector, DelayTracker, StreamStats } from "./stats";
 import { sendText, type SendTextMode, type SendTextResult } from "./text";
 import { TimestampUnwrapper } from "./timestamp";
+import { LatencyTrace, PULSE_MS } from "./trace";
 import { VideoPipeline } from "./video";
 
 const TICK_MS = 1_000;
@@ -57,7 +58,7 @@ export interface PlayerState {
   audio: AudioState | null;
   /** 自動調降之後的位元率 */
   loweredTo: number | null;
-  /** 線路跟不上，提示使用者可以降低畫質 */
+  /** 跟不上目前的畫質（線路或這台電腦），提示使用者可以降低畫質 */
   congested: boolean;
   /** 還有幾秒會因為沒有操作、或到達時間上限而中斷 */
   idleSoon: number | null;
@@ -113,10 +114,14 @@ interface Stream {
   frameUs: number;
   rttMs: number | null;
   live: boolean;
+  /** 量瀏覽器有沒有被占住 */
+  pulse: ReturnType<typeof setInterval>;
 }
 
 export class SunPlayer {
   readonly input: InputController;
+  /** 「慢在哪一段」的資料，一直在收集；重新連線後時間軸接著畫 */
+  readonly trace = new LatencyTrace();
   private readonly now: () => number;
   private readonly policy = new ReconnectPolicy();
   private readonly auto = new AutoBitrate();
@@ -151,7 +156,10 @@ export class SunPlayer {
     });
     this.input.rumble.setEnabled(host.prefs().rumble);
     this.ticker = setInterval(() => this.tick(), TICK_MS);
+    document.addEventListener("visibilitychange", this.onVisibility);
   }
+
+  private readonly onVisibility = () => this.trace.visible(this.now(), document.visibilityState !== "hidden");
 
   /** 開始連線；結束或出錯之後再按「重新連線」也是這一支 */
   start(): void {
@@ -244,6 +252,7 @@ export class SunPlayer {
     // 先送出「全部放開」再關連線
     this.input.dispose();
     clearInterval(this.ticker);
+    document.removeEventListener("visibilitychange", this.onVisibility);
     this.clearRetry();
     this.teardown();
   }
@@ -304,7 +313,12 @@ export class SunPlayer {
       audio: (data) => { if (mine()) this.stream?.audio?.push(data); },
       rumble: (id, low, high) => { if (mine() && this.stream?.live) this.input.rumble.dual(id, low, high); },
       triggerRumble: (id, l, r) => { if (mine() && this.stream?.live) this.input.rumble.trigger(id, l, r); },
-      rtt: (ms) => { if (mine() && this.stream) this.stream.rttMs = ms; },
+      rtt: (ms) => {
+        if (!mine() || !this.stream) return;
+        this.stream.rttMs = ms;
+        this.trace.hostRtt(this.now(), ms);
+      },
+      trace: (m) => { if (mine() && this.stream) this.trace.server(this.now(), m); },
       notice: (code, params) => { if (mine()) this.notice(code, params); },
       stats: () => {
         const { fps, kbps, decodeMs, delayMs, dropped } = this.snapshot();
@@ -330,7 +344,12 @@ export class SunPlayer {
       raf: this.host.raf, caf: this.host.caf,
     });
     const video = new VideoPipeline(info, {
-      frame: (f) => presenter.push(f),
+      frame: (f) => {
+        const lost = presenter.dropped;
+        this.trace.decoded(this.now(), f.timestamp);
+        presenter.push(f);
+        this.trace.dropped(this.now(), "paint", presenter.dropped - lost);
+      },
       requestKeyframe: () => { if (this.session?.requestKeyframe()) congestion.requested(this.now()); },
       failed: () => this.session?.fail(sunError("sun_decode_failed", codecString(info.codec, info.width, info.height, info.fps))),
       decoded: (ms) => stats.decoded(this.now(), ms),
@@ -347,7 +366,10 @@ export class SunPlayer {
     this.stream = {
       video, presenter, audio, stats, congestion, delay: new DelayTracker(1e6 / info.fps), clock: new TimestampUnwrapper(),
       frameUs: 1e6 / info.fps, rttMs: null, live: false,
+      pulse: setInterval(() => this.trace.pulse(this.now()), PULSE_MS),
     };
+    this.trace.begin(now, info.fps);
+    this.onVisibility();
     this.host.update({ ready: info, stage: "frame", audio: audio?.state ?? null });
   }
 
@@ -360,7 +382,10 @@ export class SunPlayer {
     s.stats.received(now, data.byteLength);
     s.delay.push(now, us);
     if (key) s.congestion.keyframe(now);
+    this.trace.arrived(now, ts, us, discontinuity);
+    const lost = s.video.dropped;
     s.video.push(key, us, data);
+    this.trace.dropped(now, "decode", s.video.dropped - lost);
   }
 
   private draw(f: VideoFrame): void {
@@ -370,6 +395,7 @@ export class SunPlayer {
     const s = this.stream;
     if (!s) return;
     s.stats.painted(this.now());
+    this.trace.painted(this.now(), f.timestamp);
     if (!s.live) this.live(s);
   }
 
@@ -439,6 +465,7 @@ export class SunPlayer {
     const s = this.stream;
     this.stream = null;
     if (!s) return;
+    clearInterval(s.pulse);
     s.video.close();
     s.presenter.close();
     s.audio?.close();

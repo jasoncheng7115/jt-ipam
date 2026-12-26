@@ -6,6 +6,11 @@
 - 階層繼承（cascade）：授權上層 → 自動涵蓋下層
     customer → section → subnet → ip   （customer 也直接涵蓋掛該 customer 的 subnet/device/ip）
     location → rack → device
+    infra（全域資料）→ dns_server → dns_zone
+    infra → firewall（一台防火牆或路由器：規則、物件，以及它同步來的 NAT 與 VPN）
+    infra → virt_cluster（一個虛擬化平台：VM 與主機層防火牆）
+- infra 只有「全部」、只有讀取：VLAN、VRF、線路、佈線、憑證這些還不能逐件授權的資料，加上底下全部。
+  2026-12-25 以前是「任一類有全部授權就看得到」，給全部子網路會連 DNS 一起給出去
 - is_admin=True → superuser，一律 admin
 - 計算取 user 自身 + 所屬 group 的所有相關權限的最高層級
 - 沒設定 = none = 拒絕
@@ -23,15 +28,24 @@ import uuid
 from collections import defaultdict
 from typing import Any, Literal
 
-from sqlalchemy import and_, or_, select, text
+from sqlalchemy import String, and_, delete, event, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.core.sqlin import in_values
 from app.models.permission import Permission
 from app.models.user import User, UserGroupMember
 
 PermLevel = Literal["none", "read", "write", "admin"]
-ObjectType = Literal["customer", "section", "subnet", "ip", "device", "rack", "location"]
+ObjectType = Literal["customer", "section", "subnet", "ip", "device", "rack", "location",
+                     "infra", "dns_server", "dns_zone", "firewall", "virt_cluster"]
+#: 逐件授權、可以給寫入的類型
+OBJECT_TYPES: tuple[str, ...] = ("customer", "section", "subnet", "ip", "device", "rack", "location")
+#: 只給讀取：資料由整合同步進來，設定一律是管理員的事
+READ_ONLY_TYPES: tuple[str, ...] = ("infra", "dns_server", "dns_zone", "firewall", "virt_cluster")
+#: 權限頁可以授權的全部類型（與資料表的檢查條件一致，tests/test_rbac_dns_objects 守著）
+GRANT_TYPES: tuple[str, ...] = OBJECT_TYPES + READ_ONLY_TYPES
+_NO_ID = uuid.UUID(int=0)
 
 _LEVEL_RANK: dict[str, int] = {"none": 0, "read": 1, "write": 2, "admin": 3}
 
@@ -44,6 +58,11 @@ _ANCESTOR_TYPES: dict[str, list[str]] = {
     "ip": ["subnet", "section", "customer"],
     "rack": ["location"],
     "device": ["rack", "location", "customer"],
+    "infra": [],
+    "dns_server": ["infra"],
+    "dns_zone": ["dns_server", "infra"],
+    "firewall": ["infra"],
+    "virt_cluster": ["infra"],
 }
 
 
@@ -106,6 +125,12 @@ async def _parents(session: AsyncSession, otype: str, oid: uuid.UUID) -> list[tu
     elif otype == "rack":
         r = (await session.execute(select(Rack.location_id).where(Rack.id == oid))).first()  # type: ignore[assignment]
         if r and r[0]: out.append(("location", r[0]))
+    elif otype == "dns_zone":
+        from app.models.dns import DNSZone
+        sid = await session.scalar(select(DNSZone.server_id).where(DNSZone.id == oid))
+        if sid: out.append(("dns_server", sid))
+    elif otype in ("dns_server", "firewall", "virt_cluster"):
+        out.append(("infra", _NO_ID))                 # 只有「全部」授權會對上
     return out
 
 
@@ -441,7 +466,83 @@ async def _resolve_visible(
         if granted.get("location"): conds.append(in_values(Device.location_id, granted["location"]))
         if granted.get("customer"): conds.append(in_values(Device.customer_id, granted["customer"]))
         return await ids_of(Device.id, *conds)
+    if object_type in ("dns_server", "firewall", "virt_cluster"):
+        return set(granted.get(object_type, set()))
+    if object_type == "dns_zone":
+        from app.models.dns import DNSZone
+        conds = []
+        if granted.get("dns_zone"): conds.append(in_values(DNSZone.id, granted["dns_zone"]))
+        if granted.get("dns_server"): conds.append(in_values(DNSZone.server_id, granted["dns_server"]))
+        return await ids_of(DNSZone.id, *conds)
     return set()
+
+
+async def has_global_read(session: AsyncSession, user: User) -> bool:
+    """看得到全域資料：管理員，或有 infra 授權。REST、MCP、搜尋、拓樸都用這一個判斷。"""
+    if getattr(user, "is_admin", False):
+        return True
+    return await visible_ids(session, user=user, object_type="infra") is None
+
+
+async def visible_types(session: AsyncSession, user: User) -> list[str]:
+    """這個帳號至少看得到一件的類型（ip 不列：跟著子網路）。空的＝零權限。"""
+    out = []
+    for t in GRANT_TYPES:
+        if t == "ip":
+            continue
+        v = await visible_ids(session, user=user, object_type=t)  # type: ignore[arg-type]
+        if v is None or v:
+            out.append(t)
+    return out
+
+
+async def dns_zone_scope(session: AsyncSession, user: User) -> set[uuid.UUID] | None:
+    """看得到哪些 DNS 網域。None＝全部，空集合＝都看不到。"""
+    return await visible_ids(session, user=user, object_type="dns_zone")
+
+
+async def firewall_scope(session: AsyncSession, user: User) -> set[uuid.UUID] | None:
+    """看得到哪些防火牆與路由器（整合實例 id）。None＝全部，空集合＝都看不到。"""
+    return await visible_ids(session, user=user, object_type="firewall")
+
+
+async def virt_scope(session: AsyncSession, user: User) -> set[uuid.UUID] | None:
+    """看得到哪些虛擬化叢集。None＝全部，空集合＝都看不到。"""
+    return await visible_ids(session, user=user, object_type="virt_cluster")
+
+
+def firewall_origins(scope: set[uuid.UUID]) -> set[str]:
+    """這些防火牆在 `source_origin` 裡的寫法（id 是 UUID，跨種類不會撞，所以每種都列）。"""
+    from app.services.nat_sources import SOURCES
+    return {f"{kind}:{i}" for kind in SOURCES for i in scope}
+
+
+def firewall_origin_cond(column: Any, scope: set[uuid.UUID] | None) -> Any | None:
+    """NAT 與 VPN 的 `source_origin`（`<種類>:<防火牆 id>`）過濾條件；None＝不必過濾。
+
+    手動建立或從 phpIPAM 匯入的不屬於任何一台防火牆：只有看得到全域資料的人才有。
+    「全部防火牆」的授權沒有全域資料，所以呼叫端傳進來的 scope 要用 firewall_data_scope。
+    """
+    if scope is None:
+        return None
+    return in_values(column, firewall_origins(scope), type_=String())
+
+
+async def firewall_data_scope(session: AsyncSession, user: User) -> set[uuid.UUID] | None:
+    """NAT 與 VPN 用的範圍：有全域資料＝None；「全部防火牆」＝現有的每一台（不含手動建立的）。"""
+    if await has_global_read(session, user):
+        return None
+    scope = await firewall_scope(session, user)
+    if scope is None:
+        from app.services.nat_sources import instance_names
+        return set(await instance_names(session))
+    return scope
+
+
+async def visible_ip_ids(session: AsyncSession, user: User, ids: Any) -> set[uuid.UUID]:
+    """這些 IP 記錄裡這個帳號看得到的（防火牆與 VM 的資料要不要給連結）。"""
+    want = {i for i in ids if i}
+    return set(await filter_visible(session, user=user, object_type="ip", object_ids=list(want))) if want else set()
 
 
 async def filter_visible(
@@ -456,20 +557,21 @@ async def filter_visible(
 
 
 # ─────────────────── 內建角色 ───────────────────
-_ALL_TYPES: list[str] = ["customer", "section", "subnet", "ip", "device", "rack", "location"]
+_ALL_TYPES: list[str] = list(OBJECT_TYPES)
+_READ_ALL: dict[str, str] = {**dict.fromkeys(_ALL_TYPES, "read"), "infra": "read"}
 
 # name → {object_type: level}（object_id=NULL wildcard）；部門管理員無 wildcard（依指派）
 DEFAULT_ROLES: dict[str, dict[str, str]] = {
-    "系統管理員": dict.fromkeys(_ALL_TYPES, "admin"),
-    "唯讀檢視者": dict.fromkeys(_ALL_TYPES, "read"),
-    "網路操作員": {**dict.fromkeys(_ALL_TYPES, "read"),
+    "系統管理員": {**dict.fromkeys(_ALL_TYPES, "admin"), "infra": "read"},
+    "唯讀檢視者": _READ_ALL,
+    "網路操作員": {**_READ_ALL,
                    "subnet": "write", "ip": "write", "device": "write"},
-    "稽核員": dict.fromkeys(_ALL_TYPES, "read"),
+    "稽核員": _READ_ALL,
     "部門管理員": {},  # 無 wildcard；由管理員指派特定單位/區段為 admin
     # 戰情室檢視者（2026-10-22）：所有物件唯讀，另外在戰情室（唯讀看板）看得到管理員限定的統計
     # （異常、DNS 比對、憑證、監控覆蓋、IP 變更評估、採集）。只放寬戰情室：那些功能自己的頁面、
     # REST 與 MCP 照舊只給管理員（見 services/warroom/common.full_access）。給電視用的帳號就掛這個
-    "戰情室檢視者": dict.fromkeys(_ALL_TYPES, "read"),
+    "戰情室檢視者": _READ_ALL,
 }
 WARROOM_ROLE = "戰情室檢視者"
 ROLE_DESCRIPTIONS: dict[str, str] = {
@@ -522,21 +624,38 @@ async def seed_default_roles(session: AsyncSession) -> int:
     return created
 
 
+def _drop_grants_of_deleted(session: Session, _ctx: Any, _instances: Any) -> None:
+    """刪除防火牆整合或虛擬化叢集時清掉指向它的授權。
+
+    十幾支刪除端點各自呼叫遲早會漏一支（以後新增的整合也是），所以在存檔時統一處理。
+    """
+    if not session.deleted:
+        return
+    from app.models.virt import VirtCluster
+    from app.services.nat_sources import models
+    firewalls = models()
+    for obj in list(session.deleted):
+        kind = "firewall" if isinstance(obj, firewalls) else "virt_cluster" if isinstance(obj, VirtCluster) else None
+        if kind:
+            session.execute(delete(Permission).where(Permission.object_type == kind, Permission.object_id == obj.id)
+                            .execution_options(synchronize_session=False))
+
+
+if not event.contains(Session, "before_flush", _drop_grants_of_deleted):
+    event.listen(Session, "before_flush", _drop_grants_of_deleted)
+
+
 async def purge_permissions_for_object(
     session: AsyncSession, *, object_type: str, object_id: Any,
 ) -> int:
     """物件被刪掉時，一併清掉指向它的授權。回傳清掉幾筆。
 
-    `permissions.object_id` 沒有外鍵（它指向七種表其中之一），所以沒有人會自動清。
+    `permissions.object_id` 沒有外鍵（它指向好幾種表其中之一），所以沒有人會自動清。
     留著雖然不會讓誰多拿到權限（物件已經不存在，比對永遠不會命中），但那是**看不見的
     垃圾**：權限頁列得出來卻點不進去，稽核時也解釋不了。與 principal 側同一套處理。
     """
-    from sqlalchemy import delete as _delete
-
-    from app.models.permission import Permission
-
     rows = (await session.execute(
-        _delete(Permission).where(
+        delete(Permission).where(
             Permission.object_type == object_type,
             Permission.object_id == object_id,
         ).returning(Permission.id)
@@ -556,7 +675,6 @@ async def visible_chain(session: AsyncSession, user: User, chain: list[dict[str,
     """
     if user.is_admin:
         return chain
-    from app.mcp.tools import has_global_read
     global_read: bool | None = None
     out = []
     for node in chain:

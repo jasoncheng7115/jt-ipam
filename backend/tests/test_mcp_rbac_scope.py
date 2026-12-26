@@ -176,9 +176,17 @@ _STATELESS_TOOLS = frozenset({
 
 def test_every_tool_is_classified():
     """新工具必須明確歸類，不能什麼都沒掛就上線。"""
-    from app.mcp.tools import ADMIN_TOOLS, GLOBAL_READ_TOOLS, TOOLS
+    from app.mcp.tools import (
+        ADMIN_TOOLS,
+        DNS_SCOPED_TOOLS,
+        FIREWALL_SCOPED_TOOLS,
+        GLOBAL_READ_TOOLS,
+        TOOLS,
+        VIRT_SCOPED_TOOLS,
+    )
     unclassified = (
-        set(TOOLS) - ADMIN_TOOLS - GLOBAL_READ_TOOLS - _PER_OBJECT_TOOLS - _STATELESS_TOOLS
+        set(TOOLS) - ADMIN_TOOLS - GLOBAL_READ_TOOLS - DNS_SCOPED_TOOLS - FIREWALL_SCOPED_TOOLS - VIRT_SCOPED_TOOLS
+        - _PER_OBJECT_TOOLS - _STATELESS_TOOLS
     )
     assert not unclassified, (
         f"這些 MCP 工具沒有歸類：{sorted(unclassified)}。"

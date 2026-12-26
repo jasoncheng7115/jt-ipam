@@ -48,7 +48,7 @@ RackFace = Literal["front", "rear"]
 RackKind = Literal["rack", "industrial", "shelf", "wire_shelf", "wood_shelf",
                    "angle_shelf", "kallax", "lackrack"]
 #: 表面顏色（各型態可用的見 services/rack.py 的 FINISHES；不適用的值畫圖時用該型態預設色）
-RackFinish = Literal["black", "white", "galvanized", "black_brown", "oak", "brown"]
+RackFinish = Literal["gray", "black", "white", "galvanized", "black_brown", "oak", "brown"]
 
 
 class RackBase(StrictModel):

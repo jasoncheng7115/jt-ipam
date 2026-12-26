@@ -5,9 +5,13 @@
 # 沒有開啟 Sunshine 遠端桌面時它只是閒置；裝不起來不影響其他功能。
 #
 # 安全：
-#   * 只綁 127.0.0.1，而且要用安裝時產生的密碼登入（/etc/jt-ipam/sunshine-gateway.secret，只有後端讀得到）。
+# 這個服務是啟動器（agent/jt_ipam_relay.py）：替每台 PC 各開一個 Gateway 行程，90 秒沒有人用就結束。
+#
+#   * 啟動器與 Gateway 都只綁 127.0.0.1，而且要密碼（/etc/jt-ipam/sunshine-gateway.secret，只有後端讀得到；
+#     這裡由 systemd 開好檔案從標準輸入交給它，服務帳號本身讀不到 /etc/jt-ipam）。
 #   * 動態使用者、唯讀檔案系統、沒有任何 capability；它只需要往外連各台 PC 的 Sunshine。
-#   * 每台 PC 的配對金鑰在 /var/lib/jt-ipam-sunshine-gateway/server/data.json，只有這個服務讀得到。
+#   * 配對資料由 jt-ipam 加密存在資料庫，用到時才交過來，寫在 /run（記憶體），行程結束就刪。
+#     /var/lib/jt-ipam-sunshine-gateway 只剩 1.0.32 以前留下的檔案，搬進資料庫之後會刪掉。
 # =============================================================================
 
 [Unit]
@@ -20,13 +24,13 @@ Wants=network-online.target
 Type=simple
 StateDirectory=jt-ipam-sunshine-gateway
 StateDirectoryMode=0700
-WorkingDirectory=/var/lib/jt-ipam-sunshine-gateway
-Environment=HOME=/var/lib/jt-ipam-sunshine-gateway
-# 設定檔一律以隨附的為準，不留手動改過的版本（改了會讓它對外開放）
-ExecStartPre=/usr/bin/install -D -m 0600 /opt/jt-ipam-sunshine-gateway/config.json server/config.json
-# 它自己的網頁沒有安裝；給一個空目錄，不然每次啟動都記一串錯誤
-ExecStartPre=/usr/bin/install -d static
-ExecStart=/opt/jt-ipam-sunshine-gateway/web-server
+RuntimeDirectory=jt-ipam-sunshine-gateway
+RuntimeDirectoryMode=0700
+StandardInput=file:/etc/jt-ipam/sunshine-gateway.secret
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/python3 -I /opt/jt-ipam-sunshine-gateway/jt_ipam_relay.py gateway --secret-file - --run-dir /run/jt-ipam-sunshine-gateway/pc --legacy /var/lib/jt-ipam-sunshine-gateway/server/data.json
+TimeoutStopSec=20
 Restart=on-failure
 RestartSec=3s
 

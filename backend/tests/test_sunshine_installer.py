@@ -59,7 +59,7 @@ def test_it_listens_on_loopback_where_the_backend_looks_for_it() -> None:
     bind = CONFIG["web_server"]["bind_address"]
     assert bind.startswith("127.0.0.1:")
     assert Settings.model_fields["sunshine_gateway_url"].default == f"http://{bind}"
-    assert gw.GATEWAY_USER == CONFIG["moonlight"]["pair_device_name"] == "jt-ipam"
+    assert gw.GATEWAY_ID == CONFIG["moonlight"]["pair_device_name"] == "jt-ipam"
     assert CONFIG["webrtc"]["ice_servers"] == [] and CONFIG["web_server"]["first_login_create_admin"] is True
 
 
@@ -67,7 +67,16 @@ def test_the_service_is_locked_down() -> None:
     for line in ("DynamicUser=yes", "NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict",
                  "StateDirectoryMode=0700", "PrivateDevices=yes", "UMask=0077"):
         assert f"\n{line}\n" in UNIT, line
-    assert "InaccessiblePaths=-/etc/jt-ipam" in UNIT
+    assert "InaccessiblePaths=-/etc/jt-ipam" in UNIT and "StandardInput=file:/etc/jt-ipam/sunshine-gateway.secret" in UNIT
+    # 配對資料只寫在記憶體檔案系統；舊檔的位置要跟以前一樣，升級才搬得到
+    assert "--run-dir /run/jt-ipam-sunshine-gateway/pc" in UNIT and "RuntimeDirectoryMode=0700" in UNIT
+    assert "--legacy /var/lib/jt-ipam-sunshine-gateway/server/data.json" in UNIT
+
+
+def test_the_launcher_is_installed_with_the_gateway() -> None:
+    text = (SRC / "install.sh").read_text(encoding="utf-8")
+    assert 'install -m 0644 "$REPO_ROOT/agent/jt_ipam_relay.py" "$SUNSHINE_PREFIX/jt_ipam_relay.py"' in text
+    assert "/opt/jt-ipam-sunshine-gateway/jt_ipam_relay.py" in UNIT
 
 
 def test_uninstall_removes_the_service_and_the_pairing_keys() -> None:

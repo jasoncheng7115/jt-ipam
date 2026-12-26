@@ -270,7 +270,8 @@ function deviceLinkCell(devId: string | null, name?: string | null) {
 async function loadOpts() {
   try {
     void ensureCustomersLoaded();
-    const fws = await listFirewalls().catch(() => ({ items: [] as OPNsenseFirewall[] }));
+    // OPNsense 的清單只有管理員讀得到（給「來源防火牆」下拉用）：非管理員不必打這一支
+    const fws = _authBtn.me?.is_admin ? await listFirewalls().catch(() => ({ items: [] as OPNsenseFirewall[] })) : { items: [] };
     firewalls.value = (fws.items ?? []) as OPNsenseFirewall[];
     void devFilter.search();
   } catch { /* 先靜默；refresh 會報網路問題 */ }
@@ -437,11 +438,13 @@ const allCols = computed<DataTableColumns<NAT>>(() => autoSort([
   {
     title: t("common.actions"), key: "actions", className: "col-actions", width: 96,
     render: (r) => h(NSpace, { size: 2, wrapItem: false, wrap: false }, () => [
+      // 異動 NAT 要管理員：其他帳號只給「檢視」，不要擺一個按下去才被拒絕的按鈕
+      ...(!_authBtn.me?.is_admin ? [iconAction(EyeIcon, t("common.view"), () => openEdit(r, true))] : [
       iconAction(EditIcon, t("common.edit"), () => openEdit(r)),
       h(NPopconfirm, { onPositiveClick: () => del(r) }, {
         trigger: () => iconAction(DeleteIcon, t("common.delete"), () => {}, "error"),
         default: () => t("common.confirm_delete"),
-      }),
+      })]),
     ]),
   },
 ]));
@@ -468,7 +471,7 @@ onMounted(() => { void refresh(); void loadOpts(); });
         <template #icon><n-icon><RefreshIcon /></n-icon></template>
         {{ t("common.refresh") }}
       </n-button>
-      <n-button type="primary" :disabled="_authBtn.me?.can_edit === false" @click="openCreate">
+      <n-button type="primary" :disabled="!_authBtn.me?.is_admin" @click="openCreate">
         <template #icon><n-icon><PlusIcon /></n-icon></template>
         {{ t("common.create") }}
       </n-button>
@@ -509,7 +512,7 @@ onMounted(() => { void refresh(); void loadOpts(); });
       />
     </n-space>
 
-    <n-space v-if="checkedKeys.length" align="center"
+    <n-space v-if="checkedKeys.length && _authBtn.me?.is_admin" align="center"
              style="margin-bottom: 8px; padding: 8px 12px; background: rgba(127,127,127,0.08); border-radius: 6px;">
       <span>{{ t("common.selected_n", { n: checkedKeys.length }) }}</span>
       <n-popconfirm @positive-click="doBulkDelete">
@@ -642,7 +645,7 @@ onMounted(() => { void refresh(); void loadOpts(); });
           <template #icon><n-icon><CancelIcon /></n-icon></template>
           {{ viewOnly ? t("common.close") : t("common.cancel") }}
         </n-button>
-        <n-button v-if="viewOnly && _authBtn.me?.can_edit !== false" @click="openEdit(editing!, false)">
+        <n-button v-if="viewOnly && _authBtn.me?.is_admin" @click="openEdit(editing!, false)">
           <template #icon><n-icon><EditIcon /></n-icon></template>
           {{ t("common.edit") }}
         </n-button>

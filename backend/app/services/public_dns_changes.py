@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.sqlin import in_values
 from app.models.cloudflare import DNSPublicChange
-from app.models.dns import PUBLIC_DNS_TYPES, DNSServer
+from app.models.dns import PUBLIC_DNS_TYPES, DNSServer, DNSZone
 
 _log = logging.getLogger("jt_ipam.public_dns_changes")
 
@@ -126,9 +126,16 @@ SORTS = {"at": DNSPublicChange.at, "change": DNSPublicChange.change, "name": fun
 
 
 async def page(session: AsyncSession, *, q: str | None = None, name: str | None = None,
-               sort: str | None = None, order: str = "asc", limit: int = 100, offset: int = 0) -> dict[str, Any]:
+               sort: str | None = None, order: str = "asc", limit: int = 100, offset: int = 0,
+               zone_ids: set[uuid.UUID] | None = None) -> dict[str, Any]:
+    """`zone_ids`：只看這幾個網域的（依授權過濾）。歷史記的是名稱，所以要伺服器與網域名稱一起比；
+    已經移走的網域沒有授權可以對，只有看得到全部的人看得到。"""
     stmt = (select(DNSPublicChange, DNSServer.name).join(DNSServer, DNSServer.id == DNSPublicChange.server_id)
             .where(DNSServer.enabled.is_(True)))
+    if zone_ids is not None:
+        stmt = stmt.where(select(DNSZone.id).where(
+            DNSZone.server_id == DNSPublicChange.server_id, func.lower(DNSZone.name) == func.lower(DNSPublicChange.zone),
+            in_values(DNSZone.id, zone_ids)).correlate(DNSPublicChange).exists())
     if name:
         stmt = stmt.where(DNSPublicChange.name == name)
     if text := (q or "").strip().lower():

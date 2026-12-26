@@ -106,7 +106,7 @@ async def test_what_each_person_sees(client, db_session, auth_headers, gateway) 
     r = (await client.get(url, headers=auth(player))).json()
     assert r["can_connect"] and not r["can_manage"] and r["paired"] and r["config"] is None
     assert [a["id"] for a in r["apps"]] == ["desk", "vmon"] and "app_id" not in r["apps"][0]
-    assert r["limits"]["fps"] == 60
+    assert r["limits"]["fps"] == 30                               # PC 設 60，全站預設 30，取低的
 
     r = (await client.get(url, headers=auth(manager))).json()     # 能管理不代表能連
     assert not r["can_connect"] and r["can_manage"]
@@ -303,7 +303,7 @@ async def test_ticket_is_for_people_on_the_list_only(client, db_session, auth_he
     assert r.status_code == 201, r.text
     out = r.json()
     assert out["ticket"] not in out["ws_path"] and out["ws_path"].endswith(f"/sunshine/ws?session={out['session_id']}")
-    assert out["limits"] == {"width": host.max_width, "height": host.max_height, "fps": host.max_fps,
+    assert out["limits"] == {"width": host.max_width, "height": host.max_height, "fps": 30,
                              "bitrate_kbps": host.max_bitrate_kbps}
     assert all(out["ticket"] not in k for k in redis.store) and list(redis.ttl.values()) == [30]
     again = await client.post(url, headers=auth(a), json=req)

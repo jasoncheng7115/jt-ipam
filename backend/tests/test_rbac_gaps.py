@@ -239,7 +239,7 @@ async def test_mcp_ip_lookup_survives_overlapping_subnets(db_session, admin_user
 
 @pytest.mark.anyio
 async def test_firewall_view_guards_are_consistent() -> None:
-    """唯讀檢視頁需要的端點必須是 global_read；異動與「即時連設備」必須是 admin。
+    """唯讀檢視頁需要的端點必須依防火牆授權（含全域讀取）；異動與「即時連設備」必須是 admin。
 
     背景：pfSense 的規則／別名原本是 admin-only，但前端「防火牆 (pfSense)」檢視頁
     掛在「進階」（非管理區），所以具全域讀取的非 admin 看得到選單卻撞 403。
@@ -271,7 +271,7 @@ async def test_firewall_view_guards_are_consistent() -> None:
         for m in methods - {"HEAD", "OPTIONS"}:
             found[(m, path)] = g
 
-    # 檢視頁要用的 → 必須是 global_read（不能是 admin-only）
+    # 檢視頁要用的 → 必須依防火牆授權（不能是 admin-only）
     for key in (
         ("GET", "/api/v1/pfsense"),
         ("GET", "/api/v1/pfsense/{fw_id}/rules"),
@@ -281,7 +281,8 @@ async def test_firewall_view_guards_are_consistent() -> None:
         ("GET", "/api/v1/fortigate/{fw_id}/addresses"),
     ):
         assert key in found, f"{key} 路由不存在，測試需更新"
-        assert "require_global_read" in found[key], f"{key} 不是 global_read → 檢視頁會撞 403"
+        # 2026-12-25 起可以逐台授權：firewall_scope 包含全域讀取（None＝全部），並依路徑上的那一台檢查
+        assert "firewall_scope" in found[key], f"{key} 沒有依防火牆授權把關 → 檢視頁會撞 403 或看到別台"
         assert "require_admin" not in found[key], f"{key} 仍掛 admin → 檢視頁會撞 403"
 
     # 異動與即時連設備 → 必須是 admin

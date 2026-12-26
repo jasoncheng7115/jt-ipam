@@ -70,7 +70,25 @@ _OTHER_PATTERN = ('<pattern id="rd-other" width="14" height="14" patternUnits="u
 #: 角鋼：post＝立柱正面、edge＝另一片翼（側面看過去的那條邊）、beam＝鋼橫桿、hole＝葫蘆孔
 #: KALLAX：frame＝外框與隔板、cell＝格子裡面（沒有背板，看到的是更深一點的內側）
 #: LACK：wood＝桌面與桌腳
+#: 機櫃：shell＝櫃體外殼、edge＝外殼與設備區的框線、inner＝設備區、side＝走線空間、tick＝理線槽刻線、
+#:       post＝安裝孔立柱、panel＝頂板與底座、line＝頂板與底座的框線
 FINISH_COLORS: dict[str, dict[str, dict[str, str]]] = {
+    "rack": {
+        "gray": {"shell": "#f7f8f9", "edge": "#888", "inner": "#f5f5f5", "side": "#eceef0",
+                 "tick": "#c4c9cf", "post": "#c3c8ce", "panel": "#cdd2d8", "line": "#888"},
+        "white": {"shell": "#fdfdfd", "edge": "#8a9098", "inner": "#fafafa", "side": "#f6f7f8",
+                  "tick": "#d5d9dd", "post": "#f4f5f6", "panel": "#f3f4f6", "line": "#8a9098"},
+        "black": {"shell": "#3a3d42", "edge": "#1a1c1f", "inner": "#e6e7e9", "side": "#2e3136",
+                  "tick": "#55595f", "post": "#3c4046", "panel": "#26282c", "line": "#0f1113"},
+    },
+    "industrial": {
+        "gray": {"shell": "#f7f8f9", "edge": "#888", "inner": "#eceef1", "side": "#eceef0",
+                 "tick": "#c4c9cf", "post": "#c3c8ce", "panel": "#8a9098", "line": "#5a5f69"},
+        "white": {"shell": "#fdfdfd", "edge": "#8a9098", "inner": "#fafafa", "side": "#f6f7f8",
+                  "tick": "#d5d9dd", "post": "#f4f5f6", "panel": "#f3f4f6", "line": "#8a9098"},
+        "black": {"shell": "#3a3d42", "edge": "#1a1c1f", "inner": "#e6e7e9", "side": "#2e3136",
+                  "tick": "#55595f", "post": "#3c4046", "panel": "#26282c", "line": "#0f1113"},
+    },
     "angle_shelf": {
         "black": {"post": "#303338", "edge": "#1c1e21", "beam": "#35383d",
                   "hole": "rgba(255,255,255,0.32)"},
@@ -237,7 +255,7 @@ def _brace(left: float, u: int, levels: int,
 
 def _frame(kind: str, left: float, u: int, COL_W: float,
            bounds: list[float], brace_levels: int = 0,
-           board_px: float = 0.0, open_top: bool = False) -> list[str]:
+           board_px: float = 0.0, open_top: bool = False, finish: str | None = None) -> list[str]:
     """依型態畫外框：標準／工業是箱體，層架類不封邊，鍍鉻層架另外畫兩根圓管立柱。
 
     `bounds` 是每一層的邊界 y（共 u+1 個，由上往下）—— 層架的層高可以一層一層不同，
@@ -252,9 +270,10 @@ def _frame(kind: str, left: float, u: int, COL_W: float,
     # 東西就放在那裡。所以開放頂端時立柱從 boards[0] 起算，不是從畫面最上緣。
     p_top = boards[0]
     p_h = bounds[u] - p_top
+    c = _palette("industrial" if kind == "industrial" else "rack", finish)
     if kind == "industrial":
         return [f'<rect x="{left}" y="{top}" width="{COL_W}" height="{h}" '
-                f'fill="#eceef1" stroke="#5a5f69" stroke-width="4"/>']
+                f'fill="{c["inner"]}" stroke="{c["line"]}" stroke-width="4"/>']
     if kind == "wire_shelf":
         post = 11.0
 
@@ -310,14 +329,14 @@ def _frame(kind: str, left: float, u: int, COL_W: float,
         return [f'<rect x="{left}" y="{b - bd}" width="{COL_W}" height="{bd}" '
                 f'fill="#8b9096"/>' for b in boards]
     return [f'<rect x="{left}" y="{top}" width="{COL_W}" height="{h}" '
-            f'fill="#f5f5f5" stroke="#888" stroke-width="1.5"/>']
+            f'fill="{c["inner"]}" stroke="{c["edge"]}" stroke-width="1.5"/>']
 
 
 #: 機櫃的導軌（立柱）寬，與前端匯出的 sideWidth() 相同
 _RAIL_W = 8.0
 
 
-def _channels(left: float, top: float, h: float, COL_W: float, side: float) -> list[str]:
+def _channels(left: float, top: float, h: float, COL_W: float, side: float, c: dict[str, str]) -> list[str]:
     """櫃體外殼＋兩側走線空間（刻線＝理線槽）＋導軌。
 
     與前端 `buildRacksSvg` 同一套畫法與配色 —— 這是同一張圖的第三份實作，
@@ -326,18 +345,18 @@ def _channels(left: float, top: float, h: float, COL_W: float, side: float) -> l
     sw = _RAIL_W
     x0 = left - sw - side
     out = [f'<rect x="{x0:.2f}" y="{top}" width="{COL_W + 2 * sw + 2 * side:.2f}" height="{h}" '
-           f'fill="#f7f8f9" stroke="#888" stroke-width="1.5"/>']
+           f'fill="{c["shell"]}" stroke="{c["edge"]}" stroke-width="1.5"/>']
     for cx in (x0, left + COL_W + sw):
         out.append(f'<rect class="rack-channel" x="{cx:.2f}" y="{top}" width="{side:.2f}" '
-                   f'height="{h}" fill="#eceef0"/>')
+                   f'height="{h}" fill="{c["side"]}"/>')
         ty = top + 7
         while ty < top + h:
             out.append(f'<line x1="{cx + 2:.2f}" y1="{ty}" x2="{cx + side - 2:.2f}" y2="{ty}" '
-                       f'stroke="#c4c9cf" stroke-width="1.5"/>')
+                       f'stroke="{c["tick"]}" stroke-width="1.5"/>')
             ty += 14
     for px in (left - sw, left + COL_W):
         out.append(f'<rect x="{px:.2f}" y="{top}" width="{sw}" height="{h}" '
-                   f'fill="#c3c8ce" stroke="#8a8f95" stroke-width="0.5"/>')
+                   f'fill="{c["post"]}" stroke="#8a8f95" stroke-width="0.5"/>')
     return out
 
 
@@ -441,10 +460,10 @@ def _lack(left: float, COL_W: float, side: float, bounds: list[float], boards: l
     return out
 
 
-def _cabinet_panels(kind: str, left: float, COL_W: float, edge: float, top: float,
+def _cabinet_panels(c: dict[str, str], left: float, COL_W: float, edge: float, top: float,
                     roof: float, bottom: float, base: float) -> list[str]:
     """機櫃的頂板與底座：整個櫃寬（含走線空間與導軌）的實心板，與畫面同色。"""
-    fill, line = ("#8a9098", "#5a5f69") if kind == "industrial" else ("#cdd2d8", "#888")
+    fill, line = c["panel"], c["line"]
     x0, w = left - edge, COL_W + 2 * edge
     return [
         f'<rect class="rack-roof" x="{x0:.2f}" y="{top - roof:.2f}" width="{w:.2f}" '
@@ -500,10 +519,10 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
     elif kind == "lackrack":
         body = _lack(rack_left, COL_W, side, bounds, bl, rows_drawn, floor_px, finish)
     else:
-        body = [*(_channels(rack_left, top, bounds[rows_drawn] - top, COL_W, side) if channels else []),
-                *_frame(kind, rack_left, rows_drawn, COL_W, bounds, brace_levels, board_px, open_top)]
+        body = [*(_channels(rack_left, top, bounds[rows_drawn] - top, COL_W, side, _palette(kind, finish)) if channels else []),
+                *_frame(kind, rack_left, rows_drawn, COL_W, bounds, brace_levels, board_px, open_top, finish)]
         if kind in ("rack", "industrial") and (top_px or bl[-1]):
-            body += _cabinet_panels(kind, rack_left, COL_W, edge, top, top_px, bounds[rows_drawn],
+            body += _cabinet_panels(_palette(kind, finish), rack_left, COL_W, edge, top, top_px, bounds[rows_drawn],
                                     bl[-1])
 
     p: list[str] = [

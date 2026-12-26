@@ -71,7 +71,7 @@ RDP_ENGINE_DIAL_SITES = (
 
 #: guacd 引擎（RDP／VNC／SSH）：交給 guacd 的 hostname／port 也必須是通道的位址
 GUACD_DIAL_SITES = {
-    "rdp_console": '"hostname": tunnel.host, "port": str(tunnel.port),',
+    "rdp_console": "guacd_rdp_params(tunnel.host, tunnel.port, username, password, domain",
     "vnc_console": 'params = guacd_vnc_params(dial_host, dial_port, username, password)',
     # ssh 的 host／port 在上面已經換成通道的位址（`host, port = tunnel.host, tunnel.port`）
     "ssh_console": '"hostname": host, "port": str(port), "username": username,',

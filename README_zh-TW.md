@@ -1,4 +1,6 @@
-# jt-ipam v1.0.32
+# jt-ipam v1.0.33
+
+### 為整合而生的 IPAM
 
 [![License](https://img.shields.io/github/license/jasoncheng7115/jt-ipam?color=blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/jasoncheng7115/jt-ipam)](https://github.com/jasoncheng7115/jt-ipam/commits/main)
@@ -128,6 +130,9 @@ SOL 只是把主機的**序列埠**轉播出來，所以主機端要先設好序
 
 - **階層繼承**：授權上層（如某客戶或區段）自動涵蓋其下所有物件（子網路 → IP；地點 → 機櫃 → 裝置）
 - 每種物件類型可用 **「全部」wildcard**
+- **DNS 可以只授權單一伺服器或網域**（一個 Cloudflare 帳號算一台伺服器），只有讀取
+- **防火牆與路由器可以逐台授權**（連同從它同步來的 NAT 與 VPN），**虛擬化平台可以逐個叢集授權**，只有讀取
+- **「全域資料」**（防火牆、NAT、VPN、虛擬化、VLAN、VRF 與全部 DNS）是獨立的讀取授權，「全部子網路」不包含它
 - **5 個內建角色**：系統管理員、唯讀檢視者、網路操作員、稽核員、部門管理員
 - 可見性處處強制：清單端點、全域搜尋、拓樸圖、所有下拉選單，永遠只會出現使用者可見的物件。預設關閉（deny-by-default）。
 
@@ -326,3 +331,8 @@ jt-ipam/
 ## 授權
 
 AGPL-3.0-or-later｜商業支援請聯繫 Jason Tools。
+
+### 設備圖
+
+設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
+型號的高度、連接埠與電源等規格來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0）。它沒有的常見型號，由 jt-ipam 依原廠公開的規格補上。

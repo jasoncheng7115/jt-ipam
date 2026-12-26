@@ -21,6 +21,7 @@ const outside = (s: CfService) => (s.names.length ? s.names : [s.hostname ?? "*"
 function noTarget(s: CfService): string {
   if (!s.serves) return t("cf_tunnel.fixed_reply", { code: s.port ?? "" });
   if (s.scheme === "hello_world") return t("cf_tunnel.hello_world");
+  if (s.target_hidden) return t("dns_records.target_hidden");
   if (s.resolved_by === "ambiguous") return t("cf_tunnel.target_ambiguous");
   return s.host ? t("cf_tunnel.target_unknown") : "—";
 }

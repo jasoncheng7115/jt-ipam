@@ -57,7 +57,10 @@ export function installWebCodecs(): void {
   FakeDecoder.all = [];
   FakeFrame.open = 0;
   vi.stubGlobal("VideoDecoder", FakeDecoder);
-  vi.stubGlobal("EncodedVideoChunk", class { constructor(o: FakeChunk) { Object.assign(this, o); } });
+  // 時間戳是整數微秒，瀏覽器會直接去掉小數
+  vi.stubGlobal("EncodedVideoChunk", class {
+    constructor(o: FakeChunk) { Object.assign(this, o, { timestamp: Math.trunc(o.timestamp) }); }
+  });
 }
 
 /** 手動推進的 requestAnimationFrame */

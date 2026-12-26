@@ -222,7 +222,7 @@ sperm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null 
 # 3c. Reference-data refresh (GeoIP / OUI / Recog): the timers are enabled and each unit
 #     really runs to Result=success. Until 2026-09-29 install never installed these at all,
 #     and the OUI unit on hosts that had one pointed at a script that was never committed.
-for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh; do
+for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-ipam-device-library-refresh; do
     if ! dex systemctl is-enabled --quiet "$unit.timer" 2>/dev/null; then
         fail "$unit.timer is not enabled"
         continue
@@ -253,6 +253,18 @@ if grep -q 'Recog fingerprint database was not installed' "/tmp/$NAME.install.lo
     fail "install failed to install Recog by itself:"; grep -A1 'Recog fingerprint database was not installed' "/tmp/$NAME.install.log" | head -4
 else
     pass "install installed Recog without warnings"
+fi
+# The device model library ships with jt-ipam: every host must have it, online or not
+if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
+        >"/tmp/$NAME.devlib.log" 2>&1; then
+    pass "Device model library: $(tr '\t' ' ' <"/tmp/$NAME.devlib.log" | head -1)"
+else
+    fail "Device model library is not installed: $(head -3 "/tmp/$NAME.devlib.log")"
+fi
+if grep -q 'Device model library was not imported' "/tmp/$NAME.install.log" 2>/dev/null; then
+    fail "install failed to import the device model library by itself"
+else
+    pass "install imported the device model library without warnings"
 fi
 
 # 4. doctor must agree with reality -- a diagnostic that lies is worse than none.

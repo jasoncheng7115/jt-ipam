@@ -10,11 +10,17 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import Field, model_validator
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import (
+    CurrentUser,
+    FirewallDataScope,
+    firewall_data_scope,
+    require_admin,
+    require_global_read,
+)
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.sqlin import in_values
@@ -36,6 +42,7 @@ from app.models.physical import (
 from app.schemas.base import Paginated, StrictModel
 from app.services.device_port_filter import is_pseudo_iface, prune_pseudo_ports
 from app.services.device_port_filter import load_patterns as load_pseudo_patterns
+from app.services.permission import filter_visible, firewall_origin_cond
 from app.services.physical_links import (
     ensure_cable_ports_free,
     ensure_outlet_free,
@@ -47,6 +54,8 @@ from app.services.power_scenario import preview_failure
 from app.services.power_summary import feed_detail, feed_summaries, rack_summary
 
 router = APIRouter(tags=["physical"], dependencies=[Depends(require_global_read)])
+#: 站對站 VPN：防火牆可以逐台授權，看得到的那幾台同步來的通道也看得到
+vpn_router = APIRouter(tags=["physical"], dependencies=[Depends(firewall_data_scope)])
 
 
 async def _audit(
@@ -1473,17 +1482,20 @@ class VPNTunnelWrite(StrictModel):
         return self
 
 
-@router.get("/vpn-tunnels", response_model=Paginated[VPNTunnelRead])
+@vpn_router.get("/vpn-tunnels", response_model=Paginated[VPNTunnelRead])
 async def list_vpn(
-    _user: CurrentUser,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallDataScope,
     page: int = Query(1, ge=1, le=10_000), page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[VPNTunnelRead]:
+    mine = firewall_origin_cond(VPNTunnel.source_origin, scope)
+    cond = true() if mine is None else mine
     rows = list((await session.execute(
-        select(VPNTunnel).order_by(VPNTunnel.name)
+        select(VPNTunnel).where(cond).order_by(VPNTunnel.name)
         .offset((page - 1) * page_size).limit(page_size)
     )).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(VPNTunnel)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(VPNTunnel).where(cond)) or 0)
 
     # 解析 a/b device 名稱供前端顯示對接關係
     dev_ids = {d for r in rows for d in (r.a_device_id, r.b_device_id) if d}
@@ -1494,10 +1506,16 @@ async def list_vpn(
                 select(Device.id, Device.name).where(Device.id.in_(dev_ids))  # bounded: one page (≤ 500)
             )).all()
         }
+    if scope is not None:              # 兩端的裝置要另外有權限才給名稱與連結
+        names = {i: names[i] for i in await filter_visible(
+            session, user=user, object_type="device", object_ids=list(names))}
 
     items: list[VPNTunnelRead] = []
     for r in rows:
         item = VPNTunnelRead.model_validate(r)
+        if scope is not None:
+            item.a_device_id = r.a_device_id if r.a_device_id in names else None
+            item.b_device_id = r.b_device_id if r.b_device_id in names else None
         item.a_device_name = names.get(r.a_device_id) if r.a_device_id else None
         item.b_device_name = names.get(r.b_device_id) if r.b_device_id else None
         item.peered = r.b_device_id is not None

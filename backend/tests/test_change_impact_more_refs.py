@@ -73,6 +73,7 @@ async def test_newer_integration_endpoints_are_listed(db_session, admin_user) ->
     from app.models.isoinsight import IsoInsightSource
     from app.models.notification import WebhookSubscription
     from app.models.ocs import OcsServer
+    from app.models.relay_node import RelayNode
     from app.models.rustdesk import RustDeskServer
     from app.models.scan_agent import ScanAgent
     from app.models.virt import ProxmoxInstance
@@ -89,6 +90,7 @@ async def test_newer_integration_endpoints_are_listed(db_session, admin_user) ->
         OcsServer(name=f"ocs-{t}", base_url="https://192.0.2.3", db_host=OLD),
         RustDeskServer(name=f"rd-{t}", hbbs_host=f"{OLD}:21116", relay_host=f"{OLD}:21117"),
         ScanAgent(name=f"agent-{t}", agent_url=f"https://{OLD}:8443"),
+        RelayNode(name=f"relay-{t}", public_url=f"https://{OLD}:9443"),
         WebhookSubscription(name=f"hook-{t}", target_url=f"https://{OLD}/hooks/ipam", secret_enc=b"x",
                             secret_nonce=b"x"),
     ])
@@ -96,7 +98,7 @@ async def test_newer_integration_endpoints_are_listed(db_session, admin_user) ->
     got = {(f.params["kind"], f.params["field"]) for f in _by_rule(res, "config.integration_endpoint")}
     assert {("adguard", "api_url"), ("isoinsight", "base_url"), ("proxmox", "extra_api_urls"),
             ("ocs", "db_host"), ("rustdesk", "hbbs_host"), ("rustdesk", "relay_host"),
-            ("scan_agent", "agent_url"), ("webhook", "target_url")} <= got
+            ("scan_agent", "agent_url"), ("relay_node", "public_url"), ("webhook", "target_url")} <= got
     # PVE 主網址不是這個位址，不可以因為其他節點有它就連主網址一起列
     assert ("proxmox", "api_url") not in got
 

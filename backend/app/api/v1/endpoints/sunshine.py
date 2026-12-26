@@ -125,7 +125,7 @@ async def _settings_read(session: AsyncSession) -> SunshineSettingsRead:
     live = await session.scalar(select(func.count()).select_from(SunshineSession).where(
         SunshineSession.status.in_(LIVE_STATUSES)))
     return SunshineSettingsRead(enabled=cfg.enabled, capacity=cfg.capacity, idle_minutes=cfg.idle_minutes,
-                                max_minutes=cfg.max_minutes, gateway=state, hosts=int(hosts or 0), live=int(live or 0))
+                                max_minutes=cfg.max_minutes, max_fps=cfg.max_fps, gateway=state, hosts=int(hosts or 0), live=int(live or 0))
 
 
 @router.get("/sunshine/settings", response_model=SunshineSettingsRead, dependencies=[Depends(require_admin)])
@@ -161,14 +161,15 @@ async def _host_read(session: AsyncSession, user: User, ip: IPAddress) -> Sunshi
     out = SunshineHostRead(can_connect=connect, can_manage=manage)
     if not (connect or manage):
         return out
-    out.site_enabled = (await sunshine.load_settings(session)).enabled
+    site = await sunshine.load_settings(session)
+    out.site_enabled, out.site_max_fps = site.enabled, site.max_fps
     host = await sunshine.host_for(session, ip.id)
     if host is None:
         return out
     out.paired = host.pair_state == "paired" and host.paired_address == sunshine.address_of(ip)
     out.host_name = host.host_name
     out.apps = sunshine.usable_apps(host)
-    out.limits = sunshine.limits_of(host)
+    out.limits = sunshine.limits_of(host, site)
     if host.host_unique_id:
         used = (await session.execute(select(SunshineSession).where(
             SunshineSession.host_unique_id == host.host_unique_id,

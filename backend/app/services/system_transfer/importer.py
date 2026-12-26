@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Uuid as GenericUUID
 
+from app.models.permission import Permission
 from app.services.system_transfer import registry, secrets
 
 
@@ -292,6 +293,37 @@ async def _wipe(session: AsyncSession, names: list[str], *, protect_user_id: uui
             pass
 
 
+#: 0267 起全域讀取是獨立的授權（infra）。更早的匯出檔裡，下面任一類的「全部」就代表看得到全域資料
+_INFRA_SINCE = 267
+_ONCE_GLOBAL = ("customer", "section", "subnet", "device", "rack", "location")
+
+
+def predates_infra(schema_version: Any) -> bool:
+    """匯出檔的資料表版本早於 0267（或沒有寫版本）：匯入後要補上全域資料的授權。"""
+    head = str(schema_version or "").partition("_")[0]
+    return not head.isdigit() or int(head) < _INFRA_SINCE
+
+
+async def _once_global(session: AsyncSession) -> set[tuple[str, uuid.UUID]]:
+    """有任一類「全部」授權、但沒有全域資料授權的對象。"""
+    p = Permission
+    rows = await session.execute(select(p.principal_type, p.principal_id, p.object_type).where(p.object_id.is_(None)))
+    have: dict[tuple[str, uuid.UUID], set[str]] = {}
+    for kind, pid, otype in rows.all():
+        have.setdefault((kind, pid), set()).add(otype)
+    return {who for who, types in have.items() if "infra" not in types and types & set(_ONCE_GLOBAL)}
+
+
+async def _keep_global_read(session: AsyncSession, before: set[tuple[str, uuid.UUID]]) -> int:
+    """舊匯出檔帶進來的帳號與群組，看得到的範圍跟原本一樣（與升級 0267 相同）。
+    `before` 是匯入前這台就有的對象：那是在新版設定的，不替它們加權限。"""
+    added = await _once_global(session) - before
+    for kind, pid in added:
+        session.add(Permission(object_type="infra", object_id=None, principal_type=kind, principal_id=pid, level="read"))
+    await session.flush()
+    return len(added)
+
+
 async def apply_import(
     session: AsyncSession,
     inner: dict[str, Any],
@@ -300,6 +332,7 @@ async def apply_import(
     dry_run: bool = False,
     scope: list[str] | None = None,
     actor_user_id: uuid.UUID | None = None,
+    old_permissions: bool = False,
 ) -> dict[str, Any]:
     """套用匯入。回 report dict（各表計數 + 中央機密計數 + mode/dry_run）。"""
     if mode not in ("merge", "replace"):
@@ -315,6 +348,7 @@ async def apply_import(
     if skipped:
         report["skipped"] = skipped
 
+    known = await _once_global(session) if old_permissions and mode == "merge" else set()
     if mode == "replace":
         await _wipe(session, present, protect_user_id=actor_user_id)
 
@@ -330,6 +364,9 @@ async def apply_import(
     # 中央機密（encrypted_secrets）：以目標金鑰重加密後 upsert
     if central_in:
         report["central_secrets"] = await _import_central(session, central_in, mode=mode)
+
+    if old_permissions and "permissions" in present and (n := await _keep_global_read(session, known)):
+        report["global_read_kept"] = n
 
     if dry_run:
         await session.rollback()
@@ -372,6 +409,7 @@ async def apply_import_stream(
     mode: str = "merge",
     dry_run: bool = False,
     actor_user_id: uuid.UUID | None = None,
+    old_permissions: bool = False,
 ) -> dict[str, Any]:
     """與 apply_import 相同的匯入，但資料一批一批來（`streaming.iter_events`），不整份放進記憶體。
 
@@ -393,6 +431,7 @@ async def apply_import_stream(
     report: dict[str, Any] = {"mode": mode, "dry_run": dry_run, "tables": {}}
     skipped = {n: NEVER_IMPORT[n] for n in NEVER_IMPORT if n in counts}
 
+    known = await _once_global(session) if old_permissions and mode == "merge" else set()
     if mode == "replace":
         await _wipe(session, present, protect_user_id=actor_user_id)
 
@@ -470,6 +509,9 @@ async def apply_import_stream(
     if central:
         report["central_secrets"] = await _import_central(session, central, mode=mode)
 
+    if old_permissions and "permissions" in present and (n := await _keep_global_read(session, known)):
+        report["global_read_kept"] = n
+
     if dry_run:
         await session.rollback()
     else:
@@ -500,13 +542,15 @@ async def import_file(
 
     if scanned is None:
         scanned = await asyncio.to_thread(streaming.scan, path, passphrase)
+    old = predates_infra(scanned.metadata.get("schema_version"))
     if scanned.counts is None:
         # 沒有 counts 的檔案（目前沒有任何一版這樣寫）：照舊整份載入
         def _load() -> dict[str, Any]:
             return crypto.open_envelope(json.loads(Path(path).read_bytes().decode("utf-8")), passphrase)
         inner = await asyncio.to_thread(_load)
-        return await apply_import(session, inner, mode=mode, dry_run=dry_run, actor_user_id=actor_user_id)
+        return await apply_import(session, inner, mode=mode, dry_run=dry_run, actor_user_id=actor_user_id,
+                                  old_permissions=old)
     return await apply_import_stream(
         session, streaming.iter_events(path, passphrase), counts=scanned.counts,
-        mode=mode, dry_run=dry_run, actor_user_id=actor_user_id,
+        mode=mode, dry_run=dry_run, actor_user_id=actor_user_id, old_permissions=old,
     )

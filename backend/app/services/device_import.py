@@ -22,6 +22,7 @@ import ipaddress
 import re
 import uuid
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from typing import Any
 
 from pydantic import ValidationError
@@ -35,7 +36,8 @@ from app.schemas.device import DeviceCreate, DeviceUpdate
 
 MAX_ROWS = 5000
 FIELDS = ("name", "fqdn", "ip", "type", "vendor", "model", "serial", "location", "rack",
-          "u_position", "u_size", "rack_face", "unit", "description")
+          "u_position", "u_size", "rack_face", "unit", "description",
+          "lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until")
 
 # 檔頭 → 欄位。標準欄名＋清單匯出在三種語言下的檔頭（與前端語言檔一致，有守門測試比對）。
 HEADER_ALIASES: dict[str, tuple[str, ...]] = {
@@ -53,6 +55,11 @@ HEADER_ALIASES: dict[str, tuple[str, ...]] = {
     "rack_face": ("rack_face", "安裝方向", "mount face", "取り付け面"),
     "unit": ("unit", "customer", "customer_id", "customers", "單位", "単位", "顧客"),
     "description": ("description", "說明", "説明", "描述", "備註", "note"),
+    "lifecycle": ("lifecycle", "資產狀態", "狀態", "asset status", "status", "資産状態"),
+    "asset_tag": ("asset_tag", "資產編號", "asset tag", "資産番号"),
+    "purchased_on": ("purchased_on", "採購日", "purchase date", "購入日"),
+    "warranty_until": ("warranty_until", "保固到期日", "warranty until", "保証期限"),
+    "support_until": ("support_until", "停止支援日", "end of support", "サポート終了日"),
 }
 # 清單匯出會帶、但不是可以寫回去的欄位（虛實是推算出來的）：認得、略過，不當成「不認得的欄位」
 IGNORED_HEADERS = ("is_virtual", "虛實", "kind", "区分", "id")
@@ -67,6 +74,11 @@ TYPE_LABELS: dict[str, tuple[str, ...]] = {
                     "電腦", "桌機", "筆電"),
     "pdu": ("電源分配器 (pdu)",), "ups": ("不斷電系統 (ups)",), "other": ("其他", "その他"),
 }
+LIFECYCLE_LABELS: dict[str, tuple[str, ...]] = {
+    "planned": ("規劃中", "計画中"), "active": ("使用中", "in use", "in service"),
+    "stock": ("庫存", "in stock", "在庫"), "retired": ("已除役", "廃止済み"),
+}
+DATE_FIELDS = ("purchased_on", "warranty_until", "support_until")
 FACE_LABELS: dict[str, tuple[str, ...]] = {
     "front": ("front", "機櫃前面", "rack front", "ラック前面", "前面", "前"),
     "rear": ("rear", "back", "機櫃後面", "rack rear", "ラック背面", "後面", "背面", "後"),
@@ -80,6 +92,7 @@ def _norm(s: str) -> str:
 _HEADER_MAP = {_norm(a): k for k, aliases in HEADER_ALIASES.items() for a in aliases}
 _IGNORED = {_norm(h) for h in IGNORED_HEADERS}
 _TYPE_MAP = {**{t: t for t in TYPE_LABELS}, **{_norm(lab): t for t, labs in TYPE_LABELS.items() for lab in labs}}
+_LIFE_MAP = {**{k: k for k in LIFECYCLE_LABELS}, **{_norm(lab): k for k, labs in LIFECYCLE_LABELS.items() for lab in labs}}
 _FACE_MAP = {_norm(lab): f for f, labs in FACE_LABELS.items() for lab in labs}
 _EMPTY = {"", "—", "-", "–"}
 
@@ -190,6 +203,25 @@ def _int(text: str | None, field_name: str, res: RowResult) -> int | None:
         return None
 
 
+def _date(text: str | None, field_name: str, res: RowResult) -> date | None:
+    """年在最前面的寫法（2027-03-31、2027/3/31、20270331），或 Excel 日期儲存格的序號。
+
+    31/3/2027 與 3/31/2027 分不出日月，不猜，請使用者改寫。
+    """
+    if text is None:
+        return None
+    t = text.strip().split("T")[0].split(" ")[0]
+    try:
+        if m := (re.fullmatch(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})", t) or re.fullmatch(r"(\d{4})(\d{2})(\d{2})", t)):
+            return date(int(m[1]), int(m[2]), int(m[3]))
+        if re.fullmatch(r"\d{5}(\.0+)?", t):
+            return date(1899, 12, 30) + timedelta(days=int(float(t)))
+    except ValueError:
+        pass
+    res.msg("bad_date", field=field_name, value=text)
+    return None
+
+
 # ── 匯入 ────────────────────────────────────────────────────────────────────
 
 async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_existing: str = "skip",
@@ -251,7 +283,7 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
             continue
 
         data: dict[str, Any] = {}
-        for key in ("fqdn", "vendor", "model", "serial", "description"):
+        for key in ("fqdn", "vendor", "model", "serial", "description", "asset_tag"):
             v = _cell(values, key)
             if v is not None:
                 data[key] = v
@@ -263,6 +295,16 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
                 res.msg("bad_type", value=t)
             else:
                 data["type"] = code
+        if (s := _cell(values, "lifecycle")) is not None:
+            life = _LIFE_MAP.get(_norm(s))
+            if life is None:
+                res.msg("bad_lifecycle", value=s)
+            else:
+                data["lifecycle"] = life
+        for key in DATE_FIELDS:
+            day = _date(_cell(values, key), key, res)
+            if day is not None:
+                data[key] = day
         if (f := _cell(values, "rack_face")) is not None:
             face = _FACE_MAP.get(_norm(f))
             if face is None:
@@ -358,9 +400,9 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
         if audit is not None and not dry_run:
             await audit(obj, res.action, {
                 "source": "device_import",
-                **({"after": {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in data.items()}}
+                **({"after": {k: str(v) if isinstance(v, (uuid.UUID, date)) else v for k, v in data.items()}}
                    if dev is None else
-                   {"changes": {k: str(v) if isinstance(v, uuid.UUID) else v for k, v in data.items()}}),
+                   {"changes": {k: str(v) if isinstance(v, (uuid.UUID, date)) else v for k, v in data.items()}}),
             })
 
     if dry_run:
@@ -396,5 +438,6 @@ async def template_csv(session: AsyncSession, *, include_devices: bool) -> str:
                 d.name, d.fqdn, ips.get(d.primary_ip_id) if d.primary_ip_id else None, d.type, d.vendor,
                 d.model, d.serial, locs.get(d.location_id) if d.location_id else None,
                 racks.get(d.rack_id) if d.rack_id else None, d.u_position, d.u_size, d.rack_face,
-                custs.get(d.customer_id) if d.customer_id else None, d.description)])
+                custs.get(d.customer_id) if d.customer_id else None, d.description,
+                d.lifecycle, d.asset_tag, d.purchased_on, d.warranty_until, d.support_until)])
     return buf.getvalue()

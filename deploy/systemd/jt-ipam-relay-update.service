@@ -1,0 +1,10 @@
+# 跟著 jt-ipam 更新轉送節點的程式、guacd 與 Sunshine gateway（簽章驗過才裝，有人連線時先等），並同步本機憑證檔。
+[Unit]
+Description=Keep the jt-ipam relay node up to date
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/jt-ipam-relay/setup.sh update
+TimeoutStartSec=15min

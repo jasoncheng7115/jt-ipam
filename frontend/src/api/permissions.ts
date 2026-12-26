@@ -1,6 +1,7 @@
 import { apiClient } from "@/api/client";
 
-export type PermObjectType = "customer" | "section" | "subnet" | "ip" | "device" | "rack" | "location";
+export type PermObjectType = "customer" | "section" | "subnet" | "ip" | "device" | "rack" | "location"
+  | "infra" | "dns_server" | "dns_zone" | "firewall" | "virt_cluster";
 export type PermLevel = "read" | "write" | "admin";
 
 export interface PermissionGrant {
@@ -53,6 +54,8 @@ export async function deletePermission(id: string): Promise<void> {
 export interface RolesResponse {
   roles: Role[];
   object_types: PermObjectType[];
+  /** 只能給讀取的類型 */
+  read_only_types: PermObjectType[];
   levels: PermLevel[];
 }
 export async function listRoles(): Promise<RolesResponse> {

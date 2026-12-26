@@ -5,7 +5,7 @@ import type { RackGroupInfo } from "@/utils/rackGroups";
 export type RackKind = "rack" | "industrial" | "shelf" | "wire_shelf" | "wood_shelf"
   | "angle_shelf" | "kallax" | "lackrack";
 /** 表面顏色（各型態可用的見 utils/rackFinish.ts） */
-export type RackFinish = "black" | "white" | "galvanized" | "black_brown" | "oak" | "brown";
+export type RackFinish = "gray" | "black" | "white" | "galvanized" | "black_brown" | "oak" | "brown";
 
 export interface RackDeviceSlot {
   rack_slot?: number;
@@ -22,6 +22,16 @@ export interface RackDeviceSlot {
   rack_side?: "full" | "left" | "right";
   /** 裝置群組（堆疊／HA／叢集）：機櫃圖用同色括線把同組成員框起來 */
   group?: RackGroupInfo | null;
+  /** 有沒有裝機架耳（安裝托架） */
+  rack_ears?: boolean;
+  /** 連了型號：full_depth＝機身整櫃深；front / rear＝這一面有沒有上傳照片 */
+  photo?: { id: string; full_depth?: boolean | null; front: boolean; rear: boolean } | null;
+}
+
+export interface RackReservationSlot {
+  id: string; name: string; u_position: number; u_size: number;
+  /** null＝前後都留 */
+  rack_face: "front" | "rear" | null; expires_at: string | null; planning_w: number | null;
 }
 
 export interface RackDiagram {
@@ -52,6 +62,8 @@ export interface RackDiagram {
   render_divider_px?: number;
   devices: RackDeviceSlot[];
   conflicts: Record<string, unknown>[];
+  /** 還沒過期的預留 */
+  reservations?: RackReservationSlot[];
 }
 
 export async function getRackDiagram(id: string): Promise<RackDiagram> {

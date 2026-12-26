@@ -99,8 +99,10 @@ say "Cloning the repository at $FROM_REF (what an existing site has)"
 # 掛進來的來源是唯讀、且擁有者與容器內的 root 對不上 → git 會擋「dubious ownership」。
 # 非 bare 的 repo git 檢查的是 `<path>/.git`，光加 `<path>` 不夠（加了還是會被擋，
 # 而且錯誤訊息只出現在 clone 那一步，看起來像連不到 remote）。兩個都加。
-dex git config --global --add safe.directory /srv/jt-ipam-origin 2>/dev/null || true
-dex git config --global --add safe.directory /srv/jt-ipam-origin/.git 2>/dev/null || true
+# 用 --system：升級是以服務帳號（jtipam）跑 git pull，只設 root 的 --global 時 pull 會失敗，
+# 腳本接著退回 clone 當下的 origin/main —— 關卡照樣全 PASS，測的卻是舊的提交。
+dex git config --system --add safe.directory /srv/jt-ipam-origin 2>/dev/null || true
+dex git config --system --add safe.directory /srv/jt-ipam-origin/.git 2>/dev/null || true
 dex git clone -q "$CLONE_URL" /opt/jt-ipam
 dex git -C /opt/jt-ipam checkout -q -B main "$FROM_REF"
 dex git -C /opt/jt-ipam branch -q --set-upstream-to=origin/main main
@@ -148,6 +150,17 @@ else
 fi
 
 say "Checking the result the way the site's admin would"
+# 升到的必須是來源目前的 main：沒拉到新程式時，後面的檢查全部會通過，但什麼都沒測到。
+want="$(dex git ls-remote "$CLONE_URL" refs/heads/main 2>/dev/null | cut -f1)"
+got="$(dex git -c safe.directory=/opt/jt-ipam -C /opt/jt-ipam rev-parse HEAD 2>/dev/null || true)"
+if [[ -n "$want" && "$want" == "$got" ]]; then
+    pass "upgraded to the tip of origin/main (${got:0:8})"
+else
+    fail "upgraded to ${got:0:8}, but origin/main is ${want:0:8} -- the new code was not tested"
+fi
+db_rev="$(dex su postgres -c "psql -d jt_ipam -Atc 'select version_num from alembic_version'" 2>/dev/null || true)"
+echo "  database revision: ${db_rev:-unknown}"
+
 
 # 逐筆核對（UPGRADE.md P0）：升級腳本要跑過、要通過，報告只給授權的人看（0600）
 if grep -q "Upgrade data check passed" "/tmp/$NAME.upgrade.log"; then
@@ -234,7 +247,7 @@ sperm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null 
 [[ "$sperm" == "root:jtipam 640" ]] && pass "Sunshine gateway secret is private ($sperm)" || fail "Sunshine gateway secret is $sperm"
 
 # 參考資料排程（GeoIP／OUI／Recog）：舊版站台從來沒有這三個 timer —— upgrade 要補上，而且每支都要真的跑成功
-for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh; do
+for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-ipam-device-library-refresh; do
     if ! dex systemctl is-enabled --quiet "$unit.timer" 2>/dev/null; then
         fail "$unit.timer is not enabled"
         continue
@@ -265,6 +278,18 @@ if grep -q 'Recog fingerprint database was not installed' "/tmp/$NAME.upgrade.lo
     fail "upgrade failed to install Recog by itself:"; grep -A1 'Recog fingerprint database was not installed' "/tmp/$NAME.upgrade.log" | head -4
 else
     pass "upgrade installed Recog without warnings"
+fi
+# The device model library ships with jt-ipam: every host must have it, online or not
+if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
+        >"/tmp/$NAME.devlib.log" 2>&1; then
+    pass "Device model library: $(tr '\t' ' ' <"/tmp/$NAME.devlib.log" | head -1)"
+else
+    fail "Device model library is not installed: $(head -3 "/tmp/$NAME.devlib.log")"
+fi
+if grep -q 'Device model library was not imported' "/tmp/$NAME.upgrade.log" 2>/dev/null; then
+    fail "upgrade failed to import the device model library by itself"
+else
+    pass "upgrade imported the device model library without warnings"
 fi
 
 if dex bash /opt/jt-ipam/scripts/jt-ipam.sh doctor >/tmp/$NAME.doctor.log 2>&1; then

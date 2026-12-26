@@ -73,8 +73,8 @@ async def test_ip_requests_full_list_only_for_approvers(db_session) -> None:
     db_session.add(IPRequest(subnet_id=sub.id, requester_user_id=requester.id, status="pending",
                              hostname="laptop-07", purpose="test"))
     # 全域讀取（萬用的 subnet read）但不是審核人：只能看自己的申請
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user", principal_id=reader.id,
-                              level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=reader.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     body = await _call(reader, "list_ip_requests", {})
     assert body.get("count") == 0, body

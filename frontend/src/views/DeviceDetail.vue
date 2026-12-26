@@ -33,6 +33,8 @@ import SwitchPortLabel from "@/components/SwitchPortLabel.vue";
 import { getRackDiagram } from "@/api/racks";
 type RackDiagramData = Awaited<ReturnType<typeof getRackDiagram>>;
 import IPAddressEditModal from "@/components/IPAddressEditModal.vue";
+import DueDate from "@/components/DueDate.vue";
+import { LIFECYCLE_TAG } from "@/utils/deviceLifecycle";
 import DeviceEditModal from "@/components/DeviceEditModal.vue";
 import LiveStatusDot from "@/components/LiveStatusDot.vue";
 import type { IPAddress } from "@/types";
@@ -543,6 +545,13 @@ onMounted(() => {
             {{ (device as any).rack_face === "rear" ? t("devices.rack_face_rear")
                : (device as any).rack_face === "front" ? t("devices.rack_face_front") : "—" }}
           </n-descriptions-item>
+          <n-descriptions-item :label="t('devices.lifecycle')">
+            <n-tag size="small" :bordered="false" :type="LIFECYCLE_TAG[device.lifecycle]">{{ t(`devices.life_${device.lifecycle}`) }}</n-tag>
+          </n-descriptions-item>
+          <n-descriptions-item :label="t('devices.asset_tag')">{{ device.asset_tag ?? "—" }}</n-descriptions-item>
+          <n-descriptions-item :label="t('devices.purchased_on')">{{ device.purchased_on ?? "—" }}</n-descriptions-item>
+          <n-descriptions-item :label="t('devices.warranty_until')"><DueDate :day="device.warranty_until" :lifecycle="device.lifecycle" /></n-descriptions-item>
+          <n-descriptions-item :label="t('devices.support_until')" :span="2"><DueDate :day="device.support_until" :lifecycle="device.lifecycle" /></n-descriptions-item>
           <n-descriptions-item :label="t('nav.customers')" :span="3">
             <a v-if="device.customer_id" href="#" class="entity-link"
                @click.prevent="router.push({ name: 'customers' })">

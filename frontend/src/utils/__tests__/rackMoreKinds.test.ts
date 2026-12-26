@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { buildRacksSvg, buildRacksDrawio, rowBoxes, deviceBox, type ExportDiagram } from "@/utils/rackGraphicsExport";
-import { FINISH_COLORS } from "@/utils/rackFinish";
+import { FINISH_COLORS, finishColors } from "@/utils/rackFinish";
 
 const V = 28 / 44.45;
 const H = 250 / 482.6;
@@ -126,5 +126,19 @@ describe("機櫃的頂板與底座", () => {
     const bottom = rows[rows.length - 1].y + rows[rows.length - 1].h;
     expect(b.y + b.h).toBeCloseTo(bottom - 75 * V, 5);   // U1 的下緣＝底座的上緣
     expect(rows[0].y).toBeCloseTo(50 * V, 5);            // 最上面那一 U 從頂板下面開始
+  });
+});
+
+describe("機櫃顏色", () => {
+  const cab = (kind: string, finish: string | null) => ({ name: "R", u_height: 6, kind, finish, devices: [], render_width_px: 250, render_row_px: 28, render_side_px: 60, render_top_px: 30, render_board_px_list: [40] });
+  for (const kind of ["rack", "industrial"]) it(`${kind}：匯出跟著顏色變，沒選就是灰色`, () => {
+    const svg = (f: string | null) => buildRacksSvg([cab(kind, f)], 0, "left")!.svg, xml = (f: string | null) => JSON.stringify(buildRacksDrawio([cab(kind, f)], 0, "left", "r"));
+    expect(svg(null)).toBe(svg("gray"));
+    for (const f of ["white", "black"]) {
+      const c = finishColors(kind, f);
+      for (const k of ["shell", "inner", "side", "post", "panel"]) expect(svg(f), k).toContain(`fill="${c[k]}"`);
+      expect(xml(f)).toContain(c.shell);
+      expect(xml(f)).not.toBe(xml(null));
+    }
   });
 });

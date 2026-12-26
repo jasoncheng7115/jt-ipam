@@ -33,7 +33,9 @@ from tests.test_cert_agent_verify import _pair
 AGENT_DIR = Path(__file__).resolve().parents[2] / "agent"
 SCAN = AGENT_DIR / "jt_ipam_agent.py"
 RUSTDESK = AGENT_DIR / "jt_ipam_rustdesk_agent.py"
+RELAY = AGENT_DIR / "jt_ipam_relay.py"          # 轉送節點：不自我更新（檔案包由 root 的 timer 驗章後安裝）
 AGENTS = pytest.mark.parametrize("path", [SCAN, RUSTDESK], ids=["scan", "rustdesk"])
+ALL = pytest.mark.parametrize("path", [SCAN, RUSTDESK, RELAY], ids=["scan", "rustdesk", "relay"])
 TRUST_FUNCS = ("_tls_mode", "_ctx", "_der_tlv", "_spki_pin", "_check_pin", "_urlopen", "_verify_signature",
                "_rsa_verify", "_trust_load", "_trust_save", "_trust_get", "_trust_parse", "_trust_maintain",
                "_trust_cert_error", "_trust_recover")
@@ -94,7 +96,7 @@ def srv(tmp_path):  # type: ignore[no-untyped-def]
     s.close()
 
 
-@AGENTS
+@ALL
 def test_spki_pin_matches_the_curl_format(path, srv) -> None:
     a = _load(path)
     assert a._spki_pin(srv.der) == srv.pin()
@@ -134,6 +136,21 @@ def test_modes_without_a_pin(path, srv) -> None:
     assert a._tls_mode() == "insecure", "http 根本沒有加密"
 
 
+def test_the_relay_node_sends_its_key_only_to_the_pinned_server(srv) -> None:
+    a = _load(RELAY)
+    a.SERVER, a.INSECURE, a.PIN = f"https://127.0.0.1:{srv.port}", False, srv.pin()
+    assert a.Api("secret-key").call("GET", "/x") == {"ok": True}
+    assert (srv.seen[-1]["x-relay-key"], srv.seen[-1]["x-agent-tls"]) == ("secret-key", "pinned")
+    before = len(srv.seen)
+    a.PIN = "sha256//" + base64.b64encode(hashlib.sha256(b"someone else").digest()).decode()
+    with pytest.raises(a.Unavailable):
+        a.Api("secret-key").call("GET", "/x")
+    a.PIN = ""                                          # 沒有釘選：系統 CA 要驗得過
+    with pytest.raises(a.Unavailable):
+        a.Api("secret-key").call("GET", "/x")
+    assert len(srv.seen) == before
+
+
 def test_console_relay_websocket_is_pinned_too(srv) -> None:
     a = _load(SCAN)
     a.SERVER, a.KEY, a.INSECURE = f"https://127.0.0.1:{srv.port}", "secret-key", False
@@ -154,7 +171,7 @@ def _sign(data: bytes) -> str:
     return base64.b64encode(_signing_key().sign(data, padding.PKCS1v15(), hashes.SHA256())).decode()
 
 
-@AGENTS
+@ALL
 def test_signature_check(path) -> None:
     a = _load(path)
     data = b"print('new agent')\n"
@@ -186,11 +203,12 @@ def test_self_update_installs_only_a_signed_agent(path, tmp_path, monkeypatch) -
     assert me.read_bytes() == new and len(execs) == 1
 
 
-def test_trust_code_is_identical_in_both_agents() -> None:
-    scan, rd = _load(SCAN), _load(RUSTDESK)
+@pytest.mark.parametrize("path", [RUSTDESK, RELAY], ids=["rustdesk", "relay"])
+def test_trust_code_is_identical_in_all_agents(path) -> None:
+    scan, other = _load(SCAN), _load(path)
     for name in TRUST_FUNCS:
-        assert inspect.getsource(getattr(scan, name)) == inspect.getsource(getattr(rd, name)), name
-    assert scan.AGENT_SIGNING_N == rd.AGENT_SIGNING_N and scan.AGENT_SIGNING_E == rd.AGENT_SIGNING_E
+        assert inspect.getsource(getattr(scan, name)) == inspect.getsource(getattr(other, name)), name
+    assert scan.AGENT_SIGNING_N == other.AGENT_SIGNING_N and scan.AGENT_SIGNING_E == other.AGENT_SIGNING_E
 
 
 def test_embedded_key_is_the_signing_key() -> None:

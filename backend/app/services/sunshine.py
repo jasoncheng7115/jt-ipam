@@ -50,10 +50,11 @@ class Settings:
     capacity: int = 1                # 整台 jt-ipam 同時幾路
     idle_minutes: int = 15
     max_minutes: int = 240
+    max_fps: int = 30                # 全站的更新率上限；每台 PC 自己的上限再低就照它
 
 
 #: 各數值的允許範圍（schemas 與這裡共用）
-LIMITS = {"capacity": (1, 4), "idle_minutes": (5, 240), "max_minutes": (15, 1440)}
+LIMITS = {"capacity": (1, 4), "idle_minutes": (5, 240), "max_minutes": (15, 1440), "max_fps": (30, 240)}
 
 
 async def load_settings(session: AsyncSession) -> Settings:
@@ -78,9 +79,9 @@ async def save_settings(session: AsyncSession, new: Settings, *, updated_by: uui
         await stop_sessions(session, SunshineSession.address_id.isnot(None), reason="removed")
 
 
-def limits_of(host: SunshineHost) -> dict[str, int]:
-    """這台 PC 的上限，給播放器與設定畫面用同一個格式。"""
-    return {"width": host.max_width, "height": host.max_height, "fps": host.max_fps,
+def limits_of(host: SunshineHost, site: Settings) -> dict[str, int]:
+    """這台 PC 實際的上限（跟全站的取低的），給播放器與連線用同一個算法。"""
+    return {"width": host.max_width, "height": host.max_height, "fps": min(host.max_fps, site.max_fps),
             "bitrate_kbps": host.max_bitrate_kbps}
 
 

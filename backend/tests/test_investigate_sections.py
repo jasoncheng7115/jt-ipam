@@ -57,6 +57,8 @@ async def _user(db_session, *, subnet_id=None, wildcard=False) -> User:
     await db_session.flush()
     db_session.add(Permission(object_type="subnet", object_id=None if wildcard else subnet_id,
                               principal_type="user", principal_id=u.id, level="read"))
+    if wildcard:
+        db_session.add(Permission(object_type="infra", object_id=None, principal_type="user", principal_id=u.id, level="read"))
     await db_session.commit()
     return u
 

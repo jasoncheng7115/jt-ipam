@@ -14,7 +14,7 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 class Permission(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __tablename__ = "permissions"
 
-    # 7 種物件類型；object_id NULL = 「全部」該類型（wildcard 授權）
+    # 物件類型見 services/permission.GRANT_TYPES；object_id NULL = 「全部」該類型（wildcard 授權）
     object_type: Mapped[str] = mapped_column(String(16), nullable=False)
     object_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     principal_type: Mapped[str] = mapped_column(String(8), nullable=False)  # user / group
@@ -23,7 +23,8 @@ class Permission(Base, UUIDPrimaryKeyMixin, TimestampMixin):
 
     __table_args__ = (
         CheckConstraint(
-            "object_type IN ('customer','section','subnet','ip','device','rack','location')",
+            "object_type IN ('customer','section','subnet','ip','device','rack','location',"
+            "'infra','dns_server','dns_zone','firewall','virt_cluster')",
             name="permission_object_type_valid",
         ),
         CheckConstraint(

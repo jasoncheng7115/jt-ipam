@@ -461,17 +461,21 @@ class _Lookup:
 
 
 async def load(session: AsyncSession, *, tunnel_ref: uuid.UUID | None = None,
-               names: dict[str, PublicName] | None = None) -> list[Tunnel]:
+               names: dict[str, PublicName] | None = None,
+               server_ids: set[uuid.UUID] | None = None) -> list[Tunnel]:
     """啟用中的 Cloudflare 整合上的 tunnel，連同服務對到的主機。兩個 token 看到同一條時只留一份
     （最近讀到的、讀得到服務清單的優先）。太久沒讀到的，狀態是 unknown。
 
     `names`：呼叫端已經讀過公開 DNS 的名稱時帶進來，不要再讀一次。
+    `server_ids`：只看這幾個帳號的（依授權過濾）。要在挑「留哪一份」之前就過濾，不然會被看不到的那份取代。
     """
     from app.services.external_dns import get_settings, own_address_map, owner_of
     q = (select(CfTunnel, DNSServer).join(DNSServer, DNSServer.id == CfTunnel.server_id)
          .where(DNSServer.enabled.is_(True), DNSServer.type == "cloudflare"))
     if tunnel_ref is not None:
         q = q.where(CfTunnel.id == tunnel_ref)
+    if server_ids is not None:
+        q = q.where(in_values(CfTunnel.server_id, server_ids))
     copies: dict[str, list[tuple[CfTunnel, DNSServer]]] = defaultdict(list)
     for t, s in (await session.execute(q)).all():
         copies[t.tunnel_id].append((t, s))

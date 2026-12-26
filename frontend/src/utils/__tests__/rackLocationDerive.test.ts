@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const FILES = ["views/Devices.vue", "components/DeviceEditModal.vue"];
+const FILES = ["components/DeviceEditModal.vue"];
 
 describe.each(FILES)("%s 的機櫃欄位", (rel) => {
   const src = readFileSync(join(root, rel), "utf-8");

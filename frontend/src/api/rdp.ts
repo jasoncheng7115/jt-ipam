@@ -49,6 +49,8 @@ export interface RdpTicket {
   clipboard_paste?: boolean;   // 管理者是否允許「控制端貼上文字到被控端」
   /** 這次用哪個引擎（系統設定）；`guacd` 時畫面交給 GuacView */
   engine?: string;
+  /** 由轉送節點處理時：瀏覽器改連這台（utils/relayWs） */
+  relay?: { url: string; name: string } | null;
   ttl: number;
 }
 

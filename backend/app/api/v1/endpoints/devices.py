@@ -5,7 +5,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -24,7 +24,13 @@ from app.models.device import Device
 from app.models.librenms import LibreNMSDevice
 from app.models.vlan import VLAN, DeviceVLAN
 from app.schemas.base import Paginated, StrictModel
-from app.schemas.device import DeviceCreate, DeviceRead, DeviceUpdate
+from app.schemas.device import (
+    DeviceCreate,
+    DeviceLifecycleBulk,
+    DeviceRead,
+    DeviceUpdate,
+    Lifecycle,
+)
 from app.services.custom_field import CustomFieldError, validate_custom_fields
 
 #: BMC 的主機名稱（同 device_kind_knowledge 的判讀）：關係鏈沒設主要 IP 時排在後面
@@ -336,13 +342,17 @@ async def list_devices(
     location_id: uuid.UUID | None = Query(None),
     rack_id: uuid.UUID | None = Query(None),
     subnet_id: uuid.UUID | None = Query(None),
+    lifecycle: Annotated[Lifecycle | None, Query()] = None,
+    due: Annotated[Literal["soon", "expired", "missing"] | None, Query()] = None,
     q: Annotated[str | None, Query(max_length=128)] = None,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[DeviceRead]:
     """裝置清單。
 
-    `q` 是**伺服器端**搜尋（名稱／FQDN／型號／序號／說明，以及連到這台的 IP，不分大小寫）。
+    `due`：保固或停止支援的日期。`soon`＝90 天內到期、`expired`＝已經過了、`missing`＝兩個日期都沒填；都不含已除役。
+
+    `q` 是**伺服器端**搜尋（名稱／FQDN／型號／序號／資產編號／說明，以及連到這台的 IP，不分大小寫）。
     IP 只比對看得到的位址，不然搜一個看不到的 IP 就能知道它掛在哪台裝置上。
     這一支一定要有：畫面只載得下前幾百筆，若搜尋只在已載入的那幾筆上做，
     使用者新增的裝置只要排序落在載入範圍之外，就會「列表看不到、用名字也搜不到」，
@@ -363,12 +373,20 @@ async def list_devices(
             Device.fqdn.ilike(like),
             Device.model.ilike(like),
             Device.serial.ilike(like),
+            Device.asset_tag.ilike(like),
             Device.description.ilike(like),
             ip_hit.exists(),
         )
         stmt = stmt.where(cond); cstmt = cstmt.where(cond)
     if type is not None:
         stmt = stmt.where(Device.type == type); cstmt = cstmt.where(Device.type == type)
+    if lifecycle is not None:
+        stmt = stmt.where(Device.lifecycle == lifecycle); cstmt = cstmt.where(Device.lifecycle == lifecycle)
+    if due is not None:
+        from app.services.device_lifecycle import due_condition
+        from app.services.domains import today as local_today
+        cond_due = due_condition(due, local_today())
+        stmt = stmt.where(cond_due); cstmt = cstmt.where(cond_due)
     if location_id is not None:
         stmt = stmt.where(Device.location_id == location_id)
         cstmt = cstmt.where(Device.location_id == location_id)
@@ -767,6 +785,45 @@ async def bulk_delete_devices(
         deleted += 1
     await session.commit()
     return {"deleted": deleted, "failed": len(errors), "errors": errors[:50]}
+
+
+@router.post("/bulk-lifecycle")
+async def bulk_lifecycle(
+    payload: DeviceLifecycleBulk,
+    user: CurrentUser,
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    """批次設定狀態與採購日、保固、停止支援日（同一批採購的設備一次填好）。逐台檢查寫入權。"""
+    changes = payload.model_dump(exclude_unset=True, exclude={"ids"})
+    if changes.get("lifecycle", "") is None:
+        del changes["lifecycle"]
+    if not changes:
+        raise HTTPException(400, detail=ui_detail("bulk_nothing_to_change", "nothing to change"))
+    updated = 0
+    errors: list[dict[str, str]] = []
+    for did in dict.fromkeys(payload.ids):
+        obj = await session.get(Device, did)
+        if obj is None or not await _can(session, user, "device", did, "read"):
+            errors.append({"id": str(did), "error": "not_found"}); continue
+        if not await _can(session, user, "device", did, "write"):
+            errors.append({"id": str(did), "name": obj.name, "error": "no_permission"}); continue
+        diff = {k: v for k, v in changes.items() if getattr(obj, k) != v}
+        if diff:
+            before = {k: getattr(obj, k) for k in diff}
+            for k, v in diff.items():
+                setattr(obj, k, v)
+            await append_audit(
+                session, actor_user_id=str(user.id),
+                actor_ip=request.client.host if request.client else None,
+                actor_user_agent=request.headers.get("user-agent"),
+                object_type="device", object_id=str(did), action="update",
+                diff={"before": before, "changes": diff, "bulk": True},
+                request_id=getattr(request.state, "request_id", None),
+            )
+        updated += 1
+    await session.commit()
+    return {"updated": updated, "failed": len(errors), "errors": errors[:50]}
 
 
 @router.get(

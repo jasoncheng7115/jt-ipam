@@ -317,167 +317,12 @@ ensure_freerdp_if_selected() {
     install_freerdp_apt || warn "RDP consoles will fail until these are installed."
 }
 
-# ───────────────────────── guacd（必要元件：RDP／VNC 主控台的預設引擎，SSH 可選）─────────────────────────
-# Distributions no longer ship a usable guacd (Debian removed it; Ubuntu only has 1.3.0 with
-# known remote-code-execution bugs), so jt-ipam provides its own build per OS version:
-# scripts/guacd/ builds them, GitHub releases carry them, scripts/guacd/SHA256SUMS pins them.
-# The builds link against the distribution's own libraries (FreeRDP, libvncclient, cairo...),
-# so security fixes for those still come from apt.
-#
-# guacd is a REQUIRED component (since 2026-09-27, GitHub issue #42): the default RDP / VNC console
-# engine. The old engine, aardwolf, is optional (a fallback) -- it has no wheels for new Pythons
-# and crashes on 3.14. install stops if guacd cannot be installed; upgrade installs it when
-# missing and, if that fails, warns loudly but still finishes (stopping after the code update
-# and before the migrations would leave the site broken) -- doctor then reports it as a problem.
-#
-#   install / upgrade                        install it, or keep it current
-#   --guacd-tarball <file>                   offline hosts / builds that are not published yet:
-#                                            use this file (its .deps must sit next to it)
-GUACD_PREFIX=/opt/jt-ipam-guacd
-GUACD_UNIT=jt-ipam-guacd.service
-GUACD_RELEASE_BASE="https://github.com/jasoncheng7115/jt-ipam/releases/download"
-
-# 要裝哪個 build：以 scripts/guacd/SHA256SUMS 實際列出的為準（這個 OS 最新的 rev），沒有才退回 source.env。
-# source.env 的 GUACD_BUILD_REV 是「下一次要編」的版本：先升上去推到 GitHub 才能觸發 workflow 編出新 release，
-# release 與新的 SHA256SUMS 進來之前不可以去抓還不存在的檔案（那段空窗期客戶安裝會失敗；2026-10-23 為了 Ubuntu 26.10）
-guacd_published_rev() {
-    local ver os_tag arch rev
-    ver="$(grep -oP '^GUACD_VERSION=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
-    os_tag="$(jt_os_tag)"
-    arch="$(jt_os_arch)"
-    rev="$(grep -oP "jt-ipam-guacd-\Q${ver}\E-\K[0-9]+(?=-\Q${os_tag}-${arch}\E\.tar\.gz$)" \
-             "$REPO_ROOT/scripts/guacd/SHA256SUMS" 2>/dev/null | sort -n | tail -1 || true)"
-    [[ -n "$rev" ]] || rev="$(grep -oP '^GUACD_BUILD_REV=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
-    echo "$rev"
-}
-
-# jt-ipam-guacd-<version>-<rev>-<os tag>-<arch>, e.g. ...-ubuntu24.04-amd64, ...-el9-amd64
-# (one build per RHEL major version: RHEL, Rocky and AlmaLinux of the same major are binary compatible)
-guacd_package_name() {
-    local ver rev
-    ver="$(grep -oP '^GUACD_VERSION=\K\S+' "$REPO_ROOT/scripts/guacd/source.env")"
-    rev="$(guacd_published_rev)"
-    echo "jt-ipam-guacd-${ver}-${rev}-$(jt_os_tag)-$(jt_os_arch)"
-}
-
-# guacd's libvncserver and libssh2 are only in EPEL (Extra Packages for Enterprise Linux) on RHEL-family
-# systems. Only EPEL itself is enabled, not CRB: every runtime dependency of those two is in BaseOS /
-# AppStream (checked on Rocky 9 and AlmaLinux 10, 2026-12).
-ensure_epel() {
-    dnf -q repolist --enabled 2>/dev/null | grep -qi '^epel' && return 0
-    local id major
-    id="$(_jt_os_field ID)"; major="$(_jt_os_field VERSION_ID)"; major="${major%%.*}"
-    log "Enabling EPEL (guacd needs libvncserver and libssh2 from it)…"
-    case "$id" in
-        rhel) dnf install -y -q "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${major}.noarch.rpm" ;;
-        ol)   dnf install -y -q "oracle-epel-release-el${major}" ;;
-        *)    dnf install -y -q epel-release ;;
-    esac
-}
-
-guacd_installed_version() {
-    grep -oP '^version:\s*\K.*' "$GUACD_PREFIX/share/doc/jt-ipam-guacd/SOURCE" 2>/dev/null | head -1
-}
-
-# install_guacd [tarball]
-install_guacd() {
-    [[ "$OS_FAMILY" == debian || "$OS_FAMILY" == el ]] \
-        || { warn "guacd: no prebuilt package for this OS ($(jt_os_tag)); skipped."; return 1; }
-    local name tmp tarball deps sums want got
-    name="$(guacd_package_name)"
-    tmp="$(mktemp -d)"
-    if [[ -n "${1:-}" ]]; then
-        tarball="$1"
-        deps="${tarball%.tar.gz}.deps"
-        [[ -f "$tarball" && -f "$deps" ]] || { warn "guacd: $tarball or its .deps file is missing."; rm -rf "$tmp"; return 1; }
-    else
-        local tag="guacd-${name#jt-ipam-guacd-}"; tag="${tag%-*-*}"   # guacd-<version>-<rev>
-        log "Downloading guacd for this OS ($name)…"
-        if ! curl -fsSL --retry 2 -o "$tmp/$name.tar.gz" "$GUACD_RELEASE_BASE/$tag/$name.tar.gz" \
-           || ! curl -fsSL --retry 2 -o "$tmp/$name.deps" "$GUACD_RELEASE_BASE/$tag/$name.deps"; then
-            warn "guacd: no prebuilt package for this OS at $GUACD_RELEASE_BASE/$tag/ ($name)."
-            warn "  Offline, or a new OS version not built yet: pass --guacd-tarball <file>."
-            rm -rf "$tmp"; return 1
-        fi
-        tarball="$tmp/$name.tar.gz"; deps="$tmp/$name.deps"
-    fi
-    # Integrity: a published build must match scripts/guacd/SHA256SUMS. A local file that is not
-    # listed (a build that has not been published yet) is allowed, but said out loud.
-    sums="$REPO_ROOT/scripts/guacd/SHA256SUMS"
-    got="$(sha256sum "$tarball" | cut -d' ' -f1)"
-    # `|| true`：還沒有 SHA256SUMS（從未發佈過）時 awk 讀不到檔案，set -e 會讓整支腳本安靜地結束
-    want="$(awk -v f="$(basename "$tarball")" '$2==f {print $1}' "$sums" 2>/dev/null || true)"
-    if [[ -n "$want" && "$want" != "$got" ]]; then
-        warn "guacd: checksum mismatch for $(basename "$tarball") (expected $want, got $got) -- NOT installing."
-        rm -rf "$tmp"; return 1
-    elif [[ -z "$want" ]]; then
-        if [[ -z "${1:-}" ]]; then
-            warn "guacd: $(basename "$tarball") is not listed in scripts/guacd/SHA256SUMS -- NOT installing."
-            rm -rf "$tmp"; return 1
-        fi
-        warn "guacd: $(basename "$tarball") is not a published build (not in SHA256SUMS); installing the local file as given."
-    fi
-    log "Installing guacd runtime packages ($(tr '\n' ' ' < "$deps"))…"
-    if [[ "$OS_FAMILY" == el ]]; then
-        ensure_epel || { warn "guacd: could not enable EPEL, which has two of its runtime packages."; rm -rf "$tmp"; return 1; }
-        # shellcheck disable=SC2046
-        if ! dnf install -y -q $(cat "$deps"); then
-            warn "guacd: could not install its runtime packages."; rm -rf "$tmp"; return 1
-        fi
-    else
-        # shellcheck disable=SC2046
-        if ! DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $(cat "$deps"); then
-            warn "guacd: could not install its runtime packages."; rm -rf "$tmp"; return 1
-        fi
-    fi
-    systemctl stop "$GUACD_UNIT" 2>/dev/null || true
-    rm -rf "$GUACD_PREFIX"
-    tar -C / -xzf "$tarball" || { warn "guacd: could not unpack $tarball."; rm -rf "$tmp"; return 1; }
-    rm -rf "$tmp"
-    install -m 0644 "$REPO_ROOT/deploy/systemd/$GUACD_UNIT" "/etc/systemd/system/$GUACD_UNIT"
-    systemctl daemon-reload
-    systemctl enable --now "$GUACD_UNIT" >/dev/null 2>&1 || true
-    local i
-    for i in $(seq 1 20); do
-        # 用連的：精簡映像常常沒有 iproute2（ss），用 ss 看的話在那種機器上永遠等滿 10 秒
-        (exec 3<>/dev/tcp/127.0.0.1/4822) 2>/dev/null && break
-        sleep 0.5
-    done
-    if ! systemctl is-active --quiet "$GUACD_UNIT"; then
-        warn "guacd installed but not running -- journalctl -u jt-ipam-guacd -n 50"
-        return 1
-    fi
-    log "guacd $(guacd_installed_version) running on 127.0.0.1:4822 (default RDP / VNC console engine)."
-    return 0
-}
-
-# On upgrade: install guacd (required) when missing, or keep it on the build for this version.
-ensure_guacd_current() {
-    local tarball="${1:-}"
-    [[ "$OS_FAMILY" == debian || "$OS_FAMILY" == el ]] || return 0
-    local installed=0
-    [[ -x "$GUACD_PREFIX/sbin/guacd" ]] && installed=1
-    [[ "$installed" == "0" ]] && log "Installing guacd (required: the RDP / VNC console engine)…"
-    local name want_ver
-    name="$(guacd_package_name)"
-    want_ver="$(grep -oP '^GUACD_VERSION=\K\S+' "$REPO_ROOT/scripts/guacd/source.env") (build $(guacd_published_rev))"
-    if [[ "$installed" == "1" && -z "$tarball" && "$(guacd_installed_version)" == "$want_ver"* ]]; then
-        # Same build: just make sure the unit is current and running
-        install -m 0644 "$REPO_ROOT/deploy/systemd/$GUACD_UNIT" "/etc/systemd/system/$GUACD_UNIT"
-        systemctl daemon-reload
-        systemctl enable --now "$GUACD_UNIT" >/dev/null 2>&1 || true
-        systemctl restart "$GUACD_UNIT" 2>/dev/null || true
-        return 0
-    fi
-    if ! install_guacd "$tarball"; then
-        warn "================================================================================"
-        warn "guacd (REQUIRED) was not installed/updated -- see above. The upgrade continues so the"
-        warn "site keeps working, but RDP / VNC consoles only work through the optional built-in"
-        warn "engine until guacd is in place. Fix, then re-run: sudo $0 upgrade"
-        warn "  (offline host / OS without a prebuilt package: sudo $0 upgrade --guacd-tarball <file>)"
-        warn "================================================================================"
-    fi
-}
+# ───────────────────────── guacd（必要元件）與 Sunshine gateway（選用）─────────────────────────
+# Shared with relay nodes (agent/jt-ipam-relay-node-installer.sh), which install the same two components.
+# shellcheck source=guacd/install.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guacd/install.sh"
+# shellcheck source=sunshine-gateway/install.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sunshine-gateway/install.sh"
 
 # Node.js only builds the frontend; nothing runs on it once the site is up.
 NODE_REQUIRED_MAJOR=22          # same as frontend/package.json "engines", .nvmrc and CI
@@ -1221,6 +1066,55 @@ patch_nginx_agent_relay() {
     return 0
 }
 
+# Relay nodes (2026-12-26): the RDP / VNC / Sunshine pages may connect to relay nodes, which the fixed
+# Content-Security-Policy of the site forbids. jt-ipam sends these pages itself, with the enabled nodes listed.
+# Same safety rules as patch_nginx_websocket. The marker line is the first "location / {" of the main site.
+patch_nginx_console_pages() {
+    local site=/etc/nginx/sites-available/jt-ipam
+    [[ -f "$site" ]] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    grep -q 'relay-check' "$site" && return 0
+    local bak="${site}.pre-console-pages.bak"
+    log "Adding nginx location for the remote desktop pages…"
+    cp -p "$site" "$bak" 2>/dev/null || true
+    local proto='$scheme'
+    grep -q 'jt_fwd_proto' "$site" && proto='$jt_fwd_proto'
+    awk -v proto="$proto" '
+      !ins && /^[[:space:]]*location \/ \{[[:space:]]*$/ {
+        print "    # jt-ipam-console-pages: these pages may connect to relay nodes, so jt-ipam sends them itself with a";
+        print "    # Content-Security-Policy that lists the enabled nodes. An add_header here replaces the server-level set";
+        print "    # (the backend sends all of those headers). When the backend is down the normal page is served.";
+        print "    location ~ \"^/(rdp|vnc|sunshine|relay-check)/[0-9a-fA-F-]{36}$\" {";
+        print "        proxy_pass http://127.0.0.1:8000;";
+        print "        proxy_http_version 1.1;";
+        print "        proxy_set_header Host               $host;";
+        print "        proxy_set_header X-Real-IP          $remote_addr;";
+        print "        proxy_set_header X-Forwarded-For    $proxy_add_x_forwarded_for;";
+        print "        proxy_set_header X-Forwarded-Proto  " proto ";";
+        print "        proxy_set_header X-Request-ID       $request_id;";
+        print "        proxy_hide_header Server;";
+        print "        proxy_hide_header X-Content-Type-Options;";
+        print "        add_header X-Content-Type-Options \"nosniff\" always;";
+        print "        expires off;";
+        print "        proxy_intercept_errors on;";
+        print "        error_page 404 500 502 503 504 =200 /index.html;";
+        print "    }";
+        print "";
+        ins = 1;
+      }
+      { print }
+    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    if ! grep -q 'relay-check' "$site"; then
+        warn "nginx: could not find where to add the remote desktop pages; relay nodes will not work until it is added (see docs/INSTALL.md)."
+    elif apply_nginx_config; then
+        log "nginx location for the remote desktop pages added + reloaded."
+    else
+        warn "nginx -t failed after adding the remote desktop pages; restoring previous config."
+        cp -p "$bak" "$site" 2>/dev/null || true
+    fi
+    return 0
+}
+
 # -- root guard (used by install/upgrade/uninstall; not by help/usage) --
 require_root() {
     if [[ $EUID -ne 0 ]]; then
@@ -1232,11 +1126,11 @@ require_root() {
 # Repo root (parent of scripts/)
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# ── Scheduled reference-data refresh (GeoIP, OUI vendors, Recog fingerprints) ──
+# ── Scheduled reference-data refresh (GeoIP, OUI vendors, Recog fingerprints, device models) ──
 # Installed by BOTH install and upgrade. Until 2026-09-29 only hand-configured hosts had
 # these timers: customer installs never refreshed OUI or GeoIP at all, and the OUI unit
 # on hosts that had one pointed at a script that was never committed.
-REFRESH_UNITS=(jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh)
+REFRESH_UNITS=(jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-ipam-device-library-refresh)
 install_refresh_timers() {
     local u
     for u in "${REFRESH_UNITS[@]}"; do
@@ -1290,6 +1184,23 @@ install_tls_apply() {  # <service user> <service group>
         || warn "could not enable jt-ipam-tls-apply.path (System settings -> Server certificate will not be able to apply)"
 }
 
+# Device model library (rack units, ports, power and weight of 18,000+ products). A copy ships
+# with jt-ipam, so this needs no network; the weekly timer then downloads what changed.
+install_device_library() {  # <backend_dir> <env_file> <user>
+    local backend="$1" env_file="$2" user="$3" out rc=0
+    log "Device model library…"
+    out="$(cd "$backend" && timeout 300 sudo -u "$user" bash -c \
+        "set -a; source '$env_file'; set +a; .venv/bin/python -m app.cli.device_library update --bundled" 2>&1)" || rc=$?
+    if [[ $rc -eq 0 ]]; then
+        log "Device model library: ${out//$'\t'/ }"
+    else
+        warn "Device model library was not imported (optional -- models can still be entered by hand):"
+        warn "  $(tail -n 3 <<<"$out")"
+        warn "  Retry: sudo -u $user bash -c 'cd $backend; set -a; source $env_file; set +a; .venv/bin/python -m app.cli.device_library update'"
+    fi
+    return 0
+}
+
 # Recog fingerprint database (optional; the IP probe uses it to tell NAS / firewall /
 # printer / exact OS apart). A failed download only warns: the probe works without it,
 # and jt-ipam-recog-refresh.timer retries every week. Offline hosts: --recog-zip <file>.
@@ -1323,90 +1234,18 @@ install_recog_db() {  # <backend_dir> <env_file> <user> [zip]
     return 0
 }
 
-# Sunshine gateway (optional; browser remote desktop to PCs that run Sunshine). It is the official
-# release of moonlight-web-stream, checked against scripts/sunshine-gateway/SHA256SUMS and run
-# unmodified as its own service on 127.0.0.1. Installed on every install / upgrade so that turning
-# the feature on in the web UI is all an administrator has to do; any failure only warns.
-# Offline hosts: --sunshine-tarball <file>.
-SUNSHINE_PREFIX=/opt/jt-ipam-sunshine-gateway
-SUNSHINE_UNIT=jt-ipam-sunshine-gateway.service
-SUNSHINE_STATE=/var/lib/jt-ipam-sunshine-gateway
-
+# 安裝本體在 scripts/sunshine-gateway/install.sh（轉送節點也用）；這裡加上「後端真的用得了」的檢查。
 sunshine_gateway_check() {  # <backend_dir> <env_file> <user>
     ( cd "$1" && timeout 60 sudo -u "$3" bash -c \
         "set -a; source '$2'; set +a; .venv/bin/python -m app.cli.sunshine_gateway check" 2>&1 )
 }
 
-_sunshine_skipped() {
-    warn "Sunshine gateway was not installed/updated (optional -- everything else works):"
-    warn "  $1"
-    warn "  Retry: sudo $0 upgrade    Offline host: download $2"
-    warn "  from $SUNSHINE_GATEWAY_URL/ and add --sunshine-tarball <file>"
-}
-
 install_sunshine_gateway() {  # <backend_dir> <env_file> <user> [tarball]
-    local backend="$1" env_file="$2" user="$3" given="${4:-}"
-    local src="$REPO_ROOT/scripts/sunshine-gateway" etc secret name want got tmp out i rc=0
-    local SUNSHINE_GATEWAY_VERSION="" SUNSHINE_GATEWAY_URL=""
-    # shellcheck source=/dev/null
-    source "$src/source.env"
-    etc="$(dirname "$env_file")"; secret="$etc/sunshine-gateway.secret"
-    name="moonlight-web-$(uname -m)-unknown-linux-musl.tar.gz"
-    want="$(awk -v f="$name" '$2==f {print $1}' "$src/SHA256SUMS" 2>/dev/null || true)"
-    if [[ -z "$want" ]]; then
-        log "Sunshine gateway: no build for $(uname -m); skipped (optional)."
-        return 0
-    fi
-    if [[ "$(cat "$SUNSHINE_PREFIX/SHA256" 2>/dev/null || true)" != "$want" || ! -x "$SUNSHINE_PREFIX/web-server" ]]; then
-        log "Installing the Sunshine gateway $SUNSHINE_GATEWAY_VERSION (optional, browser remote desktop)…"
-        tmp="$(mktemp -d)"
-        if [[ -n "$given" ]]; then
-            cp "$given" "$tmp/$name" 2>/dev/null || true
-        else
-            curl -fsSL --retry 2 --connect-timeout 15 --max-time 300 -o "$tmp/$name" "$SUNSHINE_GATEWAY_URL/$name" 2>/dev/null || true
-        fi
-        if [[ ! -s "$tmp/$name" ]]; then
-            rm -rf "$tmp"; _sunshine_skipped "could not get $name" "$name"; return 0
-        fi
-        got="$(sha256sum "$tmp/$name" | cut -d' ' -f1)"
-        if [[ "$got" != "$want" ]]; then
-            rm -rf "$tmp"; _sunshine_skipped "checksum mismatch (expected $want, got $got)" "$name"; return 0
-        fi
-        # Only the program: its own web pages are not needed and are not served
-        if ! tar -C "$tmp" -xzf "$tmp/$name" package/web-server; then
-            rm -rf "$tmp"; _sunshine_skipped "could not unpack $name" "$name"; return 0
-        fi
-        systemctl stop "$SUNSHINE_UNIT" 2>/dev/null || true
-        install -d -m 0755 "$SUNSHINE_PREFIX"
-        install -m 0755 "$tmp/package/web-server" "$SUNSHINE_PREFIX/web-server"
-        printf '%s\n' "$want" > "$SUNSHINE_PREFIX/SHA256"
-        printf '%s\n' "$SUNSHINE_GATEWAY_VERSION" > "$SUNSHINE_PREFIX/VERSION"
-        rm -rf "$tmp"
-    fi
-    install -m 0644 "$REPO_ROOT/deploy/systemd/jt-ipam-sunshine-gateway.json" "$SUNSHINE_PREFIX/config.json"
-    install -m 0644 "$REPO_ROOT/deploy/systemd/$SUNSHINE_UNIT" "/etc/systemd/system/$SUNSHINE_UNIT"
-    if [[ ! -s "$secret" ]]; then
-        # The password is what opens the gateway's stored pairing keys. When it is gone, the old
-        # data can never be opened again: start clean, and the PCs have to be paired again.
-        if [[ -e "$SUNSHINE_STATE/server/data.json" ]]; then
-            warn "Sunshine gateway: $secret is missing; its old pairings cannot be used -- pair the PCs again."
-            systemctl stop "$SUNSHINE_UNIT" 2>/dev/null || true
-            rm -f "$SUNSHINE_STATE/server/data.json"
-        fi
-        ( umask 077; openssl rand -hex 32 > "$secret" )
-        chown "root:$(id -gn "$user")" "$secret"
-        chmod 0640 "$secret"
-    fi
-    systemctl daemon-reload
-    systemctl enable "$SUNSHINE_UNIT" >/dev/null 2>&1 || true
-    systemctl restart "$SUNSHINE_UNIT" 2>/dev/null || true
-    for i in $(seq 1 20); do
-        (exec 3<>/dev/tcp/127.0.0.1/18111) 2>/dev/null && break
-        sleep 0.5
-    done
-    out="$(sunshine_gateway_check "$backend" "$env_file" "$user")" || rc=$?
+    local out rc=0
+    install_sunshine_gateway_files "$(dirname "$2")/sunshine-gateway.secret" "$(id -gn "$3")" "${4:-}" || return 0
+    out="$(sunshine_gateway_check "$1" "$2" "$3")" || rc=$?
     if [[ $rc -eq 0 ]]; then
-        log "Sunshine gateway $SUNSHINE_GATEWAY_VERSION running on 127.0.0.1:18111 (turn it on under Admin -> System settings)."
+        log "Sunshine gateway $(cat "$SUNSHINE_PREFIX/VERSION") running on 127.0.0.1:18111 (turn it on under Admin -> System settings)."
     else
         warn "Sunshine gateway is installed but not usable (optional): ${out##*$'\n'}"
         warn "  journalctl -u jt-ipam-sunshine-gateway -n 50 --no-pager"
@@ -2408,6 +2247,7 @@ EOF
     # GeoIP / OUI / Recog refresh timers, then the Recog database itself (optional)
     install_refresh_timers
     install_recog_db "$BACKEND_DIR" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
+    install_device_library "$BACKEND_DIR" "$ENV_FILE" "$JTIPAM_USER"
     # Sunshine gateway (optional; off until an administrator turns it on in the web UI)
     install_sunshine_gateway "$BACKEND_DIR" "$ENV_FILE" "$JTIPAM_USER" "$SUNSHINE_TARBALL"
 
@@ -2837,6 +2677,15 @@ cmd_doctor() {
         _warn "Recog fingerprint database not installed (optional; the IP probe identifies less without it)" \
               "sudo -u ${JTIPAM_USER:-jtipam} bash -c 'cd $BACKEND_DIR; set -a; source $ENV_FILE; set +a; .venv/bin/python -m app.cli.recog update'"
     fi
+    # Device model library (a copy ships with jt-ipam)
+    local devlib_out
+    if devlib_out="$(cd "$BACKEND_DIR" && timeout 30 sudo -u "${JTIPAM_USER:-jtipam}" bash -c \
+            "set -a; source '$ENV_FILE'; set +a; .venv/bin/python -m app.cli.device_library status" 2>/dev/null)"; then
+        _ok "Device model library: ${devlib_out//$'\t'/ }"
+    else
+        _warn "Device model library not imported (optional; models must be entered by hand without it)" \
+              "sudo -u ${JTIPAM_USER:-jtipam} bash -c 'cd $BACKEND_DIR; set -a; source $ENV_FILE; set +a; .venv/bin/python -m app.cli.device_library update'"
+    fi
     # Sunshine gateway (optional; browser remote desktop)
     if [[ -x "$SUNSHINE_PREFIX/web-server" ]]; then
         local sun_out
@@ -3221,6 +3070,7 @@ cmd_upgrade() {
 
     # -- 5b. Recog fingerprint database (optional): install if missing, update if GitHub has a newer release --
     install_recog_db "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
+    install_device_library "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER"
 
     # -- 5c. Sunshine gateway (optional): install if missing, update when this release pins a newer one --
     install_sunshine_gateway "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$SUNSHINE_TARBALL"
@@ -3233,6 +3083,7 @@ cmd_upgrade() {
     patch_nginx_websocket
     patch_nginx_readyz_phpipam
     patch_nginx_agent_relay
+    patch_nginx_console_pages
     patch_nginx_token_logging
     patch_nginx_http2
     # SELinux labels / booleans nginx needs (RHEL family; no-op without SELinux or without the nginx site)
@@ -3350,6 +3201,8 @@ cmd_uninstall() {
         jt-ipam-geoip-refresh.service
         jt-ipam-recog-refresh.timer
         jt-ipam-recog-refresh.service
+        jt-ipam-device-library-refresh.timer
+        jt-ipam-device-library-refresh.service
         jt-ipam-backup.timer
         jt-ipam-backup.service
         jt-ipam-scan-agent.service

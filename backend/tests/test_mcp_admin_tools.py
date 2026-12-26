@@ -25,7 +25,7 @@ async def _wildcard_reader(db_session) -> User:
              auth_provider="local", is_active=True, is_admin=False)
     db_session.add(u)
     await db_session.flush()
-    for ot in ("subnet", "device", "section"):
+    for ot in ("subnet", "device", "section", "infra"):
         db_session.add(Permission(object_type=ot, object_id=None,
                                   principal_type="user", principal_id=u.id, level="read"))
     await db_session.commit()

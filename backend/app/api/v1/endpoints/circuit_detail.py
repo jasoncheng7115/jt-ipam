@@ -19,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.dependencies import (
     CurrentUser,
+    FirewallDataScope,
+    firewall_data_scope,
     require_admin,
     require_global_read,
     require_object_perm,
@@ -602,13 +604,19 @@ async def delete_device_lease(
 # ════════════════════════════════════════════════════════════
 
 
-@router.get("/vpn-tunnels/{tunnel_id}/detail")
+vpn_router = APIRouter(tags=["advanced"], dependencies=[Depends(firewall_data_scope)])
+
+
+@vpn_router.get("/vpn-tunnels/{tunnel_id}/detail")
 async def vpn_detail(
     tunnel_id: uuid.UUID, user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallDataScope,
 ) -> dict[str, Any]:
     from app.models.physical import VPNTunnel
-    from app.services.permission import visible_ids
-    t = await session.get(VPNTunnel, tunnel_id)
+    from app.services.permission import firewall_origin_cond, visible_ids
+    mine = firewall_origin_cond(VPNTunnel.source_origin, scope)
+    stmt = select(VPNTunnel).where(VPNTunnel.id == tunnel_id)
+    t = await session.scalar(stmt if mine is None else stmt.where(mine))
     if t is None:
         raise HTTPException(404, detail=ui_detail("vpn_not_found", "找不到這條 VPN 通道"))
     dev_vis = await visible_ids(session, user=user, object_type="device", required="read")
@@ -620,7 +628,8 @@ async def vpn_detail(
         return {"id": str(d.id), "name": d.name} if d else None
 
     carriers = []
-    for side, ep in (("a", t.a_endpoint), ("b", t.b_endpoint)):
+    # 電路與聯絡人是全域資料：只看得到某幾台防火牆的人不給（limited 讓畫面不要說成「沒有」）
+    for side, ep in (("a", t.a_endpoint), ("b", t.b_endpoint)) if scope is None else ():
         for c in await circuits_carrying(session, ep):
             prov = await session.get(Provider, c.provider_id)
             carriers.append({"side": side, "endpoint": ep,
@@ -635,6 +644,7 @@ async def vpn_detail(
                    "source_origin": t.source_origin},
         "a_device": await _dev(t.a_device_id),
         "b_device": await _dev(t.b_device_id),
-        "contacts": await _contacts_of(session, "vpn_tunnel", t.id),
+        "contacts": await _contacts_of(session, "vpn_tunnel", t.id) if scope is None else [],
+        "limited": scope is not None,
         "carriers": carriers,
     }

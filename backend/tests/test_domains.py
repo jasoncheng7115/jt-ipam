@@ -188,8 +188,8 @@ async def test_bulk_add_skips_existing_and_invalid(client, auth_headers, fake_rd
 @pytest.mark.anyio
 async def test_permissions(client, db_session, fake_rdap) -> None:
     viewer = await _user(db_session)
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user",
-                              principal_id=viewer.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=viewer.id, level="read")
+                        for t in ("infra", "subnet")])
     db_session.add(Domain(name="example.org"))
     await db_session.commit()
     r = await client.get("/api/v1/domains", headers=_hdr(viewer))
@@ -319,8 +319,8 @@ async def test_probe_input_and_permissions(client, auth_headers, db_session, fak
     r = await client.get("/api/v1/domains/probe", headers=auth_headers, params={"name": "not a domain"})
     assert r.status_code == 422 and _code(r) == "domain_invalid"
     reader = await _user(db_session)
-    db_session.add(Permission(object_type="subnet", object_id=None, principal_type="user",
-                              principal_id=reader.id, level="read"))
+    db_session.add_all([Permission(object_type=t, object_id=None, principal_type="user", principal_id=reader.id, level="read")
+                        for t in ("infra", "subnet")])
     await db_session.commit()
     r = await client.get("/api/v1/domains/probe", headers=_hdr(reader), params={"name": "example.com"})
     assert r.status_code == 403                    # 會對外查詢：只限管理員（跟重新查 RDAP 一樣）

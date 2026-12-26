@@ -60,6 +60,7 @@ import {
   Union,
   Windows,
   DataTransferBoth,
+  SplitArea,
   DatabaseExport,
   DatabaseScript,
   Text,
@@ -141,6 +142,7 @@ import {
   Menu,
   ClipboardCheck,
   Play,
+  Pause,
   Sparks,
   PlugTypeA,
   Cube,
@@ -270,6 +272,7 @@ export const AiAuditIcon = BrainResearch;
 export const ChangeImpactIcon = ClipboardCheck;
 export const ReviewIcon = ShieldCheck;      // 覆核
 export const PlayIcon = Play;               // 開始（維護）
+export const PauseIcon = Pause;
 export const AiIcon = Sparks;               // 請 AI 草擬
 /** 管理選單的「外部系統整合」子樹 */
 export const IntegrationsIcon = PlugTypeA;
@@ -281,6 +284,7 @@ export const CloudflareIcon = Cloud;
 export const FirewallIcon = Shield;
 export const WazuhIcon = ShieldAlert;
 export const ScanAgentsIcon = Antenna;
+export const RelayNodesIcon = SplitArea;            // 轉送節點：把連線分給別台主機
 export const SnmpIcon = AntennaSignal;        // SNMP 收集（掃描代理讀網路設備）
 export const WebhooksIcon = Send;
 export const MigrationIcon = Database;

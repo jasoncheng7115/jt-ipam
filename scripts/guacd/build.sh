@@ -28,7 +28,7 @@ for img in "${TARGETS[@]}"; do
   ) &
 done
 for job in $(jobs -p); do wait "$job" || fail=1; done
-(cd "$OUT" && sha256sum ./*.tar.gz | sed 's# \./# #' > SHA256SUMS)
+(cd "$OUT" && sha256sum ./*.tar.gz ./*.deps | sed 's# \./# #' > SHA256SUMS)
 echo "輸出：$OUT"
 cat "$OUT/SHA256SUMS"
 exit $fail

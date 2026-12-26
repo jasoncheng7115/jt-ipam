@@ -10,13 +10,14 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import CurrentUser, FirewallScope, firewall_scope, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.sqlin import in_values
 from app.core.ui_error import detail_of
 from app.models.mikrotik import MikroTikAddressList, MikroTikRouter, MikroTikRule
 from app.schemas.base import Paginated
@@ -34,7 +35,7 @@ router = APIRouter(prefix="/mikrotik", tags=["mikrotik"],
                    dependencies=[Depends(require_admin)])
 # 規則 / address-list 屬「全域基礎設施資料」→ 唯讀檢視給具全域讀取權者
 view_router = APIRouter(prefix="/mikrotik", tags=["mikrotik"],
-                        dependencies=[Depends(require_global_read)])
+                        dependencies=[Depends(firewall_scope)])
 
 
 async def _check_device(session: AsyncSession, device_id: uuid.UUID | None) -> None:
@@ -58,13 +59,15 @@ async def _get_or_404(session: AsyncSession, router_id: uuid.UUID) -> MikroTikRo
 @view_router.get("", response_model=Paginated[MikroTikRead])
 async def list_routers(
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[MikroTikRead]:
-    stmt = (select(MikroTikRouter).order_by(MikroTikRouter.name)
+    cond = true() if scope is None else in_values(MikroTikRouter.id, scope)
+    stmt = (select(MikroTikRouter).where(cond).order_by(MikroTikRouter.name)
             .offset((page - 1) * page_size).limit(page_size))
     rows = list((await session.execute(stmt)).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(MikroTikRouter)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(MikroTikRouter).where(cond)) or 0)
     return Paginated[MikroTikRead](
         items=[MikroTikRead.model_validate(r) for r in rows],
         total=total, page=page, page_size=page_size,
@@ -240,7 +243,9 @@ async def list_address_lists(
 @view_router.get("/{router_id}/neighbors")
 async def list_neighbors(
     router_id: uuid.UUID,
+    user: CurrentUser,
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
 ) -> dict[str, Any]:
     """`/ip/neighbor` 鏡像（第二階段）。`device_id`／`device_name`：依鄰居宣告的位址或 MAC 對到的裝置
     （對到多台就不填 —— 重疊網段下同一個位址可能有好幾筆）。"""
@@ -249,6 +254,11 @@ async def list_neighbors(
     rows = (await session.execute(select(MikroTikNeighbor).where(MikroTikNeighbor.router_id == router_id)
                                   .order_by(MikroTikNeighbor.interface))).scalars().all()
     matched = await match_neighbor_devices(session, rows)
+    if scope is not None:              # 只看得到這台路由器的人：對到的裝置要另外有權限
+        from app.services.permission import visible_ids
+        devs = await visible_ids(session, user=user, object_type="device")
+        if devs is not None:
+            matched = {k: v for k, v in matched.items() if str(v.get("device_id")) in {str(d) for d in devs}}
     return {"items": [{
         "interface": r.interface, "address": r.address, "mac": r.mac, "identity": r.identity,
         "platform": r.platform, "board": r.board, "version": r.version,

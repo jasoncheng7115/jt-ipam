@@ -117,6 +117,12 @@ export async function deleteVRF(id: string): Promise<void> {
 }
 
 // Device
+export type DeviceLifecycle = "planned" | "active" | "stock" | "retired";
+export type DeviceDue = "soon" | "expired" | "missing";
+export interface DeviceAssetFields {
+  rack_ears?: boolean; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
+  purchased_on?: string | null; warranty_until?: string | null; support_until?: string | null;
+}
 export interface Device {
   /** 虛擬機還是實體機（後端依虛擬機清單推導，不是可編輯欄位） */
   is_virtual?: boolean;
@@ -132,6 +138,11 @@ export interface Device {
   rack_side?: "full" | "left" | "right" | null;
   description: string | null;
   customer_id: string | null;
+  /** 裝置型號（/device-models）；null＝沒有連型號 */
+  device_model_id?: string | null;
+  /** 資產生命週期；日期是 YYYY-MM-DD */
+  rack_ears?: boolean; lifecycle: DeviceLifecycle; asset_tag: string | null;
+  purchased_on: string | null; warranty_until: string | null; support_until: string | null;
   /** 裝置群組（堆疊／HA／叢集）摘要；不在群組裡是 null */
   group?: DeviceGroupSummary | null;
   created_at: string; updated_at: string;
@@ -145,7 +156,8 @@ export interface DeviceGroupSummary {
   representative: boolean;
 }
 export async function listDevices(
-  params?: { page?: number; pageSize?: number; q?: string; subnetId?: string | null },
+  params?: { page?: number; pageSize?: number; q?: string; subnetId?: string | null;
+            lifecycle?: DeviceLifecycle | null; due?: DeviceDue | null },
 ): Promise<Paginated<Device>> {
   const { data } = await apiClient.get<Paginated<Device>>("/api/v1/devices", {
     params: {
@@ -155,6 +167,7 @@ export async function listDevices(
       // 超過一頁的站台會「列表看不到、用名字也搜不到」（客戶回報過）
       q: params?.q || undefined,
       subnet_id: params?.subnetId || undefined,
+      lifecycle: params?.lifecycle || undefined, due: params?.due || undefined,
     },
   });
   return data;
@@ -198,9 +211,9 @@ export async function createDevice(payload: {
   name: string; type?: string; vendor?: string | null; model?: string | null;
   serial?: string | null; description?: string; fqdn?: string | null;
   location_id?: string | null; rack_id?: string | null;
-  u_position?: number | null; u_size?: number | null;
+  u_position?: number | null; u_size?: number | null; device_model_id?: string | null;
   customer_id?: string | null; custom_fields?: Record<string, unknown>;
-}): Promise<Device> {
+} & DeviceAssetFields): Promise<Device> {
   const { data } = await apiClient.post<Device>("/api/v1/devices", payload);
   return data;
 }
@@ -210,13 +223,18 @@ export async function updateDevice(
                      serial: string | null; description: string; fqdn: string | null;
                      location_id: string | null; rack_id: string | null;
                      u_position: number | null; u_size: number | null;
-                     customer_id: string | null; custom_fields: Record<string, unknown> }>,
+                     customer_id: string | null; device_model_id: string | null; custom_fields: Record<string, unknown> }> & DeviceAssetFields,
 ): Promise<Device> {
   const { data } = await apiClient.patch<Device>(`/api/v1/devices/${id}`, payload);
   return data;
 }
 export async function deleteDevice(id: string): Promise<void> {
   await apiClient.delete(`/api/v1/devices/${id}`);
+}
+export async function bulkDeviceLifecycle(ids: string[], fields: Omit<DeviceAssetFields, "asset_tag">):
+  Promise<{ updated: number; failed: number; errors: { id: string; name?: string; error: string }[] }> {
+  const { data } = await apiClient.post("/api/v1/devices/bulk-lifecycle", { ids, ...fields });
+  return data;
 }
 export async function bulkDeleteDevices(ids: string[]): Promise<{ deleted: number; failed: number; errors: any[] }> {
   const { data } = await apiClient.post("/api/v1/devices/bulk-delete", { ids });

@@ -20,6 +20,7 @@ import {
 } from "@/api/vnc";
 import { buildSendKeysMenu, makeSendCombo, KEY_COMBOS } from "@/composables/useSendKeys";
 import GuacView from "@/components/GuacView.vue";
+import { consoleEndpoint } from "@/utils/relayWs";
 import { consoleEngineLabel } from "@/utils/consoleEngine";
 import { VncIcon, CancelIcon, RefreshIcon, DeleteIcon, ChevronDownIcon, KeyIcon, ExpandIcon, ReduceIcon } from "@/icons";
 import ConsoleDisconnectedOverlay from "@/components/ConsoleDisconnectedOverlay.vue";
@@ -91,7 +92,7 @@ let srvW = 0, srvH = 0;     // 伺服器 framebuffer 尺寸
 const guacRef = ref<InstanceType<typeof GuacView> | null>(null);
 // 狀態列的「引擎」標示（這次連線實際用的引擎，來自票證）
 const engineLabel = ref("");
-const guacSession = ref<{ key: number; url: string; config: Record<string, unknown> } | null>(null);
+const guacSession = ref<{ key: number; url: string; relay: string; config: Record<string, unknown> } | null>(null);
 let ro: ResizeObserver | null = null;
 
 function applyScale() {
@@ -223,10 +224,12 @@ async function connect() {
 
   engineLabel.value = consoleEngineLabel(ticket.engine || "builtin");
   if (ticket.engine === "guacd") {
+    const to = consoleEndpoint(ticket, buildVncWsUrl);
+    viaJump.value = "";
     guacSession.value = {
-      key: Date.now(), url: buildVncWsUrl(ticket.ws_path, ticket.ticket),
-      config: credId ? { credential_id: credId, port: form.port }
-        : { username: form.username.trim(), password: form.password, port: form.port },
+      key: Date.now(), url: to.url, relay: to.relay,
+      config: { ...(credId ? { credential_id: credId, port: form.port }
+        : { username: form.username.trim(), password: form.password, port: form.port }), ...to.hello },
     };
     form.password = "";
     return;
@@ -388,7 +391,7 @@ onBeforeUnmount(teardown);
           <n-tag v-if="hostname" size="small" :bordered="false" round>{{ hostname }}</n-tag>
           <span class="conn-proto conn-proto--vnc">VNC</span>
           <n-tag v-if="viaJump" size="small" type="warning" :bordered="false" round>
-            {{ viaKind === "agent" ? t("relay.via_agent") : t("jump_hosts.via") }}：{{ viaJump }}
+            {{ viaKind === "agent" ? t("relay.via_agent") : viaKind === "node" ? t("relayNodes.via") : t("jump_hosts.via") }}：{{ viaJump }}
           </n-tag>
           <n-tag v-if="deviceName" size="small" type="info" :bordered="false" round>{{ deviceName }}</n-tag>
           <n-tag v-if="engineLabel" size="small" :bordered="false" round class="conn-engine"
@@ -428,7 +431,7 @@ onBeforeUnmount(teardown);
       <div ref="canvasBoxEl" class="vnc-canvas-box"
            :class="{ 'vnc-full': fullHeight, 'vnc-fit': scaleMode === 'fit', 'vnc-native': scaleMode !== 'fit', 'term-dim': phase === 'closed', 'vnc-guac-box': !!guacSession }">
         <GuacView v-if="guacSession" :key="guacSession.key" ref="guacRef" class="vnc-guac"
-                  :ws-url="guacSession.url" :config="guacSession.config" protocol="vnc"
+                  :ws-url="guacSession.url" :relay="guacSession.relay" :config="guacSession.config" protocol="vnc"
                   :scale-mode="scaleMode"
                   @connected="phase = 'connected'" @closed="phase = 'closed'" @error="onGuacError"
                   @via-jump="(v: string, k: string) => { viaJump = v; viaKind = k || 'jump'; }" />

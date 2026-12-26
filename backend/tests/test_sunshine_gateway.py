@@ -1,43 +1,90 @@
-"""Sunshine Gateway 用戶端：登入與權杖更新、配對、錯誤代碼、串流啟動。"""
+"""Sunshine Gateway 用戶端：配對資料的保管與搬移、配對、錯誤代碼、串流啟動。"""
 from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
+from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.models.sunshine import SunshinePairing
 from app.services import sunshine_gateway as G
-from tests.sunshine_helpers import DESKTOP, running_gateway
+from tests.sunshine_helpers import DESKTOP, add_pairing, fake, pairings, running_gateway
 
 pytestmark = pytest.mark.anyio
 ADDR = "198.51.100.20"
 
 
 @pytest.fixture
-async def gw(tmp_path, monkeypatch):
+async def gw(tmp_path, monkeypatch, db_session):
     async with running_gateway(tmp_path, monkeypatch) as fake:
         yield fake
 
 
-async def _host(gw, **kw) -> int:
-    pc = gw.pc(ADDR, **kw)
-    info = await G.add_host(ADDR, 47989)
-    assert info.unique_id == pc.unique_id
-    return info.host_id
+async def _host(gw, db, **kw) -> int:
+    """已經配對好、資料存在資料庫裡的 PC。"""
+    gw.pc(ADDR, **kw)
+    await add_pairing(db, 4_000_000_001, ADDR)
+    await db.commit()
+    return 4_000_000_001
 
 
-async def test_token_is_reused_and_renewed_after_401(gw) -> None:
+async def test_the_pairing_is_handed_over_only_when_it_is_used(gw, db_session) -> None:
+    hid = await _host(gw, db_session, paired=True)
+    assert gw.opened == []
+    assert (await G.host(hid)).paired
+    assert gw.opened == [{"address": ADDR, "port": 47989, "pairing": fake.PAIRING}]
+
+
+async def test_a_missing_or_unreadable_pairing_says_pair_again(gw, db_session) -> None:
+    for broken in (False, True):
+        if broken:
+            await add_pairing(db_session, 5, ADDR)
+            row = await db_session.get(SunshinePairing, 5)
+            row.data_enc = b"x" * 40
+            await db_session.commit()
+        with pytest.raises(G.GatewayError) as e:
+            await G.host(5)
+        assert e.value.code == "sun_not_paired"
+
+
+async def test_pairings_of_the_old_gateway_move_into_the_database(gw, db_session) -> None:
+    """1.0.32 以前存在 Gateway 的檔案裡。升級後不必重新配對，存好之後那個檔案（沒有加密）就刪掉。"""
+    gw.pc(ADDR, paired=True)
+    gw.legacy = {"77": {"address": ADDR, "port": 47989, "pairing": fake.PAIRING}}
+    assert (await G.host(77)).paired
+    assert await pairings(db_session) == {77} and gw.legacy_dropped == 1
+    raw = (await db_session.execute(select(SunshinePairing.data_enc))).scalar_one()
+    assert b"FAKE KEY" not in raw
+    gw.legacy = {"77": {"address": ADDR, "port": 1, "pairing": {**fake.PAIRING, "client_private_key": "OLD"}}}
+    await G.host_ids()                                       # 已經有的不可以被舊檔蓋掉
+    db_session.expire_all()
+    assert (await db_session.get(SunshinePairing, 77)).http_port == 47989
+
+
+async def test_the_old_file_stays_when_it_cannot_be_stored(gw, db_session, monkeypatch) -> None:
+    gw.legacy = {"77": {"address": ADDR, "port": 47989, "pairing": fake.PAIRING}}
+
+    async def broken(_rows) -> None:
+        raise RuntimeError("database is down")
+    monkeypatch.setattr(G, "_store", broken)
+    with pytest.raises(RuntimeError):
+        await G.import_legacy()
+    assert gw.legacy and not gw.legacy_dropped
+
+
+async def test_the_program_that_cannot_run_is_reported(gw) -> None:
     await G.ping()
-    await G.ping()
-    assert gw.logins == 1
-    gw.tokens.clear()                       # Gateway 重啟或權杖到期
-    await G.ping()
-    assert gw.logins == 2
+    gw.problem = "OSError: Exec format error"
+    with pytest.raises(G.GatewayError) as e:
+        await G.ping()
+    assert e.value.code == "sun_gateway_unavailable" and "Exec format" in e.value.reason
 
 
 async def test_missing_secret_means_not_installed(gw, monkeypatch) -> None:
@@ -78,8 +125,11 @@ async def test_unreachable_pc_when_adding(gw) -> None:
     assert e.value.code == "sun_host_unreachable"
 
 
-async def test_pairing_success_and_failure(gw) -> None:
-    hid = await _host(gw)
+async def test_pairing_success_and_failure(gw, db_session) -> None:
+    gw.pc(ADDR)
+    info = await G.add_host(ADDR, 47989)
+    hid = info.host_id
+    assert info.unique_id == gw.pcs[ADDR].unique_id and not await pairings(db_session)
     async with G.pair(hid, timeout=5) as (pin, done):
         assert pin == "4821"
         await asyncio.sleep(0.05)
@@ -91,11 +141,12 @@ async def test_pairing_success_and_failure(gw) -> None:
         await asyncio.sleep(0.05)
         gw.pair_answer.set_result(True)
         assert (await done).paired
+    assert await pairings(db_session) == {hid} and not G._drafts      # 成功才存
     assert [a["name"] for a in await G.apps(hid)] == ["Desktop", "Virtual Monitor"]
 
 
-async def test_apps_need_pairing_and_a_running_pc(gw) -> None:
-    hid = await _host(gw)
+async def test_apps_need_pairing_and_a_running_pc(gw, db_session) -> None:
+    hid = await _host(gw, db_session)
     with pytest.raises(G.GatewayError) as e:
         await G.apps(hid)
     assert e.value.code == "sun_not_paired"
@@ -105,14 +156,15 @@ async def test_apps_need_pairing_and_a_running_pc(gw) -> None:
     assert e.value.code == "sun_host_unreachable"
 
 
-async def test_deleting_twice_is_fine(gw) -> None:
-    hid = await _host(gw)
+async def test_deleting_twice_is_fine(gw, db_session) -> None:
+    hid = await _host(gw, db_session)
     await G.delete_host(hid)
     await G.delete_host(hid)
+    assert not await pairings(db_session)
 
 
-async def test_stream_starts_and_keeps_early_media(gw) -> None:
-    hid = await _host(gw, paired=True)
+async def test_stream_starts_and_keeps_early_media(gw, db_session) -> None:
+    hid = await _host(gw, db_session, paired=True)
     s = await G.open_stream(host_id=hid, app_id=DESKTOP, width=1280, height=720, fps=60, bitrate_kbps=8000,
                             codecs=1, prefer=1)
     assert s.response["video_codec"] == 1
@@ -131,17 +183,17 @@ async def test_stream_starts_and_keeps_early_media(gw) -> None:
     (4353, 4096, 4353),
     (4352, 256, 256),
 ])
-async def test_the_chosen_codec_is_the_newest_one_offered(gw, codecs, prefer, sent) -> None:
+async def test_the_chosen_codec_is_the_newest_one_offered(gw, db_session, codecs, prefer, sent) -> None:
     """Gateway 的 WebSocket 模式不看 preferred_codecs，只在 supported_codecs 裡挑最新的（12-23 實機測試）。"""
-    hid = await _host(gw, paired=True)
+    hid = await _host(gw, db_session, paired=True)
     s = await G.open_stream(host_id=hid, app_id=DESKTOP, width=1280, height=720, fps=60, bitrate_kbps=8000,
                             codecs=codecs, prefer=prefer)
     await s.close()
     assert gw.requests[0]["supported_codecs"] == sent
 
 
-async def test_stream_that_cannot_start(gw) -> None:
-    hid = await _host(gw, paired=True, start_works=False)
+async def test_stream_that_cannot_start(gw, db_session) -> None:
+    hid = await _host(gw, db_session, paired=True, start_works=False)
     with pytest.raises(G.GatewayError) as e:
         await G.open_stream(host_id=hid, app_id=DESKTOP, width=1280, height=720, fps=60, bitrate_kbps=8000,
                             codecs=1, prefer=1)
@@ -188,3 +240,19 @@ async def test_clear_pending_is_best_effort(status) -> None:
 def test_the_name_sent_to_the_pc_matches_the_gateway_config() -> None:
     cfg = Path(__file__).resolve().parents[2] / "deploy" / "systemd" / "jt-ipam-sunshine-gateway.json"
     assert json.loads(cfg.read_text())["moonlight"]["pair_device_name"] == G.GATEWAY_ID
+
+
+async def test_pairings_move_with_the_system_export(gw, db_session, tmp_path) -> None:
+    """換主機不必重新配對：匯出檔帶著配對資料，匯入時用新主機的金鑰重新加密。"""
+    from app.services.system_transfer import crypto, exporter, importer
+    hid = await _host(gw, db_session, paired=True)
+    raw, _ = await exporter.export_compressed(db_session, ["integrations"])
+    with (tmp_path / "x").open("wb") as f:
+        crypto.write_sealed(f, raw, "a-long-passphrase", metadata={"schema_version": "0270", "scope": ["integrations"]},
+                            rng=secrets)
+    await G.delete_host(hid)
+    with pytest.raises(G.GatewayError):
+        await G.host(hid)
+    await importer.import_file(db_session, str(tmp_path / "x"), "a-long-passphrase", mode="merge")
+    await db_session.commit()
+    assert (await G.host(hid)).paired and gw.opened[-1]["pairing"] == fake.PAIRING

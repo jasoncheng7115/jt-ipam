@@ -43,6 +43,8 @@ export interface VncTicket {
   ttl: number;
   /** 這次用哪個引擎（系統設定）；`guacd` 時畫面交給 GuacView */
   engine?: string;
+  /** 由轉送節點處理時：瀏覽器改連這台（utils/relayWs） */
+  relay?: { url: string; name: string } | null;
 }
 
 // 換發短期一次性 ticket（之後用它開 WebSocket）。注意帶 /api/v1 首碼。

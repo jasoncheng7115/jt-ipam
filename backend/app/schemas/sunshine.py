@@ -21,6 +21,7 @@ class SunshineSettings(StrictModel):
     capacity: Annotated[int, _limit("capacity")] = 1
     idle_minutes: Annotated[int, _limit("idle_minutes")] = 15
     max_minutes: Annotated[int, _limit("max_minutes")] = 240
+    max_fps: Annotated[int, _limit("max_fps")] = 30
 
 
 class SunshineGatewayState(BaseModel):
@@ -57,7 +58,7 @@ class SunshineHostUpdate(StrictModel):
     apps: Annotated[list[SunshineAppIn], Field(max_length=32)] = Field(default_factory=list)
     max_width: Annotated[int, Field(ge=640, le=7680)] = 1920
     max_height: Annotated[int, Field(ge=360, le=4320)] = 1080
-    max_fps: Annotated[int, Field(ge=30, le=240)] = 60
+    max_fps: Annotated[int, Field(ge=30, le=240)] = 30
     max_bitrate_kbps: Annotated[int, Field(ge=1000, le=150_000)] = 20000
     user_ids: Annotated[list[uuid.UUID], Field(max_length=200)] = Field(default_factory=list)
     group_ids: Annotated[list[uuid.UUID], Field(max_length=100)] = Field(default_factory=list)
@@ -121,6 +122,8 @@ class SunshineHostRead(BaseModel):
     can_manage: bool
     #: 全站有沒有開（只給能管理的人看；沒開時其他人一律 can_connect=false）
     site_enabled: bool = False
+    #: 全站的更新率上限：比這台設定的低時，實際照全站的
+    site_max_fps: int = 30
     paired: bool = False
     host_name: str | None = None
     apps: list[dict[str, Any]] = Field(default_factory=list)
@@ -160,6 +163,8 @@ class SunshineSessionTicket(BaseModel):
     limits: dict[str, int]
     #: 這台 PC 的作業系統家族（不知道時 null）：播放器據此選「傳送文字」的送法
     host_os: str | None = None
+    #: 改連這個轉送節點（{url, name}）；這時 ws_path 是空的
+    relay: dict[str, str] | None = None
 
 
 class SunshineSessionRead(BaseModel):

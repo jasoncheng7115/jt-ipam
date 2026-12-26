@@ -94,6 +94,16 @@ class Host {
   /** 收到 start 之後做什麼。預設：進度 → ready → 開始播 */
   onStart: (h: Host) => void = (h) => h.play();
   ready: Record<string, unknown> = {};
+  /**
+   * 有給就是「量時間」的測試：影像的時間照 clock 走，每張固定往前一個畫格，每 0.5 秒送一則 trace。
+   * 回傳的欄位蓋過 trace 的預設值，用來扮演「PC 太忙」等情況
+   */
+  trace: (() => { audio?: [number, number | null]; rtt?: number; lag?: number }) | null = null;
+  clock = 1000;
+  /** 這一刻 PC 停住，不送畫面 */
+  stalled: () => boolean = () => false;
+  private frames: [number, number, number][] = [];
+  private traceAt = 500;
   private timer: ReturnType<typeof setInterval> | null = null;
   private i = 0;
   private a = 0;
@@ -132,13 +142,28 @@ class Host {
     this.stop();
     this.i = 0;
     this.timer = setInterval(() => {
+      if (this.trace && !this.tick(this.trace())) return;
       const f = clip.video[this.i];
       this.bytes(videoMsg(f.key, this.ts, f.data));
       this.ts += Math.round(1e6 / FPS);
       this.i = (this.i + 1) % clip.video.length;
       for (let n = 0; n < 3 && clip.audio.length; n++) this.bytes(audioMsg(clip.audio[this.a++ % clip.audio.length]));
       this.bytes(new Uint8Array([0x10, 0x01, this.i]));
-    }, 1000 / FPS);
+    }, this.trace ? 70 : 1000 / FPS);
+  }
+  /** 時間往前一個畫格；這一刻要送畫面時回傳 true */
+  private tick(o: ReturnType<NonNullable<Host["trace"]>>): boolean {
+    this.clock += 1000 / FPS;
+    if (this.clock - this.traceAt >= 500) {
+      this.json({ t: "trace", span: Math.round(this.clock - this.traceAt), frames: this.frames, audio: [100, 6.2], rtt: 3.1, lag: 0.8, ...o });
+      this.json({ t: "rtt", ms: 2.4, var_ms: 0.3 });
+      this.traceAt = this.clock;
+      this.frames = [];
+    }
+    if (this.stalled()) return false;
+    this.ts = Math.round(this.clock * 1000);
+    this.frames.push([this.ts, this.clock + 2, this.clock + 2.4]);
+    return true;
   }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
   input(...kinds: ClientMsg["t"][]): ClientMsg[] { return this.bin.filter((m) => kinds.includes(m.t)); }
@@ -156,7 +181,7 @@ async function setup(page: Page, locale: Locale = "zh-TW", theme = "light"): Pro
     // 「自動」畫質在忙碌的測試機上會判斷成線路壅塞而調降重連，那不是這裡要測的
     if (!localStorage.getItem("jt-ipam.sunweb.prefs")) localStorage.setItem("jt-ipam.sunweb.prefs", JSON.stringify({ quality: "balanced" }));
   }, { locale, theme });
-  await page.route("**/api/**", async (r) => {
+  await page.route((u) => u.pathname.startsWith("/api/"), async (r) => {
     const path = new URL(r.request().url()).pathname;
     if (path === "/api/v1/auth/me") {
       return r.fulfill({ json: {
@@ -171,6 +196,46 @@ async function setup(page: Page, locale: Locale = "zh-TW", theme = "light"): Pro
     return r.fulfill({ json: {} });
   });
   await page.routeWebSocket(/\/api\/v1\/sunshine\/ws$/, (ws) => host.attach(ws));
+  return host;
+}
+
+/**
+ * 量時間的測試。測試機同時跑很多東西，用真的時鐘量到的是測試機有多忙，每次都不一樣；
+ * 所以頁面的時鐘跟著收到的影像走（讀出時間戳的那一刻），每讀一次再往前一點點，當成處理花掉的時間；
+ * 解碼器也換成立刻吐出畫面的，真的解碼在別的測試裡測。
+ */
+async function setupTraced(page: Page, locale: Locale = "zh-TW", theme = "light"): Promise<Host> {
+  await page.addInitScript(() => {
+    let now = 0;
+    performance.now = () => (now += 0.5);
+    const read = DataView.prototype.getUint32;
+    DataView.prototype.getUint32 = function (at: number, little?: boolean) {
+      const v = read.call(this, at, little);
+      if (at === 2 && !little) now = Math.max(now, v / 1000 + 5);
+      return v;
+    };
+    // 瀏覽器忙碌是用計時器晚了多少來量，時鐘是假的就沒有意義；那一條在單元測試裡測
+    const g = new OffscreenCanvas(1280, 720).getContext("2d")!;
+    const bg = g.createLinearGradient(0, 0, 1280, 720);
+    bg.addColorStop(0, "#f7d774"); bg.addColorStop(0.5, "#2f7d4f"); bg.addColorStop(1, "#1b2350");
+    g.fillStyle = bg; g.fillRect(0, 0, 1280, 720);
+    g.fillStyle = "#fff"; g.font = "44px sans-serif";
+    for (let y = 60; y < 720; y += 90) g.fillText("Remote game test  1280 x 720", 40 + y / 3, y);
+    window.VideoDecoder = class {
+      static isConfigSupported = async (config: VideoDecoderConfig) => ({ supported: true, config });
+      state = "configured";
+      decodeQueueSize = 0;
+      constructor(private readonly init: VideoDecoderInit) {}
+      configure() {}
+      reset() {}
+      close() { this.state = "closed"; }
+      decode(c: EncodedVideoChunk) { this.init.output(new VideoFrame(g.canvas, { timestamp: c.timestamp })); }
+    } as unknown as typeof VideoDecoder;
+    const real = window.setInterval.bind(window) as (f: TimerHandler, ms?: number) => number;
+    window.setInterval = ((f: TimerHandler, ms?: number) => real(ms === 50 ? () => {} : f, ms)) as typeof window.setInterval;
+  });
+  const host = await setup(page, locale, theme);
+  host.trace = () => ({});
   return host;
 }
 
@@ -549,6 +614,91 @@ for (const locale of LOCALES) {
       expect(await noSideways(page)).toEqual([0, 0, 0]);
     });
   }
+}
+
+test("慢在哪一段：順的時候說順暢，PC 太忙時指出是 PC；開著時照樣操作遠端", async ({ page }) => {
+  const host = await setupTraced(page);
+  await page.goto(URL_OK);
+  await phase(page, "live");
+  const verdict = (v: string) => expect(id(page, "sun-trace-verdict")).toHaveAttribute("data-verdict", v, { timeout: 40_000 });
+  await expect(id(page, "sun-rate")).toHaveAttribute("aria-expanded", "false");
+  await id(page, "sun-rate").click();
+  await expect(id(page, "sun-canvas")).toBeFocused();
+  await verdict("smooth");
+
+  // PC 太忙：每 0.6 秒停 0.25 秒，聲音也跟著斷
+  host.stalled = () => host.clock % 600 < 250;
+  host.trace = () => ({ audio: [58, 240] });
+  await verdict("pc");
+  await expect(id(page, "sun-trace-x-audio")).toContainText("240 ms");
+  await expect(id(page, "sun-trace-x-audio").getByLabel("偏慢")).toBeVisible();
+  await expect.poll(async () => Number(/\d+/.exec(await id(page, "sun-trace-rates").locator("li").first().innerText())![0])).toBeLessThan(26);
+
+  // 時間軸真的有畫東西；點最近的一格看得到數字
+  const chart = id(page, "sun-trace-chart");
+  const inks = await chart.evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    const seen = new Set<string>();
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] === 255) seen.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+    return seen.size;
+  });
+  expect(inks).toBeGreaterThan(4);
+  const b = (await chart.boundingBox())!;
+  await page.mouse.click(b.x + b.width - 24, b.y + 40);
+  await expect(id(page, "sun-trace-pick")).toBeVisible();
+
+  // 點過面板之後鍵盤仍然送到 PC，面板以外的滑鼠也是
+  host.clear();
+  await page.keyboard.press("a");
+  await expect.poll(() => host.input("key").length).toBe(2);
+  await page.mouse.click(...await at(page, 0.9, 0.8));
+  await expect.poll(() => host.input("button").length).toBe(2);
+
+  // 全螢幕：工具列收起，面板留著
+  await id(page, "sun-fullscreen").click();
+  await expect(id(page, "sun-top")).toBeHidden();
+  await expect(id(page, "sun-trace")).toBeVisible();
+  await page.mouse.move(700, 0);
+  await id(page, "sun-fullscreen").click();
+  await id(page, "sun-trace-close").click();
+  await expect(id(page, "sun-trace")).toBeHidden();
+  expect(host.bad).toEqual([]);
+});
+
+for (const [locale, size, theme] of [
+  ["zh-TW", "desktop", "light"], ["zh-TW", "desktop", "dark"], ["zh-TW", "phone", "dark"], ["zh-TW", "phone", "light"],
+  ["en-US", "desktop", "light"], ["en-US", "phone", "dark"], ["ja-JP", "desktop", "dark"], ["ja-JP", "phone", "light"],
+] as const) {
+  test(`慢在哪一段的版面：${locale} ${size} ${theme}`, async ({ page }) => {
+    const vp = size === "desktop" ? { width: 1440, height: 900 } : { width: 390, height: 844 };
+    await page.setViewportSize(vp);
+    const host = await setupTraced(page, locale, theme);
+    await page.goto(URL_OK);
+    await phase(page, "live");
+    await id(page, "sun-rate").click();
+    await expect(id(page, "sun-trace-verdict")).toHaveAttribute("data-verdict", "smooth", { timeout: 40_000 });
+    await shot(page, `trace-${size}-${locale}-${theme}-smooth`);
+    host.stalled = () => host.clock % 600 < 250;
+    host.trace = () => ({ audio: [58, 240] });
+    await expect(id(page, "sun-trace-verdict")).toHaveAttribute("data-verdict", "pc", { timeout: 40_000 });
+    await page.waitForTimeout(2500);
+    const b = (await id(page, "sun-trace-chart").boundingBox())!;
+    await page.mouse.click(b.x + b.width - 24, b.y + 40);
+    await shot(page, `trace-${size}-${locale}-${theme}-pc`);
+    const panel = (await id(page, "sun-trace").boundingBox())!;
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(vp.width);
+    if (size === "phone") expect(panel.width).toBeGreaterThan(vp.width * 0.85);
+    expect(panel.y + panel.height).toBeLessThanOrEqual(vp.height);
+    // 沒有文字超出面板，也不會左右捲動
+    const cut = await id(page, "sun-trace").evaluate((el) => [...el.querySelectorAll<HTMLElement>("span, th, td, dt, dd, div, button")]
+      .filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== "inline").map((x) => x.className + x.textContent));
+    expect(cut).toEqual([]);
+    expect(await id(page, "sun-trace").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await noSideways(page)).toEqual([0, 0, 0]);
+    await id(page, "sun-trace").evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    if (size === "phone") await shot(page, `trace-${size}-${locale}-${theme}-end`);
+  });
 }
 
 test("網址沒有帶項目：說明要從哪裡開，不連線", async ({ page }) => {

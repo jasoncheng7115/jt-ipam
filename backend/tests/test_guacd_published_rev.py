@@ -10,9 +10,9 @@ import re
 import subprocess
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "jt-ipam.sh"
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "guacd" / "install.sh"
 #: 作業系統標籤與架構的判斷（jt-ipam.sh、guacd 預編與驗證共用）
-OS_TAG_LIB = SCRIPT.parent / "guacd" / "os-tag.sh"
+OS_TAG_LIB = SCRIPT.parent / "os-tag.sh"
 
 
 def _fn(name: str) -> str:
@@ -66,6 +66,8 @@ def test_rhel_family_uses_one_build_per_major_version(tmp_path: Path) -> None:
 
 
 def test_upgrade_compares_against_the_published_build() -> None:
-    src = _fn("ensure_guacd_current")
+    assert "guacd_is_current" in _fn("ensure_guacd_current")
+    assert "guacd_wanted_version" in _fn("guacd_is_current")
+    src = _fn("guacd_wanted_version")
     assert "guacd_published_rev" in src
     assert "GUACD_BUILD_REV" not in src

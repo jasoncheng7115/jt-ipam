@@ -76,6 +76,7 @@ class DNSZoneRead(StrictModel):
     managed: bool
     associated_subnet_ids: list[uuid.UUID]
     last_sync_at: datetime | None
+    server_name: str | None = None
 
 
 class DNSRecordRead(StrictModel):
@@ -91,6 +92,8 @@ class DNSRecordRead(StrictModel):
     last_seen_at: datetime | None
     # 依「IP 值」實查 ip_addresses 是否有對應位址（A/AAAA）；非 sync 的 hostname 比對結果
     matched_ip_id: uuid.UUID | None = None
+    #: 指到的位址有登錄，但這個帳號看不到它是哪一台（不可以說成沒有對應）
+    target_hidden: bool = False
     # 此記錄來自哪台整合 DNS 伺服器（來源欄顯示用）
     server_id: uuid.UUID | None = None
     server_name: str | None = None

@@ -9,13 +9,14 @@ import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import CurrentUser, FirewallScope, firewall_scope, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.sqlin import in_values
 from app.core.ui_error import detail_of
 from app.models.vyos import VyOSGroup, VyOSRouter, VyOSRule
 from app.schemas.base import Paginated
@@ -25,7 +26,7 @@ from app.services.background_tasks import spawn_task
 
 router = APIRouter(prefix="/vyos", tags=["vyos"], dependencies=[Depends(require_admin)])
 # 規則 / 主機物件屬「全域基礎設施資料」→ 唯讀檢視給具全域讀取權者
-view_router = APIRouter(prefix="/vyos", tags=["vyos"], dependencies=[Depends(require_global_read)])
+view_router = APIRouter(prefix="/vyos", tags=["vyos"], dependencies=[Depends(firewall_scope)])
 
 
 async def _get_or_404(session: AsyncSession, fw_id: uuid.UUID) -> VyOSRouter:
@@ -47,12 +48,14 @@ async def _audit(session: AsyncSession, user: Any, request: Request, fw_id: uuid
 @view_router.get("", response_model=Paginated[VyOSRead])
 async def list_firewalls(
     session: Annotated[AsyncSession, Depends(get_session)],
+    scope: FirewallScope,
     page: int = Query(1, ge=1, le=10_000),
     page_size: int = Query(50, ge=1, le=500),
 ) -> Paginated[VyOSRead]:
-    rows = list((await session.execute(select(VyOSRouter).order_by(VyOSRouter.name)
+    cond = true() if scope is None else in_values(VyOSRouter.id, scope)
+    rows = list((await session.execute(select(VyOSRouter).where(cond).order_by(VyOSRouter.name)
                                        .offset((page - 1) * page_size).limit(page_size))).scalars().all())
-    total = int(await session.scalar(select(func.count()).select_from(VyOSRouter)) or 0)
+    total = int(await session.scalar(select(func.count()).select_from(VyOSRouter).where(cond)) or 0)
     return Paginated[VyOSRead](items=[VyOSRead.model_validate(r) for r in rows],
                                  total=total, page=page, page_size=page_size)
 

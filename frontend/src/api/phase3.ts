@@ -506,6 +506,8 @@ export interface VpnDetail {
   a_device: { id: string; name: string } | null;
   b_device: { id: string; name: string } | null;
   contacts: AssignedContact[];
+  /** 只看得到某幾台防火牆的帳號：電路與聯絡人不給，畫面不要說成「沒有」 */
+  limited?: boolean;
   carriers: { side: "a" | "b"; endpoint: string; circuit: { id: string; cid: string; status: string };
               provider: string | null }[];
 }

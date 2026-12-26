@@ -126,11 +126,24 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 
 ### 4.1 `devices`
 - `name`、`fqdn`、`primary_ip_id`（FK ip_addresses、use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
+- 資産ライフサイクル（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`、既定 `active`、手動で管理）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。最後の 2 つは期限前に管理者へ通知し、廃止済みの機器は対象外です。
+- ラックイヤー（migration 0274）：`rack_ears`（既定 `true`）は機器にラックイヤーが付いているかを記録し、ラック図の描き方だけに影響します。
 - ラックへの設置：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`。ハーフ U の機器は 1 つの U を分け合います）。
 
 ### 4.2 `locations`（＝データセンター/部屋）と `racks`
 - **Location**：`name`（一意）、`address`、`latitude` / `longitude`、`customer_id`、`floor_plan_path`（アップロードしたフロアプランの下図。拠点はそのまま「部屋」としても扱えます）。
 - **Rack**：`location_id`、`name`、`u_height`（既定 42）、物理寸法の `width_mm` / `depth_mm`（フロアプラン上で実寸に合わせるため）、`seq`（左右の並び順）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、フロアプラン上の配置 `pos_x` / `pos_y`（0〜1 の比率）、`pos_rot`（任意の角度）、`pos_w` / `pos_h`。
+- **RackReservation（ラック予約、`rack_reservations`、migration 0269）**：`rack_id`、`u_position`、`u_size`、`rack_face`（null は前後とも占有）、`name`、`device_model_id`、`customer_id`、`planning_w`（予定負荷。空きを探すときに差し引く）、`expires_at`（過ぎると場所を占有しない）、`description`、`created_by`。予約中の U に別の機器は配置できません。
+
+### 4.2b `device_library` と `device_models`（機器モデル、migration 0269）
+- **device_library**：モデルライブラリの全内容。主キーは `slug`。`path` と `blob_sha`（上流ファイルの git ハッシュ。毎週の更新では異なるものだけをダウンロード）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（ポート、電源、コンセント、奥行き、重量、作図用の外形とスロット）、`front_image` / `rear_image`（現在は使用しない）、`search`。`path` が `jt-ipam/` で始まる行は jt-ipam が追加した型番です。いつでも再ダウンロードできるため、システムエクスポートには含めません。
+- **device_models**：サイトで選んだ、または自作したモデル。`library_slug`（取得元。自作は null）、`customized`（仕様を編集すると更新に追従しない）、`device_type`、`u_height`、`full_depth`、`airflow`、`weight_kg`、`planning_w`、`components`、`front_image` / `rear_image`（アップロードディレクトリのファイル）、`notes`。`devices.device_model_id` がここを指し、モデルを削除すると空になりますが、機器には影響しません。
+
+### 4.2c `relay_nodes`・`relay_node_scopes`・`relay_sessions`（中継ノード、migration 0271）
+
+- **RelayNode（`relay_nodes`）**：`name`（一意）、`public_url`（ブラウザーが接続する `https://ホスト[:ポート]`）、`enabled`（すべての確認に合格したときだけ有効化可能）、`kinds`（`rdp`・`vnc`・`sunshine`）、`max_sessions`、`priority`（小さいほど優先）、`all_subnets`、`tls_source`（`managed` は `certificate_id` の証明書、`file` はノード上のファイル、`self_signed`）、`key_hash` と `enroll_hash`（ノードキーと 1 回限りの登録コードの SHA-256。原文は保存しない）、`version`、`protocol`、`tls_mode`、`last_seen_at`、`status`（ノードが報告したコンポーネント・証明書・ホスト負荷）、`verified_at`/`verified_url`（管理者のブラウザーからのテストに合格した日時とアドレス。アドレスを変えると再テストが必要）。
+- **RelayNodeScope（`relay_node_scopes`）**：`all_subnets` がオフのときの担当範囲。`object_type`（`section` は下位を含む、`subnet`）と `object_id`。
+- **RelaySession（`relay_sessions`）**：ノード経由の 1 接続：ノード、ユーザー、IP、`kind`、`status`（`connecting`・`active`・`closed`・`failed`）、`last_beat_at`、`stop_reason`（ノードに終了させる理由）、`reason`、`detail`（ポート・ユーザー名・通信量。パスワードは含まない）。Sunshine の行には `sunshine_session_id` もあり、PC の予約と後始末は引き続き `sunshine_sessions` で管理します。終了した記録は 90 日間保持します。
 
 ### 4.3 配線：`device_ports`、`cables`、`cable_terminations`
 NetBox に近い構成ですが、より簡潔です（種別ごとにテーブルを分けず、多態的な終端テーブル 1 つにまとめています）。
@@ -273,7 +286,8 @@ Management API（`POST <url>/web_api/<コマンド>`、`X-chkp-sid`）で**管�
 
 ### 8.2 `permissions`：オブジェクト単位の RBAC（既定は拒否、A01）
 オブジェクト単位の権限：`(object_type, object_id, principal_type, principal_id, level)`。
-- `object_type` は `customer / section / subnet / ip / device / rack / location` の 7 種類（付与できる対象）。
+- `object_type` は `customer / section / subnet / ip / device / rack / location`（閲覧・編集・管理を付与可能）と `infra / dns_server / dns_zone`（閲覧のみ、migration 0267）、`firewall / virt_cluster`（閲覧のみ、migration 0268）。
+- `infra` は全体データ（ファイアウォール、NAT、VPN、仮想化、VLAN、VRF、すべての DNS）で、ワイルドカードだけです。0267 より前は他の種別のワイルドカードに含まれており、移行時にその対象へ `infra` を追加します。`dns_server` はそのゾーンを含みます。`firewall` は各社のファイアウォールまたはルーター連携の ID（種類は `services/nat_sources.SOURCES`）で、`source_origin` がそれを指す NAT ルールと VPN トンネルを含みます。`virt_cluster` は `virt_clusters.id` です。
 - `object_id` が NULL ならワイルドカード（その種別のすべて）。
 - `principal_type` は `user / group`、`level` は `read / write / admin`。
 - `(object_type, object_id, principal_type, principal_id)` に一意制約。付与されていないものはすべてアクセス不可です。`visible_ids()` は None（すべて見える。管理者かワイルドカード）/集合（限定）/空集合（何も見えない）を返し、一覧・詳細・検索・ダッシュボードの集計・件数はすべてこれで絞り込む必要があります。

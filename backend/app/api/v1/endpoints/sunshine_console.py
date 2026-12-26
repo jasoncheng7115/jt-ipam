@@ -4,6 +4,7 @@
 
 - 票證 30 秒、單次、綁使用者×IP×那一筆預約，放在第一則訊息裡（不放網址）
 - 每一條連線三個工作同時跑，任何一個結束就全部結束：影音往瀏覽器、操作往 PC、看守（續租、權限、時限）
+- 另外有一個工作量每一段花多久（sunshine_trace），它出錯不影響連線
 - **Gateway 的 ping 交給瀏覽器回**：它靠來回時間判斷線路塞不塞，後端代答的話慢線路會累積好幾秒延遲
 - 不管怎麼結束，都先把按著的鍵放開；PC 上的程式由 sunshine_sessions.sweep 依設定的時間結束
 """
@@ -51,11 +52,13 @@ from app.models.address import IPAddress
 from app.models.sunshine import SunshineHost, SunshineSession
 from app.models.user import User
 from app.schemas.sunshine import SunshineSessionIn, SunshineSessionTicket
-from app.services import sunshine
+from app.services import relay_consoles, sunshine
 from app.services import sunshine_gateway as gw
 from app.services import sunshine_proto as proto
 from app.services import sunshine_sessions as sessions
 from app.services.permission import can_use_sunshine
+from app.services.relay_nodes import RelayNodeError
+from app.services.sunshine_trace import Trace
 
 router = APIRouter(prefix="/addresses", tags=["sunshine"])
 log = logging.getLogger("jt_ipam.sunshine")
@@ -63,6 +66,8 @@ log = logging.getLogger("jt_ipam.sunshine")
 TICKET_TTL = 30
 START_WAIT = 5.0                     # 第一則訊息要多久內到
 BEAT_EVERY = 1.0
+TRACE_EVERY = 0.5                    # 「慢在哪一段」的資料多久送一次
+LAG_EVERY = 0.05                     # 量伺服器自己有沒有排不到 CPU
 CHECK_EVERY = 2                      # 每幾次續租重查一次權限
 SILENT_AFTER = 15.0                  # 瀏覽器這麼久沒有任何訊息就當它不在了（正常時每秒都會回 Gateway 的 ping）
 DB_LOST_AFTER = 15.0                 # 續租失敗這麼久就放手：別的行程已經可以把這條當成斷線
@@ -96,18 +101,24 @@ async def create_session(address_id: uuid.UUID, payload: SunshineSessionIn, user
         await session.commit()                            # IP 改號時的凍結要留下來
         raise HTTPException(409, detail=ui_detail(exc.code or "", str(exc), **exc.params)) from exc
     host = await sunshine.host_for(session, ip.id)
-    limits = sunshine.limits_of(host) if host else {}
+    limits = sunshine.limits_of(host, await sunshine.load_settings(session)) if host else {}
     host_os = ip.os_family
+    try:
+        relay = await relay_consoles.offer_sunshine(session, ip=ip, user=user, session_id=row.id, request=request)
+    except RelayNodeError as exc:                         # 負責的節點都不能用，而且設定成拒絕
+        raise HTTPException(409, detail=ui_detail(exc.code or "", str(exc), **exc.params)) from exc
     await session.commit()
-    ticket = secrets.token_urlsafe(32)
-    data = json.dumps({"user_id": str(user.id), "ip_id": str(ip.id), **ticket_fields(request),
-                       "session_id": str(row.id)})
-    await _redis_client().set(ticket_key(ticket), data, ex=TICKET_TTL)
     response.headers["Cache-Control"] = "no-store"
-    return SunshineSessionTicket(
-        session_id=row.id, ticket=ticket, expires_at=datetime.now(UTC) + timedelta(seconds=TICKET_TTL),
+    out = SunshineSessionTicket(
+        session_id=row.id, ticket=secrets.token_urlsafe(32), expires_at=datetime.now(UTC) + timedelta(seconds=TICKET_TTL),
         ws_path=f"/api/v1/addresses/{ip.id}/sunshine/ws?session={row.id}", limits=limits,
         host_os=host_os if host_os != "unknown" else None)
+    if relay is not None:                                 # 票證是發給那個節點的，這裡的 WebSocket 不收
+        return out.model_copy(update={"ticket": relay["ticket"], "relay": relay["relay"], "ws_path": ""})
+    data = json.dumps({"user_id": str(user.id), "ip_id": str(ip.id), **ticket_fields(request),
+                       "session_id": str(row.id)})
+    await _redis_client().set(ticket_key(out.ticket), data, ex=TICKET_TTL)
+    return out
 
 
 # ── 結束的方式 ──
@@ -128,18 +139,12 @@ class _Lost(Exception):
         self.reason, self.detail = reason, detail
 
 
-#: 別的地方要這條停的原因 → 給瀏覽器看的
-_STOPS = {"superseded": "superseded", "admin": "admin", "revoked": "revoked", "removed": "revoked"}
-
-
 def _stopped(stop: sessions.Stop) -> Exception:
-    if stop.reason == "user":                             # 自己在連線列表按的
-        return _Ended("user_quit" if stop.quit else "left", "user", resumable=not stop.quit)
-    shown = _STOPS.get(stop.reason)
-    return _Ended(stop.reason, shown) if shown else _Lost("lost")
+    reason, shown, resumable = sessions.stop_answer(stop)
+    return _Ended(reason, shown, resumable=resumable) if shown else _Lost(reason)
 
 
-def _stats(obj: dict[str, Any]) -> dict[str, float]:
+def clean_stats(obj: dict[str, Any]) -> dict[str, float]:
     """播放器回報的摘要：只收認得的數字。"""
     out: dict[str, float] = {}
     for k in _STAT_KEYS:
@@ -165,6 +170,7 @@ class _Link:
     heard: float = 0.0                                    # 最後一次收到瀏覽器的任何訊息
     active: float = 0.0                                   # 最後一次使用者操作
     filter: proto.ClientFilter = field(default_factory=proto.ClientFilter)
+    trace: Trace | None = None                            # 串流開始之後才有
 
     async def say(self, **obj: Any) -> None:
         await self.ws.send_text(json.dumps(obj, ensure_ascii=False))
@@ -192,11 +198,15 @@ class _Link:
         for data in up.backlog:
             await self.ws.send_bytes(data)
         up.backlog.clear()
+        self.trace = trace = Trace(time.monotonic())
         while True:
             m = await up.ws.receive()
             if m.type == aiohttp.WSMsgType.BINARY:
+                trace.received(m.data, time.monotonic())
                 await self.ws.send_bytes(m.data)
+                trace.sent(time.monotonic())
             elif m.type == aiohttp.WSMsgType.PING:
+                trace.probe_out(bytes(m.data), time.monotonic())
                 await self.ws.send_bytes(bytes([proto.CH_PROBE]) + bytes(m.data))
             elif m.type == aiohttp.WSMsgType.TEXT:
                 await self._gateway_text(m.data)
@@ -228,6 +238,8 @@ class _Link:
                 # 上游剛好斷掉時由 play() 說明原因，這裡不搶
                 with contextlib.suppress(OSError, aiohttp.ClientError):
                     if kind == "probe":
+                        if self.trace is not None:
+                            self.trace.probe_back(bytes(raw[1:]), time.monotonic())
                         await self.up.ws.pong(raw[1:])
                     else:
                         await self.up.ws.send_bytes(raw)
@@ -251,13 +263,29 @@ class _Link:
                     await self._save(stream=self.stream)
             elif t == "stats" and self.heard - last_stats > 5:
                 last_stats = self.heard
-                await self._save(stats=_stats(obj))
+                await self._save(stats=clean_stats(obj))
 
     async def _save(self, **values: Any) -> None:
         try:
             await sessions.record(self.row.id, **values)
         except Exception as exc:                          # 統計存不進去不影響連線
             log.warning("sunshine: could not store statistics: %s", type(exc).__name__)
+
+    # ── 慢在哪一段 ──
+    async def measure(self) -> None:
+        """定時送出量測結果；順便看自己的計時器晚了多少，那就是伺服器排不到 CPU 的時間。"""
+        due = time.monotonic() + TRACE_EVERY
+        while True:
+            before = time.monotonic()
+            await asyncio.sleep(LAG_EVERY)
+            now = time.monotonic()
+            if self.trace is None:
+                due = now + TRACE_EVERY
+                continue
+            self.trace.lagged((now - before - LAG_EVERY) * 1000)
+            if now >= due:
+                due = now + TRACE_EVERY
+                await self.say(**self.trace.take(now))
 
     # ── 看守 ──
     async def guard(self) -> None:
@@ -305,14 +333,15 @@ class _Link:
         """跑到結束為止；一定以例外結束，例外就是原因。"""
         self.heard = self.active = time.monotonic()
         tasks = [asyncio.create_task(c) for c in (self.guard(), self.obey(), self.play())]
+        measure = asyncio.create_task(self.measure())     # 只是量測：它結束或出錯都不影響連線
         try:
             done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             # 同時結束時看守說的優先，其次是使用者自己按的
             await next(t for t in tasks if t in done)
         finally:
-            for t in tasks:
+            for t in (*tasks, measure):
                 t.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await asyncio.gather(*tasks, measure, return_exceptions=True)
             await self._let_go()
 
     async def _let_go(self) -> None:
@@ -367,7 +396,7 @@ async def _redeem(ticket: str, address_id: uuid.UUID, session_id: uuid.UUID) -> 
     return dict(data)
 
 
-async def _busy_params(exc: sessions.SessionError, user_id: str, address_id: uuid.UUID) -> dict[str, Any]:
+async def busy_params(exc: sessions.SessionError, user_id: str, address_id: uuid.UUID) -> dict[str, Any]:
     """是誰在用，只告訴能管理這台的人。"""
     params = dict(exc.params)
     if "user" in params:
@@ -412,7 +441,7 @@ async def sunshine_ws(websocket: WebSocket, address_id: uuid.UUID, session: uuid
             seen = await s.get(SunshineSession, session)
         if seen is not None and exc.code != "sun_ticket_invalid":
             await _audit(seen, "sunshine.session_failed", websocket, error=exc.code)
-        await _fail(websocket, exc.code or "", **await _busy_params(exc, ticket["user_id"], address_id))
+        await _fail(websocket, exc.code or "", **await busy_params(exc, ticket["user_id"], address_id))
         return
     await _connected(websocket, start, row, ticket, opened)
 
@@ -430,8 +459,7 @@ async def _connected(websocket: WebSocket, start: proto.Start, row: SunshineSess
         if host is None:
             raise sessions.SessionError("sun_not_permitted")
         link = _Link(ws=websocket, start=start, row=row, ticket=ticket, settings=settings, opened=opened,
-                     limits={"max_width": host.max_width, "max_height": host.max_height, "max_fps": host.max_fps,
-                             "max_bitrate_kbps": host.max_bitrate_kbps})
+                     limits={f"max_{k}": v for k, v in sunshine.limits_of(host, settings).items()})
         await _audit(row, "sunshine.session_start", websocket)
         await link.run()
     except _Ended as exc:
@@ -453,7 +481,7 @@ async def _connected(websocket: WebSocket, start: proto.Start, row: SunshineSess
         params = dict(exc.params)
         detail = str(params.pop("reason", "") or params.pop("detail", "") or "")
         if isinstance(exc, sessions.SessionError):
-            params = await _busy_params(sessions.SessionError(exc.code or "", **params), ticket["user_id"],
+            params = await busy_params(sessions.SessionError(exc.code or "", **params), ticket["user_id"],
                                         uuid.UUID(ticket["ip_id"]))
         await _fail(websocket, exc.code or "sun_start_failed", detail, **params)
     except asyncio.CancelledError:                        # console_guard 發現權限沒了，或行程要關

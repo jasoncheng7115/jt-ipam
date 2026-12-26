@@ -35,6 +35,11 @@ export interface DNSServer {
   updated_at: string;
 }
 
+/** 看得到的網域在哪些 DNS 伺服器上（只有名稱；有 DNS 檢視權限就能用） */
+export async function listDnsSources(): Promise<{ id: string; name: string }[]> {
+  return (await apiClient.get<{ id: string; name: string }[]>("/api/v1/dns/sources")).data;
+}
+
 export async function listDNSServers(): Promise<{ items: DNSServer[] }> {
   const { data } = await apiClient.get<{ items: DNSServer[] }>("/api/v1/dns/servers");
   return data;
@@ -721,6 +726,8 @@ export interface DnsRecord {
   proxied?: boolean | null;
   comment?: string | null;
   target_owner?: string | null;
+  /** 指到的位址有登錄，但這個帳號沒有權限看是哪一台 */
+  target_hidden?: boolean;
   /** merge=true：同一個比對群組裡相同的紀錄合成這一筆，哪幾台都有 */
   servers?: string[] | null;
   compare_group_name?: string | null;

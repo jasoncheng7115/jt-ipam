@@ -5,7 +5,7 @@ import type { IPAddress, Paginated } from "@/types";
  * Sunshine 遠端桌面的設定與管理（後端 endpoints/sunshine.py）。
  * 開始連線與播放器在 api/sunshine.ts。
  */
-export interface SunshineSettings { enabled: boolean; capacity: number; idle_minutes: number; max_minutes: number }
+export interface SunshineSettings { enabled: boolean; capacity: number; idle_minutes: number; max_minutes: number; max_fps: number }
 export interface SunshineSettingsRead extends SunshineSettings {
   gateway: { installed: boolean; ok: boolean; detail: string | null };
   hosts: number;
@@ -28,7 +28,7 @@ export interface SunshineConfig {
   last_check_at: string | null; last_check: SunshineCheck | null;
 }
 export interface SunshineHost {
-  can_connect: boolean; can_manage: boolean; site_enabled: boolean; paired: boolean; host_name: string | null;
+  can_connect: boolean; can_manage: boolean; site_enabled: boolean; site_max_fps: number; paired: boolean; host_name: string | null;
   apps: SunshineItem[];
   limits: { width: number; height: number; fps: number; bitrate_kbps: number } | null;
   busy: { mine: boolean; live: boolean; since: string | null; until: string | null; app: string | null;

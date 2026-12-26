@@ -1,0 +1,301 @@
+# 廠牌 型號 ; 尺寸 ; 外觀 ; 正面 ; 背面　　（寫法見 draw.ts；磁碟配置是該型號常見的一種）
+Dell PowerEdge R640 ; 1U ; dell14 ; bar | name / b5x2 | pwr usbv ; slot1 slot1 slot1 / pwr rj:mgmt com vga usb rj4 | psu2
+Dell PowerEdge R740 ; 2U ; dell14 ; bar / grip | name / vent / b4x2 | pwr / usbv vgav / usbv / grip ; slot3 / pwr rj:mgmt com vga usb rj4 | vent / psu2
+Dell PowerEdge R740xd ; 2U ; dell14 ; bar / grip | name / v24 | pwr / usbv vgav / usbv / grip ; slot3 / pwr rj:mgmt com vga usb rj4 | b2x2 / psu2
+Synology DS220+ ; 108x165 ; syno ; name / v2 | led4 / _ / usbv / pwr ; fan1 / rj2 usb _ / _ dc
+Synology DS920+ ; 199x166 ; syno ; name / v4 | led5 / _ / usbv / pwr ; fan2 / rj2 usb _ dc
+Synology RS1221+ ; 2U ; syno ; pwr led1 led1 led1 vent name / b4x2 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology RS3621xs+ ; 2U ; synoxs ; pwr / led3 / _ | name / b4x3 ; psu / psu | vent / com rj4 rj2 usb usb qsfp2 _ | slotv2
+Dell PowerEdge R630 ; 1U ; dell13 ; bar | name / b5x2 | pwr usbv ; slot1 slot1 slot1 / rj:mgmt com vga usb rj4 | psu2
+Dell PowerEdge R730 ; 2U ; dell13 ; bar / grip | name / vent / b4x2 | pwr / usbv vgav / usbv / grip ; slot3 / rj:mgmt com vga usb rj4 | vent / psu2
+Dell PowerEdge R730xd ; 2U ; dell13 ; bar / grip | name / v24 | pwr / usbv vgav / usbv / grip ; slot3 / rj:mgmt com vga usb rj4 | b2x1 / psu2
+Dell PowerEdge R440 ; 1U ; dell14 ; bar | name vent / b4x1 | pwr usbv ; slot1 slot1 / com vga rj:mgmt usb rj2 | psu2
+Dell PowerEdge R540 ; 2U ; dell14 ; bar / grip | name / b4x3 | pwr / usbv vgav / usbv / grip ; vent slot2 / com vga rj:mgmt usb rj2 | psu / psu
+Dell PowerEdge R450 ; 1U ; dell15 ; bar | name vent / b4x1 | pwr usbv ; psu | slot1 slot1 / rj2 _ pwr rj:mgmt usb com vga | psu
+Dell PowerEdge R550 ; 2U ; dell15 ; bar / grip | name / vent / b4x2 | pwr / usbv vgav / grip ; slot2 / psu | slot2 / slot1 / rj2 _ pwr rj:mgmt usb com vga | slot2 / psu
+Dell PowerEdge R650 ; 1U ; dell15 ; bar | name / b5x2 | pwr usbv ; psu | slot1 slot1 / rj2 _ pwr rj:mgmt usb com vga | psu
+Dell PowerEdge R660 ; 1U ; dell15 ; bar | name / b5x2 | pwr usbv ; psu | slot1 slot1 / rj2 _ pwr rj:mgmt usb com vga | psu
+Dell PowerEdge R750 ; 2U ; dell15 ; bar / grip | name / v24 | pwr / usbv vgav / grip ; slot2 / psu | slot2 / slot1 / rj2 _ pwr rj:mgmt usb com vga | slot2 / psu
+Dell PowerEdge R760 ; 2U ; dell15 ; bar / grip | name / v24 | pwr / usbv vgav / grip ; slot2 / psu | slot2 / slot1 / rj2 _ pwr rj:mgmt usb com vga | slot2 / psu
+Synology DS918+ ; 199x166 ; syno ; name / v4 | led5 / _ / usbv / pwr ; fan2 / rj2 usb _ dc
+Synology DS925+ ; 199x166 ; syno ; name / v4 | led5 / _ / usbv / pwr ; fan2 / rj2 usb _ dc
+Synology DS1522+ ; 230x166 ; syno ; name / v5 | led6 / _ / usbv / pwr ; fan2 / rj4 usb _ dc
+Synology DS1821+ ; 343x166 ; syno ; name / v8 | led9 / _ / usbv / pwr ; fan2 / rj4 usb usb _ iec
+Synology RS820+ ; 1U ; syno ; pwr led1 led1 led1 vent name / b4x1 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology RS822+ ; 1U ; syno ; pwr led1 led1 led1 vent name / b4x1 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology RS2421+ ; 2U ; synoxs ; pwr / led3 / _ | name / b4x3 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology RS4021xs+ ; 3U ; synoxs ; pwr / led3 / _ | name / b4x4 ; psu / psu | vent / com rj4 rj2 usb usb _ | slotv2
+# 常用的片段
+@48 = rj6x2 rj6x2 rj6x2 rj6x2
+@24 = rj6x2 rj6x2
+@s48 = sfp12x2 sfp12x2
+@fix = vent fan2 _ iec
+@quiet = iec vent _
+@mod = rj2:mgmt,con usb fan3 | psu2
+@mod6 = psu fan5 psu
+@nx = psu fan3 psu rj2:mgmt,con usb
+@arista = psu rj1x2:con,mgmt fan2 vent fan2 psu
+@ctrl = psu | sfp4 rj vent / sfp4 rj vent | psu
+@netapp = sfp4 rj2 usb _ / psu vent | sfp4 rj2 usb _ / psu vent
+@len3 = slot3 slot3 / rj:mgmt rj4 usb usb vga com | vent / psu2
+@hw = rj:mgmt rj:con rj4 usb usb vga
+@qnap = vent / sfp2 rj4 usb usb | slotv3 | psu / psu
+@hpe1 = slot1 slot1 slot1 / rj4 com vga usb usb rj:mgmt | psu2
+@hpe2 = slot3 / usb usb rj:mgmt com | slot3 / rj4 vga | vent / psu2
+@len1 = slot1 slot1 / rj:mgmt usb usb vga usb rj2 | psu2
+@len2 = slot3 / rj:mgmt usb usb vga | slot3 | vent / psu2
+@ucs2 = slot3 / com usb usb rj2 rj:mgmt vga | slot3 | vent / psu2
+@smc1 = psu2 | vent slot1 / com usb usb rj4 vga rj:mgmt
+@smc2 = psu / psu | slot3 / com usb usb rj4 vga rj:mgmt | slot3
+@fg60 = rj3:wan2,wan1,dmz rj7:b,a,internal5,internal4,internal3,internal2,internal1
+Dell PowerEdge {R620,R430} ; 1U ; dell13 ; bar | name / b5x2 | pwr usbv ; slot1 slot1 slot1 / rj:mgmt com vga usb rj4 | psu2
+Dell PowerEdge {R720,R530} ; 2U ; dell13 ; bar / grip | name / vent / b4x2 | pwr / usbv vgav / usbv / grip ; slot3 / rj:mgmt com vga usb rj4 | vent / psu2
+Dell PowerEdge {R240,R340,R250,R350,R360} ; 1U ; dell14 ; bar | name vent / b4x1 | pwr usbv ; com vga usb usb rj:mgmt rj2 | slot1 slot1 | psu2
+Dell PowerEdge {R6415,R6515,R6525} ; 1U ; dell14 ; bar | name / b5x2 | pwr usbv ; psu | slot1 slot1 / rj2 _ pwr rj:mgmt usb com vga | psu
+Dell PowerEdge {R6615,R6625,R670} ; 1U ; dell15 ; bar | name / b5x2 | pwr usbv ; psu | slot1 slot1 / rj2 _ pwr rj:mgmt usb com vga | psu
+Dell PowerEdge {R7415,R7515,R7525} ; 2U ; dell14 ; bar / grip | name / v24 | pwr / usbv vgav / grip ; slot2 / psu | slot2 / slot1 / rj2 _ pwr rj:mgmt usb com vga | slot2 / psu
+Dell PowerEdge {R7615,R7625,R760xs,R770} ; 2U ; dell15 ; bar / grip | name / v24 | pwr / usbv vgav / grip ; slot2 / psu | slot2 / slot1 / rj2 _ pwr rj:mgmt usb com vga | slot2 / psu
+Dell PowerEdge R740xd2 ; 2U ; dell14 ; bar / grip | b4x3 | pwr / usbv vgav / grip ; slot2 / rj4 _ rj:mgmt usb com vga | vent / psu2
+Dell PowerEdge R760xd2 ; 2U ; dell15 ; bar / grip | b4x3 | pwr / usbv vgav / grip ; slot2 / rj2 _ rj:mgmt usb com vga | vent / psu2
+Dell {PowerVault ME4024,PowerVault ME5024,PowerVault MD1220,PowerVault MD3220,Unity XT 380*} ; 2U ; dell14 ; led3 | name / v24 | _ ; @ctrl
+Dell {PowerVault ME4012,PowerVault ME5012,PowerVault MD1200,PowerVault MD1400,PowerVault MD3200} ; 2U ; dell14 ; led3 | b4x3 | _ ; @ctrl
+Dell PowerVault {ME4084,ME5084} ; 5U ; storage ; led3 | name / b1x2 | led3 ; fan5 / sfp4 rj vent | sfp4 rj vent / psu2 _ psu2
+# HPE
+HPE ProLiant {DL360,DL325,DL320}* {Gen8,Gen9} ; 1U ; hpe9 ; led3 | name / b5x2 | pwr usbv ; @hpe1
+HPE ProLiant {DL380,DL385}* {Gen8,Gen9} ; 2U ; hpe9 ; led3 | name / vent | vent | v8 | pwr / usbv ; @hpe2
+HPE ProLiant {DL360,DL365,DL325,Compute DL360,Compute DL320}* ; 1U ; hpe ; led3 | name / b5x2 | pwr usbv ; @hpe1
+HPE ProLiant DL20* ; 1U ; hpe ; led3 | name / b2x2 vent | pwr usbv ; slot1 slot1 / rj4 rj:mgmt usb usb vga com | psu
+HPE ProLiant DL320* ; 1U ; hpe ; led3 | name vent / b4x1 | pwr usbv ; @hpe1
+HPE ProLiant {DL380,DL385,DL345,Compute DL380,Compute DL340}* ; 2U ; hpe ; led3 | name / vent | vent | v8 | pwr / usbv ; @hpe2
+HPE {3PAR StoreServ 8*,MSA 20*SFF*} ; 2U ; storage ; led3 | name / v24 | led3 ; @ctrl
+HPE Alletra 60* ; 4U ; storage ; led3 | name / b4x6 | led3 ; psu / sfp4 rj5 com vent / sfp4 rj5 vent / psu
+# Lenovo
+Lenovo ThinkSystem {SR250,SR530,SR570}* ; 1U ; lenovo ; vgav | name vent / b4x1 | pwr usbv ; @len1
+Lenovo {ThinkSystem SR630*,ThinkSystem SR635*,ThinkSystem SR645*} ; 1U ; lenovo ; vgav | name / b5x2 | pwr usbv ; @len1
+Lenovo {ThinkSystem SR650*,ThinkSystem SR655*,ThinkSystem SR665*} ; 2U ; lenovo ; vgav / _ | name / v24 | pwr / usbv ; @len2
+Lenovo System x3650* ; 2U ; lenovo ; vgav / _ | name / v24 | pwr / usbv ; @len3
+Lenovo System x3550* ; 1U ; lenovo ; vgav | name / b5x2 | pwr usbv ; slot1 slot1 / rj:mgmt rj4 usb usb vga com | psu2
+Lenovo ThinkSystem SR550* ; 2U ; lenovo ; vgav / _ | name / b4x3 | pwr / usbv ; @len3
+Lenovo {ThinkSystem DE*24,ThinkSystem DE4000H,ThinkSystem DM5100F} ; 2U ; storage ; led3 | name / v24 | led3 ; @ctrl
+# Cisco UCS, Huawei, Fujitsu, Supermicro
+Cisco {UCS C220*,UCS-C220*} ; 1U ; ucs ; pwr | name / b5x2 | usbv ; slot1 slot1 / com usb usb rj2 rj:mgmt vga | psu2
+Cisco UCS-C240-M3* ; 2U ; ucs ; pwr / _ | name / b4x3 | usbv ; slot3 / com usb usb rj4 rj:mgmt vga | slot3 | vent / psu2
+Cisco {UCS C240*L*,UCS-C240*L*,UCSC-C240*L*} ; 2U ; ucs ; pwr / _ | name / b4x3 | usbv ; @ucs2
+Cisco {UCS C24*,UCS-C24*,UCSC-C24*} ; 2U ; ucs ; pwr / _ | name / v24 | usbv ; @ucs2
+Huawei 1288H* ; 1U ; storage ; led3 | name / b5x2 | pwr usbv ; slot1 slot1 / @hw | psu2
+Huawei 2288H*12LFF ; 2U ; storage ; led3 | b4x3 | pwr / usbv ; slot3 slot3 / @hw | vent / psu2
+Huawei 2288H* ; 2U ; storage ; led3 | name / v24 | pwr / usbv ; slot3 slot3 / @hw | vent / psu2
+Fujitsu PRIMERGY RX2530* ; 1U ; storage ; led3 | name / b5x2 | pwr usbv ; slot1 slot1 / rj:mgmt rj2 usb usb com vga | psu2
+Fujitsu PRIMERGY RX2540* ; 2U ; storage ; led3 | name / v24 | pwr / usbv ; @len3
+Supermicro SYS-{1028,1029}* ; 1U ; smc ; led3 | name / b5x2 | pwr usbv ; @smc1
+Supermicro {AS-1114S,AS-1115CS}* ; 1U ; smco ; led3 | name / b5x2 | pwr usbv ; @smc1
+Supermicro AS-1124US* ; 1U ; smco ; led3 | name / b6x2 | pwr usbv ; psu2 | vent slot1 / com usb usb sfp2 rj2 vga rj:mgmt
+Supermicro {AS-1123US,AS-1124US}* ; 1U ; smco ; led3 | name / b6x2 | pwr usbv ; @smc1
+Supermicro AS-2115HS* ; 2U ; smco ; led3 | name / v24 | pwr / usbv ; @smc2
+Supermicro SYS-{2028,2029}* ; 2U ; smc ; led3 | name / v24 | pwr / usbv ; @smc2
+Supermicro SYS-{6028,6029}*T{P,R}* ; 2U ; smc ; led3 | b4x3 | pwr / usbv ; @smc2
+Supermicro SYS-620BT* ; 2U ; smco ; led3 | b4x3 | pwr / usbv ; @smc2
+# 儲存：NetApp、IBM、QNAP、TrueNAS、Synology
+NetApp {AFF A150,AFF A2*,AFF C30*,AFF-C60*,FAS2650,FAS2750,DS224C,E2824,NS224*} ; 2U ; storage ; led3 | name / v24 | led3 ; @netapp
+NetApp {FAS2720,FAS2820,DS212C,E2812,StorageGRID SG5812} ; 2U ; storage ; led3 | b4x3 | led3 ; @netapp
+NetApp DS4246 ; 4U ; storage ; led3 | name / b4x6 | led3 ; sfp4 rj vent sfp4 rj vent / sfp4 rj vent sfp4 rj vent / psu psu / psu psu
+NetApp DE460C ; 4U ; storage ; led3 | name / b1x5 | led3 ; fan2 / psu | sfp4 rj vent / sfp4 rj vent | fan2 / psu
+IBM FlashSystem 5035 ; 2U ; storage ; led3 | name / v24 | led3 ; @ctrl
+IBM FlashSystem 5300 ; 1U ; storage ; led3 | name / b6x2 | led3 ; psu | sfp4 rj2 usb _ sfp4 rj2 usb | psu
+TrueNAS R20* ; 2U ; storage ; led3 | b4x3 | pwr / usbv ; psu / psu | vent / com usb usb rj2 rj:mgmt vga | slotv5
+QNAP TS-4*U-RP ; 1U ; black ; name _ led1 led1 led1 pwr / b4x1 ; vent / sfp2 rj4 usb usb | psu2
+QNAP {TS-431*U*,TS-432*U*,TS-453*U*,TS-463*U*,TS-469*U*,TS-464*U*} ; 1U ; black ; name _ led1 led1 led1 pwr / b4x1 ; vent / sfp2 rj4 usb usb | slot1 | psu
+QNAP {TS-832*U*,TS-859*U*,TS-863*U*,TS-873*U*,TS-879*U*,TS-883*U*,TS-864*U*,TVS-871*U*} ; 2U ; black ; name / vent / b4x2 | pwr / led4 ; @qnap
+QNAP {TS-1232*U*,TS-1263*U*,TS-1264*U*,TS-1273*U*,TS-1277*U*,TS-1283*U*,TS-EC1280U*,TS-h1277*U*,TS-h1886*U*,TVS-1271*U*} ; 2U ; black ; b4x3 | pwr / led4 ; @qnap
+QNAP TS-16{83,73}*U* ; 3U ; black ; b4x4 | pwr / led4 ; @qnap
+QNAP TS-24{83,77}*U* ; 4U ; black ; b4x6 | pwr / led4 ; @qnap
+Synology {DS218+,DS224+,DS720+,DS723+,DS716+*,DS718+,DS225+} ; 106x165 ; syno ; name / v2 | led4 / _ / usbv / pwr ; fan1 / rj2 usb _ / _ dc
+Synology {DS418*,DS420+,DS423*,DS916+,DS923+} ; 199x166 ; syno ; name / v4 | led5 / _ / usbv / pwr ; fan2 / rj2 usb _ dc
+Synology {DS1019+,DS1517+,DS1520+,DS1525+} ; 230x166 ; syno ; name / v5 | led6 / _ / usbv / pwr ; fan2 / rj4 usb _ dc
+Synology {DS1618+,DS1621+,DS1621xs+} ; 282x166 ; syno ; name / v6 | led7 / _ / usbv / pwr ; fan2 / rj4 usb usb _ iec
+Synology {DS1817*,DS1819+,DS1823xs+,DS1825+} ; 343x166 ; syno ; name / v8 | led9 / _ / usbv / pwr ; fan2 / rj4 usb usb _ iec
+Synology {RS818*,RS819,RS815*,RS820RP+,RS822RP+} ; 1U ; syno ; pwr led1 led1 led1 vent name / b4x1 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology {RS1219+,RS1221RP+} ; 2U ; syno ; pwr led1 led1 led1 vent name / b4x2 ; iec | fan3 / com rj4 usb usb _ slot1
+Synology {RS2416*,RS2418*,RS2421RP+,RS2423*,RS3617*,RS3618xs,RS3621*} ; 2U ; synoxs ; pwr / led3 / _ | name / b4x3 ; psu / psu | vent / com rj4 usb usb _ | slotv2
+Synology RS2821RP+ ; 3U ; synoxs ; pwr / led3 / _ | name / b4x4 ; psu / psu | vent / com rj4 usb usb _ | slotv2
+# 網路：Cisco
+Cisco Catalyst 9200L-48*-4{G,X}* ; 1U ; netsilver ; name / @48 _ sfp4 ; rj:mgmt rj:con usb stack2 fan2 | psu2
+Cisco Catalyst 1000-48*-4{G,X}* ; 1U ; netsilver ; name / rj:con @48 _ sfp2x2 ; @fix
+Cisco Catalyst 9200L-24*-4{G,X}* ; 1U ; netsilver ; name / @24 _ sfp4 ; rj:mgmt rj:con usb stack2 fan2 | psu2
+Cisco Catalyst 1000-24*-4{G,X}* ; 1U ; netsilver ; name / rj:con @24 _ sfp2x2 ; @fix
+Cisco Catalyst 2960X-48{TS,LPS,FPS}-L ; 1U ; netsilver ; name / rj:con @48 sfp2x2 ; rj:mgmt vent fan2 _ iec
+Cisco Catalyst 2960X-24{TS,PS}-L ; 1U ; netsilver ; name / rj:con @24 _ sfp2x2 ; rj:mgmt vent fan2 _ iec
+Cisco Catalyst {9300-48,9300X-48HX,3850-48,9200-48}{P,T,U,F,H}* ; 1U ; netsilver ; name / @48 _ sfp4x2 ; rj:mgmt rj:con usb stack2 fan3 | psu2
+Cisco Catalyst {9300-24,9300X-24HX,3850-24,9200-24}{P,T,U,H}* ; 1U ; netsilver ; name / @24 _ sfp4x2 ; rj:mgmt rj:con usb stack2 fan3 | psu2
+Cisco Catalyst 9500-48Y4C ; 1U ; netsilver ; name / @s48 qsfp2x2 ; @mod
+Cisco Catalyst 9500-24Y4C ; 1U ; netsilver ; name / sfp12x2 _ qsfp2x2 ; @mod
+Cisco Nexus {93180YC-*,9372PX*} ; 1U ; netsilver ; name / @s48 qsfp3x2 ; @nx
+Cisco Nexus {93108TC-*,9372TX*} ; 1U ; netsilver ; name / @48 qsfp3x2 ; @nx
+Cisco Nexus 9348GC-FX* ; 1U ; netsilver ; name / @48 sfp2x2 qsfp1x2 ; rj:mgmt rj:con usb stack2 fan3 | psu2
+Cisco Nexus 9336C-FX2 ; 1U ; netsilver ; name / qsfp18x2 ; psu fan3 psu rj2:mgmt,con sfp:mgmt usb
+Cisco Nexus 9332C ; 1U ; netsilver ; name / qsfp16x2 sfp1x2 ; @nx
+Cisco Nexus 9364C ; 2U ; netsilver ; name / qsfp16x4 sfp1x2 ; @nx
+# 網路：Aruba
+HPE Aruba {2530,2540}-48G-2SFP+ ; 1U ; netgray ; name / rj:con @48 sfp1x2 ; @fix
+HPE Aruba {2530,2540}-48G* ; 1U ; netgray ; name / rj:con @48 sfp2x2 ; @fix
+HPE Aruba {2530,2540}-24G* ; 1U ; netgray ; name / rj:con @24 _ sfp2x2 ; @fix
+HPE Aruba {2930F-48G,6100-48G}*4SFP* ; 1U ; netgray ; name / sfp2x2 @48 rj:con ; @fix
+HPE Aruba {2930F-24G,6100-24G}*4SFP* ; 1U ; netgray ; name / sfp2x2 _ @24 rj:con ; @fix
+HPE Aruba 6200M-48G*4SFP* ; 1U ; netgray ; name / @48 sfp2x2 rj1x2:mgmt,con ; fan2 vent | psu2
+HPE Aruba 6200M-24G*4SFP* ; 1U ; netgray ; name / @24 _ sfp2x2 rj1x2:mgmt,con ; fan2 vent | psu2
+HPE Aruba {6000,6200F,6300F}-48G*4SFP* ; 1U ; netgray ; name / @48 sfp2x2 rj:mgmt ; fan3 _ iec
+HPE Aruba {6000,6200F,6300F}-24G*4SFP* ; 1U ; netgray ; name / @24 _ sfp2x2 rj:mgmt ; fan3 _ iec
+HPE Aruba 6300M-48{G,SR5}*4SFP56 ; 1U ; netgray ; name / @48 sfp2x2 rj:mgmt ; fan2 vent | psu2
+HPE Aruba 6300M-24{G,SR5}*4SFP56 ; 1U ; netgray ; name / @24 _ sfp2x2 rj:mgmt ; fan2 vent | psu2
+HPE Aruba 8325-48Y8C* ; 1U ; netblack ; name / @s48 qsfp4x2 rj1x2:mgmt,con ; @mod6
+HPE Aruba 8100-48XF4C* ; 1U ; netblack ; name / @s48 qsfp2x2 rj1x2:mgmt,con ; @mod6
+HPE Aruba 8320-48XF6Q ; 1U ; netblack ; name / @s48 qsfp3x2 rj1x2:mgmt,con ; @mod6
+HPE Aruba {8325-32C,8320-32Q}* ; 1U ; netblack ; name / qsfp16x2 _ rj1x2:mgmt,con ; @mod6
+HPE Aruba {1830 48G 4SFP,1930 48G}* ; 1U ; netwhite ; name / @48 _ sfp2x2 ; @quiet
+HPE Aruba 1930 24G* ; 1U ; netwhite ; name / @24 _ sfp2x2 ; @quiet
+HPE Aruba 1830 24G* ; 1U ; netwhite ; name / @24 _ sfp2 ; @quiet
+HPE Aruba 1960 48G* ; 1U ; netwhite ; name / @48 _ rj1x2 sfp1x2 ; @quiet
+HPE Aruba 1960 24G* ; 1U ; netwhite ; name / @24 _ rj1x2 sfp1x2 ; @quiet
+# 網路：Dell、Juniper、Arista、Huawei、Extreme、NVIDIA
+Dell PowerSwitch N1548* ; 1U ; netblack ; name / @48 rj:con sfp2x2 ; @fix
+Dell PowerSwitch N1524* ; 1U ; netblack ; name / @24 _ rj:con sfp2x2 ; @fix
+Dell PowerSwitch N3048* ; 1U ; netblack ; name / @48 rj:con sfp1x2 ; rj:mgmt vent fan2 _ iec
+Dell PowerSwitch N2048* ; 1U ; netblack ; name / @48 rj:con sfp1x2 ; @fix
+Dell PowerSwitch N2024* ; 1U ; netblack ; name / @24 _ rj:con sfp1x2 ; @fix
+Dell PowerSwitch S3048-ON* ; 1U ; netblack ; name / @48 sfp2x2 ; @mod
+Dell PowerSwitch N3248{P,TE}-ON ; 1U ; netblack ; name / @48 sfp2x2 ; qsfp2 rj2:mgmt,con _ fan2 | psu2
+Dell PowerSwitch {S4048-ON*,S4048T-ON*} ; 1U ; netblack ; name / @s48 qsfp3x2 ; @mod
+Dell PowerSwitch S4148F-ON ; 1U ; netblack ; name / sfp12x2 qsfp3x2 sfp12x2 ; @mod
+Dell PowerSwitch S5248F-ON ; 1U ; netblack ; name / @s48 qsfp4x2 ; @mod
+Dell PowerSwitch S5224F-ON ; 1U ; netblack ; name / sfp12x2 _ qsfp2x2 ; @mod
+Dell PowerSwitch S4128F-ON ; 1U ; netblack ; name / sfp14x2 _ qsfp1x2 ; @mod
+Dell PowerSwitch {S5232F-ON,Z9100-ON} ; 1U ; netblack ; name / qsfp16x2 sfp1x2 ; @mod
+Juniper EX2300-48MP* ; 1U ; netslate ; name / @48 _ sfp3x2 ; rj:mgmt rj:con fan2 _ | iec
+Juniper EX3400-48* ; 1U ; netslate ; name / @48 _ sfp4 ; rj:mgmt rj:con qsfp2 fan2 | psu2
+Juniper EX3400-24* ; 1U ; netslate ; name / @24 _ sfp4 ; rj:mgmt rj:con qsfp2 fan2 | psu2
+Juniper EX{2300,3300}-48* ; 1U ; netslate ; name / @48 _ sfp4 ; rj:mgmt rj:con fan2 _ | iec
+Juniper EX{2300,3300}-24* ; 1U ; netslate ; name / @24 _ sfp4 ; rj:mgmt rj:con fan2 _ | iec
+Juniper EX4300-48{T,P}* ; 1U ; netslate ; name / @48 _ lcd ; rj:mgmt rj:con qsfp4 fan2 | psu2
+Juniper EX4300-24{T,P}* ; 1U ; netslate ; name / @24 _ lcd ; rj:mgmt rj:con qsfp4 fan2 | psu2
+Juniper EX4100-48{T,P}* ; 1U ; netslate ; name / @48 sfp4x2 ; rj:mgmt rj:con fan2 | psu2
+Juniper QFX5120-48Y* ; 1U ; netslate ; name / @s48 qsfp4x2 ; rj:mgmt rj:con usb fan5 | psu2
+Juniper QFX5100-48S* ; 1U ; netslate ; name / @s48 qsfp3x2 ; rj2:mgmt,mgmt rj:con sfp:mgmt usb fan5 | psu2
+Juniper QFX5200-32C* ; 1U ; netslate ; name / sfp1x2 qsfp16x2 ; rj2:mgmt,mgmt rj:con usb fan5 | psu2
+Arista DCS-7050SX3-48YC8* ; 1U ; netslate ; name / @s48 qsfp4x2 ; @arista
+Arista DCS-7050TX3-48C8* ; 1U ; netslate ; name / @48 qsfp4x2 ; @arista
+Arista {DCS-7050CX3-32S,DCS-7060CX-32S,DCS-7060CX2-32S}* ; 1U ; netslate ; name / sfp1x2 qsfp16x2 rj1x2:con,mgmt ; psu fan4 psu
+Huawei {CE6881-48S6,CE6863E-48S6,CE6851-48S6,CE6855-48S6,CE6870-48S6,CE6820H-48S6}* ; 1U ; netgray ; name / @s48 qsfp3x2 ; @nx
+Huawei {CE6865-48S8,CE6885-48YS8}* ; 1U ; netgray ; name / @s48 qsfp4x2 ; @nx
+Huawei S5735-{L,S}48P4XE-* ; 1U ; netwhite ; name / @48 _ | rj:con rj:mgmt / sfp3x2 ; @fix
+Huawei {S5720*-52X-*,S5735-L48P4*,S5735-S48P4*,S5731-H48P4*,S5700-52P-*} ; 1U ; netwhite ; name / @48 _ | rj:con rj:mgmt / sfp4 ; @fix
+Huawei {S5700-28P-*,S5700-28X-*,S5735-L24P4*,S5735-L24T4*,S5731-H24T4*,S5731-S24T4*} ; 1U ; netwhite ; name / @24 _ | rj:con rj:mgmt / sfp4 ; @fix
+Extreme Networks X440-G2-48{t,p}-10GE4* ; 1U ; netgray ; name / @48 sfp4x2 ; rj:mgmt rj:con vent dc _ iec
+Extreme Networks X460-G2-24{p,t}-24h* ; 1U ; netgray ; name / @48 _ sfp4 ; rj:mgmt rj:con stack2 fan1 vent | psu2
+Extreme Networks X460-G2-24t-10GE4* ; 1U ; netgray ; name / @24 _ sfp4x2 sfp2x2 ; rj:mgmt rj:con stack2 fan1 vent | psu2
+Extreme Networks X460-G2-24{t,p}* ; 1U ; netgray ; name / @24 _ sfp4x2 ; rj:mgmt rj:con stack2 fan1 vent | psu2
+Extreme Networks X{440,450,460}-G2-48{t,p}* ; 1U ; netgray ; name / @48 _ sfp4 ; rj:mgmt rj:con stack2 fan1 vent | psu2
+Extreme Networks X440-G2-24{t,p}-10GE4* ; 1U ; netgray ; name / @24 _ sfp4x2 ; rj:mgmt rj:con vent dc _ iec
+Extreme Networks X{440,450,460}-G2-24{t,p}* ; 1U ; netgray ; name / @24 _ sfp4 ; rj:mgmt rj:con stack2 fan1 vent | psu2
+{Mellanox,NVIDIA} {MSN2700,SN2700}* ; 1U ; netblack ; name / qsfp16x2 ; rj1x2:mgmt+eth0,mgmt+eth1 rj:con usb fan4 | psu2
+{Mellanox,NVIDIA} {MSN2100,SN2100}* ; 200x43 ; netblack ; name / qsfp8x2 rj1x2:mgmt+eth0,con ; vent / iec _ iec
+{Mellanox,NVIDIA} {MSN2010,SN2010}* ; 200x43 ; netblack ; name / sfp9x2 qsfp2x2 rj1x2:mgmt+eth0,con ; vent / iec _ iec
+{Mellanox,NVIDIA} SX6012* ; 200x43 ; netblack ; name / qsfp6x2 rj1x2:mgmt,con ; vent / iec _ iec
+# 網路：Ubiquiti、MikroTik
+Ubiquiti UniFi Switch 48 {Gen2,PoE Gen2,Pro,Pro PoE Gen2} ; 1U ; ubnt ; disp _ @48 sfp2x2 ; rps _ vent _ iec
+Ubiquiti UniFi Switch {Pro Max 48,Enterprise 48}* ; 1U ; ubnt ; disp _ @48 sfp2x2 ; rps _ vent _ iec
+Ubiquiti UniFi Switch Pro Max 24* ; 1U ; ubnt ; disp _ rj8 rj8 rj8 sfp1x2 ; rps _ vent _ iec
+Ubiquiti UniFi Switch Aggregation ; 1U ; ubnt ; disp name sfp4x2 ; vent _ iec
+Ubiquiti UniFi Switch Pro Aggregation ; 1U ; ubnt ; disp name sfp14x2 sfp2x2 ; rps _ fan4 _ iec
+Ubiquiti UniFi Dream Machine Pro Max ; 1U ; ubnt ; disp b2x1 rj4x2 rj sfp1x2 ; rps _ vent _ iec
+Ubiquiti UniFi Dream Machine Pro* ; 1U ; ubnt ; disp name b1x1 rj4x2 rj sfp1x2 ; rps _ vent _ iec
+Ubiquiti UniFi Protect Network Video Recorder ; 1U ; ubnt ; b4x1 ; rps _ vent rj sfp fan3 _ iec
+Ubiquiti UNAS Pro ; 2U ; ubnt ; disp b3x1 rj sfp / b4x1 ; rps _ vent fan2 _ iec
+MikroTik CRS326-24G-2S+* ; 1U ; netwhite ; name / rj:con _ rj4x2 rj4x2 rj4x2 _ sfp2 ; vent _ dc
+MikroTik CRS328-24P-4S+RM ; 1U ; netwhite ; name / rj4x2 rj4x2 rj4x2 _ sfp2x2 rj:con ; vent fan2 _ iec
+MikroTik CRS354-48{G,P}-4S+2Q+RM ; 1U ; netwhite ; name / @48 sfp2x2 qsfp1x2 ; rj:ether49 rj:con fan3 _ | iec iec
+MikroTik CRS317-1G-16S+RM ; 1U ; netwhite ; name / sfp4x2 sfp4x2 _ rj1x2:ether1,con ; vent _ iec iec
+MikroTik CRS309-1G-8S+* ; 272x44 ; netwhite ; name / sfp8 rj com ; vent / dc _ dc
+MikroTik CCR2004-16G-2S+* ; 1U ; netwhite ; name / sfp2 rj4x2 rj4x2 _ rj:con ; iec iec _ fan2
+MikroTik CCR2004-1G-12S+2XS ; 1U ; netwhite ; name / rj sfp12 _ sfp2 rj:con ; iec iec _ fan2
+MikroTik CCR2116-12G-4S+ ; 1U ; netwhite ; name / sfp2x2 rj6 rj6 _ rj rj:con ; iec fan1 iec _ fan4
+# 防火牆
+Fortinet FortiGate {60E,61E} ; 216x40 ; netwhite ; name / _ led1 led1 led1 _ ; vent / dc usb rj:con rj3:wan2,wan1,dmz rj7:internal7,internal6,internal5,internal4,internal3,internal2,internal1
+Fortinet FortiGate {60F,61F} ; 216x40 ; netwhite ; name / _ led1 led1 led1 _ ; vent / dc usb rj:con @fg60
+Fortinet FortiGate {40F,41F} ; 216x40 ; netwhite ; name / _ led1 led1 led1 _ ; vent / dc usb rj:con rj:wan rj4:a,lan3,lan2,lan1
+Fortinet FortiGate {100F,101F} ; 1U ; netwhite ; name / usb rj:con rj1x2:dmz,mgmt rj1x2:wan1,wan2 rj1x2:ha1,ha2 rj6x2 _ sfp1x2:x1,x2 sfp4x2 ; iec _ vent _ iec
+Fortinet FortiGate {200F,201F,120G,121G} ; 1U ; netwhite ; name / usb rj:con rj1x2:ha,mgmt rj8x2 _ sfp4x2 sfp2x2:x1,x2,x3,x4 ; vent | psu2
+Fortinet FortiGate {400F,401F,600F,601F,900G,300E,301E,400E,401E} ; 1U ; netwhite ; name / usb rj:con rj1x2:ha,mgmt rj8x2 _ sfp4x2 sfp4x2 ; vent | psu2
+Fortinet FortiGate {100E,101E} ; 1U ; netwhite ; name / usb rj:con rj1x2:dmz,mgmt rj1x2:wan1,wan2 rj1x2:ha1,ha2 rj7x2 _ sfp1x2 ; vent dc _ iec
+Fortinet FortiGate {200E,201E} ; 1U ; netwhite ; name / usb rj:con rj1x2:ha,mgmt rj1x2:wan1,wan2 rj7x2 _ sfp2x2 ; vent dc _ iec
+Palo Alto Networks {PA-820,PA-850} ; 1U ; netgray ; name / usb rj:management rj:con rj2:dedicated-ha1,dedicated-ha2 rj2x2 _ sfp4x2 ; vent fan2 _ iec
+# 不斷電系統
+APC SMT{1500,2200,3000}RM*2U* ; 2U ; netblack ; name vent lcd ; slot1 / usb rj rj:con _ | iec4x2 | iec:in / vent
+Ubiquiti UniFi Switch Enterprise 24 PoE ; 1U ; ubnt ; disp _ @24 sfp1x2 ; rps _ vent _ iec
+# 只寫正面磁碟槽，其餘照規格
+Dell PowerEdge R610 ; b3x2
+Dell PowerEdge {R620XL,R650xs,R660xs,R470,R6715,R6725} ; b5x2
+Dell PowerEdge {R310,R320,R330,R410,R415,R420,R230} ; b4x1
+Dell PowerEdge 1950 ; b2x1
+Dell PowerEdge R710 ; b3x2
+Dell PowerEdge {R715,R815} ; vent / b6x1
+Dell PowerEdge {R720xd,R7425,R750xs,R7715,R7725,R840,R820} ; v24
+Dell PowerEdge R510 ; b4x3
+Dell PowerEdge R520 ; vent / b4x2
+Dell PowerEdge R940 ; vent / v24
+Dell PowerEdge {T320,T330,T340,T350,T420,T430,T440} ; vent / b4x2
+Dell PowerEdge {T630,T640} ; vent / b6x3
+Dell PowerVault {MD2412,NX3240} ; b4x3
+Dell {DR4100,PowerProtect DP4400} ; b4x3
+Dell {PowerScale F710,VxRail E*} ; b5x2
+Dell VxRail VP-760 ; v24
+Supermicro {*1014S-WTRT,*5018D-MTF,*5018R-WR,*5019P-MTR,*5019P-WTR,*6018R-MT} ; b4x1
+Supermicro {*1115SV-WTNRT,*1018R-WC0R,*1019P-WTR,*1029U-*,*110P-WTR,*112B-FWT} ; b5x2
+Supermicro {*113TQ-*,*1027R-WRF} ; b4x2
+Supermicro {*2126HS-TN,*2029U-E1CR25M,*221H-TNR} ; v24
+Supermicro *2029P-E1CR48H ; v24x2
+Supermicro {*826-BE1C4,*6027R-E1R12N,*6028r-E1CR16T,*6029P-E1CR12T,*6029P-E1CR24H,*6029U-TR4T+} ; b4x3
+Supermicro {*5029P-WTR,*6028R-TR,*6028R-WTR,*6029P-TR} ; vent / b4x2
+Supermicro *6038r-E1CR16H ; b4x4
+Supermicro {*6049P-E1CR36*,*640P-E1CR*,*846BE1C*,*846E16*} ; b4x6
+Supermicro {*4028GR-TRT,*421GE-TNRT} ; vent / v24
+HPE D2D-4300 ; b4x3 / vent
+HPE {ProLiant DL180 Gen6,ProLiant XL420 Gen9,StoreOnce 3660,StoreOnce 5100,StoreOnce 5260} ; b4x3
+HPE {ProLiant DL560 Gen10,SimpliVity 380 Gen10} ; v24
+HPE ProLiant DL580* ; vent / v24
+HPE {ProLiant DL60 Gen9,StoreEasy 1460 Gen10} ; b4x1
+HPE {ProLiant DX360 Gen10,ClearPass C3000,ClearPass C3010} ; b4x2
+HPE {ProLiant ML110*,ProLiant ML30*,ProLiant MicroServer*} ; vent / b4x1
+HPE ProLiant*ML350* ; vent / b4x2
+Cisco {APIC-*,DN1-HW-APL,DN2-HW-APL,FMC1700,Cisco FMC2700,Cisco FMC4600} ; b5x2
+Cisco UCS-C200-M2 ; b4x1
+Cisco UCS C460 M4 ; vent / b6x2
+Lenovo {System x3250 M6,ThinkServer RD230} ; b4x1
+Lenovo System x3750 M4 ; b8x2
+Lenovo {ThinkAgile MX3531-F CN,ThinkSystem SR850 V2} ; v24
+Synology FS6400 ; v24
+Synology {RS1619xs+,RS422+,RS816,RX418} ; b4x1
+Synology RS214 ; b2x1
+Synology {RS3614xs+,RX1217} ; b4x3
+Fujitsu PRIMERGY RX200 S8 ; b4x1
+Fujitsu Primergy RX300* ; vent / b4x2
+Fujitsu PRIMERGY TX* ; vent / b4x1
+IBM System x3550 ; b2x1
+IBM System x3650 ; b3x2
+QNAP ES1686dc-2142IT-128G ; b4x4
+QNAP TS-h765eU-8G ; b4x1
+ExaGrid EX* ; b4x3
+Ubiquiti UniFi Protect Network Video Recorder {Pro,G2 Pro} ; b4x1 / b3x1
+Ubiquiti Enterprise Network Video Recorder ; b4x4
+Intel {R1304*} ; b4x1
+Intel R1208* ; b4x2
+Intel R2312* ; b4x3
+Inspur NF5180M6 ; b5x2
+Inspur NF8260M6 ; v24
+QCT QuantaGrid D51B-2U ; v24
+Xfusion {1158H-V7,1258H-V7,1288H-V7,1288H-V8} ; b5x2
+Xfusion {2158H-V8,2258-V7,2258H-V7,2258H-V8,2288-V7,2288-V8,2288H-V7} ; b4x3
+Xfusion {2488H-V6,2488H-V7} ; v24
+Xfusion {5288-V7,5298-V7} ; b4x6
+Xfusion 5885H-V7-8drives ; vent / b4x2
+TrueNAS M-Series Chassis ; b4x6
+DEPO DEPO-Storage-1304 ; b4x1
