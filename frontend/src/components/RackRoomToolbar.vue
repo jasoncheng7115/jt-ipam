@@ -10,6 +10,7 @@ import { useI18n } from "vue-i18n";
 import { NButton, NButtonGroup, NDropdown, NIcon, NSlider, type DropdownOption } from "naive-ui";
 import { ExportIcon } from "@/icons";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
+import RackBezelToggle from "@/components/RackBezelToggle.vue";
 import RackNamesToggle from "@/components/RackNamesToggle.vue";
 
 defineProps<{
@@ -49,6 +50,7 @@ const { t } = useI18n();
       <span class="zoom-ctl__val">{{ Math.round(zoom * 100) }}%</span>
     </span>
     <plate-style-picker v-if="hasPhotos" size="tiny" />
+    <rack-bezel-toggle v-if="hasPhotos" size="tiny" />
     <rack-names-toggle v-if="hasPhotos" size="tiny" />
     <n-dropdown trigger="click" :options="exportOptions" :disabled="exporting" @select="(k: string) => emit('export', k)">
       <n-button size="tiny" :loading="exporting" :disabled="exporting">

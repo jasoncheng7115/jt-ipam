@@ -24,6 +24,8 @@ export interface RackDeviceSlot {
   group?: RackGroupInfo | null;
   /** 有沒有裝機架耳（安裝托架） */
   rack_ears?: boolean;
+  /** 可拆的前蓋板：null＝照型號預設 */
+  front_bezel?: boolean | null;
   /** 連了型號：full_depth＝機身整櫃深；front / rear＝這一面有沒有上傳照片 */
   photo?: { id: string; full_depth?: boolean | null; front: boolean; rear: boolean } | null;
 }

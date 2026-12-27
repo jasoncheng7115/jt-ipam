@@ -1,0 +1,416 @@
+# 系列畫法：格式見 series.ts。寫法同 models.txt 的五欄，尺寸 `=` 照規格；依原廠照片或安裝手冊寫，來源記在上一行
+# ── cisco
+# photos viewed (CDW product images, 2026-12-27): C9300-48P, C9200L-48, C9500-24Y4C, WS-C3850 stack, 2960X-48TS-L/2960XR stack, 3560X-48P-S, 3750X-48P-L/48U-E, 2960L-48TS-LL, 2960-24TC-L (blue-gray classic), Nexus 93180YC-FX/FX3
+# photos 3750G-24PS-E stack (cream-gray), C1000-48P, C1300-48P (white, yellow PoE strip under ports), Nexus 3048TP, 3172PQ, 2248TP FEX, 5548UP
+Cisco *3750G*48* ; 1U ; netsilver,body=#d4d2c9,ear=#c6c4bb ; led4 btn1 @con | @rj.12 @sfp ; =
+Cisco *3750G* ; 1U ; netsilver,body=#d4d2c9,ear=#c6c4bb ; name / led4 btn1 @con | _ / @rj.12 _ @sfp ; =
+Cisco *Catalyst *1300-{12X,16X,24X}* ; 1U ; netwhite,body=#e2e4e6,ear=#d6d8da ; led2 @con @mgmt @usb | @rj.12 @sfp ; =
+Cisco *Catalyst *{1000,1200,1300}*{48,52}*P* ; 1U ; netwhite,body=#e2e4e6,ear=#d6d8da,bottom=#d9bf3a ; led2 @con @mgmt @usb | @rj.12 @sfp ; =
+Cisco *Catalyst *{1000,1200,1300}*{48,52}* ; 1U ; netwhite,body=#e2e4e6,ear=#d6d8da ; led2 @con @mgmt @usb | @rj.12 @sfp ; =
+Cisco *Catalyst *{1000,1200,1300}*P* ; 1U ; netwhite,body=#e2e4e6,ear=#d6d8da,bottom=#d9bf3a ; name / led2 @con @mgmt @usb | _ / @rj.12 _ @sfp ; =
+Cisco *Catalyst *{1000,1200,1300}* ; 1U ; netwhite,body=#e2e4e6,ear=#d6d8da ; name / led2 @con @mgmt @usb | _ / @rj.12 _ @sfp ; =
+Cisco *{Nexus 3048,Nexus C3048,Nexus 3064T,Nexus C3064T}* ; 1U ; netslate,body=#8e98a2,ear=#838d97,dark=#2a2d30,text=#f0f2f4 ; led2 @mgmt @con @usb | @rj.12 @sfp @qsfp ; =
+Cisco *Nexus *{3172,3132,3232,3064PQ,3016,31108,3548,3524,3408,3264,3400}* ; 1U ; netslate,body=#62666a,ear=#585c60,dark=#1f2225,text=#f0f2f4 ; led2 @mgmt @con @usb | @rj.12 @sfp @qsfp ; =
+Cisco *N2K-* ; 1U ; netsilver,body=#b9bdc0,ear=#adb1b4 ; led2 | @rj.12 @sfp @qsfp ; =
+Cisco *Nexus *{5548,5596,5010,5020}* ; 1U ; netsilver,body=#b5b8bb,ear=#a9acaf ; led2 @mgmt @con | @sfp @rj.12 @card ; =
+# photos: 2960CX-8PC-L (light gray, console/usb left, 8 RJ block, uplinks spaced right), C9200CX-12P-2X2G (white, inlet on the front), IE-3300/IE-4000 (black DIN boxes), UCS 6248UP/MDS 9148S/2950-24 (small)
+Cisco *{2960CX,3560CX}* ; 300x44 ; netsilver,body=#c8cacc,ear=#c8cacc,bottom=#d9bf3a ; led3 @con @mgmt @usb | @rj.4 @sfp ; =
+Cisco *9200CX* ; 270x44 ; netwhite,body=#eceef0,ear=#eceef0,bottom=#d9bf3a ; led2 @usb @con | @rj.6 _ @sfp ; =
+Cisco *MDS 9148* ; 1U ; netslate,body=#4a4d50,ear=#4f5255,text=#f0f2f4 ; led2 @mgmt @con | @sfp ; =
+Cisco *UCS-FI-62* ; 1U ; netslate,body=#2c4a5e,ear=#35566b,text=#eef2f4 ; led2 @mgmt @con | @sfp @card ; =
+Cisco *{WS-C2950,2950}*48* ; 1U ; netslate,body=#2f5078,ear=#38608c,text=#eef2f4 ; led4 btn1 @con | @rj.12 @sfp ; =
+Cisco *{WS-C2950,2950,2940}* ; 1U ; netslate,body=#2f5078,ear=#38608c,text=#eef2f4 ; name / led4 btn1 @con | _ / @rj.12 _ @sfp ; =
+Cisco *IE-* ; = ; netblack,body=#26292c,ear=#2d3033,text=#f0f2f4 ; = ; =
+# compact fanless models (not photographed) stay automatic
+Cisco *{2960C,3560C,3560-C,2960-C,2960CG,2960G-8,2960-8,2960-12,2960-24TT,2960-24-S,2960S-F,3560CX,3560CG,2960CX,2960CPD}* ; = ; = ; = ; =
+# 2960X/XR: charcoal, console+mgmt at left, 2x2 SFP at right (photo)
+Cisco *2960X*{48,52}* ; 1U ; netblack,body=#3a3f44,ear=#4a5056,text=#eceff1 ; led4 btn1 @con @usb | @rj.12 @sfp ; =
+Cisco *2960X* ; 1U ; netblack,body=#3a3f44,ear=#4a5056,text=#eceff1 ; name / led4 btn1 @con @usb | _ / @rj.12 _ @sfp ; =
+# 2960L: light silver (photo)
+Cisco *2960L*{48,52}* ; 1U ; netsilver,body=#cfd1d3,ear=#c4c6c8 ; led4 btn1 @con @usb | @rj.12 @sfp ; =
+Cisco *2960L* ; 1U ; netsilver,body=#cfd1d3,ear=#c4c6c8 ; name / led4 btn1 @con @usb | _ / @rj.12 _ @sfp ; =
+# 3750X / 3750-E style light front (photo 3750X-48P-L, 48U-E)
+Cisco *3750X*{48,24}* ; 1U ; netsilver,body=#c9cbcd,ear=#bcbec0 ; led4 btn1 @con @mgmt @usb | @rj.12 @sfp @card ; =
+# 3850 / 3650: light gray front (photo 3850)
+Cisco *{3850,3650}*{48,}* ; 1U ; netsilver,body=#c9cbcd,ear=#bcbec0 ; led4 btn1 @con @mgmt @usb | @rj.12 @sfp @qsfp @card ; =
+# 3560X: blue-gray with silver module slot at right (photo 3560X-48P-S)
+Cisco *3560X* ; 1U ; netslate,body=#31495a,ear=#3b5567,text=#eef2f4 ; led4 btn1 @con @mgmt @usb | @rj.12 @card ; =
+# classic 2960/2960S/2960G/2960 Plus/3560/3750 (non-X): blue-gray (photo 2960-24TC-L, 3560X family colour)
+Cisco *{2960,3560,2950}*{48,50,52}* ; 1U ; netslate,body=#3b565f,ear=#46636d,text=#eef2f4 ; led4 btn1 @con | @rj.12 @sfp ; =
+Cisco *{2960,3560,2950}* ; 1U ; netslate,body=#3b565f,ear=#46636d,text=#eef2f4 ; name / led4 btn1 @con | _ / @rj.12 _ @sfp ; =
+# 9500: silver, mgmt/console/usb left, ports, QSFP right (photo 9500-24Y4C)
+Cisco *9500* ; 1U ; netsilver,body=#c0c2c5,ear=#b4b6b9 ; led2 @mgmt @con @usb | @sfp @qsfp @rj @card ; =
+# 9200/9300: white-gray, LEDs+USB at left, ports, uplink at right (photos 9300-48P, 9200L-48)
+Cisco *{9200,9300,9350}*{48,}* ; 1U ; netsilver,body=#d6d8da,ear=#c8cacc ; led4 btn1 @usb | @rj.12 @sfp @qsfp @card ; =
+# Nexus 9300: mid gray, ports across the face (photo 93180YC-FX)
+Cisco *{Nexus 9,N9K}* ; 1U ; netslate,body=#8a8e92,ear=#7d8186,dark=#2a2d30,text=#f0f2f4 ; led2 @mgmt @con @usb | @rj.12 @sfp @qsfp ; =
+# ── cisr
+# Cisco non-Catalyst/Nexus series. Every line below is checked against a Meraki/Cisco hardware-guide figure or product photo viewed in this session.
+# photo: documentation.meraki.com MS120/MS210/MS250/MS350/MS425 guide figures + product photos (silver-white case, black port blocks right of centre, SFP uplinks, logo at far right)
+Cisco Meraki MS{120,125}-{24,48}* ; 1U ; netwhite,body=#dcdee0,ear=#d2d4d7 ; led3 | _ | @rj.12 | @sfp4 / name ; @mgmt _ vent _ @psu
+Cisco Meraki MS{210,225,250,350,355}-* ; 1U ; netwhite,body=#dcdee0,ear=#d2d4d7 ; led3 | _ | @rj.12 | @sfp4 / name ; @mgmt @stack _ vent _ @psu
+Cisco Meraki MS{410,425}-* ; 1U ; netwhite,body=#dcdee0,ear=#d2d4d7 ; led2 | _ | @sfp.8 | @qsfp / name ; @mgmt @stack _ vent _ @psu
+Cisco Meraki MS390-* ; 1U ; netwhite,body=#e4e6e8,ear=#d2d4d7 ; led3 | _ | @rj.12 | @card / name ; @mgmt @stack _ vent _ @psu
+Cisco Meraki MS* ; = ; netwhite,body=#dcdee0,ear=#d2d4d7 ; = ; =
+# photo: MX84/MX85/MX100 guide figures + photos (light silver rack case; LED trio, USB, management left of ports)
+# photo: MX450 product photo (same white 1U family as MX250): LEDs left, USB, management, ports + SFP blocks, logo right
+Cisco Meraki MX{250,450} ; 1U ; netwhite,body=#dcdee0,ear=#d2d4d7 ; led3 | _ | @usb @mgmt @rj @sfp | name ; =
+Cisco Meraki MX{84,85,100} ; 1U ; netwhite,body=#d6d9db,ear=#cfd2d5 ; led3 / name | _ / @usb @mgmt @rj @sfp ; vent _ @psu
+Cisco Meraki MX* ; = ; netwhite,body=#d6d9db,ear=#cfd2d5 ; = ; =
+# photo+figure: Firepower 2100 install guide (andovercg.com PDF) figs 1,2,9,10,13,14: blue-grey metal front, hex mesh left of RJ-45 block (yellow-framed), SFP block, SSD slot, fixed PSU + mesh at the rear
+Cisco FPR21{1,2}0* ; 1U ; netslate,body=#9aa4ad,ear=#8d979f ; led3 | name mesh4:#2f3338 _ | @mgmt @con | @rjx2 | @sfp | @usb ; pwr | mesh4:#2f3338 @psu mesh4:#2f3338
+Cisco Firepower 21{1,2}0 ; 1U ; netslate,body=#9aa4ad,ear=#8d979f ; led3 | name mesh4:#2f3338 _ | @mgmt @con | @rjx2 | @sfp | @usb ; pwr | mesh4:#2f3338 @psu mesh4:#2f3338
+Cisco FPR21{3,4}0* ; 1U ; netslate,body=#9aa4ad,ear=#8d979f ; led3 | name mesh4:#2f3338 _ | @mgmt @con | @rjx2 | @sfp | @card @usb ; pwr | @psu @fan @psu
+Cisco Firepower 21{3,4}0 ; 1U ; netslate,body=#9aa4ad,ear=#8d979f ; led3 | name mesh4:#2f3338 _ | @mgmt @con | @rjx2 | @sfp | @card @usb ; pwr | @psu @fan @psu
+# ── hpe
+Edgecore ECS*-5* ; 1U ; netblack,body=#1e1f21,ear=#1e1f21,text=#d8d8d8 ; name / @rj.12 @sfp @con @usb @mgmt ; @psu _ vent
+HPE Aruba 2530-48* ; 1U ; netblack,body=#1b1c1e,ear=#1b1c1e,text=#e0e0e0 ; name / @con @rj.12 @sfp @usb ; _ vent @psu
+HPE OfficeConnect 1820-48* ; 1U ; netsilver,body=#b7bcc4,ear=#a9aeb6,text=#25282b ; name / @rj.12 @sfp ; =
+HPE Aruba 6200M-36* ; 1U ; netblack,body=#222427,ear=#222427,text=#d8d8d8 ; name / @rj.6 @sfp @con @mgmt @usb ; _ vent @psu
+Huawei S5735-L24LU* ; 1U ; netsilver,body=#d4d6d9,ear=#c0c2c5,text=#2b2d30 ; name / led2 @rj.4 @sfp @stack @con @usb ; _ vent @psu
+Edgecore ECS4120-28F* ; 1U ; netblack,body=#1e1f21,ear=#1e1f21,text=#d8d8d8 ; name / @rj @sfp @con @mgmt ; @psu _ vent
+# photo: https://stordis.com/wp-content/uploads/2024/07/2024-008-ECS4130 style datasheet (epsglobal ecs4130-28t.pdf): black case and ears, RJ45 in blocks of 12, SFP+ pair right, console over USB at far right, name top right; rear AC inlet left, honeycomb vent right
+Edgecore ECS4{1,2}* ; 1U ; netblack,body=#1e1f21,ear=#1e1f21,text=#d8d8d8 ; _ / @rj.12 _ @sfp _ @con @usb @mgmt | name ; @psu _ vent
+Edgecore ECS* ; 1U ; netblack,body=#1e1f21,ear=#1e1f21,text=#d8d8d8 ; _ / @rj.12 _ @sfp _ @con @usb @mgmt | name ; @psu _ vent
+# photo: https://downloadcdn.h3c.com/en/202308/11/20230811_9508819_H3C S5130S-EI Series datasheet (p2 product photos): charcoal case, RJ45 left in blocks, SFP row then console RJ45 and LED block right, small name right
+H3C S5130S-{52,48}* ; 1U ; netblack,body=#2f3033,ear=#2f3033,text=#c8c8c8 ; name / @rj.12 @sfp @con @usb ; _ vent @psu
+H3C S5130S-* ; 1U ; netblack,body=#2f3033,ear=#2f3033,text=#c8c8c8 ; _ / @rj.12 _ @sfp _ @con @usb | name ; _ vent @psu
+# photo: HPE Aruba 2930F datasheet (cdn11.bigcommerce.com/s-e692hdujm7/content/yst-media/6989/hpe-aruba-networking-2930f-switch-series-a00137057enw.pdf p1/p2): dark charcoal, 4 uplinks (2x2) on the LEFT, RJ45 blocks of 12 centre, console RJ45 and USB at the right end
+HPE Aruba 2930F-{24,48}* ; 1U ; netblack,body=#2b2d30,ear=#2b2d30,text=#d0d0d0 ; @sfp _ / name _ @rj.12 _ @con @usb ; _ vent @psu
+# photo: Aruba CX 6200F quickspecs https://inquirecontent2.ingrammicro.com/Additional-pdf1/1072263537.pdf p1: black case, RJ45 in blocks of 6, SFP+ 2x2 at the right, then console/OOBM and USB at far right, name top right
+HPE Aruba {6200F,6300M}-48* ; 1U ; netblack,body=#222427,ear=#222427,text=#d8d8d8 ; name / @rj.6 @sfp @qsfp @con @mgmt @usb ; _ vent @psu
+HPE Aruba {6000,6100,6200F,6200M,6300}* ; 1U ; netblack,body=#222427,ear=#222427,text=#d8d8d8 ; _ / @rj.6 _ @sfp @qsfp _ @con @mgmt @usb | name ; _ vent @psu
+# photo: https://serverflow.ru/upload/iblock/0a1/2v7rh113ng0s3y68pfxscn7n3udkyee9/ (Huawei CloudEngine S5735-S-V2 Series datasheet p1-3, in Cyrillic file name): light grey front panel, black top, RJ45 in blocks of 4 columns, perforated strip, SFP+/stack row, console and USB at right
+Huawei {S5735,CloudEngine S5735}-{L,S}24* ; 1U ; netsilver,body=#d4d6d9,ear=#c0c2c5,text=#2b2d30 ; led2 _ | @rj.4 _ perf3:#8a8d90 @sfp @stack _ @con @usb | name ; _ vent @psu
+Huawei {S5735,CloudEngine S5735}-{L,S}48* ; 1U ; netsilver,body=#d4d6d9,ear=#c0c2c5,text=#2b2d30 ; name / led2 @rj.4 @sfp @stack @con @usb ; _ vent @psu
+# photo: https://webobjects2.cdw.com/is/image/CDW/4361349 (Aruba 2530-24G) and 4361356 (2530-8): black case, LED+console panel at the left, RJ45 blocks of 12 then 4 SFP (2x2) at the right
+HPE Aruba 25{3,4}0-{24,48}* ; 1U ; netblack,body=#1b1c1e,ear=#1b1c1e,text=#e0e0e0 ; name / led3 @con | _ @rj.12 _ @sfp @usb ; _ vent @psu
+HPE Aruba 25{3,4}0-8* ; 1U ; netblack,body=#1b1c1e,ear=#1b1c1e,text=#e0e0e0 ; name / led3 @con | _ @rj.4 _ @sfp ; _ vent @psu
+# photo: https://webobjects2.cdw.com/is/image/CDW/4361337 (Aruba 2920-48G): blue-grey steel case, LEDs/console/USB left, RJ45 blocks of 12, 4 uplinks right
+HPE Aruba 29{2,3}0* ; 1U ; netsilver,body=#8e959d,ear=#7d848c,text=#1c1e20 ; led3 @con @usb | name / @rj.12 _ @sfp ; =
+HPE ProCurve 29* ; 1U ; netsilver,body=#8e959d,ear=#7d848c,text=#1c1e20 ; led3 @con @usb | name / @rj.12 _ @sfp ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/4360612 (HPE 1920-24G-PoE+) and 4360638 (1420): slate-grey case, RJ45 blocks left, SFP row, silver panel with LEDs, console at right
+HPE OfficeConnect 1920-* ; 1U ; netslate,body=#55595d,ear=#55595d,text=#e4e4e4 ; name / @rj.12 _ @sfp _ led3 @con ; =
+HPE ProCurve-1910-* ; 1U ; netslate,body=#55595d,ear=#55595d,text=#e4e4e4 ; name / @rj.12 _ @sfp _ led3 @con ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/4360806 (HPE 1820-24G): light grey-blue case, LED matrix left, RJ45 two blocks right, SFP at far right
+HPE OfficeConnect 1820-* ; 1U ; netsilver,body=#b7bcc4,ear=#a9aeb6,text=#25282b ; name / led3 _ | _ @rj.12 _ @sfp ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/6901321 (FlexNetwork 5140 EI): black case, RJ45 blocks of 4 columns, 2x2 SFP+, perforated strip, console and LED matrix right
+HPE FlexNetwork 51{3,4}0-{24,28}* ; 1U ; netblack,body=#1f2022,ear=#1f2022,text=#d8d8d8 ; name / @rj.4 _ @sfp perf3:#555 _ @con led3 ; _ vent @psu
+HPE FlexNetwork 51{3,4}0-48* ; 1U ; netblack,body=#1f2022,ear=#1f2022,text=#d8d8d8 ; name / @rj.4 @sfp @con led3 ; _ vent @psu
+# photo: https://webobjects2.cdw.com/is/image/CDW/5649150 (FlexFabric 5710): black, honeycomb strip on top edge, RJ45 blocks of 4 columns left, QSFP/SFP group at right
+HPE FlexFabric 57* ; 1U ; netblack,body=#27282b,ear=#27282b,text=#d8d8d8 ; name / @rj.4 _ @sfp @qsfp _ @con @usb ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/8312952 (Aruba CX 8325P): black, QSFP28 in two rows, LEDs left, mgmt RJ45 and USB at right
+HPE Aruba 8325* ; 1U ; netblack,body=#1c1d1f,ear=#1c1d1f,text=#d8d8d8 ; led3 name | @qsfp | _ @mgmt @usb ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/4361265 (Aruba 7240): dark steel, perforated left half, ports right
+HPE Aruba 72* ; 1U ; netslate,body=#3a3d41,ear=#3a3d41,text=#e0e0e0 ; perf3:#222 | name / @sfp @rj @usb @con ; =
+# photo: https://webobjects2.cdw.com/is/image/CDW/5364138 (Aruba AP-515): white rounded square
+HPE Aruba {AP,IAP}-* ; = ; netwhite,body=#f3f4f5 ; = ; =
+# ── mik
+# photos looked at: mikrotik.com product pages crs326_24s_2q_rm, crs328_24p_4s_rm, crs354_48p_4s_2q_rm, crs312_4c_8xg_rm, ccr2004_16g_2splus, ccr2216 (white steel, hatch vents right, logo right; rear PSUs left, fans right)
+MikroTik CRS1*RM ; 1U ; netsilver,body=#dfe1e3,ear=#d8dadc,text=#444 ; @sfp | @rj.6 | name ; _ | dc
+MikroTik {CCR2*,CRS3*,CRS5*,CRS8*,CRS4*} ; 1U ; netwhite,body=#e6e8ea,ear=#e6e8ea,text=#555 ; @con @mgmt | @rj.8 @sfp @qsfp | slit12 name ; @psu | _ | vent @fan
+# photo: rb4011igs_rm (black steel 1U, SFP+ left, two 5-port blocks, LED strip), rb1100ahx4 (grey steel, 13 ports in a row)
+MikroTik RB4011* ; 1U ; netblack,body=#2b2d30,ear=#2b2d30,text=#8a8d91 ; @con led2 @sfp | @rj.5 | name ; _ | dc
+MikroTik RB1100* ; 1U ; netsilver,body=#a9aaa6,ear=#a9aaa6,text=#333 ; name | @rj.6 | @com ; =
+# photos: rb5009ug_s_in, rb6011, hex_s, l009uigs_rm
+MikroTik RB5009* ; 220x32 ; netblack,body=#34363a,text=#9a9da1 ; @con @sfp @usb | @rj.4 | name ; =
+MikroTik {hEX S,hEX PoE} ; 120x30 ; netblack,body=#3c3f43,text=#aaa ; name led2 / @rj.5 @sfp ; =
+MikroTik L009* ; 200x32 ; netblack,body=#a8282c,text=#eee ; @sfp @usb | @rj.4 | name ; =
+# photos: hap_ac3, hap_ax3, hap_ax2 (black plastic, ports along one edge)
+MikroTik {hAP ax*,hAP ac3*,C5*,C53*} ; 160x34 ; netblack,body=#2a2c2f,text=#999 ; name led2 / @rj.5 ; =
+MikroTik {CSS*,CRS3*IN,CRS1*IN,CRS304*} ; = ; netwhite,body=#e9eaec,text=#555 ; name | @rj.8 @sfp @usb ; =
+# photos: rs-nc.rohde-schwarz.com lc_GS-3152XP, GS-3528XP, GS-4530XP, XS-3550YUP, XS-5116QF (black 1U, name top-left, console+mgmt left, port block middle, SFP right; rear vent + fans + PSU slot)
+LANCOM {GS-4*,XS-4*,XS-3550*,GS-3652XUP,GS-3152XSP,XS-6*,XS-5116QF,YS-*,CS-*,GS-2328F,IGS-3128XF} ; 1U ; netblack,body=#1c1e21,ear=#1c1e21,text=#b8bcc0 ; name _ | @con @mgmt @usb | @rj.12 @sfp @qsfp ; _ vent | @fan | @psu
+LANCOM XS-5110F ; 1U ; netblack,body=#1c1e21,ear=#1c1e21,text=#b8bcc0 ; name | @con @mgmt @usb | @sfp @rj ; _ | @psu
+LANCOM {GS-3*,GS-2*,XS-3*,GS-1326} ; 1U ; netblack,body=#1c1e21,ear=#1c1e21,text=#b8bcc0 ; name _ | @con @mgmt @usb | @rj.12 @sfp ; _ vent | @psu
+LANCOM GS-1* ; 1U ; netblack,body=#1c1e21,ear=#1c1e21,text=#b8bcc0 ; name _ | @rj | @sfp ; =
+# photos: lc_1900EF, 1926VAG, ISG-1000 (black 1U, coloured port-group stripes on top edge, USB right)
+LANCOM {1900EF,1906VA,1926VAG,WLC-*} ; 1U ; netblack,body=#202226,ear=#202226,text=#c8ccd0,top=#2f6db5 ; name _ | @rj.4 @sfp @com | @con @usb ; =
+LANCOM {ISG-*} ; 1U ; netblack,body=#202226,ear=#202226,text=#c8ccd0,top=#2f6db5 ; name lcd _ | @rj.4 @sfp @usb @con ; =
+# photos: lc_1640E, 1790VAW, 1800EF (black body, silver base, LEDs in front; connectors on rear)
+LANCOM {1*,883*,730*} ; 210x38 ; netblack,body=#1b1d20,bottom=#c4c7ca,text=#c8ccd0 ; name _ led3 led3 _ ; _ / @rj @usb @con dc
+# photos: lc_LW-600, lc_LX-6500 (white plastic)
+LANCOM {LN-*,LX-*,LW-*,OAP-*,OX-*} ; = ; netwhite,body=#f4f5f6 ; = ; =
+LANCOM * ; = ; netblack,body=#1c1e21,ear=#1c1e21,text=#b8bcc0 ; = ; =
+# photos: store.ui.com es-24-250w, es-8-150w, es-16-xg, er-4, er-12, er-x (matte black; ports on the right half, SFP far right; EdgeRouter: console + USB left)
+Ubiquiti {EdgeSwitch*,ES-*} ; 1U ; netblack,body=#1d1e20,ear=#1d1e20,text=#9a9da1 ; name _ led3 | @con @usb | @rj.12 @sfp ; _ vent | @psu
+Ubiquiti {EdgeRouter 4,EdgeRouter Pro,EdgeRouter 8,EdgeRouter 12*,EdgeRouter Infinity,EdgeRouter PoE*} ; 1U ; netblack,body=#1d1e20,ear=#1d1e20,text=#9a9da1 ; name led3 | @con @usb | @rj.6 @sfp ; =
+# photo: store.ui.com us-24-250w (silver-white 1U, glowing U at left, ports right)
+Ubiquiti UniFi Switch {16,24,48}* ; 1U ; ubnt,body=#e8eaed,ear=#d5d8dc,text=#555 ; led1 name | _ | @rj.12 @sfp ; =
+# photo: Allied Telesis x230 datasheet (light grey case, console + ECO button left, two port rows, SFP right)
+Allied Telesis {x230*,x210*} ; 1U ; netgray,body=#d9dcd7,ear=#c9ccc7,text=#444 ; name led3 | @con @usb | @rj.6 @sfp ; =
+# photo: usa.yamaha.com swx2310p-28gt (black 1U, small name left, LEDs, ports in the middle, SFP right)
+YAMAHA SWX* ; 1U ; netblack,body=#1f2124,ear=#1f2124,text=#c9ccd0 ; name led3 | @con @usb | @rj.12 @sfp ; _ vent | @psu
+# photo: cambiumnetworks.com cnMatrix EX2028-P (charcoal 1U, console left, ports in groups of 8, SFP+ then MGMT right)
+Cambium cnMatrix EX{2,3}* ; 1U ; netblack,body=#2c2e31,ear=#2c2e31,text=#c9ccd0 ; name led3 | @con | @rj.8 @sfp @mgmt ; _ vent | @fan | @psu
+Cambium cnMatrix EX1* ; 1U ; netblack,body=#2c2e31,ear=#2c2e31,text=#c9ccd0 ; name led3 | @con | @rj.8 @sfp @mgmt ; =
+# photos: teltonika-networks.com RUTX11, RUTX50, RUTM50, RUT241 (dark charcoal metal case, blue accent)
+Teltonika {RUT*,TRB*} ; = ; netblack,body=#2d3033,text=#7fb2e5 ; name led3 / @rj @usb @com ; =
+# ── ext
+# photos/figures viewed: Extreme 5420/5520/5320/7520/X695/X460-G2 quick reference guides (documentation.extremenetworks.com HW_QRG), Brocade ICX 7250 datasheet photos
+Extreme Networks {5420*,FabricEngine-5420*} ; 1U ; netslate,body=#5a468f,ear=#4c3a80,text=#ffffff ; led3 | @rj.12 | @sfp | @stack | @con @mgmt @usb ; =
+Extreme Networks {5520*,FabricEngine-5520*} ; 1U ; netslate,body=#5a4f9e,ear=#4c4289,text=#ffffff ; @usb @con | @rj.12 @sfp.12 | @qsfp @card ; =
+Extreme Networks {5720*,FabricEngine-5720*} ; 1U ; netslate,body=#5a4f9e,ear=#4c4289,text=#ffffff ; @usb @con | @rj.12 | @qsfp @card ; =
+Extreme Networks {5320*,FabricEngine-5320*} ; 1U ; netslate,body=#5b4a93,ear=#4c3d80,text=#ffffff ; name / @con @usb | @rj.12 | @sfp ; _ iec vent
+Extreme Networks {7520*,FabricEngine-7520*} ; 1U ; netslate,body=#4c4293,ear=#40377c,text=#ffffff ; @mgmt @con @usb | @rj.12 @sfp.12 | @qsfp ; =
+Extreme Networks {7720*,FabricEngine-7720*} ; 1U ; netslate,body=#4c4293,ear=#40377c,text=#ffffff ; @mgmt @con @usb | @qsfp.8 ; =
+Extreme Networks X695* ; 1U ; netslate,body=#3d3a86,ear=#34317a,text=#ffffff ; @mgmt @con @usb | @sfp.12 | @qsfp ; psu | fan6 | psu
+Extreme Networks X460-G2* ; 1U ; netslate,body=#4a3b8c,ear=#3f3278,text=#ffffff ; @usb @con | @rj.12 | @sfp | @card ; _ card1 fan3 _ iec
+Extreme Networks {X4*,X5*,X6*,X7*,VSP*,BR-*,SLX*,ERS*,4*,8*} ; = ; netslate,body=#4f4090,text=#ffffff ; = ; =
+Extreme Networks * ; = ; netslate,body=#5a468f,text=#ffffff ; = ; =
+Brocade ICX 7250* ; 1U ; netblack,body=#26292c,ear=#26292c ; name / @mgmt @usb | led3 | @rj.12 | @sfpx2 ; =
+Brocade ICX* ; 1U ; netblack,body=#26292c,ear=#26292c ; = ; =
+Ruckus ICX* ; 1U ; netblack,body=#26292c,ear=#26292c ; = ; =
+Brocade * ; = ; netblack,body=#26292c ; = ; =
+# ── dell
+# photo: Lenovo Press LP2434 figures (Nokia 7220 IXR-D2L/D3L/D4/D5 front angled + rear): warm gray case, silver ears, perforated sides, ports in two rows, console/mgmt RJ45 + USB right; rear 2 AC PSUs left/right of 6 fan trays (blue handles D2L/D3L, red D4/D5)
+Nokia 7220 IXR-D{2,3}* ; 1U ; netgray,body=#8e9094,ear=#b9bbbd,text=#2a4a8a ; name / @sfpx2 | @qsfpx2 | @con @mgmt ; psu1 fan6 psu1
+Nokia 7220 IXR-D{4,5}* ; 1U ; netgray,body=#a9aaa6,ear=#b9bbbd,text=#2a4a8a ; name / @sfpx2 | @qsfpx2 | @con @mgmt ; psu1 fan6 psu1
+# photo: Dell N20xx/N30xx Getting Started Guide figures 2,4,10 (N2024 close-up, PSU side, N3048): dark graphite case, copper ports in blocks of 6 two rows, right panel console, 2-digit stack display, LEDs, USB, SFP+ pair, reset; rear: mini-SAS stack ports left, two fans, AC inlet right
+Dell PowerSwitch N{20,30}* ; 1U ; netblack,body=#3a3d41,ear=#3a3d41,text=#d0d0d0 ; _ / @rj.6 _ @sfp | @con @mgmt led3 @usb ; @stack vent @psu
+# photo: Dell S4048T-ON Getting Started Guide I/O-side and PSU-side figures (S4048T-ON): dark gray case, white backing plate behind four blocks of 6 RJ45 pairs, QSFP/SFP+ group, stack-ID digit with console and USB far right; rear: PSU left, four fan modules, two RJ45 (console/mgmt) in the middle, PSU right
+Dell PowerSwitch S{3048,4048,4128,4148}*T* ; 1U ; netblack,body=#3b3e42,ear=#3b3e42,text=#d0d0d0 ; panel:#f0f0f0 @rjx2 @qsfpx2 @sfp | _ / @usb ; psu1 fan4 @con @mgmt psu1
+Dell PowerSwitch S3048* ; 1U ; netblack,body=#3b3e42,ear=#3b3e42,text=#d0d0d0 ; panel:#f0f0f0 @rj.6 _ @sfp | _ / @usb ; psu1 fan4 @con @mgmt psu1
+Dell PowerSwitch S{4048,4128,4148}* ; 1U ; netblack,body=#3b3e42,ear=#3b3e42,text=#d0d0d0 ; @sfp @qsfp | _ / @usb ; psu1 fan4 @con @mgmt psu1
+# photo: Eltex MES23xx datasheet 4.0.27 p1 (MES2308/MES2324/MES2348B) and MES3348(F) datasheet p1: light gray case, black socket blocks, SFP+ pair right; MES2324 has the AC inlet on the FRONT left; MES3348 gray with 4 uplinks right
+Eltex MES2324 ; 1U ; netgray,body=#d6d7d8,ear=#d6d7d8,text=#303030 ; iec | name / @rj.12 _ @sfp | @con @mgmt ; =
+Eltex MES3348* ; 1U ; netgray,body=#d3d4d5,ear=#d3d4d5,text=#303030 ; name / @rj.12 _ @sfp | @con @mgmt ; =
+# photo: Datacom DM1105E datasheet 134.4908.02 p1 and DM4270 datasheet 134.4919.14 p1: charcoal case, silver ears, RJ45 or SFP+ in blocks of 12, uplink cages right
+Datacom DM{1105E,1205E,1305E}* ; 1U ; netblack,body=#2e2f31,ear=#b8babc,text=#d0d0d0 ; name / @rj.12 _ @sfp @usb | @con @mgmt ; =
+Datacom DM{4050,4170,4250,4270,4770}* ; 1U ; netblack,body=#2e2f31,ear=#b8babc,text=#d0d0d0 ; name / @rj.12 @sfp.12 _ @qsfp | @con @mgmt @usb ; =
+# photo: Ciena 5170 and 5171 datasheets p1 (telecomcauliffe copies): white case, perforated top/bottom strips, SFP+ cages in pairs, blue-latched QSFP28 group, console/management RJ45 + USB far right; 5171 is 2U with PSUs and two module slots across the top and SFP rows below
+Ciena 5170 ; 1U ; netwhite,body=#eeeeec,ear=#eeeeec,text=#444444 ; name / @sfpx2.4 @qsfp | @con @mgmt @usb ; =
+Ciena 5171* ; 2U ; netwhite,body=#eeeeec,ear=#eeeeec,text=#444444 ; slot1 slot1 / @sfpx2.4 | @con @mgmt @usb ; =
+# ── sec
+# photo: F5 techdocs platform guides i5000-i11000 / r2000-r12000 (front/rear figures viewed)
+F5 BIG-IP {rSeries r2000,rSeries r4000,r2600,r4600} ; 1U ; netblack,body=#1c1f24,ear=#15171a ; @mgmt usb1 @con @rj _ slot1 _ @sfp _ led4 disp ; mesh4:#2b2e33 _ @psu
+F5 BIG-IP {rSeries r5000,rSeries r10000*,rSeries r12000*,r5600,r10600,r12600} ; 1U ; netblack,body=#1c1f24,ear=#15171a ; @mgmt usb1 @con @qsfp @sfp _ led4 disp ; mesh4:#2b2e33 _ @psu
+F5 BIG-IP i* ; 1U ; netblack,body=#1c1f24,ear=#15171a ; @mgmt usb1 @con _ @sfp _ @qsfp _ led4 disp ; mesh4:#2b2e33 _ @psu
+# photo: Palo Alto docs PA-3200 hardware reference (front/back figures viewed)
+Palo Alto Networks PA-32* ; 2U ; netsilver,body=#a7aaad,ear=#7b7e81,text=#222 ; mesh4:#26282b / name @rj.6 @sfp.4 @stack @mgmt @con usb1 led4 ; slot1 _ @fan _ @psu
+# photo: Palo Alto docs PA-1400 / PA-3400 hardware reference (front/back figures viewed)
+Palo Alto Networks PA-{14,34}* ; 1U ; netsilver,body=#d9dbde,ear=#c3c6c9,text=#222 ; name mesh3:#33363a @rj.4 @sfp.5 @stack _ @mgmt @con usb1 led4 ; mesh3:#2d2f33 _ @psu
+# photo: FortiSwitch 148F QuickStart Guide figures (front/rear viewed); same family look for 124F/124G
+Fortinet FortiSwitch {124*,148*} ; 1U ; netwhite,body=#e7e9eb,ear=#d2d5d8,text=#333 ; name / @con @usb led2 | _ / @rj.6 | _ / @sfp ; _ | iec
+# photo: Fortinet datasheets (FortiGate 100F/200F/1000F/1800F/900G/80F hardware pages, FortiSwitch Secure Access 108F-248E, FortiWeb 100F-4000F): silver-white body
+Fortinet FortiSwitch {108*,110*,124*,148*,224*,248*} ; = ; netwhite,body=#e7e9eb,ear=#d2d5d8,text=#333 ; = ; =
+Fortinet FortiWeb * ; = ; netwhite,body=#e7e9eb,ear=#d2d5d8,text=#333 ; = ; =
+Fortinet FortiGate * ; = ; netwhite,body=#e7e9eb,ear=#d2d5d8,text=#333 ; = ; =
+Fortinet FortiAnalyzer * ; = ; netwhite,body=#e7e9eb,ear=#d2d5d8,text=#333 ; = ; =
+# ── dc
+# photos (datasheet pages): https://www.hamburgnet.com/assets/data-sheets/gbe-arista/7050X3.pdf p1 (dark slate face, tiny logo top-left, 2 stacked RJ-45 at right), .../gbe-arista/7260X3.pdf p1 (light grey, perforated frame)
+# CDW photos (checked): https://webobjects2.cdw.com/is/image/CDW/6536558 (7280CR3-36: slate-grey, perforated top strip with model name at top-left, QSFP 2 rows, mgmt RJ / USB / console stacked at right) and /8161429, /8314969, /5638748 (720XP: light grey, RJ blocks left, SFP uplink groups right, no name)
+Arista DCS-7280* ; 1U ; netslate,body=#6c7078,ear=#6c7078 ; name perf3:#3a3d42 / @qsfp @sfp | @mgmt / @usb / @con ; =
+Arista CCS-720XP* ; 1U ; netgray,body=#8f959a,ear=#8f959a,text=#222222 ; @rj _ @sfp @qsfp @mgmt ; =
+Arista DCS-7260* ; = ; netgray,body=#a3a7ab,ear=#a3a7ab,text=#222222 ; @sfp @qsfp | @con @mgmt @usb ; =
+Arista DCS-7050* ; 1U ; netslate,body=#565e67,ear=#565e67 ; @usb | @rj @sfp @qsfp | @con @mgmt ; =
+Arista DCS-7050* ; = ; netslate,body=#565e67,ear=#565e67 ; @usb | @rj @sfp @qsfp | @con @mgmt ; =
+Arista * ; = ; netslate,body=#6b727a,ear=#6b727a ; = ; =
+# photos: https://www.hamburgnet.com/assets/data-sheets/juniper/EX4400.pdf p7 (mid grey, perforated top and bottom edge, LED+USB-C+name panel and uplink module at right)
+# CDW photo (checked): https://webobjects2.cdw.com/is/image/CDW/8079290 and /7247221 (EX4100-48P: slate-grey, perforated top strip with name at top-left, 3 RJ-45 blocks of 8x2, two SFP28 blocks, dark LED/USB panel at far right)
+Juniper EX4100* ; 1U ; netgray,body=#666a70,ear=#666a70 ; name perf3:#3a3c40 / @rj _ @sfp led3 usbc ; =
+Juniper EX4400-48* ; 1U ; netgray,body=#5d5f62,ear=#5d5f62 ; @rj | led3 usbc / @sfp @qsfp @con ; =
+Juniper EX4400-* ; 1U ; netgray,body=#5d5f62,ear=#5d5f62 ; @rj perf3:#3a3c3e _ | name led3 usbc / @sfp @qsfp @con ; =
+# EX4300 p1 (LCD and name panel above 4-SFP+ uplink module at right): https://www.hamburgnet.com/assets/data-sheets/juniper/EX4300.pdf
+Juniper EX4300-* ; 1U ; netgray,body=#7d7f82,ear=#7d7f82 ; @rj | lcd name / @sfp @qsfp @stack @con ; =
+# EX2300 / EX3400 p1 (hex-perforated top, name panel above SFP uplinks, console at far right): https://www.hamburgnet.com/assets/data-sheets/juniper/EX3400.pdf
+Juniper EX{2300,3400}* ; 1U ; netgray,body=#7d7f82,ear=#7d7f82 ; @rj | name led3 / @sfp @con ; =
+# EX4600 / QFX5100 / QFX5120 / QFX5200 p1: silver-grey, ports edge to edge, no name panel: https://www.hamburgnet.com/assets/data-sheets/juniper/QFX5120.pdf
+# CDW photos (checked): https://webobjects2.cdw.com/is/image/CDW/6183602 and /9156498 (QFX5120: light silver-grey, perforated top and bottom edge, ports edge to edge, no name)
+Juniper QFX5120* ; = ; netgray,body=#a3a6aa,ear=#a3a6aa,text=#222222 ; @rj @sfp @qsfp | @con @mgmt ; =
+Juniper {EX4600,EX4650,QFX5100,QFX5110,QFX5200,QFX5210}* ; = ; netgray,body=#8d9093,ear=#8d9093 ; @sfp @qsfp | @con @mgmt ; =
+# SRX300 line layout from the hardware guide drawings (line art, colour not shown; grey assumed same as EX photos): https://www.juniper.net/documentation/us/en/hardware/srx345/srx345.pdf p11-12
+Juniper SRX{300,320,340,345,380}* ; 1U ; netgray,body=#7d7f82,ear=#7d7f82 ; led4 @usb @con @mgmt | @rj | @sfp ; =
+Juniper EX* ; = ; netgray,body=#7d7f82,ear=#7d7f82 ; = ; =
+Juniper * ; = ; netgray,body=#8d9093,ear=#8d9093 ; = ; =
+# ── pwr
+# PHOTO-CHECKED also SMX 2U (https://webobjects2.cdw.com/is/image/CDW/2273215 same look as SMT)
+# photo: https://www.markertek.com/productImage/alternate-1/450x450/APC-SMT1500RM2UC.JPG (SMT 2U: black, horizontal ribbed grille left, small LCD + buttons right)
+APC {SMT,SMX,SUA,SMC}* ; 2U ; netblack,body=#17181a,ear=#26282b ; name ribs2:#2b2c2e lcd ; =
+APC Smart-UPS {SMT,SMX,SUA,SMC}* ; 2U ; netblack,body=#17181a,ear=#26282b ; name ribs2:#2b2c2e lcd ; =
+APC {SMT,SMX,SUA,SMC}* ; 1U ; netblack,body=#17181a,ear=#26282b ; name ribs2:#2b2c2e lcd ; =
+APC Smart-UPS {SMT,SMX,SUA,SMC}* ; 1U ; netblack,body=#17181a,ear=#26282b ; name ribs2:#2b2c2e lcd ; =
+# photo: https://www.markertek.com/productImage/alternate-1/450x450/APC-SRT3000RMXLA.JPG (SRT: black honeycomb mesh left, graphic LCD right)
+APC {SRT,Smart-UPS SRT}* ; = ; netblack,body=#17181a,ear=#26282b ; name mesh4:#2b2c2e lcd ; =
+# photo-checked (also 5P: https://webobjects2.cdw.com/is/image/CDW/3063588 and 4489160, same layout, grille slightly olive)
+# photo: https://assets.tripplite.com/medium-image/5px1500rtg2-front-m.jpg (silver perforated panel left, colour LCD right)
+Eaton {5PX*,5P*} ; = ; netblack,body=#1d1e20,ear=#2d2f33 ; name perf4:#a5a9ad lcd ; =
+# photo: https://assets.tripplite.com/medium-image/9px1500rt-front-m.jpg (silver panels both sides of a centre LCD)
+Eaton 9PX* ; = ; netblack,body=#1d1e20,ear=#2d2f33 ; perf4:#a5a9ad lcd perf4:#a5a9ad ; =
+# photo: https://assets.tripplite.com/medium-image/smart1500rmxl2u-front-m.jpg (Tripp Lite SmartPro: black, ribbed grille, display right)
+Eaton Tripp* ; 2U ; netblack,body=#1d1e20,ear=#2d2f33 ; name ribs2:#2b2c2e lcd ; =
+# photo: https://assets.tripplite.com/medium-image/pdu1215-front-m.jpg (1U PDU, plain black)
+Eaton Tripp* ; = ; netblack,body=#1d1e20,ear=#2d2f33 ; = ; =
+# photo-checked OL; PR 2U checked at https://webobjects2.cdw.com/is/image/CDW/3642129 (black, vent slots, blue LCD right with 2 round buttons)
+# photo: https://www.cyberpowersystems.com/wp-content/uploads/2017/04/OL1500RTXL2U_F.jpg (2U: black, big vent slots, LCD panel right of centre)
+CyberPower PR* ; 2U ; netblack,body=#1a1b1d,ear=#26282b ; name vent lcd ; =
+CyberPower OL* ; 2U ; netblack,body=#1a1b1d,ear=#26282b ; name vent lcd vent ; =
+# photo-checked: OR1500PFCRT2U (https://webobjects2.cdw.com/is/image/CDW/2180915) has the LCD LEFT of centre with vents right; OR1000/1500LCDRM1U see below
+# photo: https://www.cyberpowersystems.com/wp-content/uploads/2024/07/or1500lcdrm1u-front-horizontal-photo-1.jpg (1U: slotted vents both sides, LCD left of centre)
+CyberPower OR* ; 1U ; netblack,body=#1a1b1d,ear=#26282b ; vent lcd vent ; =
+CyberPower OR* ; 2U ; netblack,body=#1a1b1d,ear=#26282b ; name lcd vent ; =
+# photo: https://opengear.com/wp-content/uploads/2025/09/cm8148-10G-5G_2-2-1024x595.png (dark grey case, red plate behind the front ports)
+Opengear {CM8132*,CM8148*,CM8196*} ; 1U ; netblack,body=#3a3d41,ear=#2d2f33,top=#c8202a ; = ; =
+Opengear {CM81*,OM22*} ; 1U ; netblack,body=#3a3d41,ear=#2d2f33 ; panel:#c8202a @conx2 _ @sfp @usb @rj @mgmt ; =
+Opengear {CM81*,OM*} ; = ; netblack,body=#3a3d41,ear=#2d2f33 ; = ; =
+Opengear * ; = ; netblack,body=#3a3d41,ear=#2d2f33 ; = ; =
+# NOT photo-checked from here down: brand colours only (APC AP7/AP8 PDU is black in the photo https://www.markertek.com/productImage/alternate-1/450x450/APC-AP7901B.JPG so APC * is checked for colour only). Raritan, WTI, Panduit, Powercom, Riello, Aten, Vertiv non-GXT: no photo found, colour guesses
+APC * ; = ; netblack,body=#1c1d1f,ear=#26282b ; = ; =
+CyberPower * ; = ; netblack,body=#1d1e20,ear=#2a2c2f ; = ; =
+# photo-checked: https://webobjects2.cdw.com/is/image/CDW/5604905 (GXT5: black honeycomb mesh, orange accent at left end, colour LCD right)
+Vertiv GXT* ; 2U ; netblack,body=#1c1d1f,ear=#26282b ; glowv3:#e87d1e name perf3:#2b2c2e lcd ; =
+Vertiv * ; = ; netblack,body=#202225,ear=#2c2e32 ; = ; =
+Raritan * ; = ; netblack,body=#1f2124,ear=#2a2c2f ; = ; =
+# photo: https://content.etilize.com/Main/1059241008.jpg (SLC 8000 front: light silver case, text display at left, USB/Ethernet at right; rear ports on grey plate)
+Lantronix SLC8* ; 1U ; netsilver,body=#b9bdc1,ear=#9aa0a6,text=#202327 ; name solid3:#25282d _ _ _ @usb @mgmt ; =
+Lantronix * ; = ; netsilver,body=#b9bdc1,ear=#9aa0a6,text=#202327 ; = ; =
+WTI * ; = ; netsilver ; = ; =
+Panduit * ; 1U ; netblack,body=#1c1d1f,ear=#1c1d1f ; = ; =
+Panduit * ; 2U ; netblack,body=#1c1d1f,ear=#1c1d1f ; = ; =
+Powercom * ; = ; netblack,body=#1f2023,ear=#2a2c2f ; = ; =
+Riello * ; = ; netblack,body=#1f2023,ear=#2a2c2f ; = ; =
+Aten * ; = ; netblack,body=#222426,ear=#2d2f33 ; = ; =
+# ── smb
+# smb series, v2: only series seen in a photo carry a colour/layout; everything else stays automatic
+# photos (front): https://www.dlink.com/en/-/media/product-pages/dgs/1250-28x/dgs125028x1.png and .../dgs/1250-52xmp/dgs125052xmpfront.png, .../dgs/1520-28/dgs152028front.png, .../dgs/1530-series/28/dgs1530281.png (black face, console left, 3 blocks of 4 columns, SFP right)
+D-Link {DGS-1250-52*,DGS-1520-52*,DGS-1530-52*} ; 1U ; netblack,body=#1c1d1f,ear=#2b2d30 ; @con | @rj.13 | @sfp @usb ; =
+D-Link {DGS-1250-*,DGS-1520-*,DGS-1530-*} ; 1U ; netblack,body=#1c1d1f,ear=#2b2d30 ; name led3 @con | @rj.4 | @sfp @usb ; =
+# photos: https://www.dlink.com/en/-/media/product-pages/dgs/3000-28x/dgs300028xfront.png and dgs363028tcfronttolly.png (silver/white face, console+LEDs left); https://www.dlink.com/en/-/media/product-pages/dgs/1026mp/dgs1026mpa1imagelfront.png (silver, PoE LED block)
+D-Link {DGS-3000-*,DGS-3630-*,DGS-1026MP,DGS-1018MP,DES-1210-*} ; 1U ; netsilver,body=#d6d8da,ear=#c5c7c9 ; name led3 @con @mgmt @usb | @rj.4 | @sfp ; =
+# photos: https://www.dlink.com/en/-/media/product-pages/dgs/1024d/dgs1024d1.png dgs1016c1.png des1016d01.png (unmanaged: charcoal face, LED matrix left, ports in blocks of 4 columns)
+D-Link {DGS-1016*,DGS-1024*,DES-1016*,DES-1024D,DGS-1052} ; 1U ; netblack,body=#34373a,ear=#2c2f32 ; name led3 led3 | @rj.4 ; =
+# photo: https://www.dlink.com/en/-/media/product-pages/dgs/1100-24v2/dgs110024v2front.png (black face)
+D-Link {DGS-1100-1*V2,DGS-1100-2*V2} ; 1U ; netblack,body=#2b2d30,ear=#232528 ; name led3 | @rj.4 | @sfp ; =
+# photo (front+rear): https://www.dlink.com/us/en/-/media/product-pages/dgs/1210/28/dgs121028f1front.png and ...f1back.png (silver-white face, black top cover, black rear); https://www.dlink.com/us/en/-/media/product-pages/dgs/1210/10mp/dgs121010mpfront.png
+D-Link DGS-1210-{10*,12*} ; 1U ; netsilver,body=#dcdee0,ear=#c9cbcd ; name led3 btn1 | @rj | @sfp ; =
+D-Link DGS-1210-52* ; 1U ; netsilver,body=#dcdee0,ear=#c9cbcd ; @rj.13 | @sfp ; =
+D-Link DGS-1210-* ; 1U ; netsilver,body=#dcdee0,ear=#c9cbcd ; name led3 btn1 | @rj.4 | @sfp ; =
+# photo: https://www.dlink.com/us/en/-/media/product-pages/dgs/1100-08/dgs110008front.png (desktop, silver face, power LED, ports in 4+4 blocks)
+# photo: https://support.dlink.com/resource/PRODUCTS/DGS-1100-24PV2/REVA/DGS-1100V2_Series_Datasheet_v2.01(WW).pdf p.1 (V2 models have a black front face)
+D-Link DGS-1100-*V2 ; = ; netblack,body=#2b2d30,ear=#232528 ; = ; =
+D-Link DGS-1100-{05,08,08P,16,24} ; = ; netsilver,body=#d4d6d8,ear=#c5c7c9 ; = ; =
+# photo: https://www.dlink.com/us/en/-/media/product-pages/dgs/1510/28x/dgs151028xfront.png (silver face, console left, stack ID, 4 SFP+)
+D-Link DGS-1510-52* ; 1U ; netsilver,body=#d6d8da,ear=#c5c7c9 ; name @con | @rj.12 | @sfp ; =
+D-Link DGS-1510-* ; 1U ; netsilver,body=#d6d8da,ear=#c5c7c9 ; name led3 @con | @rj.4 | @sfp ; =
+# photo: https://www.dlink.com/us/en/-/media/product-pages/dgs/3130/dgs_3130_30s_front.png (silver left, console/mgmt/USB stack, SFP blocks)
+D-Link DGS-3130-* ; 1U ; netsilver,body=#d6d8da,ear=#c5c7c9 ; name led3 | @con @mgmt @usb | @sfp.6 @rj ; =
+# photo: https://www.dlink.com/en/-/media/product-pages/dxs/3400-24tc/dxs340024tcfront-1.png (all black, perforated left, rear with 3 fans + 2 PSU)
+D-Link DXS-3400-* ; 1U ; netblack,body=#17181a,ear=#2b2d30 ; perf3:#2a2c2e name | led3 @con @mgmt @usb | @rj.8 | @sfp ; =
+# photo: https://static.tp-link.com/TL-SG3428_UN_1.0_02_large_1611282362943g.jpg and https://static.tp-link.com/TL-SG3428MP_UN_1.0_01_normal_1603785932456b.png (charcoal, name+LED block left, console RJ + micro-USB, 3 blocks of 4 columns, 4 SFP right)
+TP-Link {TL-SG3452*,SG3452*,T2600G-52*} ; 1U ; netblack,body=#34373b,ear=#2c2f33 ; @rj.12 | @sfp ; =
+TP-Link {TL-SG3*,SG3*,TL-SG2*,SG2*,T1*,T2*,TL-SX*} ; 1U ; netblack,body=#34373b,ear=#2c2f33 ; name led4 | @con @usb | @rj.4 | @sfp ; =
+# photo: https://static.tp-link.com/TL-SG105E_UN_5.0_01_large_1573710910199g.jpg (desktop, dark grey metal)
+TP-Link {TL-SG105*,TL-SG108*,TL-SG116*,TL-SG605*} ; = ; netblack,body=#3a3d41 ; = ; =
+# photos: https://store.zyxel.com/media/catalog/product/i/m/img_gs1920-24v2_p.jpg https://store.zyxel.com/media/catalog/product/i/m/img_gs1920-48v2_p.jpg https://store.zyxel.com/media/catalog/product/i/m/img_gs1900-24hpv2_p.jpg https://store.zyxel.com/media/catalog/category/GS2220-50HP.png https://store.zyxel.com/media/catalog/category/XGS2220-54HP.png (black, name top-left, LED block, 12-port blocks of 6 columns, SFP right)
+Zyxel XGS1250-12 ; = ; netsilver,body=#c9cccf ; = ; =
+Zyxel {XGS2220-54*,GS2220-50*,GS1900-48*,GS1920-48*} ; 1U ; netblack,body=#2b2d30,ear=#232528 ; @rj.12 | @sfp ; =
+Zyxel {GS1900-*,GS1920-*,GS2220-*,XGS2220-*,GS1100-*,GS2210-*,XGS1930-*,XGS1935-*,XS1930-*} ; 1U ; netblack,body=#2b2d30,ear=#232528 ; name led3 | @rj.6 | @sfp ; =
+# photo: https://store.zyxel.com/media/catalog/category/GS1100-10HP.png (black, 8 RJ + 2 SFP, small button)
+Zyxel {GS1900-8*,GS1900-10*,GS1900-24E*} ; = ; netblack,body=#2b2d30 ; = ; =
+# photo: https://www.trendnet.com/images/products/photos/TPE-1620WS_v2/TPE-1620WS_V2.0R_d01_2.webp (black, small name/LEDs left, PoE ports in 4-column blocks, last block + SFP blue-marked)
+TrendNet {TPE-5048WS,TPE-5028WS,TEG-S50*,TPE-5240WS} ; 1U ; netblack,body=#1b1c1e,ear=#2a2c2f ; @rj.12 | @sfp ; =
+TrendNet {TPE-*WS*,TEG-*WS*} ; 1U ; netblack,body=#1b1c1e,ear=#2a2c2f ; name led4 | @rj.4 | @sfp ; =
+# photos: https://www.downloads.netgear.com/files/GDC/GS724TPPv3/GS724TPv3_GS724TPPv3_DS.pdf (page 1), NETGEAR interactive catalog p.53 (navy body, silver left end)
+Netgear {GS752*,ProSafe GS752*,S3300-52X} ; 1U ; netslate,body=#2e4468,ear=#a9aeb3 ; @rj.12 | @sfp ; =
+Netgear {GS7*,ProSafe GS7*,GS510*,ProSafe GS510*} ; 1U ; netslate,body=#2e4468,ear=#a9aeb3 ; name led3 | @rj.4 | @sfp ; =
+# photo: NETGEAR interactive catalog p.56/58 (M4250 black, name top-left, console and USB left, PoE LED strip)
+Netgear M4250-* ; 1U ; netblack,body=#1d1e21,ear=#2c2e31 ; name led3 @con @usb | @rj.4 | @sfp ; =
+# photo: NETGEAR interactive catalog p.61 (M4300-28G/52G slate blue-grey with silver left end)
+Netgear M4300-{12*,24*,28*,52*} ; 1U ; netslate,body=#3b4558,ear=#a9aeb3 ; name led3 | @con @usb | @rj.4 | @sfp ; =
+# photo: https://www.netgear.com/images/datasheet/switches/gs305e_gs308e_ds.pdf (black metal desktop)
+Netgear {GS305*,GS308*} ; = ; netblack,body=#222326 ; = ; =
+# photo: https://resource.fs.com/mall/doc/20240222144735giviqw.pdf (p.7 fig.6 silver front; p.6 dark charcoal)
+FS S5850-24S2Q* ; 1U ; netsilver,body=#a8acb0,ear=#9a9ea2 ; @con @mgmt | @sfp.12 | @qsfp ; =
+# photo: https://resource.fs.com/mall/doc/20240222144735giviqw.pdf p.6, https://resource.fs.com/mall/doc/20240104165853l83efv.pdf p.5 (charcoal, console+mgmt stacked at far left, dense ports, uplinks right)
+FS {S5850-*,S5860-*} ; 1U ; netblack,body=#33363a,ear=#2a2c2f ; @con @mgmt | @rj.12 @sfp.12 | @sfp4 @qsfp ; =
+# photo: https://www.planet.com.tw/storage/products/48636/C-GS-4210-16T2S_GS-4210-24T2S_s.pdf (dark grey, ports in two blocks, console and 2 SFP at right)
+PLANET GS-4210-{48*} ; 1U ; netblack,body=#3a3d41,ear=#2c2f32 ; @rj.12 | @sfp @con ; =
+PLANET GS-4210-{16*,24*,48*} ; 1U ; netblack,body=#3a3d41,ear=#2c2f32 ; name led3 | @rj.8 | @sfp @con ; =
+# GS2220-10 / XS1930 desktop width: two rows of RJ-45 so the SFP cages are not squeezed (Zyxel black confirmed for GS2220; XS1930 colour not seen, default grey)
+Zyxel GS2220-10* ; = ; netblack,body=#2b2d30 ; name led2 / @rjx2 @sfpx2 ; =
+Zyxel {XS1930-*,XMG1915-*} ; = ; netblack,body=#2b2d30 ; name led2 / @rjx2 @sfpx2 ; =
+PLANET POE-2400G ; 1U ; netgray ; @rj.24 ; =
+# photos: https://www.zyxel.com/sites/zyxel/files/library/assets/products/xmg1915-series/01_xmg1915-18ep.png, xs1930-series/img_xs1930_series_p_cover.jpg, xgs1935-series/img_xgs1935_series_family_p_cover.jpg (all black)
+# photos: https://store.zyxel.com/media/catalog/category/img_usg_flex_100h_p_01_2.jpg and Security_-Switch_-Wireless-Product-Line_1000x1000_06.jpg (FLEX H: silver-white face, red frame; WAX/NWA/WBE access points white with a light LED stripe)
+Zyxel USG FLEX *H* ; = ; netwhite,body=#e3e5e7,ear=#e3e5e7,top=#b3262d,bottom=#b3262d ; = ; =
+Zyxel {WAX*,NWA*,WBE*} ; = ; netwhite ; = ; =
+# photos: https://www.repotec.com/wp-content/uploads/91-edm-RP-PG83000-series.png and 91-edm-RP-GS83000-series.png (dark charcoal, 4-column port blocks, SFP and console RJ at the right, vent grille)
+Repotec RP-{PG83*,GS83*} ; 1U ; netblack,body=#2a2c2f,ear=#232528 ; @rj.6 | @sfp @con ; =
+# ── nas
+# photos: https://www.qnap.com/en/product/ts-h686 , ts-h886 , ts-855x (og:image): two stacked 2.5" bays + blue LCD top-left, 3.5" trays below, name block with power/USB/copy on the right
+QNAP TS-h686 ; 215x185 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; b1x2 lcdw name / v4 | pwr / usb1 / btn2 ; =
+QNAP {TS-h886,TS-855X} ; 255x185 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; b1x2 lcdw name / v6 | pwr / usb1 / btn2 ; =
+# photos: https://www.qnap.com/en/product/<model> (og:image) for TS-433eU TS-435XeU TS-h665U TS-855eU TS-h1065eU TS-h1473BXU-RP TS-1253BU-RP TS-h1283XU-RP TS-h1677AXU-RP TS-h1683XU-RP TS-h2477AXU-RP TS-h2483XU-RP TS-h2490FU: black front completely filled with trays, silver rack ears, LEDs + power button in a small panel at the right
+QNAP {TS-433eU,TS-435XeU,TS-h665U} ; 1U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | b4x1 | led3 pwr ; =
+QNAP {TS-855eU,TS-h1065eU} ; 2U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | name / b4x2 | led3 / pwr ; =
+QNAP {TS-h1473BXU-RP,TS-1253BU-RP,TS-h1283XU-RP} ; 2U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | name / b4x3 | led3 / pwr ; =
+QNAP {TS-h1677AXU-RP,TS-h1683XU-RP} ; 3U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | name / b4x4 | led3 / pwr ; =
+QNAP {TS-h2477AXU-RP,TS-h2483XU-RP} ; 4U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | name / b4x6 | led3 / pwr ; =
+QNAP TS-h2490FU ; 2U ; storage,body=#121315,ear=#9ea2a6,tray=#26282b ; _ | name / v24 | led3 / pwr ; =
+# photos: https://www.qnap.com/en/product/<model> (og:image, e.g. https://www.qnap.com/i/_attach_file/product/photo/1000_625/520_1626665369_TS-473A_right.png)
+# TS-x73A / TS-x73: black, LED row top-left, trays below, power + USB + copy at the right
+QNAP TS-473A ; 190x170 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; led1 led1 led1 _ name / v4 | pwr / usb1 / btn2 ; =
+QNAP TS-673A ; 235x170 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; led1 led1 led1 _ name / v6 | pwr / usb1 / btn2 ; =
+QNAP {TS-873A,TS-873} ; 290x170 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; led1 led1 led1 _ name / v8 | pwr / usb1 / btn2 ; =
+# TVS-hx74 / TVS-672XT: blue LCD top-left, trays below, name block + power/USB/copy right
+QNAP TVS-h474 ; 215x185 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; lcdw name / v4 | pwr / usb1 / btn2 ; =
+QNAP {TVS-h674,TVS-672XT} ; 255x185 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; lcdw name / v6 | pwr / usb1 / btn2 ; =
+QNAP TVS-h874 ; 300x185 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; lcdw name / v8 | pwr / usb1 / btn2 ; =
+QNAP TS-832PX ; 300x170 ; plain,body=#17181a,tray=#26282b,text=#d0d3d6 ; led1 led1 led1 led1 _ name / v8 | pwr / usb1 / btn2 ; =
+# TS-x53D / x32X: glossy closed door, coloured strip (olive green for TS-x53D, lavender for TS-x32X)
+QNAP {TS-453D,TS-653D} ; 170x168 ; plain,body=#0d0e10,text=#cfd6c8 ; solid4:#0b0c0d | panel:#4d5549 pwr / led4 / led3 / _ / usb1 / btn2 ; =
+QNAP {TS-432X,TS-632X} ; 170x168 ; plain,body=#0d0e10,text=#cfcde6 ; solid4:#0b0c0d | panel:#9a94c0 pwr / led4 / led3 / _ / usb1 / btn2 ; =
+# TS-x31 / x33 / x16: white body, LED + buttons + USB column on the left (TS-216G, TS-231P2, TS-231+, TS-231, TS-431P, TS-433)
+QNAP {TS-216G,TS-231,TS-231+,TS-231P2} ; 105x168 ; plain,body=#e9eaec,tray=#f7f7f8,text=#6b6f74 ; led4 / _ / btn2 / usb1 | solid4:#f6f6f7 solid4:#f6f6f7 ; =
+QNAP {TS-431P,TS-433} ; 170x168 ; plain,body=#e9eaec,tray=#f7f7f8,text=#6b6f74 ; led4 / _ / btn2 / usb1 | solid4:#f6f6f7 solid4:#f6f6f7 solid4:#f6f6f7 solid4:#f6f6f7 ; =
+QNAP TS-133 ; 70x168 ; plain,body=#e9eaec,text=#6b6f74 ; led4 / _ / btn2 / usb1 | solid4:#f7f7f8 ; =
+# TS-431X / TS-431X3 / TS-451D2 / TS-453E / TS-253E: dark body, LED + buttons + USB column on the left, black trays
+QNAP {TS-431X,TS-431X3,TS-451D2,TS-453E} ; 175x168 ; plain,body=#2a2c2f,tray=#15161a,text=#d0d3d6 ; led4 / _ / btn2 / usb1 | v4 ; =
+QNAP TS-253E ; 108x168 ; plain,body=#2a2c2f,tray=#15161a,text=#d0d3d6 ; led4 / _ / btn2 / usb1 | v2 ; =
+QNAP TS-431KX ; 175x168 ; plain,body=#2a2c2f,tray=#15161a,text=#d0d3d6 ; panel:#4d5549 led4 / _ / btn2 / usb1 | v4 ; =
+# NAS series, only what was checked against a photo or vendor figure (URLs above each group)
+# photo: https://www.qnap.com/i/_attach_file/product/photo/1000_625/636_1641439097_photo_TS-464_right.png (TS-x64: closed glossy black door, champagne-gold right strip: power, LEDs, USB-A, copy button) ; guide eu1.qnap.com TS-x64U (LED/power)
+QNAP TS-264 ; 105x168 ; plain,body=#0d0e10,text=#d6c08c ; solid4:#0b0c0d | panel:#c8b07a pwr / led4 / led3 / _ / usb1 / btn2 ; =
+QNAP {TS-262,TS-364} ; 150x168 ; plain,body=#0d0e10,text=#d6c08c ; solid4:#0b0c0d | panel:#c8b07a pwr / led4 / led3 / _ / usb1 / btn2 ; =
+QNAP {TS-464,TS-AI642} ; 170x168 ; plain,body=#0d0e10,text=#d6c08c ; solid4:#0b0c0d | panel:#c8b07a pwr / led4 / led3 / _ / usb1 / btn2 ; =
+QNAP TS-664 ; 235x168 ; plain,body=#0d0e10,text=#d6c08c ; solid4:#0b0c0d | panel:#c8b07a pwr / led4 / led3 / _ / usb1 / btn2 ; =
+# photos: https://www.asustor.com/images/product_img/<MODEL>/<MODEL>_F.png (AS1004T AS1102T AS3304T AS5404T AS5202T AS3302T AS6704T AS6706T AS6510T AS6804T AS7110T AS6808T AS6204T)
+ASUSTOR {AS1202T,AS1204T} ; 110x165 ; plain,body=#161719,text=#c9b48a ; led4 / _ / usb1 | solid4:#1b1c1e / name ; =
+ASUSTOR {AS3302T v2,AS5402T} ; 108x185 ; plain,body=#0d0e10,text=#c9b48a ; pwr / led4 / _ / btn2 / usb1 | solid4:#050607 / name ; =
+ASUSTOR {AS3304T v2,AS5404T} ; 170x185 ; plain,body=#0d0e10,text=#c9b48a ; pwr / led4 / _ / btn2 / usb1 | solid4:#050607 / name ; =
+ASUSTOR {AS6702T} ; 110x178 ; plain,body=#2a2c2f,tray=#17181a,text=#d6d8da ; glowv2:#3b82f6 glowv2:#22c55e _ / usb1 | lcdw / v2 ; =
+ASUSTOR {AS6704T,AS6804T} ; 170x185 ; plain,body=#2a2c2f,tray=#17181a,text=#d6d8da ; led2 / _ / usb1 | lcdw / v4 ; =
+ASUSTOR {AS6706T,AS6806T} ; 230x178 ; plain,body=#2a2c2f,tray=#17181a,text=#d6d8da ; led2 / _ / usb1 | lcdw / v6 ; =
+ASUSTOR {AS6808T,AS6508T} ; 290x205 ; plain,body=#2a2c2f,tray=#17181a,text=#d6d8da ; led2 / _ / usb1 | lcdw / b2x4 ; =
+ASUSTOR {AS6810T,AS6510T,AS7110T} ; 290x205 ; plain,body=#2a2c2f,tray=#17181a,text=#d6d8da ; led2 / _ / usb1 | lcdw / b2x5 ; =
+# photos: Synology datasheets global.download.synology.com .../DS923%2B/enu/Synology_DS923%2B_Data_Sheet_enu.pdf , DS223, DS223j, DS1823xs%2B, DS1621%2B (hardware overview page)
+Synology {DS118,DS124} ; 80x165 ; plain,body=#2b2d30,text=#9a9ea3 ; solid4:#26282b / name | led4 / _ / usb1 / pwr ; =
+Synology {DS218,DS223} ; 108x165 ; plain,body=#2b2d30,text=#9a9ea3 ; solid4:#26282b / name | led4 / _ / usb1 / btn2 / pwr ; =
+Synology {DS120j} ; 80x165 ; plain,body=#e6e8ea,text=#777b80 ; solid4:#f1f2f3 / name | led4 / _ / pwr ; =
+Synology {DS218j,DS220j,DS223j} ; 108x165 ; plain,body=#e6e8ea,text=#777b80 ; solid4:#f1f2f3 / name | led4 / _ / pwr ; =
+Synology {DS725+,DS725neo+} ; 108x165 ; plain,body=#26282b,tray=#17181a ; v2 | led4 / _ / usb1 / pwr ; =
+Synology {DS425+,DS925neo+} ; 170x165 ; plain,body=#26282b,tray=#17181a ; v4 | led4 / _ / usb1 / pwr ; =
+Synology DS1525neo+ ; 215x165 ; plain,body=#26282b,tray=#17181a ; v5 / led3 _ name _ pwr ; =
+Synology DS1825neo+ ; 290x165 ; plain,body=#26282b,tray=#17181a ; v8 / led3 _ name _ pwr ; =
+Synology {DS1512+,DS1812+,DS1815+,DS2015xs,DS1823xs+} ; 290x165 ; plain,body=#26282b,tray=#17181a ; v8 / led3 _ name _ pwr ; =
+Synology {DS2419+,DS2422+,DS3622xs+} ; 300x230 ; plain,body=#26282b,tray=#17181a ; v6x2 / led3 _ name _ pwr ; =
+Synology DS723plus ; 108x165 ; plain,body=#26282b,tray=#17181a ; v2 | led4 / _ / usb1:usb1 / pwr ; =
+Synology {DS713plus,DS716plus} ; 108x165 ; plain,body=#26282b,tray=#17181a ; v2 | led4 / _ / usb1:usb3 / pwr ; =
+# generic Synology DS/FS tray models not covered above: black body, trays as in the datasheet photos of DS923+/DS1621+ (same family look)
+Synology DS214play ; 100x165 ; plain,body=#26282b,tray=#3b3e42 ; v2 / usb1:usb3 name _ led4 pwr ; =
+Synology DS713plus ; 100x165 ; plain,body=#26282b,tray=#3b3e42 ; v2 / usb1:usb3 name _ led4 pwr ; =
+Synology DS716plus ; 100x165 ; plain,body=#26282b,tray=#3b3e42 ; v2 / usb1:usb3 name _ led4 pwr ; =
+Synology DS723plus ; 100x165 ; plain,body=#26282b,tray=#3b3e42 ; v2 / usb1:usb1 name _ led4 pwr ; =
+Synology {DS118,DS124} ; 95x165 ; plain,body=#26282b,tray=#3b3e42 ; v1 / name led4 pwr ; =
+Synology DS120j ; 95x165 ; plain,body=#dcdee0,tray=#f0f1f2,text=#2a2c2f ; v1 / name led4 pwr ; =
+Synology {DS1512+,DS1525neo+} ; 206x165 ; plain,body=#26282b,tray=#3b3e42 ; v5 / name led4 pwr ; =
+Synology {DS1812+,DS1815+,DS1825neo+,DS2015xs} ; 308x165 ; plain,body=#26282b,tray=#3b3e42 ; v8 / name led4 pwr ; =
+Synology {DS212,DS213,DS218,DS223,DS725+,DS725neo+} ; 104x165 ; plain,body=#26282b,tray=#3b3e42 ; v2 / name led4 pwr ; =
+Synology {DS218j,DS223j,DS220j} ; 104x165 ; plain,body=#dcdee0,tray=#f0f1f2,text=#2a2c2f ; v2 / name led4 pwr ; =
+Synology {DS2419+,DS2422+,DS3622xs+} ; 240x310 ; plain,body=#26282b,tray=#3b3e42 ; v6x2 / name led4 pwr ; =
+Synology {DS425+,VisualStation VS600HD,DS925neo+} ; 172x165 ; plain,body=#26282b,tray=#3b3e42 ; v4 / name led4 pwr ; =
+Synology FS200T ; 240x165 ; plain,body=#26282b,tray=#3b3e42 ; v6 / name led4 pwr ; =
+# photo: https://www.asustor.com/images/product_img/AS7212RDX/AS7212RDX_F.png and AS6512RD_F.png (black front, 4x3 trays, silver chassis)
+ASUSTOR {AS6512RD,AS7212RDX} ; 2U ; storage,body=#1c1d1f,ear=#2a2b2e ; = ; =
+# ── ind
+# ind: DIN switch pictures are rendered by the built-in DIN shape renderer and ignore look/size overrides, so no DIN series lines are written (Stratix 5700 photo: light grey #d6d6d2 case, 8 RJ45 in 2 columns, console+DC terminals right; http://iqelectro.com/cdn/shop/files/1783-BMS10CGP.jpg)

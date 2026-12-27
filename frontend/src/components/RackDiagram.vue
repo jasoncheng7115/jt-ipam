@@ -21,13 +21,14 @@ import ModelPhoto from "@/components/ModelPhoto.vue";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
+import RackBezelToggle from "@/components/RackBezelToggle.vue";
 import RackNamesToggle from "@/components/RackNamesToggle.vue";
 import { fmtDate } from "@/utils/datetime";
 import { rackTypeFill as colorFor, RACK_DEVICE_TYPES } from "@/utils/rackColors";
 import { exportRacksDrawio, exportRacksPng, exportRacksSvg,
   type ExportDiagram } from "@/utils/rackGraphicsExport";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
-import { ExportIcon, GroupIcon, RacksIcon, SyncIcon } from "@/icons";
+import { ExportIcon, EyeIcon, EyeOffIcon, GroupIcon, RacksIcon, SyncIcon } from "@/icons";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { getRackNameAlign, type RackNameAlign } from "@/api/basic";
 
@@ -440,6 +441,8 @@ const hoveredId = ref<string | null>(null);   // hover 某 U → 整台裝置點
 
 interface DevPart {
   id: string;
+  /** 裝置上的前蓋板設定：null＝照型號預設 */
+  bezel: boolean | null;
   name: string;
   type: string;
   vendor: string | null;
@@ -502,7 +505,15 @@ const conflictLines = computed<string[]>(() => {
  * 設備圖：連了型號的裝置，有上傳照片用照片，沒有就畫型號的設備圖。正面含機架耳（往外蓋住機櫃孔位），背面只有機箱。只有標準機櫃、佔滿整列的裝置畫照片（層架與並排的裝置比例對不上）；
  * 裝在機櫃背面的裝置，從背面看到的是它自己的正面；從另一面看到的是它的背板（見 throughIds）。
  */
-const { plateStyle, showNames } = usePlateStyle();
+const { plateStyle, showNames, bezelShown, toggleBezel } = usePlateStyle();
+/** 有裝前蓋板的裝置（型號圖讀進來才知道）：右上角才有打開／蓋上的按鈕 */
+const bezelIds = ref(new Set<string>());
+function onBezel(id: string, has: boolean) {
+  if (has === bezelIds.value.has(id)) return;
+  const next = new Set(bezelIds.value);
+  if (has) next.add(id); else next.delete(id);
+  bezelIds.value = next;
+}
 const photosOn = computed(() => plateStyle.value !== "off");
 function photoOf(d: any): string | null {
   if (!d.photo || isShelf.value || isKallax.value) return null;
@@ -550,7 +561,7 @@ const cells = computed<Cell[]>(() => {
     slot: Number(d.rack_slot ?? 0), span: Number(d.rack_slot_span ?? RACK_SLOTS),
   vslot: Number(d.rack_vslot ?? 0), vspan: Number(d.rack_vslot_span ?? RACK_SLOTS),
     primary_ip: d.primary_ip, group: d.group ?? null, photo: photoOf(d), uploaded: !!(throughIds.value.has(d.device_id) ? d.photo?.rear : d.photo?.front),
-    side: throughIds.value.has(d.device_id) ? "rear" : "front", ears: d.rack_ears !== false && !throughIds.value.has(d.device_id),
+    side: throughIds.value.has(d.device_id) ? "rear" : "front", bezel: d.front_bezel ?? null, ears: d.rack_ears !== false && !throughIds.value.has(d.device_id),
   });
   for (const d of props.diagram.devices) {
     // 只顯示目前檢視面（正/背）的裝置；未標面者視為正面
@@ -784,6 +795,7 @@ function goGroup(id: string) {
           <span class="zoom-ctl__val">{{ Math.round(zoom * 100) }}%</span>
         </span>
         <plate-style-picker v-if="hasPhotos" size="tiny" />
+        <rack-bezel-toggle v-if="hasPhotos" size="tiny" />
         <rack-names-toggle v-if="hasPhotos" size="tiny" />
         <n-dropdown trigger="click" :options="exportOptions" :disabled="exporting" @select="onExport">
           <n-button size="tiny" :loading="exporting" :disabled="exporting" :title="t('rack_diagram.export_svg_hint')">
@@ -880,7 +892,11 @@ function goGroup(id: string) {
                     @click.stop="goDevice(p.id)"
                   >
                     <component :is="p.uploaded ? ModelPhoto : ModelFaceplate" v-if="p.is_top && p.photo && photosOn && !compact" class="d-photo" :class="{ 'd-eared': p.ears }"
-                               :model-id="p.photo" :side="p.side" :no-ears="p.ears ? undefined : true" hide-name stretch :style="{ height: p.runPx - p.runBoard + 'px' }" />
+                               :model-id="p.photo" :side="p.side" :no-ears="p.ears ? undefined : true" hide-name stretch :style="{ height: p.runPx - p.runBoard + 'px' }"
+                               v-bind="p.uploaded ? {} : { bezelSet: p.bezel, bezel: bezelShown(p.id), onBezel: (v: boolean) => onBezel(p.id, v) }" />
+                    <button v-if="p.is_top && p.photo && photosOn && !compact && !p.uploaded && p.side === 'front' && bezelIds.has(p.id)" type="button" class="d-bezel" data-testid="device-bezel"
+                            :title="t(bezelShown(p.id) ? 'rack_diagram.bezel_open' : 'rack_diagram.bezel_close')" :aria-label="t(bezelShown(p.id) ? 'rack_diagram.bezel_open' : 'rack_diagram.bezel_close')"
+                            @click.stop="toggleBezel(p.id)"><n-icon :size="12"><component :is="bezelShown(p.id) ? EyeOffIcon : EyeIcon" /></n-icon></button>
                     <span v-if="p.is_mid && (showNames || !p.photo || !photosOn || compact)" class="d-name-span"
                           :class="{ 'd-name-span-half': p.span < 12 }"
                           :style="{ height: (p.vslot || p.vspan < RACK_SLOTS)
@@ -1047,6 +1063,11 @@ function goGroup(id: string) {
    孔位中心在開口外 5px，耳朵再往外 5px。2px 是裝置外框。 */
 /* z-index：跨多 U 的圖會往下伸到後面幾格，那幾格是後面才畫的，不墊高就被它們的底色蓋住下半部 */
 .d-photo { color: rgba(255, 255, 255, .85); position: absolute; left: 0; top: calc(-1 * var(--rd-border, 2px)); width: 100%; object-fit: fill; pointer-events: none; z-index: 1; }
+/* 打開／蓋上這一台的前蓋板：滑到設備上才出現；觸控裝置沒有滑過，一直顯示 */
+.d-bezel { position: absolute; right: 3px; top: 1px; z-index: 4; width: 20px; height: 18px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 4px; background: rgba(13, 17, 23, .72); color: #fff; cursor: pointer; opacity: 0; transition: opacity .12s; }
+.u-part:hover .d-bezel, .d-bezel:focus-visible { opacity: 1; }
+@media (hover: none) { .d-bezel { opacity: .85; } }
 .d-photo.d-eared { left: -12px; width: calc(100% + 24px); max-width: none; }
 .d-name-photo { background: rgba(0, 0, 0, .62); color: #fff; padding: 1px 5px; border-radius: 3px; font-size: 11px; }
 /* 裝置群組軌：括線開口朝左（朝向機櫃裡的成員），每台成員一個刻度；標籤在所有軌道的右邊 */

@@ -2,6 +2,9 @@
  * models.txt 的讀法。一行一個型號或一個系列：
  *   名稱可以用 `*`（任意字）與 `{甲,乙}`（其中之一）涵蓋同系列；寫全名的優先，其餘照順序取第一個符合的。
  *   只有兩欄的（`名稱 ; 正面`）只寫磁碟槽那一塊，其餘（尺寸、配色、背面的孔）照規格自動排。
+ *   三欄的（`名稱 ; = ; 背面`）只寫背面，正面照規格自動排（`=`）；正面不是 `=` 時同兩欄的寫法。
+ *   五欄的背面（或正面）寫 `=`：沒看過那一面的照片，照規格自動排。
+ *   只寫一面的兩行可以各寫各的：缺的那一面由同樣符合的另一行補上。
  *   `@名字 = 描述` 是片段，在別行寫 `@名字` 就會代入。
  */
 export interface Drawn { size: string; look: string; front: string; rear: string }
@@ -20,17 +23,26 @@ export function parseCatalog(raw: string): Entry[] {
     if (!line.trim() || line.startsWith("#")) continue;
     const def = /^@(\w+) = (.*)$/.exec(line);
     if (def) { parts.set(def[1], fill(def[2].trim())); continue; }
-    const col = line.split(" ; ").map((x) => x.trim()), [name, size, look, front, rear] = col.length === 2 ? [col[0], "", "", col[1], ""] : col;
-    out.push({ name, size, look, front: fill(front), rear: fill(rear), match: pattern(name) });
+    const col = line.split(" ; ").map((x) => x.trim()), [name, size, look, front, rear] = col.length < 4 ? [col[0], "", "", col[1] === "=" ? "" : col[1], col[2] ?? ""] : col;
+    out.push({ name, size, look, front: fill(front), rear: fill(rear ?? ""), match: pattern(name) });
   }
   return out;
 }
 export function finder(entries: Entry[]): (name: string) => Entry | null {
-  const exact = new Map(entries.filter((e) => !e.match).map((e) => [keyOf(e.name), e])), globs = entries.filter((e) => e.match), seen = new Map<string, Entry | null>();
+  const exact = new Map<string, Entry[]>(), globs = entries.filter((e) => e.match), seen = new Map<string, Entry | null>();
+  for (const e of entries) if (!e.match) exact.set(keyOf(e.name), [...(exact.get(keyOf(e.name)) ?? []), e]);
   return (name) => {
     const k = keyOf(name);
     let hit = seen.get(k);
-    if (hit === undefined) seen.set(k, hit = exact.get(k) ?? globs.find((e) => e.match!.test(k)) ?? null);
+    if (hit === undefined) {
+      const all = [...(exact.get(k) ?? []), ...globs.filter((e) => e.match!.test(k))];
+      hit = all[0] ?? null;
+      if (hit && !hit.size && !(hit.front && hit.rear)) {
+        const part = (side: "front" | "rear") => all.find((e) => !e.size && e[side])?.[side] ?? "";
+        hit = { ...hit, front: part("front"), rear: part("rear") };
+      }
+      seen.set(k, hit);
+    }
     return hit;
   };
 }

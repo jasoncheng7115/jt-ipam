@@ -128,6 +128,7 @@ i.e. the agent's capability ceiling, intersected with the subnet's chosen method
 - `name`, `fqdn`, `primary_ip_id` (FK ip_addresses, use_alter), `type` (`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`), `vendor`, `model`, `serial`, `customer_id`, `custom_fields`.
 - Asset lifecycle (migration 0273): `lifecycle` (`planned`/`active`/`stock`/`retired`, default `active`, maintained by people), `asset_tag`, `purchased_on`, `warranty_until`, `support_until`. Administrators are notified before the last two; retired devices are left out.
 - Rack ears (migration 0274): `rack_ears` (default `true`) records whether the device has its mounting ears; it only affects how the rack diagram is drawn.
+- Front bezel (migration 0275): `front_bezel` (nullable) records whether the removable front bezel is fitted. Empty means the model default (fitted when the bezel ships with the model, not fitted when it is optional). It only affects how the rack diagram is drawn.
 - Rack placement: `location_id`, `rack_id`, `u_position`, `u_size`, `rack_face` (`front`/`rear`), `rack_side` (`full`/`left`/`right`; half-U devices share one U).
 
 ### 4.2 `locations` (= data centre / room) and `racks`

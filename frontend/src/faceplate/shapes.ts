@@ -146,7 +146,7 @@ const box = (body: string, edge: string, r: number, foot = false): Paint => (a, 
   return [6, 4, w - 12, h - (foot ? 11 : 8)];
 };
 add("desk", 220, 44, box("#33373c", "#111", 4, true), "name led2 / @ports _", "_ @dc");
-add("mini", 150, 52, box("#2a2d31", "#111", 7, true), "pwr name _ usb usb", "@ports _ @dc");
+add("mini", 150, 52, box("#2a2d31", "#111", 7, true), "name / pwr _ usb usb", "@ports _ @dc");
 add("inject", 130, 48, box("#d9dcdf", EDGE, 5), "name led1 / @ports _", "_ @dc", "netwhite");
 add("din", 74, 150, (a, w, h, rear) => {
   a.put(1, rear ? "#9da3a9" : "#4a5057", a.rect(1, 1, w - 2, h - 2, 3), "#1a1c1f", 0.8);

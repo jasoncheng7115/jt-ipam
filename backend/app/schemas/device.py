@@ -31,6 +31,7 @@ class DeviceBase(StrictModel):
     rack_slot: int = Field(0, ge=0, le=59)
     rack_slot_span: int = Field(60, ge=1, le=60)
     rack_ears: bool = True      # 有沒有裝機架耳（安裝托架）
+    front_bezel: bool | None = None      # 可拆的前蓋板；不填＝照型號預設
     # 一層之內的垂直位置（層架才用得到）：0 貼著層板，往上長。整層佔滿＝(0, 60)
     rack_vslot: int = Field(0, ge=0, le=59)
     rack_vslot_span: int = Field(60, ge=1, le=60)
@@ -73,6 +74,7 @@ class DeviceUpdate(StrictModel):
     rack_slot: int | None = Field(None, ge=0, le=59)
     rack_slot_span: int | None = Field(None, ge=1, le=60)
     rack_ears: bool | None = None
+    front_bezel: bool | None = None
     rack_vslot: int | None = Field(None, ge=0, le=59)
     rack_vslot_span: int | None = Field(None, ge=1, le=60)
     description: Annotated[str | None, Field(max_length=1024)] = None

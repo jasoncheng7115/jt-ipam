@@ -4,6 +4,98 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [1.0.35] - 2026-12-27
+
+### 新增
+- **機櫃圖畫出可拆的前蓋板**（遷移 0275）：
+  - **有蓋板的機種**：Dell PowerEdge 與 Unity、Everpure FlashArray 與 FlashBlade、NetApp AFF 與 FAS、HPE ProLiant、Lenovo ThinkSystem、NVIDIA DGX 等，照各家蓋板的樣式畫。
+  - **裝置設定**：裝置編輯多了「前蓋板」，可以設有裝或沒裝；沒設定時照型號預設，隨機附的當作有裝，選購的（例如 Dell）當作沒裝。
+  - **機櫃圖切換**：工具列可以一次打開或蓋上全部蓋板，滑到單一台設備上可以只切換那一台。
+- **更多設備圖改照實機畫**：
+  - **逐一畫的**：再加約 800 個型號，看過原廠照片或手冊才畫，例如 Everpure、DrayTek、NVIDIA DGX、Sophos XGS、WatchGuard、Palo Alto、UniFi。
+  - **系列畫法**：約 1,400 個以前依規格自動排版的型號（Cisco Catalyst 與 Nexus、Meraki、Aruba、Extreme、Juniper、Arista、MikroTik、LANCOM、Zyxel、D-Link、QNAP、APC、Eaton 等）改照同系列實機的顏色與排列畫；另外約 1,100 個套用該廠牌的機箱顏色。
+  - **背面**：整台同色的網路設備，背面也畫成那個顏色；規格沒寫電源的機架式設備補上電源插座。
+- **型號庫再加約 730 個型號**：
+  - **NVIDIA**：DGX、Quantum 與 Spectrum 交換器、Jetson，以及各廠的 GB10 桌上型機種。
+  - **台灣廠牌**：居易（DrayTek）、眾至（ShareTech）、艾訊（Axiomtek）、瑞祺（CASwell）、浩鑫（Shuttle）、安圖斯（Altos）、凌華（ADLINK）、安勤（Avalue）、友通（DFI）、廣積（IBASE）、新漢（Nexcom）、LEX、廣達 QCT、緯穎、英業達、泰安。
+  - **防火牆與網路**：Deciso、Netgate、UniFi、SMC Networks、WatchGuard、Check Point。
+  - **機箱與外接盒**：GeneSys 機箱，OWC、ORICO、銀欣、伽利略、STARDOM 等外接磁碟盒。
+- **型號庫加入工業電腦與機架式電腦機箱**（166 個型號，規格來自各廠公開的規格頁）：
+  - **廠牌**：Advantech、iEi、Siemens、Chenbro、Inter-Tech、Sliger、Rosewill。
+  - **設備圖**：正面畫出 5.25 吋與 3.5 吋外接槽、薄型光碟機與抽取槽，背面是直立的擴充槽與電源。
+- **型號庫再加 218 個型號**：SilverStone、AIC 機箱，ASRock Rack、Tyan、MSI、AIC 伺服器，Thecus NAS，Edimax、TRENDnet、Repotec 交換器，眾至（ShareTech）、Nexcom、Lanner、CASwell 網路設備，以及 PowerCom 不斷電系統。
+- **型號庫再加 110 個儲存設備型號**：NetApp ASA、AFF A1K、FAS70 與 90、StorageGRID，Dell SC 與 PowerVault MD3 系列，IBM FlashSystem 5045 到 9600，Hitachi VSP G 與 One Block，Promise VTrak 與 Vess，以及 HPE 3PAR 9450、Lenovo DE、DM、DG 系列。
+- **設備圖記下每個硬碟槽的位置與編號**：編號照各廠牌的習慣（Dell 從 0 由上往下，Synology 從 1 由左往右，Supermicro 由下往上），正面編完接著編背面，給之後的磁碟定位使用。
+
+### 修正
+- **同一家廠牌只留一種寫法**：型號庫來源有同廠牌兩三種拼法的情形（例如 GL-iNet 與 GL.iNet），匯入時合併成一種，廠牌清單不再分成兩家；已匯入的型號庫在升級時一起整理。
+- **瀏覽型號庫視窗的廠牌區只留底色**，拿掉只有右側一條的框線。
+- **設備圖的硬碟槽數量照規格畫**：
+  - 2U 的 25 槽機種（例如 Dell PowerStore）以前畫成 24 槽。
+  - 4U 48 槽機種（例如 NetApp AFF A800）以前只畫散熱孔，現在畫出兩排硬碟。
+  - QNAP 3.5 吋與 2.5 吋混合的機種，正面只畫 3.5 吋槽。
+- **全部設備圖與規格逐一核對**（19,338 個型號，由程式比對連接埠、電源、插座、硬碟槽、風扇與高度）：
+  - **伺服器與 NAS**：網路孔、管理埠、序列埠、PCIe 槽的數量照規格畫；網路孔做在選購卡上的機種，那個位置畫成空槽。
+  - **交換器**：Catalyst 9200、9300、3850 的上行模組畫成空槽；Aruba、Juniper、Huawei、Extreme、Mellanox 等多個系列補上或拿掉管理埠、USB 主控台孔與堆疊埠。
+  - **電源**：直流供電的機種畫端子台或 DC 插孔，不再畫成交流插座；大機箱的電源數量照規格。
+  - **連接埠**：同一個孔可以跑兩種速率的（Juniper `ge-` 與 `xe-`）只畫一個；刀鋒背板埠沒有實體的孔，不畫。
+  - **插座照種類畫**：PDU 與 UPS 的 C13、C19、美規、歐規與鎖定式插座各有自己的外形，C20 輸入畫大孔，切換器（ATS）不再畫出電源模組與風扇。
+  - **多節點與雙控制器機種**：Dell C6400、HPE Apollo、Supermicro BigTwin 等的節點畫在背面，正面是硬碟；HPE MSA 與 P2000 照名稱的 LFF 或 SFF 畫出硬碟。
+  - **1U 網路設備的擴充模組槽**：畫在連接埠右邊，例如 Catalyst 3850、Check Point 9700、Juniper SSG 140。
+  - **磁帶櫃**：正面是磁帶匣與螢幕，磁帶機在背面，不再畫成硬碟。
+  - **塔式與 3U 以上的伺服器**：擴充槽是直立的。
+  - **Extreme VSP、A10 Thunder 與 Supermicro 交換器**：網路孔移回正面。
+  - **工控設備**（Rockwell、Moxa、Siemens 等）：不畫風扇，電源畫成直流端子。
+  - **121 個沒有 U 數的型號改用正確外形**：攝影機、刀鋒伺服器與主機板被畫成別的設備（例如 IndigoVision BX400 畫成 UPS）、導軌式交換器畫成桌上型，還有 PoE 供電器、迷你主機、數據機與牆面基地台。既有安裝在升級時一併更正。
+- **2,295 種自動排版也逐一看過**，修正如下：
+  - **光纖孔被寫成收發器槽的型號**：65 個型號原本看不到光纖孔（Extreme FabricEngine、UfiSpace、Nokia 7250 IXR、Dell Z9332F 等），現在會畫出來，每個孔也能依名稱定位。
+  - **新的接頭**：同軸孔畫成圓孔，銅纜配線架背面畫成打線端子。配線架正面與背面用同一個埠名時，是兩個不同的位置。
+  - **從型號名稱判斷磁碟槽數**：ASUS RS 與 ESC 伺服器、UGREEN NAS。
+  - **連接埠移到背面**：錄影主機、Cisco 資安設備、HP 工作站、Mac Studio、Dell EqualLogic。
+  - **使用外接變壓器的小型設備**：兩位數的 FortiGate、MikroTik、Opengear 等畫成直流圓孔，不再畫電源模組與風扇。
+  - **路由器的模組槽**：Cisco PIM、NIM、SM、WIC、SPA，Juniper RE、CB 等都會畫出來。
+- **寫成 1U 以上的桌上型與導軌設備，改畫成實際的窄外形**（約 560 個型號），放在它佔的 U 數裡，沒有機櫃耳：
+  - **桌上型小機器**：約 430 個很輕、孔不多的型號，例如 FortiGate 70G、EdgeRouter X、Meraki MX67、小型 D-Link 交換器。
+  - **導軌設備**：Rockwell CompactLogix 與 Stratix、Cisco IE-2000、3000、4000、Moxa EDS。電源畫成端子台。
+  - **桌上型 NAS 與迷你主機**：UGREEN、Mac mini、Mac Studio、EliteDesk Mini、ThinkCentre Tiny、Minisforum。
+- **連接埠畫在實機所在的那一面**，依原廠文件核對：
+  - **桌上型防火牆與分點路由器**：多數 FortiGate、SonicWall TZ、WatchGuard Firebox T、Sophos XGS、Check Point SG、Meraki MX 與 Cisco 800、1100 的連接埠與電源在背面，正面只有型號與燈號。
+  - **Cisco ISR 1800 到 4000 系列**：連接埠與模組槽在背面；2811 到 3945、4331 到 4461 的電源插座在正面。HPE MSR1000、MSR3012 到 3024 的連接埠與電源在正面，模組槽在背面。
+  - **大型機箱**：Juniper MX 與 EX9200、Cisco ASR 1000、Nexus 7009 與 7010、Arista 7500、HPE 5400 的電源在背面；Cisco Catalyst 9400、Nexus 7700 與 9500、NCS 5500 的電源在正面。Aruba 6400、SwitchBlade x8100、MLXe 的電源模組在正面，電源線插在背面。
+  - **主控台伺服器與 KVM**：Avocent 與 Vertiv ACS、Raritan Dominion、Lantronix SLC、Perle IOLAN、Opengear IM7200、CM7100、ACM7000、ATEN KN 系列、Digi CM、Tripp Lite B064 與 B072 的連接埠在背面；Tripp Lite B096 與 B097 的序列埠在正面。
+  - **其他設備**：Riverbed SteelHead、Thales Luna HSM、Meinberg LANTIME M300、Avaya IP Office 500、Netgate 8200 與 8300、Cisco 1720、1721、1751 與 AS2511-RJ、Meraki MX67、MX68、MX75、Lantronix EMG、Aruba EdgeConnect EC-XS 與 EC-US。
+  - **電源在背面左右兩端**：Arista 7020、7050、7060、7160、7170 與 7280、Nokia 7220 IXR-D、Extreme SLX 9240 與 VSP 7200，風扇在中間。
+  - **名稱寫明在哪一面的孔與插座**：`Rear Outlet 3`、`Front USB1`、`PSU front` 照名稱畫在那一面；19 款 Eaton、CyberPower 與 Vertiv PDU 的插座因此移到背面，IBM x3550 與 x3650 的 USB 移到正面。
+  - **1U 交換器的風扇模組**：1 到 6 個，照規格的數量畫（原本最多 4 個）。
+  - **Juniper 交換器與路由器**：風扇模組數量依原廠硬體指南；EX4650 與 QFX5130-48C 的管理埠與主控台埠在背面，EX2300-24MP 與 48MP 則在正面。
+  - **Extreme Networks 4120 到 7830**：風扇模組數量依原廠安裝指南，4120 的管理埠與主控台埠在背面。
+  - **NVIDIA 與 Palo Alto Networks**：SN2201、SN3420、SN3700、SN5600、QM9700 與 PA-1400 的風扇模組數量依原廠手冊，PA-415、PA-445 與 PA-455 的電源插座在正面，PA-5400 的電源在背面左右兩端。
+  - **Allied Telesis x330、x510、x530 與 x950**：背面的電源插座、通風孔與模組依原廠安裝指南的位置畫。
+  - **Fortinet FortiGate**：69 款依原廠快速安裝指南重畫，例如電源插座在兩端（120G、200F、200G、700G）、電源模組在左邊（1200D、1500D、3000D）、備援電源接頭（100D 到 600D）、2U 機種連接埠上方的散熱孔，以及 50G、70F、70G、80E、80F 在背面的連接埠。
+  - **Fortinet FortiSwitch、FortiWeb、FortiADC 與 FortiAnalyzer 810G**：背面的連接埠、插座、風扇與電源依原廠快速安裝指南的位置畫；FortiWeb 與 FortiAnalyzer 810G 畫出硬碟槽。
+  - **NetApp 與 Lenovo DE、DM、DG 儲存設備**：背面照實際的控制器畫，例如上下兩台控制器（A250、A30、A400）、左右各四個直立擴充槽（A70、A90、A1K），或兩側是風扇模組（60 槽的擴充櫃）。
+  - **HPE ProLiant、Apollo、Primera、Alletra、Nimble、3PAR、D2000/D3000 與 StoreOnce**：背面的連接埠、擴充槽與電源逐台依原廠零件指南的位置畫，例如 DL380p Gen8 的 2 顆電源上下排列、DL180 G6 的電源在左側。
+  - **Dell PowerEdge（第 9 至 17 代）、Lenovo ThinkSystem 與 System x、Cisco UCS C 系列與 Fujitsu PRIMERGY RX**：背面的連接埠、擴充槽與電源依原廠手冊的位置畫，例如電源在左右兩端（R650、R770、SR650 V4）、並排在右側（R550、R750xs）或在左側（RX2530、C220 M3）。
+  - **Dell PowerVault MD 與 ME、SC、PowerStore、Unity 與 PowerScale，IBM FlashSystem、Storwize 與 SAN Volume Controller，Promise VTrak E5000**：背面的控制器、風扇與電源依原廠指南的位置畫。
+  - **補上正面硬碟槽**：QCT D43KQ 與 D53XQ、MSI CX270、Supermicro 5019S-M 與 120C-TR、Thomas-Krenn RA1112 與 RI1208、QNAP TVS-EC1580MU、Lenovo SR675 V3 與 SR680a V3。
+  - **一個電源做在機身裡、另一個是模組**：31 個型號（Extreme 5420F、Alcatel-Lucent OS6450 等）在模組槽旁邊畫一個電源插座。
+  - **上游型號庫裡註明的位置**：Alcatel-Lucent OS6900-X20 與 X40 正面、背面各一個模組槽，Opengear CM7196 正面、背面各 48 個序列埠，FortiSwitch 424E 與 448E 的主控台埠在背面。
+  - **備援電源插座**：接外部備援電源的交換器（Meraki MS210、ProCurve 2800 與 2910al、FortiGate 100D 等）畫成一個專用插座加一個電源輸入，不再畫成兩個電源模組。
+  - **照各自的手冊重畫**：Opengear OM2200（序列埠、網路孔與主控台埠在正面，8 個 USB 與電源在背面）、Dell PowerConnect 6200 與 N3200、NETGEAR M5300 與 M4350、HPE ProCurve 2600 與 2910al、ICX 6650。
+  - **照資料表補上硬碟槽**：FortiAnalyzer 3100G、HPE DL120 Gen7 與 DL320 Gen6、QCT D43K、D44N、D54X 與 D54Q、兩款 Supermicro 24 槽儲存伺服器，原本只畫散熱孔。
+  - **Juniper SRX100、110、210、300 與 320**：改成桌上型的實際大小；SRX300 與 SRX320 是外接變壓器供電。
+  - **1U 交換器的管理、主控台與堆疊埠**：Juniper EX 與 QFX、Cisco Catalyst 2960、3560、3650、3750、9300 與 C9350、Nexus 3000、Meraki MS、Arista 7050、7060 與 7280、Extreme 5520、5720 與 Summit，照安裝手冊畫在背面。
+  - **1U 交換器的模組槽**：48 埠的機種也畫出來，在連接埠旁邊或背面（Aruba 2920、2930M 與 3810M，H3C 與 HPE 5500，x930，Summit X460）。
+  - **連接埠在正面的設備**：Stormshield、CASwell、Dell VEP4600、Infoblox TE-800 與 Supermicro 前置 I/O 機種。
+  - **只有插槽的機框**（光纖箱、keystone 空板、轉換器機框）：畫出每個插槽，不再是一片空白面板。
+- **磁碟槽與電源，再對照型號名稱與規格裡的插槽**：
+  - **磁碟槽**：Supermicro 847BE1C4、6049P-E1CR36、640P-E1CR36 畫出 36 槽（正面 24、背面 12），DS2015xs 是 8 槽。
+  - **備援電源**：Synology RS822RP+、RS820RP+、RS1221RP+，HPE DL20，Huawei S5731、S5735，PA-850 畫兩個電源。
+  - **PowerVault ME4084 與 ME5084**：背面是五個風扇、兩個控制器、兩個電源。
+- **九款無線設備不再佔 1U**：Extreme AP4020、LANCOM LN 與 OAP、MikroTik wAP、GL-AR150 原本被寫成 1U 機架式。
+- **補上電源插座**：D-Link DGS-1520 與 DXS-1210 共七款。
+- **更正型號庫的五筆規格**：Synology RX1217 是 2U（原本寫 1U），RS4021xs+ 是 3U、16 槽（原本寫 1U），RS822+ 是四個 RJ-45（原本寫 SFP），Cisco Catalyst 3850-24S 是 24 個 SFP（原本寫 RJ-45），Yamaha SWX2110-16G 是 16 埠（原本寫 8 埠）。上游日後自己改了，就用上游的。
+
 ## [1.0.34] - 2026-12-26
 
 ### 新增

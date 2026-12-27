@@ -2026,7 +2026,11 @@
     "bulk_err_not_found": "找不到裝置",
     "rack_ears": "有裝",
     "rack_ears_hint": "機架耳（安裝托架）是設備兩側往外伸、鎖在機櫃孔位上的固定片。沒裝的設備放在托盤或滑軌上，機櫃圖就只畫機箱。",
-    "rack_ears_label": "機架耳"
+    "rack_ears_label": "機架耳",
+    "front_bezel": "前蓋板",
+    "front_bezel_default": "照型號預設（{s}）",
+    "front_bezel_yes": "有裝",
+    "front_bezel_no": "沒裝"
   },
   "locations": {
     "site": "場域",
@@ -4965,7 +4969,12 @@
     "conflict_oob": "{name} 超出機櫃範圍（U{u} 起算 {size}U，但機櫃只有 {h}U）",
     "conflict_unpos": "{name} 尚未設定 U 位",
     "width": "佔寬",
-    "zoom": "顯示大小"
+    "zoom": "顯示大小",
+    "bezels_hide": "打開蓋板",
+    "bezels_show": "蓋上蓋板",
+    "bezels_hint": "可拆的前蓋板打開時看得到後面的硬碟與接孔；滑到單一台設備上可以只切換那一台",
+    "bezel_open": "打開這一台的蓋板",
+    "bezel_close": "蓋上這一台的蓋板"
   },
   "request_detail": {
     "approved_ok": "已核准並配發 IP",
@@ -12101,7 +12110,8 @@
     "plate_line": "單色線稿",
     "plate_off": "不顯示",
     "plate_hint": "沒有上傳照片時顯示依規格繪製的設備圖，磁碟與零件位置可能和實機不同。",
-    "plate_notice": "設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。"
+    "plate_notice": "設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。",
+    "face_bezel": "正面（蓋板）"
   },
   "rack_space": {
     "title": "找空位與預留",

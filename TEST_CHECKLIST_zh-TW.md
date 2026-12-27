@@ -2205,9 +2205,51 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] 設備圖：擬真、單色線稿、不顯示都正確，深色與淺色都看得清楚，名稱沒有被蓋住；選了之後重新整理仍是同一種
 - [ ] 機櫃圖的機架耳蓋住兩側孔位；裝置編輯取消「機架耳」後只剩機箱、不超出開口；層架上的裝置沒有這個選項
 - [ ] 切到背面：整櫃深的設備顯示背板、沒有耳朵；同一個 U 位背面另有裝置時顯示那台，不疊在一起
+- [ ] 設備圖的硬碟槽數量與規格相同：Dell PowerStore 500T 25 槽、NetApp AFF A800 兩排共 48 槽、QNAP TS-h1887XU-RP 正面 12 槽；上開式抽屜機種（PowerVault ME484）正面只有散熱孔（`faceplate.test.ts`）
+- [ ] 設備圖與規格相同：伺服器（Dell R650、R740、R750）的網路孔與 PCIe 槽數量、Catalyst 9300 的上行模組是空槽、Nexus 93180YC-EX 四個風扇、直流機種（Juniper EX3400-24T-DC）畫端子台、Juniper 同一個孔不重複畫（`faceplate.test.ts`）
+- [ ] 自動排版的設備圖：Extreme FabricEngine-7520-48Y-8C 有 48 個 SFP 與 8 個 QSFP、FortiGate 80F 背面是兩個直流圓孔而沒有風扇、ASUS RS720-E11-RS24U 正面 24 槽、Hikvision DS-7732 的網路孔在背面、銅纜配線架背面是打線端子（`locate.test.ts`）
+- [ ] 配線架正面與背面的埠同名時，兩面的位置分開（`locate.test.ts`）
+- [ ] 機櫃圖裡 FortiGate 70G、EdgeRouter X、Cisco IE-4000 畫成置中的窄外形，沒有機櫃耳，高度不超過它佔的 U 數；Cisco IE-4010 與 MikroTik RB2011UiAS-RM 維持整個寬度（`faceplate.test.ts`、`test_device_library.py`）
+- [ ] FortiGate 70G、80F 的正面只有型號與燈號，連接埠與電源在背面；FortiGate 90G 的連接埠在正面。Cisco ISR2911 的連接埠與模組槽在背面、電源插座在正面；ISR4321 兩者都在背面（`faceplate.test.ts`）
+- [ ] 大型機箱的電源畫在原廠文件所示的那一面：Juniper MX960、Cisco ASR1006 在背面；Cisco Nexus 9508、Catalyst 9410R 在正面；Aruba 6405 背面有四個電源插座（`faceplate.test.ts`）
+- [ ] Avocent ACS、Raritan Dominion、Lantronix SLC 的連接埠在背面；Opengear CM8100、IM4200 在正面（`faceplate.test.ts`）
+- [ ] Riverbed CX3070、Luna T7、ATEN KN4116VA、Digi CM、Netgate 8200、Cisco 1721 的連接埠在背面；Riverbed CX570、Tripp Lite B096、Yeastar P550 在正面；Lantronix EMG8500 的網路孔與 SFP 在背面、序列埠在正面（`faceplate.test.ts`）
+- [ ] Juniper EX4400-48T、Cisco Nexus 3048、Arista 7280SR-48C6 的管理埠與主控台埠在背面，Arista 7280SE-72 與 Extreme 5420M 在正面；Aruba 2930M 的模組槽在背面，EX4400 的在連接埠旁邊（`faceplate.test.ts`）
+- [ ] Tripp-Lite PDU1215 正面 1 個插座、背面 12 個；沒有任何型號把孔畫在與名稱相反的那一面（`locate.test.ts`）
+- [ ] Juniper QFX5130-48C 的管理埠與主控台埠在背面、EX2300-48MP 在正面，QFX5220-32CD 畫 6 個風扇模組（`faceplate.test.ts`）
+- [ ] Extreme 5420F-48P-4XE 畫 3 個風扇、1 個電源插座與 1 個電源模組（`faceplate.test.ts`）
+- [ ] Palo Alto PA-415 的電源插座在正面、PA-440 在背面（`faceplate.test.ts`）
+- [ ] Allied Telesis x530-52GPXm 背面是 2 個電源插座、沒有電源模組，x950-28XSQ 的 2 個電源模組在 6 個風扇的左邊（`faceplate.test.ts`）
+- [ ] FortiGate 120G 背面兩端各一個電源插座，1200D 的 2 個電源模組在左下，140E-POE 的備援電源接頭在插座旁邊（`faceplate.test.ts`）
+- [ ] FortiSwitch 224E 的主控台埠與 2 個電源插座在背面，FortiWeb 4000F 正面有 2 個硬碟槽（`faceplate.test.ts`）
+- [ ] NetApp AFF A250 背面是上下兩台控制器，AFF A70 左右各 4 個直立擴充槽，DS460C 兩側是風扇、中間是電源（`faceplate.test.ts`）
+- [ ] HPE ProLiant DL380p Gen8 的 2 顆電源在右側上下排列；DL180 G6 的電源在左側，正面有 12 個硬碟槽（`faceplate.test.ts`）
+- [ ] Dell PowerEdge R550 的 2 顆電源並排在右側，R750 與 R6715 左右各 1 顆；Fujitsu RX2530 M6 與 Cisco UCS C220 M3 的電源在左側（`faceplate.test.ts`）
+- [ ] Dell PowerVault MD3260 兩側是風扇；ME4084 的 5 個風扇在控制器與電源之間；IBM FlashSystem 7300 左右各 1 顆電源（`faceplate.test.ts`）
+- [ ] Nexus 9336C-SE1 畫 6 個風扇模組、Celestica D4040 畫 5 個（`faceplate.test.ts`）
+- [ ] Meraki MS210-24 與 ProCurve 2824 畫一個 AC 輸入與一個備援電源插座；Opengear OM2248 的正面 USB 與 USB A 到 H 各自對到正面與背面的孔（`faceplate.test.ts`、`locate.test.ts`）
+- [ ] Arista 7160-48YC6 與 Nokia 7220 IXR-D3L 的兩個電源在背面左右兩端；Dell N3248TE 的管理埠與主控台埠在正面、兩個堆疊埠在背面；Juniper SRX300 是桌上型、用 DC 插孔；FortiAnalyzer 3100G 有 16 個硬碟（`faceplate.test.ts`）
+- [ ] 光纖箱（例如 FS FHD-1UFCE）畫出四個插槽（`faceplate.test.ts`）
+- [ ] 前蓋板：FlashArray//X70 R5 沒有設定時機櫃圖畫出蓋板，R760 沒有設定時不畫、裝置編輯改成「有裝」後畫出來；沒有蓋板的型號看不到「前蓋板」欄位（`test_rack_ears.py`、`faceplate.test.ts`）
+- [ ] 前蓋板：工具列「打開蓋板」後全部看得到硬碟，重新整理後記得選擇；滑到單一台設備上可以只切換那一台；背面圖不受影響
+- [ ] 升級後 `devices.front_bezel` 是空值，機櫃圖照型號預設顯示（遷移 0275）
+- [ ] 同一家廠牌在型號庫只有一種寫法（GL.iNet、ASRock Rack、DrayTek）；升級前已匯入的型號庫也會合併（`test_device_library.py`）
+- [ ] 系列畫法：同系列不同埠數的型號（Catalyst 2960X 24 與 48 埠）外觀相同、埠數各自正確；版型沒寫到的埠仍然畫得出來（`faceplate.test.ts`）
+- [ ] 規格沒寫電源的機架式設備背面有一個電源插座，配線架沒有（`faceplate.test.ts`）
+- [ ] 瀏覽型號庫視窗的廠牌區只有底色，沒有單邊的框線
+- [ ] Synology RS822RP+、Huawei S5735 背面有兩個電源；Supermicro 847BE1C4 正面 24 槽、背面 12 槽（`locate.test.ts`）
+- [ ] 升級後 LANCOM LN-1700、Extreme AP4020 的高度是 0U，設備圖是無線基地台外形（`test_device_library.py`）
+- [ ] 型號庫更正：RX1217 是 2U、RS822+ 是四個 1000base-t；上游檔案的雜湊不同時不套用更正（`test_device_library.py`）
+- [ ] 型號庫更正：Catalyst 3850-24S 是 24 個 SFP 孔、右邊有一個模組槽；Yamaha SWX2110-16G 是 16 埠
+- [ ] 插座外形照規格：APC AP4423 八個 C13 加一個 C19、AP4450A 十個美規、歐規排插是圓形；接線位置（`locate`）仍對得到每一個插座
+- [ ] 多節點機種（Dell C6400）背面四個節點、正面 24 槽；FX2 的刀鋒仍在正面；QXS-424 正面 24 槽、背面兩個控制器
+- [ ] `locateDrives`：Dell R540 的 1 號在 0 號下面、Synology RS2421+ 的 2 號在 1 號右邊、Supermicro 的 1 號在 0 號上面；R740xd 背面接著編 24 到 27（`locate.test.ts`）
+- [ ] 磁帶櫃（StoreEver MSL2024）正面沒有硬碟槽、背面有兩台磁帶機；ML350 Gen10 背面八個直立擴充槽；Extreme VSP-7254XSQ、A10 Thunder 4440 的孔在正面
+- [ ] 工業電腦機箱：型號庫搜尋 IPC-610-H 選得到，正面有三個 5.25 吋與一個 3.5 吋外接槽，背面 15 個直立擴充槽；ACP-4360 剛好六個抽取槽；IPC847E 背面看得到網路孔
 - [ ] 2U 以上的設備圖整張看得到，下半部沒有被底色蓋住
 - [ ] 改過 `models.txt` 或型號庫之後，`locate.test.ts` 仍通過：畫過的型號，每個實體埠、電源與插座都對得到孔（給實體連線圖接線用）
 - [ ] 改過外形判斷（`device_shape.py`）或轉換規則：`FORMAT_VERSION` 加一並重做隨附檔；升級後既有站台的型號自動補上外形與插槽，改過規格的型號不變
+- [ ] 改過「看名稱就能確定」的外形規則（`_FIRST`）：不必重做隨附檔，升級後既有站台自動更正（ensure_bundled 認得規則指紋）；IndigoVision BX400 是圓頂攝影機、IE300-12GP 是導軌式、BX924 S4 是刀鋒模組
 - [ ] 自己補的型號（`device_models_extra.txt`）：每一段有規格來源；每週更新與離線匯入後仍在；社群資料日後有同一個型號時改用社群的；型號頁寫出補充了幾個
 - [ ] 攝影機、基地台、桌上型、NAS、直立式 PDU、導軌式與大機箱各抽一個型號，擬真與線稿都看得出是什麼
 - [ ] 裝置編輯的「自動偵測」：LibreNMS、OCS 或 SNMP 有回報硬體的裝置能選到正確型號；虛擬機說明沒有對應的型號；沒有整合資料也沒填廠牌型號時說明要怎麼做

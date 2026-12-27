@@ -54,6 +54,7 @@ class Device(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Integer, default=60, server_default="60", nullable=False)
     # 有沒有裝機架耳（安裝托架）：機櫃圖正面要不要畫出蓋在孔位上的耳朵
     rack_ears: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
+    front_bezel: Mapped[bool | None] = mapped_column(Boolean)   # 可拆的前蓋板：True 有裝、False 沒裝、None 照型號預設（隨機附的有、選購的沒有）
     description: Mapped[str | None] = mapped_column(Text)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

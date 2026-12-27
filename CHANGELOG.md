@@ -4,6 +4,98 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.35] - 2026-12-27
+
+### Added
+- **The rack diagram draws removable front bezels** (migration 0275):
+  - **Models with a bezel**: Dell PowerEdge and Unity, Everpure FlashArray and FlashBlade, NetApp AFF and FAS, HPE ProLiant, Lenovo ThinkSystem, NVIDIA DGX and others, each drawn in the style of its maker.
+  - **Device setting**: the device form has a "Front bezel" field for fitted or not fitted. When it is not set, the model default applies: fitted when the bezel ships with the model, not fitted when it is optional (Dell, for example).
+  - **Rack diagram**: the toolbar opens or closes all bezels at once, and pointing at one device lets you switch only that one.
+- **More device drawings follow the real device**:
+  - **Drawn one by one**: about 800 more models, drawn only after looking at the maker's photos or manuals, such as Everpure, DrayTek, NVIDIA DGX, Sophos XGS, WatchGuard, Palo Alto and UniFi.
+  - **Series drawings**: about 1,400 models that used to be laid out from their specifications (Cisco Catalyst and Nexus, Meraki, Aruba, Extreme, Juniper, Arista, MikroTik, LANCOM, Zyxel, D-Link, QNAP, APC, Eaton and others) now use the colours and the arrangement of the real series. About 1,100 more use the case colour of their maker.
+  - **Rear panels**: network devices with a case of one colour have a rear in that colour, and rack devices whose specification lists no power supply show a power inlet.
+- **About 730 more models in the library**:
+  - **NVIDIA**: DGX, Quantum and Spectrum switches, Jetson, and the GB10 desktops of several makers.
+  - **Taiwanese makers**: DrayTek, ShareTech, Axiomtek, CASwell, Shuttle, Altos, ADLINK, Avalue, DFI, IBASE, Nexcom, LEX, QCT, Wiwynn, Inventec and Tyan.
+  - **Firewalls and networking**: Deciso, Netgate, UniFi, SMC Networks, WatchGuard and Check Point.
+  - **Chassis and enclosures**: GeneSys chassis, and external drive enclosures from OWC, ORICO, SilverStone, Digifusion, STARDOM and others.
+- **Industrial and rackmount PC chassis in the model library** (166 models, specifications from the public pages of each maker):
+  - **Makers**: Advantech, iEi, Siemens, Chenbro, Inter-Tech, Sliger and Rosewill.
+  - **Drawings**: the front shows external 5.25-inch and 3.5-inch bays, slim optical bays and drive trays; the rear shows upright expansion slots and the power supply.
+- **218 more models in the library**: SilverStone and AIC chassis; ASRock Rack, Tyan, MSI and AIC servers; Thecus NAS; Edimax, TRENDnet and Repotec switches; ShareTech, Nexcom, Lanner and CASwell network appliances; and PowerCom UPSs.
+- **110 more storage models in the library**: NetApp ASA, AFF A1K, FAS70 and 90 and StorageGRID; Dell SC and PowerVault MD3 series; IBM FlashSystem 5045 to 9600; Hitachi VSP G and One Block; Promise VTrak and Vess; HPE 3PAR 9450; and Lenovo DE, DM and DG series.
+- **Drawings know the position and number of every drive bay**: numbered the way each vendor does it (Dell from 0 going down, Synology from 1 going right, Supermicro going up), front first and then rear, ready for locating drives later.
+
+### Fixed
+- **One spelling per maker**: the source of the model library spells some makers two or three ways (GL-iNet and GL.iNet, for example). They are merged on import, so the maker list no longer splits them. Installed libraries are tidied during the upgrade.
+- **The maker pane of the library browser keeps only its background**; the single line on its right side is gone.
+- **Device drawings show the number of drive bays in the specification**:
+  - 2U models with 25 bays, such as Dell PowerStore, were drawn with 24.
+  - 4U models with 48 bays, such as NetApp AFF A800, showed only vents. They now show two rows of drives.
+  - QNAP models that mix 3.5-inch and 2.5-inch bays show only the 3.5-inch bays on the front.
+- **Every device drawing was compared with its specification** (19,338 models; a program compares ports, power inlets, outlets, drive bays, fans and height):
+  - **Servers and NAS**: the number of network, management and serial ports and PCIe slots follows the specification. Where the network ports are on an optional card, that position is drawn as an empty slot.
+  - **Switches**: the uplink module of Catalyst 9200, 9300 and 3850 is an empty slot. Management ports, USB console holes and stacking ports were added or removed for several Aruba, Juniper, Huawei, Extreme and Mellanox series.
+  - **Power**: DC models show a terminal block or a DC jack instead of an AC inlet, and large chassis show as many power supplies as specified.
+  - **Ports**: a port that runs at two speeds (Juniper `ge-` and `xe-`) is drawn once, and blade backplane ports, which have no physical hole, are not drawn.
+  - **Outlets in their real shape**: C13, C19, NEMA, Schuko and locking outlets of PDUs and UPSs each look different, C20 inlets are drawn larger, and transfer switches no longer show power supply modules and fans.
+  - **Multi-node and dual-controller models**: the nodes of Dell C6400, HPE Apollo and Supermicro BigTwin are on the rear with the drives on the front. HPE MSA and P2000 show LFF or SFF drives according to their name.
+  - **Expansion module slots of 1U network devices**: drawn to the right of the ports, for example on Catalyst 3850, Check Point 9700 and Juniper SSG 140.
+  - **Tape libraries**: magazines and a display on the front, with the tape drives on the rear instead of disk bays.
+  - **Tower servers and servers of 3U and more**: expansion slots stand upright.
+  - **Extreme VSP, A10 Thunder and Supermicro switches**: network ports are back on the front.
+  - **Industrial equipment** (Rockwell, Moxa, Siemens and others): no fans, and DC terminals for power.
+  - **Outline of 121 models without a rack height**: cameras, blade servers and motherboards drawn as something else (IndigoVision BX400 as a UPS, for example), DIN rail switches drawn as desktop ones, and PoE injectors, mini PCs, modems and wall access points. Installed libraries are corrected during the upgrade.
+- **All 2,295 automatic layouts were also checked by eye**, and these were corrected:
+  - **Fibre ports listed as transceiver bays**: 65 models that showed no fibre ports (Extreme FabricEngine, UfiSpace, Nokia 7250 IXR, Dell Z9332F and others) now show them, and each port can be located by name.
+  - **New connectors**: coax ports are round, and the rear of copper patch panels shows punch-down blocks. The front and the rear of a patch panel are separate positions even when both use the same port name.
+  - **Drive bays read from the model name**: ASUS RS and ESC servers and UGREEN NAS.
+  - **Ports on the rear**: video recorders, Cisco security appliances, HP workstations, Mac Studio and Dell EqualLogic.
+  - **Small devices with an external adapter**: two-digit FortiGate, MikroTik, Opengear and others show DC jacks instead of power supply modules and fans.
+  - **Router module slots**: Cisco PIM, NIM, SM, WIC and SPA, Juniper RE and CB, and similar slots are drawn.
+- **Desktop and rail devices listed as 1U or more are drawn in their real, narrow outline** (about 560 models), standing in their rack units without rack ears:
+  - **Small desktop devices**: about 430 light models with few ports, such as FortiGate 70G, EdgeRouter X, Meraki MX67 and small D-Link switches.
+  - **DIN rail devices**: Rockwell CompactLogix and Stratix, Cisco IE-2000, 3000 and 4000, Moxa EDS. Power is drawn as a terminal block.
+  - **Desktop NAS and mini PCs**: UGREEN, Mac mini, Mac Studio, EliteDesk Mini, ThinkCentre Tiny and Minisforum.
+- **Ports drawn on the side where the real device has them**, checked against vendor documents:
+  - **Desktop firewalls and branch routers**: most FortiGate, SonicWall TZ, WatchGuard Firebox T, Sophos XGS, Check Point SG, Meraki MX and Cisco 800 and 1100 models have ports and power on the rear, with only the name and LEDs on the front.
+  - **Cisco ISR 1800 to 4000 series**: ports and module slots are on the rear, with the power inlet on the front of the 2811 to 3945 and 4331 to 4461. HPE MSR1000 and MSR3012 to 3024 have ports and power on the front and module slots on the rear.
+  - **Large chassis**: the power supplies are on the rear of Juniper MX and EX9200, Cisco ASR 1000 and Nexus 7009 and 7010, Arista 7500 and HPE 5400, and on the front of Cisco Catalyst 9400, Nexus 7700 and 9500 and NCS 5500. Aruba 6400, SwitchBlade x8100 and MLXe have the modules on the front and the power inlets on the rear.
+  - **Console servers and KVM switches**: Avocent and Vertiv ACS, Raritan Dominion, Lantronix SLC, Perle IOLAN, Opengear IM7200, CM7100 and ACM7000, ATEN KN series, Digi CM and Tripp Lite B064 and B072 have their ports on the rear; Tripp Lite B096 and B097 have the serial ports on the front.
+  - **Other devices**: Riverbed SteelHead, Thales Luna HSM, Meinberg LANTIME M300, Avaya IP Office 500, Netgate 8200 and 8300, Cisco 1720, 1721, 1751 and AS2511-RJ, Meraki MX67, MX68 and MX75, Lantronix EMG and Aruba EdgeConnect EC-XS and EC-US.
+  - **Power supplies at both ends of the rear**: Arista 7020, 7050, 7060, 7160, 7170 and 7280, Nokia 7220 IXR-D, Extreme SLX 9240 and VSP 7200, with the fans between them.
+  - **Ports and outlets whose name states a side**: `Rear Outlet 3`, `Front USB1` or `PSU front` are drawn on that side, which moves the outlets of 19 Eaton, CyberPower and Vertiv PDUs to the rear and puts the USB ports of IBM x3550 and x3650 on the front.
+  - **Fan modules of 1U switches**: one to six, as many as the specification has (at most four before).
+  - **Juniper switches and routers**: the number of fan modules follows the hardware guides, and EX4650 and QFX5130-48C have the management and console ports on the rear. On EX2300-24MP and 48MP they are on the front.
+  - **Extreme Networks 4120 to 7830**: the number of fan modules follows the installation guides, and 4120 has the management and console ports on the rear.
+  - **NVIDIA and Palo Alto Networks**: fan modules of SN2201, SN3420, SN3700, SN5600, QM9700 and PA-1400 follow the manuals, PA-415, PA-445 and PA-455 have the power inlets on the front, and PA-5400 has a power supply at both ends of the rear.
+  - **Allied Telesis x330, x510, x530 and x950**: power inlets, vents and modules on the rear sit where the installation guides show them.
+  - **Fortinet FortiGate**: 69 models follow the quick start guides, such as power inlets at both ends (120G, 200F, 200G, 700G), power supplies at the left (1200D, 1500D, 3000D), the redundant power connector (100D to 600D), the grille above the ports of 2U models, and the ports of 50G, 70F, 70G, 80E and 80F on the rear.
+  - **Fortinet FortiSwitch, FortiWeb, FortiADC and FortiAnalyzer 810G**: rear ports, inlets, fans and power supplies follow the quick start guides, and FortiWeb and FortiAnalyzer 810G show their drive bays.
+  - **NetApp and Lenovo DE, DM and DG storage**: the rear shows the real controllers, such as two stacked controllers (A250, A30, A400), four vertical slots on each side (A70, A90, A1K), or fan modules at both sides (60-drive shelves).
+  - **HPE ProLiant, Apollo, Primera, Alletra, Nimble, 3PAR, D2000/D3000 and StoreOnce**: rear ports, slots and power supplies follow the vendor parts guides, model by model (for example DL380p Gen8 has its two power supplies one above the other, DL180 G6 has them on the left).
+  - **Dell PowerEdge (9th to 17th generation), Lenovo ThinkSystem and System x, Cisco UCS C-Series and Fujitsu PRIMERGY RX**: rear ports, slots and power supplies follow the vendor manuals, for example power supplies at both ends (R650, R770, SR650 V4), side by side on the right (R550, R750xs) or on the left (RX2530, C220 M3).
+  - **Dell PowerVault MD and ME, SC, PowerStore, Unity and PowerScale, IBM FlashSystem, Storwize and SAN Volume Controller, Promise VTrak E5000**: rear controllers, fans and power supplies follow the vendor guides.
+  - **More front drive bays**: QCT D43KQ and D53XQ, MSI CX270, Supermicro 5019S-M and 120C-TR, Thomas-Krenn RA1112 and RI1208, QNAP TVS-EC1580MU, Lenovo SR675 V3 and SR680a V3.
+  - **One built-in and one removable power supply**: 31 models (Extreme 5420F, Alcatel-Lucent OS6450 and others) show an inlet beside the module slot.
+  - **Hints in the upstream library**: Alcatel-Lucent OS6900-X20 and X40 have one module slot on each side, Opengear CM7196 has 48 serial ports on each side, and FortiSwitch 424E and 448E have the console port on the rear.
+  - **Redundant power connectors**: switches with a socket for an external redundant supply (Meraki MS210, ProCurve 2800 and 2910al, FortiGate 100D and others) show that socket and one inlet, not two power supply modules.
+  - **From their own guides**: Opengear OM2200 (serial, network and console ports on the front, eight USB ports and power on the rear), Dell PowerConnect 6200 and N3200, NETGEAR M5300 and M4350, HPE ProCurve 2600 and 2910al, and ICX 6650.
+  - **Drive bays from data sheets**: FortiAnalyzer 3100G, HPE DL120 Gen7 and DL320 Gen6, QCT D43K, D44N, D54X and D54Q, and two Supermicro 24-bay storage servers showed only vents.
+  - **Juniper SRX100, 110, 210, 300 and 320**: drawn at desktop size; the SRX300 and SRX320 with their external adapter.
+  - **Management, console and stacking ports of 1U switches**: Juniper EX and QFX, Cisco Catalyst 2960, 3560, 3650, 3750, 9300 and C9350, Nexus 3000, Meraki MS, Arista 7050, 7060 and 7280 and Extreme 5520, 5720 and Summit show them on the rear where the installation guide does.
+  - **Module slots of 1U switches**: 48-port models also show their slot, next to the ports or on the rear (Aruba 2920, 2930M and 3810M, H3C and HPE 5500, x930, Summit X460).
+  - **Front-facing appliances**: Stormshield, CASwell, Dell VEP4600, Infoblox TE-800 and the Supermicro front I/O models have their ports on the front.
+  - **Enclosures that only have slots**, such as fibre enclosures, keystone panels and converter chassis, are drawn with their slots instead of a blank panel.
+- **Drive bays and power supplies checked against the model name and the bays in the specification**:
+  - **Drives**: Supermicro 847BE1C4, 6049P-E1CR36 and 640P-E1CR36 show 36 bays, 24 on the front and 12 on the rear; DS2015xs shows 8.
+  - **Redundant power**: Synology RS822RP+, RS820RP+ and RS1221RP+, HPE DL20, Huawei S5731 and S5735 and PA-850 show two power supplies.
+  - **PowerVault ME4084 and ME5084**: the rear shows five fans, two controllers and two power supplies.
+- **Nine wireless devices no longer take 1U**: Extreme AP4020, LANCOM LN and OAP, MikroTik wAP and GL-AR150 were listed as 1U rack models.
+- **Power inlets added** to seven D-Link DGS-1520 and DXS-1210 models.
+- **Five model specifications corrected**: Synology RX1217 is 2U (it said 1U), RS4021xs+ is 3U with 16 bays (it said 1U), RS822+ has four RJ-45 ports (it said SFP), Cisco Catalyst 3850-24S has 24 SFP ports (it said RJ-45), and Yamaha SWX2110-16G has 16 ports (it said 8). If the community library corrects its own data later, that is used instead.
+
 ## [1.0.34] - 2026-12-26
 
 ### Added

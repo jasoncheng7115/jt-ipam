@@ -128,6 +128,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - `name`、`fqdn`、`primary_ip_id`（FK ip_addresses、use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
 - 資産ライフサイクル（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`、既定 `active`、手動で管理）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。最後の 2 つは期限前に管理者へ通知し、廃止済みの機器は対象外です。
 - ラックイヤー（migration 0274）：`rack_ears`（既定 `true`）は機器にラックイヤーが付いているかを記録し、ラック図の描き方だけに影響します。
+- フロントベゼル（migration 0275）：`front_bezel`（空可）は着脱式のフロントベゼルが付いているかを記録します。空の場合はモデルの既定に従います（標準付属なら付き、オプションなら無し）。ラック図の描き方だけに影響します。
 - ラックへの設置：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`。ハーフ U の機器は 1 つの U を分け合います）。
 
 ### 4.2 `locations`（＝データセンター/部屋）と `racks`

@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
@@ -99,6 +100,34 @@ def _media(ports: list[dict[str, Any]]) -> list[str]:
 _CAM_HINT = re.compile(r"camera|cctv|surveillance|bullet|turret|fish-?eye|\bptz|\bdome\b|\bmv\d|protect-?(?:g|ai|cam)|\bdcs-|\bnc\d{3}|tl-ipc|ipcam|vport|^vb-|\buvc\b|unifi protect|\bg[3-6] (?:instant|bullet|dome|pro|flex|turret|ptz)", re.I)
 
 
+# 沒有重量資料，或重一點、但確定是桌上型的系列
+_BOX = re.compile(
+    r"^fortinet forti(?:gate|wifi)(?: rugged)? \d\d[a-z]|^allied telesis ar\d+v|^cisco (?:c11[12]\d|isr c?11[1-6]\d|isr8[89]\d|8[19]\d|meraki mx(?:6\d|75)|asa550[56]|c888|c81\d\d|catalyst (?:8[89]\d|1000-8|c9200cx)|ir1?8\d\d|ie-3[2-5])"
+    r"|^sophos xgs? ?1\d\d|^sonicwall (?:tz|soho)|^watchguard firebox t\d|^netgate [1246]\d00|^deciso dec[678]\d\d|^forcepoint fp ngfw (?:120|352)|^stormshield sn-s-"
+    r"|^securepoint (?:black|rc[12]00)|^barracuda f(?:[12]\d|\d)\db|^hpe aruba (?:2930f-8g|700[58]|ec-1010\d)|^huawei ar6\d\dw|^lancom (?:uf-60|wlc-(?:30|4006))|^mikrotik (?:c53|crs(?!3\d\d.*rm)|css6|rb2011uias-in)"
+    r"|^netgear gs1(?:05|08|16)|^pc engines apu|^sangoma pbxact \d\d\b|^tp-link (?:er707|oc200|tl-sg2008)|^yamaha swx2110-[58]g|^zte zxa10 f8|^datto dsw100-8|^orange |^sonar sna-|^lantronix emg|^hpe aruba ec-(?:xs|us)|^supermicro .*-e300-|^juniper srx(?:1[01]0|210|300|320)", re.I)
+_NOT_BOX = re.compile(r"rack|\brm\b|\d-rm|\b1u\b|\bkit\b|hikvision|supermicro|flex 700|ericsson|\buap\b", re.I)
+
+
+def boxed(name: str, u_height: float, data: dict[str, Any]) -> bool:
+    """型號庫寫成 1U、實際上是放在層板上的小機器（FortiGate 60F、ER-X）：很輕、孔不多，多半用變壓器供電。"""
+    kg, ports, power = data.get("weight_kg"), data.get("ports") or [], data.get("power") or []
+    if not 0 < u_height <= 1 or not power or any(p.get("type") in ("front", "rear") for p in ports) or not any(p.get("type") == "network" for p in ports):
+        return False
+    if _BOX.search(name) and len(ports) <= 24 and not re.search(r"-rm\b|\+rm\b", name, re.I):
+        return True
+    if not kg or _NOT_BOX.search(name):
+        return False
+    adapter = all(str(p.get("media") or "").startswith(("dc-", "usb", "molex")) for p in power)
+    return (kg <= 1.6 and len(ports) <= 24) if adapter else (kg <= 1.1 and len(ports) <= 11)
+
+
+def certain(manufacturer: str, model: str) -> str | None:
+    """只看名稱就能確定的外形；確定不了回 None。已經裝好的型號庫也用它更正（device_library._apply_extra）。"""
+    name = f"{manufacturer.strip()} {model}".lower()
+    return next((shape for shape, rx in _FIRST if rx.search(name)), None)
+
+
 def shape_of(manufacturer: str, model: str, u_height: float, data: dict[str, Any], comments: str = "", *,
              child: bool = False) -> str | None:
     """回外形代號；機架式的（U 數大於 0）回 None。"""
@@ -110,9 +139,8 @@ def shape_of(manufacturer: str, model: str, u_height: float, data: dict[str, Any
     wired = [m for m in nets if not m.startswith(("ieee802.1", "other-wireless", "gsm", "cdma", "lte", "4g", "5g", "virtual", "bridge", "lag"))]
     radio = any(m.startswith("ieee802.11") for m in nets)
     name = f"{maker} {model}".lower()
-    for shape, rx in _FIRST:
-        if rx.search(name):
-            return shape
+    if first := certain(manufacturer, model):
+        return first
     if child and (not data.get("power") or _BLADE.search(name)):
         return "module"
     if len(data.get("outlets") or []) >= 2:
@@ -134,12 +162,20 @@ _BLADE = re.compile(r"poweredge|proliant|synergy|ucs|thinksystem|supermicro|blad
 # 看連接埠之前就能確定的
 _FIRST = [(s, re.compile(p)) for s, p in (
     ("cam-turret", r"synology tc\d"), ("cam-bullet", r"synology bc\d"),
-    ("cam-fisheye", r"unifi protect ai 360"),
-    ("board", r"motherboard|\bmbd-|raspberry|banana pi|seeed"),
+    ("cam-fisheye", r"unifi protect ai 360"), ("cam-ptz", r"^indigovision .*ptz|^hikvision ds-2td6"), ("cam-bullet", r"^indigovision .*bullet"),
+    ("cam-dome", r"^indigovision .*dome"), ("cam-box", r"^(?:siqura|tkh security) bc\d"), ("cam", r"^indigovision .*fixed camera|^grundig g[du]-ci-bc"),
+    ("board", r"motherboard|\bmbd-|raspberry|banana pi|seeed|^asrock \d|^asus (?:prime|pro ws|tuf|rog)"),
+    ("ap", r"nest wifi|datto ap\d|snom m\d|yealink w\d"), ("module", r"primergy bx\d|\bpsu\b"), ("strip", r"netio powerbox"),
+    ("ap", r"fortiap |google wifi|tew-\d+dap|in-wall\b"), ("cam-box", r"autovu sharp"), ("board", r"wt32-|jetson"),
+    ("inject", r"tpe-1\d\dg|ipoe-16|poe texas gbt|^generic wall box|ubiquiti (?:poe \d|instant poe|10g poe|surge)|media-converter|dis-m100g|typec0502g"),
+    ("din", r"allied telesis ie\d|cisco ir11|dis-100g|fs i(?:es|mc)\d|\bim?c?-2m2t|fortigate rugged|\bisw-\d"),
+    ("tower", r"celsius w|as-3015a"), ("nas", r"^asustor "),
+    ("mini", r"minisforum|zimaboard|thinkcentre \S+ tiny|dgx spark"),
+    ("desk", r"\bgl-axt?\d|genexis fiber|hitron ht|motorola mb\d|wiprobe|adtran 4\d\d|apc ap9319|silex [ds][sd]-"),
     ("din", r"rockwell|controllogix|shelly|phoenix contact|unipi|\bnport"),
-    ("ups", r"\bsmt\d|\bsmc\d|\bsua\d|apc sc\d{3}|\bb[xc]\d{3}|cp\d+avr|smart-ups|back-ups|\bups\b|powercom|ultrablok"),
-    ("mini", r"optiplex \S+ micro|promini|hp 260 g|aoostar|latitude|pro 14 plus|thinkpad|macbook"), ("tower", r"macpro"),
-    ("desk", r"fritz!box|archer|\bhap\b|\bhex\b|unifi express|cloud gateway|\blt\d{3} v"),
+    ("ups", r"\bsmt\d|\bsmc\d|\bsua\d|apc sc\d{3}|apc b[xc]\d{3}|cp\d+avr|smart-ups|back-ups|\bups\b|powercom|ultrablok"),
+    ("mini", r"yealink (?:mcore|roomcast)|optiplex \S+ micro|promini|hp 260 g|aoostar|latitude|pro 14 plus|thinkpad|macbook"), ("tower", r"macpro"),
+    ("desk", r"algo \d|ubiquiti ai port|fritz!box|archer|\bhap\b|\bhex\b|unifi express|cloud gateway|\blt\d{3} v"),
 )]
 _OTHER = [(s, re.compile(p)) for s, p in (
     ("dish", r"powerbeam|litebeam|gigabeam|nanobeam|airgrid|airfiber|\brblhg|\blhg|\bldf|dynadish|mimosa (?:networks )?[bc]\d|wireless wire|cube 60"),
@@ -157,3 +193,6 @@ _OTHER = [(s, re.compile(p)) for s, p in (
     ("strip", r"\bpdu\b|\bpx[234]"),
     ("inject", r"injector|\bpoe-|media converter|\bmc\d{3}|sfp module"),
 )]
+
+# 規則的指紋：變了就重新更正已經裝好的型號庫
+FIRST_MARK = hashlib.sha256(repr([(s, rx.pattern) for s, rx in _FIRST]).encode()).hexdigest()[:12]

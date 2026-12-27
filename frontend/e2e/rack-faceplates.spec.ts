@@ -25,6 +25,8 @@ const DEV: [string, string, string, number, string, boolean?][] = [
   ["pve1", "Dell", "PowerEdge R740", 17, "server"], ["pve2", "Dell", "PowerEdge R740xd", 15, "server"], ["pve3", "Dell", "PowerEdge R640", 14, "server"],
   ["db1", "HPE", "ProLiant DL380 Gen10", 11, "server"],
   ["nas1", "Synology", "RS1221+", 8, "storage"], ["nas2", "Synology", "RS3621xs+", 6, "storage"], ["store3", "Synology", "RS1221+", 3, "storage", false],
+  // 桌上型、導軌型：型號庫寫成 1U 以上，圖是實際的窄外形
+  ["fw-branch", "Fortinet", "FortiGate 70G", 10, "firewall"], ["edge-rt", "Ubiquiti", "ER-X", 5, "router"], ["plc-sw", "Cisco", "IE-4000-4GC4GP4G-E", 19, "switch"],
 ];
 
 test("機架耳、機箱寬度與背板", async ({ page, request }) => {
@@ -63,6 +65,10 @@ test("機架耳、機箱寬度與背板", async ({ page, request }) => {
     expect(eared.svg.x + eared.svg.width).toBeGreaterThan(eared.part.x + eared.part.width + 5);
     expect(bare.svg.x).toBeGreaterThanOrEqual(bare.part.x);                               // 沒有耳朵就不超出開口
     expect(bare.svg.x + bare.svg.width).toBeLessThanOrEqual(bare.part.x + bare.part.width + 0.5);
+    for (const n of ["fw-branch", "edge-rt", "plc-sw"]) {
+      const w = Number((await row(n).getByTestId("faceplate").getAttribute("viewBox"))!.split(" ")[2]);
+      expect(w, n).toBeLessThan(420);
+    }
     // 2U 的下半部不可被後面那一格的底色蓋住
     const lower = await page.evaluate(() => [...document.querySelectorAll(".d-photo")].every((x) => Number(getComputedStyle(x).zIndex) >= 1));
     expect(lower).toBe(true);

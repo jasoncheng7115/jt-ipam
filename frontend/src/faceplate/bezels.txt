@@ -1,0 +1,32 @@
+# 可拆的前蓋板：型號 ; included（隨機附）或 optional（選購）; 外觀 ; 正面描述　　（寫法同 models.txt 的正面；高度照型號的 U 數。先寫型號再寫系列）
+# NVIDIA DGX：User Guide「Front Panel with Bezel」
+Nvidia {DGX A100,DGX H100,DGX H200} ; included ; gold ; plateL _
+Nvidia DGX B200 ; included ; gold ; _
+Nvidia DGX B300 ; included ; dgx,ear=#1d1f21 ; foam8 / rj1 qsfp2 v8 rj1 qsfp2 / slot1 _ btn3 rj1 usb1 dp rj1
+# Dell PowerEdge 14G～16G：選購的安全面板（R740、R750、R760 規格表）；香檳色大六角框，左上有鎖
+Dell PowerEdge {R740*,R750*,R760*,R7515*,R7525*,R7615*,R7625*,R540*,R550*,R840*,R940*,R960*,R860*} ; optional ; dell14 ; led1 | key / _ | lattice:#a89c88 | vgav usbv
+Dell PowerEdge {R640*,R650*,R660*,R6415*,R6515*,R6525*,R6615*,R6625*,R440*,R450*,R340*,R350*,R360*} ; optional ; dell14 ; led1 | key | lattice:#a89c88 | usbv
+# Dell Unity：深灰六角框、藍色飾邊，兩側是深色端蓋
+Dell {Unity *,EMC Unity *} ; included ; netblack,cover,body=#2f3236 ; pad34:#3a3d41 | key / _ | lattice:#39456e | pad34:#3a3d41
+# NetApp AFF／FAS：AFF A400、A1K 安裝說明「Place the bezel on the front of the system」；銀色菱形孔、兩側深色端蓋、左中深色標牌
+NetApp {AFF A150*,AFF A200*,AFF A220*,AFF A250*,AFF A300*,AFF A320*,AFF A400*,AFF A700*,AFF A800*,AFF A900*,AFF C190*,AFF C250*,AFF C400*,AFF C800*,ASA A*,ASA C*,FAS*} ; included ; netblack,cover,body=#9ea1a4 ; pad22:#25282c | diam3:#b9bbbd / pad128:#2b2e33 / diam3:#b9bbbd | diam:#b9bbbd | pad22:#25282c
+# Everpure（Pure Storage）FlashArray：資料表與實機照片；深褐黑色、上下兩排斜孔、中間橘色六角
+Everpure {FlashArray//X* R5,FlashArray//C* R5,FlashArray//E*} ; included ; netblack,cover,body=#26211f ; pad40:#37302d | slats5:#2f2927 / name / slats5:#2f2927 | hexring | slats5:#2f2927 / glow7:#26211f / slats5:#2f2927 | pad40:#37302d
+Everpure {FlashArray//XL*,FlashArray//ST*} ; included ; netblack,cover,body=#26211f ; pad40:#37302d | solid1:#2f2927 / slats3:#2f2927 / name / slats3:#2f2927 / solid1:#2f2927 | hexring | solid1:#2f2927 / slats3:#2f2927 / glow7:#26211f / slats3:#2f2927 / solid1:#2f2927 | pad40:#37302d
+Everpure FlashBlade//S* ; included ; netwhite,cover,body=#d3d1dd ; pad40:#e6e4ee | solid1:#e6e4ee / slats3:#dddbe6 / name / slats3:#dddbe6 / solid1:#e6e4ee | hexring | solid1:#e6e4ee / slats3:#dddbe6 / glow7:#d3d1dd / slats3:#dddbe6 / solid1:#e6e4ee | pad40:#e6e4ee
+# HPE ProLiant Gen10～Gen11：選購（DL380 Gen10 867809-B21、1U P55439-B21）；黑色細孔、中間綠色方框
+HPE ProLiant {DL380 Gen10*,DL385 Gen10*,DL380 Gen11*,DL385 Gen11*,DL345 Gen1*} ; optional ; hpe ; led3 | perf:#2c2d30 | solid3:#232427 / panel:#01a982 name3:#ffffff / solid3:#232427 | perf:#2c2d30 | pwr
+HPE ProLiant {DL360 Gen10*,DL365 Gen10*,DL360 Gen11*,DL365 Gen11*,DL325 Gen1*,DL320 Gen11*} ; optional ; hpe ; led3 | perf:#2c2d30 | _ / panel:#01a982 name3:#ffffff / _ | perf:#2c2d30 | pwr
+# Lenovo ThinkSystem V2／V3 2U 安全面板 4XH7A09886、4XH7A90300（lenovopress lp1601）
+Lenovo ThinkSystem {SR650 V2*,SR650 V3*,SR650 V4*,SR665*} ; optional ; lenovo ; pwr / led2 | key / _ | perf6:#26282a / name | usb1x2
+# Dell PowerEdge 12G／13G 2U（R720、R730）：itpro 產品圖與 R720 機架照；銀灰色弧面塑膠蓋，黑色兩端，上緣與下緣各一排散熱細縫，圓形 DELL 標在下緣中央，左端圓形鎖；13G 的 Quick Sync 版（只有 R630、R730、R730xd，Dell Help Me Choose）左上多一塊藍色小螢幕；選購（Dell 規格表：no bezel、standard、Quick Sync 三選一）
+Dell PowerEdge {R720,R720xd,R730,R730xd} ; optional ; netsilver,body=#9a9da0,ear=#2b2d30 ; key | slats2:#5c5f63 / name / slats2:#5c5f63
+# Dell PowerStore（500T～9200T、1000T～9000X）：StorageReview PowerStore Gen3 評測與 Dell 2025-04 新聞照；銀灰色（約 #a5a7a9）六角框，左上圓鎖與電源鍵，右下「PowerStore」字樣，左端有藍色狀態燈；手冊（pwrstr-500t-hwg）：沒有機櫃前門時需要有鎖的前蓋板（含 EMI 屏蔽），是否隨機附沒有明說，暫記 included
+Dell {PowerStore 500T,PowerStore 1000T,PowerStore 1000X,PowerStore 1200T,PowerStore 3000T,PowerStore 3000X,PowerStore 3200T,PowerStore 3200Q,PowerStore 5000T,PowerStore 5000X,PowerStore 5200T,PowerStore 7000T,PowerStore 7000X,PowerStore 9000T,PowerStore 9000X,PowerStore 9200T} ; included ; netblack,cover,body=#8f9296 ; pad34:#7c7f83 | key / _ | lattice:#a5a7a9 | pad34:#7c7f83
+# Dell PowerScale F200／F600／F210／F710（1U）、F900／F910（2U）：StorageReview 2020 PowerScale 發表圖與 Dell 2025-04 H7100 圖（4U 銀色大六角、左上黑色液晶、DELL 字樣、右下 PowerScale 字樣、深色端蓋）；F 系列沿用 PowerEdge 蓋板，右側多 PowerScale 標；Dell infohub：F710 前蓋板有液晶顯示 iDRAC IP；是否隨機附未明說
+Dell {PowerScale F200,PowerScale F600,PowerScale F210,PowerScale F710} ; included ; dell14 ; led1 | key | lattice:#a89c88 | usbv
+Dell {PowerScale F900,PowerScale F910} ; included ; dell14 ; led1 | key / _ | lattice:#a89c88 | vgav usbv
+# HPE MSA Gen6（MSA 1060／2060／2062）：選購（HPE MSA 1060/2060/2062 安裝手冊 "optional enclosure bezel"；itpro MSA 2060 評測圖）；黑色細孔面板，中央綠色（#2fbfa0）方框標，面板兩側各一條金黃色（#d9a826）直條，兩端黑色塑膠耳蓋（左邊狀態燈，右邊標牌）
+HPE {HPE MSA 2060 LFF Chassis,HPE MSA 2060 SFF Chassis,MSA 2062,MSA 1060,MSA 2060 SFF,MSA 2060 LFF} ; optional ; netblack,body=#1b1c1e,ear=#26282b ; led3 | pad10:#d9a826 | perf:#26272a | pad60:#1b1c1e / panel:#2fbfa0 name3:#ffffff / pad60:#1b1c1e | perf:#26272a | pad10:#d9a826
+# Hitachi VSP E590H／E790H（2U）：自助安裝手冊要求把前蓋板鑰匙收好、再把前蓋板裝到控制器前面（included）；ithome 實機圖：黑色細孔面板，正中大白字 HITACHI，兩端紅色斜條（#d9262b）夾淺褐色細條，右側紅色方形標，左側五顆狀態燈，右側鎖
+HITACHI {VSP E590H,VSP E790H} ; included ; netblack,cover,body=#141516 ; led3 | pad30:#d9262b | perf:#1d1e20 / name / perf:#1d1e20 | pad30:#d9262b | key

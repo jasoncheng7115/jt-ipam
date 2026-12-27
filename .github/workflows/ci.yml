@@ -300,7 +300,11 @@ jobs:
           sudo rm -f /etc/nginx/sites-enabled/default
           sudo cp deploy/nginx/jt-ipam.conf /etc/nginx/sites-enabled/jt-ipam
           sudo nginx -t
-          sudo systemctl restart nginx
+          # 2026-12-26 有一次設定檢查通過、重新啟動卻失敗，而且記錄裡看不到原因：先印出原因再試一次
+          sudo systemctl restart nginx || {
+            sudo journalctl -u nginx --no-pager -n 30; sudo ss -ltnp
+            sleep 3; sudo systemctl reset-failed nginx; sudo systemctl restart nginx
+          }
           curl -skf https://localhost/healthz
           curl -skf https://localhost/api/v1/auth/realms >/dev/null
 

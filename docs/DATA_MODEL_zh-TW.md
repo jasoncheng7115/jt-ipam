@@ -128,6 +128,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - `name`、`fqdn`、`primary_ip_id`（外鍵 ip_addresses，use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
 - 資產生命週期（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`，預設 `active`，由人維護）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。後兩個到期前會通知管理員，已除役的不通知。
 - 機架耳（migration 0274）：`rack_ears`（預設 `true`）記錄設備有沒有裝機架耳，只影響機櫃圖的畫法。
+- 前蓋板（migration 0275）：`front_bezel`（可空）記錄可拆的前蓋板有沒有裝；空值照型號預設（隨機附的當作有裝，選購的當作沒裝），只影響機櫃圖的畫法。
 - 機櫃擺放：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`；半 U 裝置共用一個 U）。
 
 ### 4.2 `locations`（＝機房）與 `racks`（機櫃）

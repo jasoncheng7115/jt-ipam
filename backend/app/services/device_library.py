@@ -39,6 +39,7 @@ from app.core.sqlin import in_values
 from app.models.device_model import DeviceLibraryEntry, DeviceModel
 from app.models.system_setting import SystemSetting
 from app.services import device_library_extra as extra
+from app.services import device_shape
 from app.services.device_shape import shape_of
 
 logger = logging.getLogger(__name__)
@@ -138,11 +139,22 @@ def _comp(x: dict[str, Any], kind: str | None = None) -> dict[str, Any]:
     return out
 
 
+#: 上游同一家廠牌有好幾種寫法的，統一成一種（鍵是小寫）
+MAKERS = {"asrockrack": "ASRock Rack", "flir": "FLIR", "gl-inet": "GL.iNet", "gl.inet": "GL.iNet", "netgear": "Netgear",
+          "planet": "PLANET", "unipi technology": "Unipi Technology", "draytek": "DrayTek", "hitachi": "Hitachi",
+          "terramaster": "TerraMaster", "yamaha": "Yamaha"}
+
+
+def maker_name(name: str) -> str:
+    return MAKERS.get(name.lower(), name)
+
+
 def convert(doc: Any) -> dict[str, Any]:
     """上游的一份型號定義 → 我們存的樣子。缺必要欄位丟 ValueError。"""
     if not isinstance(doc, dict):
         raise ValueError("not a mapping")
     maker, model, slug = (str(doc.get(k) or "").strip() for k in ("manufacturer", "model", "slug"))
+    maker = maker_name(maker)
     if not maker or not model or not slug or len(slug) > 120:
         raise ValueError("manufacturer, model and slug are required")
     height = _dec(doc.get("u_height"))
@@ -246,7 +258,7 @@ def load_bundle(blob: bytes) -> dict[str, Any]:
     for e in body["entries"]:
         try:
             row = {"slug": str(e["slug"])[:120], "path": str(e["path"]), "blob_sha": str(e["blob_sha"])[:64],
-                   "manufacturer": str(e["manufacturer"])[:128], "model": str(e["model"])[:255],
+                   "manufacturer": maker_name(str(e["manufacturer"])[:128]), "model": str(e["model"])[:255],
                    "part_number": e.get("part_number"), "u_height": float(e["u_height"]), "data": dict(e["data"])}
         except (KeyError, TypeError, ValueError) as exc:
             raise LibraryError(f"broken entry in the device library file: {exc}") from exc
@@ -290,9 +302,9 @@ async def _upsert(session: AsyncSession, rows: list[dict[str, Any]]) -> None:
 
 
 def _extra_rows() -> tuple[str, list[dict[str, Any]]]:
-    """自己補的型號：檔案的雜湊與各列。檔案不在（舊的安裝目錄）就當成沒有。"""
+    """套用狀態的指紋（外形規則＋型號檔）與自己補的各列。檔案不在（舊的安裝目錄）就當成沒有。"""
     if not extra.EXTRA.is_file():
-        return "", []
+        return device_shape.FIRST_MARK, []
     raw = extra.EXTRA.read_bytes()
     rows = []
     for doc in extra.parse(raw.decode()):
@@ -301,11 +313,30 @@ def _extra_rows() -> tuple[str, list[dict[str, Any]]]:
             e["data"]["shape"] = doc["shape"]
         body = json.dumps(e, sort_keys=True).encode()
         rows.append(_row(e, path=f"{extra.PREFIX}{e['slug']}", sha=blob_sha(body)))
-    return f"{FORMAT_VERSION}:{extra.digest(raw)}", rows
+    return f"{FORMAT_VERSION}:{device_shape.FIRST_MARK}:{len(MAKERS)}:{extra.digest(raw)}", rows
 
 
 async def _apply_extra(session: AsyncSession) -> int:
-    """補上自己加的型號；上游已經有同一個廠牌型號的不加。型號檔拿掉的也跟著拿掉。"""
+    """補上自己加的型號，並更正上游寫錯的；上游已經有同一個廠牌型號的不加。型號檔拿掉的也跟著拿掉。"""
+    for (slug, sha), fix in extra.FIXES.items():
+        e = await session.get(DeviceLibraryEntry, slug, populate_existing=True)
+        if e is not None and e.blob_sha == sha:
+            e.u_height = fix.get("u_height", e.u_height)
+            e.data = {**e.data, **{k: v for k, v in fix.items() if k != "u_height"}}
+    # 廠牌名稱也是匯入時存下的：對照表加了新的，已經裝好的一起改
+    for e in (await session.execute(select(DeviceLibraryEntry).where(
+            in_values(func.lower(DeviceLibraryEntry.manufacturer), list(MAKERS), type_=Text())))).scalars():
+        if (maker := maker_name(e.manufacturer)) != e.manufacturer:
+            e.manufacturer = maker
+            e.search = _row({"manufacturer": maker, "model": e.model, "part_number": e.part_number}, path="", sha="")["search"]
+    # 外形是匯入時存下的：判斷規則改過之後，已經裝好的也要更正
+    shape = DeviceLibraryEntry.data["shape"].as_string()
+    for slug, maker, model, old in (await session.execute(select(
+            DeviceLibraryEntry.slug, DeviceLibraryEntry.manufacturer, DeviceLibraryEntry.model, shape).where(DeviceLibraryEntry.u_height <= 0))).all():
+        new = device_shape.certain(maker, model)
+        if new and new != old and (e := await session.get(DeviceLibraryEntry, slug, populate_existing=True)) is not None:
+            e.data = {**e.data, "shape": new}
+    await session.flush()
     mark, rows = await asyncio.to_thread(_extra_rows)
     mine = DeviceLibraryEntry.path.startswith(extra.PREFIX, autoescape=True)
     await session.execute(delete(DeviceLibraryEntry).where(mine))
@@ -485,8 +516,10 @@ async def check_and_update(session: AsyncSession, *, force: bool = False) -> dic
     return {**out, "imported": imported, "models": await _count(session)}
 
 
-def components_of(d: dict[str, Any]) -> dict[str, Any]:
+def components_of(d: dict[str, Any], name: str, u_height: float) -> dict[str, Any]:
     """連接埠、電源、插座，加上畫圖用的外形、插槽與刀鋒槽數（有才給）。"""
+    if not d.get("shape") and device_shape.boxed(name, u_height, d):
+        d = {**d, "shape": "box"}
     return {**{k: d.get(k) or [] for k in ("ports", "power", "outlets")}, **{k: d[k] for k in ("shape", "bays", "blades") if d.get(k)}}
 
 
@@ -496,7 +529,7 @@ def _spec(e: Any) -> dict[str, Any]:
     w = d.get("weight_kg")
     return {"part_number": e.part_number, "u_height": Decimal(str(e.u_height)), "full_depth": d.get("full_depth"),
             "airflow": d.get("airflow"), "weight_kg": Decimal(str(w)) if w is not None else None,
-            "components": components_of(d)}
+            "components": components_of(d, f"{e.manufacturer} {e.model}", float(e.u_height))}
 
 
 async def sync_site_models(session: AsyncSession) -> int:

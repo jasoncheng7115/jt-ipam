@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 from decimal import Decimal
 from typing import Any
 
@@ -249,6 +250,10 @@ def test_bundled_copy_has_no_template_names() -> None:
     ("Cisco", "Aironet 1832I-E", 0, {"interfaces": [{"name": "Gi0", "type": "1000base-t"}, {"name": "Dot11Radio0", "type": "ieee802.11ac"}]}, "ap"),
     ("APC", "AP8941", 0, {"power-outlets": [{"name": str(i), "type": "iec-60320-c13"} for i in range(24)]}, "strip"),
     ("Dell", "PowerEdge M620", 0, {"subdevice_role": "child"}, "module"), ("Netgear", "GS308v3", 0, {"interfaces": [{"name": str(i), "type": "1000base-t"} for i in range(8)]}, "desk"),
+    ("IndigoVision", "HD Minidome BX400 Internal", 0, {}, "cam-dome"), ("TKH Security", "BC950", 0, {}, "cam-box"), ("APC", "BX1500M", 0, {}, "ups"),
+    ("Fujitsu", "Primergy BX924 S4", 0, {"subdevice_role": "child"}, "module"), ("ASUS", "PRIME Z590-P WIFI", 0, {"subdevice_role": "child"}, "board"),
+    ("Allied Telesis", "IE300-12GP", 0, {}, "din"), ("Google", "WiFi AC-1304", 0, {}, "ap"), ("Motorola", "MB8611", 0, {}, "desk"),
+    ("IceWhale", "ZimaBoard", 0, {}, "mini"), ("Ubiquiti", "PoE 48", 0, {}, "inject"), ("Genetec", "AutoVu SharpV", 0, {}, "cam-box"),
     ("Dahua", "IPC-HFW5541E-ZE", 1, {}, None), ("i-PRO", "WV-SC588A", 0, {}, "cam-ptz"), ("APC", "SC420I", 0, {}, "ups"), ("MikroTik", "LHG 5", 0, {"interfaces": [{"name": "wlan1", "type": "ieee802.11ac"}, {"name": "ether1", "type": "100base-tx"}]}, "dish"),
 ])
 def test_shape_of_models_that_are_not_rack_mounted(maker: str, model: str, u: int, extra: dict[str, Any], shape: str | None) -> None:
@@ -262,8 +267,8 @@ def test_slots_are_kept_but_memory_cards_are_not() -> None:
     d = lib.convert(doc)["data"]
     assert d["bays"] == ["PSU1", "PCIe1"]
     assert d["blades"] == 2
-    assert lib.components_of(d)["bays"] == ["PSU1", "PCIe1"]
-    assert "shape" not in lib.components_of(d)
+    assert lib.components_of(d, "Acme Box", 1)["bays"] == ["PSU1", "PCIe1"]
+    assert "shape" not in lib.components_of(d, "Acme Box", 1)
 
 
 def test_files_from_the_first_format_are_still_accepted() -> None:
@@ -288,6 +293,12 @@ def test_an_extra_model_line_becomes_a_model() -> None:
     assert d["power"][1] == {"name": "PSU 2", "media": "iec-60320-c14", "max_w": 150}
     assert d["weight_kg"] == 4.5 and d["full_depth"] is False
     assert d["bays"] == ["Drive Bay 1", "Drive Bay 2", "Drive Bay 3", "Drive Bay 4", "PSU 1", "PSU 2"]
+
+
+def test_extra_chassis_line_lists_its_external_bays() -> None:
+    doc = extra.parse_line("Acme ; IPC 1 ; 4 ; - ; 1xc14:300 ; - ; od=2 fd=1 slim=1 sff=2 pcie=15")[0]
+    assert [b["name"] for b in doc["module-bays"]][:6] == [
+        '5.25" Bay 1', '5.25" Bay 2', 'External 3.5" Bay 1', "Slim Bay 1", '2.5" Drive Bay 1', '2.5" Drive Bay 2']
 
 
 @pytest.mark.parametrize("line", ["Acme ; Box ; 1 ; 24xzz ; - ; -", "Acme ; Box ; 1 ; - ; 1xfoo ; -", "Acme ; Box ; 1", "Acme ; Box ; 1 ; - ; - ; - ; what=1"])
@@ -319,6 +330,67 @@ async def test_extra_models_survive_updates_and_give_way_to_the_library(gh, db_s
     assert await db_session.scalar(select(func.count()).select_from(DeviceLibraryEntry).where(DeviceLibraryEntry.slug == "jt-acme-box")) == 1
 
 
+def test_rs4021xs_plus_is_3u_with_16_bays() -> None:
+    fix = next(f for (slug, _sha), f in extra.FIXES.items() if slug == "synology-rs4021xs-plus")
+    assert (fix["u_height"], sum(b.startswith("Drive Bay") for b in fix["bays"])) == (3.0, 16)
+
+
+def test_light_desktop_devices_listed_as_1u_are_marked() -> None:
+    """上游常把放在桌上的小機器寫成 1U：很輕、孔不多的標成 box，圖就不畫成 19 吋寬。"""
+    b = {e["slug"]: e for e in lib.load_bundle(lib.BUNDLED.read_bytes())["entries"]}
+    def shape(slug: str) -> str | None:
+        e = b[slug]
+        return lib.components_of(e["data"], f"{e['manufacturer']} {e['model']}", e["u_height"]).get("shape")
+    assert [shape(s) for s in ("fortinet-fg-70g", "ubiquiti-er-x")] == ["box", "box"]
+    # 沒有重量資料，靠系列名稱判斷
+    assert [shape(s) for s in ("fortinet-fg-80f", "sonicwall-tz270")] == ["box", "box"]
+    # 重的、埠多的、型號寫明上架的都不是
+    assert [shape(s) for s in ("cisco-c9300-48p", "dell-poweredge-r650", "mikrotik-rb2011uias-rm")] == [None, None, None]
+
+
+async def test_corrections_apply_only_to_the_exact_upstream_file(db_session, monkeypatch) -> None:
+    """上游寫錯的規格由我們更正；綁定檔案雜湊，上游日後改過就用上游的。"""
+    monkeypatch.setattr(lib, "MIN_ENTRIES", 1)
+    await lib.ensure_bundled(db_session)
+    get = lambda slug: db_session.get(DeviceLibraryEntry, slug, populate_existing=True)  # noqa: E731
+    assert float((await get("synology-rx1217")).u_height) == 2
+    e = await get("synology-rs822-plus")
+    assert [p["media"] for p in e.data["ports"]] == ["1000base-t"] * 4 and e.data["power"] and e.data["weight_kg"] == 6.4
+    assert [p["media"] for p in (await get("cisco-ws-c3850-24s")).data["ports"]][1:25] == ["1000base-x-sfp"] * 24
+    ap = await get("lancom-ln-1700")                                       # 掛牆的無線基地台不佔機櫃高度，也不畫機櫃耳
+    assert float(ap.u_height) == 0 and ap.data["shape"] == "ap"
+    e = await get("synology-rx1217")
+    e.blob_sha, e.u_height = "0" * 40, 3
+    await db_session.flush()
+    await lib._apply_extra(db_session)
+    assert float((await get("synology-rx1217")).u_height) == 3
+
+
+def test_corrections_name_models_that_exist() -> None:
+    have = {(e["slug"], e["blob_sha"]) for e in lib.load_bundle(lib.BUNDLED.read_bytes())["entries"]}
+    assert set(extra.FIXES) <= have                  # 上游改過之後，過時的更正要拿掉
+
+
+async def test_outlines_of_an_installed_library_follow_the_rules(db_session, monkeypatch) -> None:
+    """外形是匯入時存下的；規則改過之後，已經裝好的也要跟著更正，不必等上游那個檔案有變動。"""
+    from app.services import device_shape
+    await lib.ensure_bundled(db_session)
+    rows = {"allied-telesis-ie300-12gp": "din", "motorola-mb8611": "desk"}
+    got = {e.slug: e for e in (await db_session.execute(select(DeviceLibraryEntry).where(
+        DeviceLibraryEntry.model.in_(["IE300-12GP", "MB8611"])))).scalars()}
+    assert sorted(e.data["shape"] for e in got.values()) == sorted(rows.values())
+    assert await lib.ensure_bundled(db_session) is False            # 規則沒變，不重做
+    for e in got.values():
+        e.data = {**e.data, "shape": "cam"}
+    await db_session.flush()
+    monkeypatch.setattr(device_shape, "FIRST_MARK", "changed")
+    assert await lib.ensure_bundled(db_session) is True
+    db_session.expire_all()
+    again = (await db_session.execute(select(DeviceLibraryEntry.data).where(
+        DeviceLibraryEntry.model.in_(["IE300-12GP", "MB8611"])))).scalars().all()
+    assert sorted(d["shape"] for d in again) == sorted(rows.values())
+
+
 async def test_only_the_extra_file_changed(db_session, monkeypatch, tmp_path) -> None:
     f = tmp_path / "extra.txt"
     f.write_text("Acme ; Box ; 1 ; 4xg ; 1xdc ; -\n")
@@ -329,3 +401,24 @@ async def test_only_the_extra_file_changed(db_session, monkeypatch, tmp_path) ->
     f.write_text("Acme ; Box, Box 2 ; 1 ; 4xg ; 1xdc ; -\n")
     assert await lib.ensure_bundled(db_session)
     assert await lib._count(db_session) == before + 1
+
+
+def test_one_spelling_per_maker() -> None:
+    """上游同一家廠牌有好幾種寫法（Netgear 與 NETGEAR）：匯入後只剩一種，廠牌清單才不會分成兩家。"""
+    rows = lib.load_bundle(lib.BUNDLED.read_bytes())["entries"] + lib._extra_rows()[1]
+    seen: dict[str, set[str]] = {}
+    for r in rows:
+        seen.setdefault(re.sub(r"[^a-z0-9]", "", r["manufacturer"].lower()), set()).add(r["manufacturer"])
+    assert {k: v for k, v in seen.items() if len(v) > 1} == {}
+    assert lib.maker_name("asrockrack") == "ASRock Rack" and lib.maker_name("Cisco") == "Cisco"
+
+
+async def test_makers_of_an_installed_library_are_merged(db_session, monkeypatch) -> None:
+    await lib.ensure_bundled(db_session)
+    e = await db_session.scalar(select(DeviceLibraryEntry).where(DeviceLibraryEntry.manufacturer == "GL.iNet").limit(1))
+    slug, e.manufacturer = e.slug, "GL-iNet"
+    await lib._put_state(db_session, extra="old")
+    await db_session.commit()
+    assert await lib.ensure_bundled(db_session) is True
+    db_session.expire_all()
+    assert (await db_session.get(DeviceLibraryEntry, slug)).manufacturer == "GL.iNet"

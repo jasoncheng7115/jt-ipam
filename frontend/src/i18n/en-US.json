@@ -2026,7 +2026,11 @@
     "bulk_err_not_found": "device not found",
     "rack_ears": "Installed",
     "rack_ears_hint": "Rack ears (mounting brackets) extend from both sides of a device and are screwed to the rack holes. A device without them sits on a shelf or rails, and the rack diagram shows only its chassis.",
-    "rack_ears_label": "Rack ears"
+    "rack_ears_label": "Rack ears",
+    "front_bezel": "Front bezel",
+    "front_bezel_default": "Model default ({s})",
+    "front_bezel_yes": "Fitted",
+    "front_bezel_no": "Not fitted"
   },
   "locations": {
     "site": "Site",
@@ -4965,7 +4969,12 @@
     "conflict_oob": "{name} out of bounds (U{u} + {size}U > {h}U rack)",
     "conflict_unpos": "{name} has no U position set",
     "width": "Width",
-    "zoom": "Zoom"
+    "zoom": "Zoom",
+    "bezels_hide": "Open bezels",
+    "bezels_show": "Close bezels",
+    "bezels_hint": "With the removable front bezels open, the drives and ports behind them are visible. Point at one device to switch only that one",
+    "bezel_open": "Open the bezel of this device",
+    "bezel_close": "Close the bezel of this device"
   },
   "request_detail": {
     "approved_ok": "Approved and IP allocated",
@@ -12101,7 +12110,8 @@
     "plate_line": "Line drawing",
     "plate_off": "Hidden",
     "plate_hint": "Without an uploaded picture, a drawing based on the specifications is shown. Drives and parts may be placed differently on the real device.",
-    "plate_notice": "Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models."
+    "plate_notice": "Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.",
+    "face_bezel": "Front (bezel)"
   },
   "rack_space": {
     "title": "Find space and reserve",

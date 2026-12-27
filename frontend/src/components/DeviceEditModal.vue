@@ -16,7 +16,7 @@ import {
 } from "@/api/basic";
 import { getRackDiagram, type RackDiagram } from "@/api/racks";
 import DeviceModelPicker, { type PickedModel } from "@/components/DeviceModelPicker.vue";
-import { applyDeviceModel, useLibraryModel } from "@/api/deviceModels";
+import { applyDeviceModel, cachedDeviceModel, useLibraryModel } from "@/api/deviceModels";
 import { useAuthStore } from "@/stores/auth";
 import JtDatePicker from "@/components/JtDatePicker.vue";
 import { LIFECYCLES } from "@/utils/deviceLifecycle";
@@ -72,14 +72,14 @@ const form = ref<{
   name: string; fqdn: string; type: string; vendor: string; model: string; serial: string;
   description: string; location_id: string | null; rack_id: string | null;
   u_position: number | null; u_size: number | null;
-  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean;
+  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; front_bezel: boolean | null;
   customer_id: string | null; primary_ip_id: string | null;
   lifecycle: DeviceLifecycle; asset_tag: string;
   purchased_on: string | null; warranty_until: string | null; support_until: string | null;
 }>({
   name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
   location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, customer_id: null, primary_ip_id: null, ...emptyAsset(),
+  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, customer_id: null, primary_ip_id: null, ...emptyAsset(),
 });
 function emptyAsset() {
   return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null };
@@ -144,6 +144,23 @@ async function loadLists() {
   void ensureCustomersLoaded();
 }
 
+/** 型號有畫前蓋板才問有沒有裝；設備圖的描述檔很大，要用到時才載入 */
+const bezel = ref<{ included: boolean } | null>(null);
+watch([modelId, () => props.show], async ([id, show]) => {
+  bezel.value = null;
+  if (!id || !show) return;
+  const [m, f] = await Promise.all([cachedDeviceModel(id), import("@/faceplate")]);
+  if (m && modelId.value === id) bezel.value = f.bezelOf(m);
+});
+const bezelChoice = computed({
+  get: () => (form.value.front_bezel === null ? "model" : form.value.front_bezel ? "yes" : "no"),
+  set: (v: string) => { form.value.front_bezel = v === "model" ? null : v === "yes"; },
+});
+const bezelOpts = computed(() => [
+  { value: "model", label: t("devices.front_bezel_default", { s: t(bezel.value?.included ? "devices.front_bezel_yes" : "devices.front_bezel_no") }) },
+  { value: "yes", label: t("devices.front_bezel_yes") }, { value: "no", label: t("devices.front_bezel_no") },
+]);
+
 function fillForm(d: Device | null) {
   if (d) {
     form.value = {
@@ -152,7 +169,7 @@ function fillForm(d: Device | null) {
       location_id: d.location_id, rack_id: d.rack_id, u_position: d.u_position, u_size: d.u_size,
       rack_face: (d as any).rack_face ?? null,
       rack_slot: (d as any).rack_slot ?? 0,
-      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true,
+      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, front_bezel: d.front_bezel ?? null,
       customer_id: d.customer_id ?? null, primary_ip_id: (d as any).primary_ip_id ?? null,
       lifecycle: d.lifecycle ?? "active", asset_tag: d.asset_tag ?? "", purchased_on: d.purchased_on ?? null,
       warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null,
@@ -166,7 +183,7 @@ function fillForm(d: Device | null) {
     form.value = {
       name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
       location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, customer_id: null, primary_ip_id: null, ...emptyAsset(),
+      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, customer_id: null, primary_ip_id: null, ...emptyAsset(),
     };
   }
 }
@@ -305,7 +322,7 @@ async function submit() {
       u_position: form.value.u_position, u_size: form.value.u_size,
       rack_face: form.value.rack_id ? form.value.rack_face : null,
       rack_slot: form.value.rack_id ? slotFor(widthParts.value, widthPos.value) : 0,
-      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears,
+      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears, front_bezel: form.value.front_bezel,
       // 層架才有層內位置；機櫃一律整層佔滿，與改版前行為相同
       rack_vslot: (form.value.rack_id && rackUsesLevels.value)
         ? slotFor(heightParts.value, heightPos.value) : 0,
@@ -424,6 +441,9 @@ async function submit() {
             </template>
             {{ t("devices.rack_ears_hint") }}
           </n-tooltip>
+        </n-form-item>
+        <n-form-item v-if="form.rack_id && !rackUsesLevels && bezel" :label="t('devices.front_bezel')">
+          <n-select v-model:value="bezelChoice" :options="bezelOpts" :consistent-menu-width="false" data-testid="device-front-bezel" />
         </n-form-item>
         <!-- 層內的上下位置：層架一層放得下疊起來的兩三台，也可以不放滿。
              機櫃沒有這個概念（一台就是佔滿整個 U），所以只在層架類出現。 -->

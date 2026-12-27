@@ -121,7 +121,7 @@ def _view(m: DeviceModel, used: int = 0) -> dict[str, Any]:
         "library_slug": m.library_slug, "customized": m.customized, "device_type": m.device_type,
         "u_height": float(m.u_height), "full_depth": m.full_depth, "airflow": m.airflow,
         "weight_kg": float(m.weight_kg) if m.weight_kg is not None else None, "planning_w": m.planning_w,
-        "components": lib.components_of(c),
+        "components": lib.components_of({**c, "weight_kg": m.weight_kg}, f"{m.manufacturer} {m.model}", float(m.u_height)),
         "has_front_image": svc.image_path(m, "front") is not None, "has_rear_image": svc.image_path(m, "rear") is not None,
         "notes": m.notes, "device_count": used, "updated_at": m.updated_at.isoformat() if m.updated_at else None,
     }

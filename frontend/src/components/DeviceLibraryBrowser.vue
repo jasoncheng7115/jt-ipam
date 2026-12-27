@@ -73,6 +73,8 @@ function onCheck(keys: DataTableRowKey[]) {
   chosen.value = next;
 }
 const specs = ref<Record<string, PlateModel>>({});
+/** 有前蓋板的型號：展開時蓋上、打開各畫一張 */
+const bezels = ref(new Set<string>());
 async function onExpand(keys: DataTableRowKey[]) {
   for (const k of keys.map(String)) if (!specs.value[k]) {
     try { const e = await getLibraryEntry(k); specs.value = { ...specs.value, [k]: { ...e, components: e.components! } }; }
@@ -83,7 +85,9 @@ const cols = computed<DataTableColumns<LibraryEntry>>(() => [
   ...(props.multiple ? [{ type: "selection" as const, disabled: (e: LibraryEntry) => !!e.model_id }] : []),
   { type: "expand", renderExpand: (e) => (specs.value[e.slug]
     ? h("div", { class: "dlb-plates" }, (["front", "rear"] as const).flatMap((side) => [
-      h("div", { class: "dlb-side" }, t(side === "front" ? "racks.face_front" : "racks.face_rear")), h(ModelFaceplate, { model: specs.value[e.slug], side })]))
+      ...(side === "front" && bezels.value.has(e.slug) ? [h("div", { class: "dlb-side" }, t("device_models.face_bezel")), h(ModelFaceplate, { model: specs.value[e.slug], side, bezel: true, bezelSet: true })] : []),
+      h("div", { class: "dlb-side" }, t(side === "front" ? "racks.face_front" : "racks.face_rear")), h(ModelFaceplate, { model: specs.value[e.slug], side, bezelSet: true,
+        onBezel: (v: boolean) => { if (v && side === "front") bezels.value = new Set(bezels.value).add(e.slug); } })]))
     : t("common.loading")) },
   { title: t("devices.vendor"), key: "manufacturer", width: 130, sorter: true, sortOrder: orderOf("manufacturer"), ellipsis: { tooltip: true } },
   { title: t("devices.model"), key: "model", minWidth: 190, sorter: true, sortOrder: orderOf("model"), render: (e) => h("div", null, [h("b", null, e.model),
@@ -142,9 +146,9 @@ const cols = computed<DataTableColumns<LibraryEntry>>(() => [
 <style scoped>
 .dlb-title { display: inline-flex; align-items: center; gap: 8px; }
 .dlb { display: flex; gap: 16px; }
-/* 廠牌欄與型號清單要一眼看出是兩塊：底色加一條分隔線 */
-.dlb-makers { flex: 0 0 226px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 6px 0 0 6px;
-  background: rgba(127, 127, 127, .07); border-right: 1px solid rgba(127, 127, 127, .35); }
+/* 廠牌欄與型號清單要一眼看出是兩塊：只用底色 */
+.dlb-makers { flex: 0 0 226px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 8px;
+  background: rgba(127, 127, 127, .07); }
 .dlb-list { overflow-y: auto; max-height: 540px; }
 .dlb-list button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

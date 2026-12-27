@@ -2900,6 +2900,7 @@ Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_s
 - [ ] Drawings of devices taller than 1U are fully visible; the lower half is not covered by the background colour
 - [ ] After changing `models.txt` or the library, `locate.test.ts` still passes: every physical port, power inlet and outlet of a drawn model has a socket (used to attach cables in the physical connection diagram)
 - [ ] After changing the shape rules (`device_shape.py`) or the conversion: raise `FORMAT_VERSION` and rebuild the bundled file; after an upgrade existing sites get the shapes and slots by themselves, and models with edited specifications stay as they are
+- [ ] Outline rules that decide by name alone (`_FIRST`) changed: no need to rebuild the bundled file, installed sites are corrected on upgrade (ensure_bundled knows the fingerprint of the rules); IndigoVision BX400 is a dome camera, IE300-12GP a DIN rail device, BX924 S4 a blade module
 - [ ] Models we add ourselves (`device_models_extra.txt`): every group names its source; they are still there after a weekly update and after an offline import; when the community data gains the same model, that one is used; the Models tab says how many were added
 - [ ] Check one camera, access point, desktop device, NAS, vertical PDU, DIN rail device and chassis: each is recognisable in both the realistic and the line style
 - [ ] "Detect" on the device form: a device with hardware details from LibreNMS, OCS or SNMP gets the right model; a virtual machine is told that nothing matches; without integration data and without a make and model it says what to do
@@ -2908,6 +2909,47 @@ Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_s
 - [ ] Rack colours: with gray, white or black on standard and industrial cabinets, the page (light and dark), the SVG / PNG / draw.io exports and the embedded diagram all change; racks without a choice look as before; shelves do not offer gray
 - [ ] Browsing the library: the list of makers and the list of models are clearly separated; "Front" and "Rear" line up to the left of the drawings
 - [ ] PowerStore, Everpure, QSAN and ThinkSystem DE can be found; chassis of different heights in one series (2U12, 2U24, 4U60) have different drawings
+- [ ] Drawings show the number of drive bays in the specification: 25 on a Dell PowerStore 500T, two rows with 48 in total on a NetApp AFF A800, 12 on the front of a QNAP TS-h1887XU-RP; models with top-loading drawers (PowerVault ME484) show only vents (`faceplate.test.ts`)
+- [ ] Drawings match the specification: network ports and PCIe slots of servers (Dell R650, R740, R750), an empty uplink slot on Catalyst 9300, four fans on Nexus 93180YC-EX, terminal blocks on DC models (Juniper EX3400-24T-DC), and no double Juniper ports (`faceplate.test.ts`)
+- [ ] Automatic layouts: 48 SFP and 8 QSFP on Extreme FabricEngine-7520-48Y-8C, two DC jacks and no fans on the rear of a FortiGate 80F, 24 bays on ASUS RS720-E11-RS24U, network ports of Hikvision DS-7732 on the rear, and punch-down blocks on the rear of copper patch panels (`locate.test.ts`)
+- [ ] When the front and the rear of a patch panel use the same port name, the two positions are kept apart (`locate.test.ts`)
+- [ ] In the rack, FortiGate 70G, EdgeRouter X and Cisco IE-4000 are drawn narrow and centred, without rack ears, no taller than their rack units; Cisco IE-4010 and MikroTik RB2011UiAS-RM stay full width (`faceplate.test.ts`, `test_device_library.py`)
+- [ ] The front of FortiGate 70G and 80F shows only the name and LEDs, with ports and power on the rear; FortiGate 90G has its ports on the front. Cisco ISR2911 has ports and module slots on the rear and the power inlet on the front; ISR4321 has both on the rear (`faceplate.test.ts`)
+- [ ] Large chassis show the power supplies on the documented side: Juniper MX960 and Cisco ASR1006 on the rear, Cisco Nexus 9508 and Catalyst 9410R on the front, Aruba 6405 with four inlets on the rear (`faceplate.test.ts`)
+- [ ] Avocent ACS, Raritan Dominion and Lantronix SLC show their ports on the rear; Opengear CM8100 and IM4200 on the front (`faceplate.test.ts`)
+- [ ] Riverbed CX3070, Luna T7, ATEN KN4116VA, Digi CM, Netgate 8200 and Cisco 1721 show their ports on the rear; Riverbed CX570, Tripp Lite B096 and Yeastar P550 on the front; Lantronix EMG8500 has Ethernet and SFP on the rear and the serial ports on the front (`faceplate.test.ts`)
+- [ ] Juniper EX4400-48T, Cisco Nexus 3048 and Arista 7280SR-48C6 show management and console on the rear, Arista 7280SE-72 and Extreme 5420M on the front; the Aruba 2930M module slot is on the rear, the EX4400 slot next to the ports (`faceplate.test.ts`)
+- [ ] Tripp-Lite PDU1215 shows one outlet on the front and twelve on the rear; no model draws a port on the other side than its name states (`locate.test.ts`)
+- [ ] Juniper QFX5130-48C has the management and console ports on the rear, EX2300-48MP on the front, and QFX5220-32CD shows six fan modules (`faceplate.test.ts`)
+- [ ] Extreme 5420F-48P-4XE shows three fans, one power inlet and one power module (`faceplate.test.ts`)
+- [ ] Palo Alto PA-415 has the power inlets on the front and PA-440 on the rear (`faceplate.test.ts`)
+- [ ] Allied Telesis x530-52GPXm shows two power inlets without power modules, and x950-28XSQ two modules at the left of six fans (`faceplate.test.ts`)
+- [ ] FortiGate 120G shows a power inlet at each end of the rear, 1200D two power supplies at the left bottom, 140E-POE the redundant power connector next to the inlet (`faceplate.test.ts`)
+- [ ] FortiSwitch 224E shows the console port and two inlets on the rear, FortiWeb 4000F two drive bays on the front (`faceplate.test.ts`)
+- [ ] NetApp AFF A250 shows two stacked controllers on the rear, AFF A70 four vertical slots at each side, DS460C fans at both sides and power supplies in the middle (`faceplate.test.ts`)
+- [ ] HPE ProLiant DL380p Gen8 shows its two power supplies one above the other at the right, DL180 G6 at the left with 12 drive bays on the front (`faceplate.test.ts`)
+- [ ] Dell PowerEdge R550 shows both power supplies side by side at the right, R750 and R6715 one at each end; Fujitsu RX2530 M6 and Cisco UCS C220 M3 show them at the left (`faceplate.test.ts`)
+- [ ] Dell PowerVault MD3260 shows fans at both sides, ME4084 five fans between the controllers and the power supplies, IBM FlashSystem 7300 a power supply at each side (`faceplate.test.ts`)
+- [ ] Nexus 9336C-SE1 shows six fan modules and Celestica D4040 five (`faceplate.test.ts`)
+- [ ] Meraki MS210-24 and ProCurve 2824 show one AC inlet and a redundant power connector; on Opengear OM2248 the front USB ports and USB A to H are found on the right side (`faceplate.test.ts`, `locate.test.ts`)
+- [ ] Arista 7160-48YC6 and Nokia 7220 IXR-D3L have one power supply at each end of the rear; Dell N3248TE has management and console on the front and two stacking ports on the rear; Juniper SRX300 is a desktop device with a DC jack; FortiAnalyzer 3100G shows 16 drives (`faceplate.test.ts`)
+- [ ] A fibre enclosure such as FS FHD-1UFCE shows its four slots (`faceplate.test.ts`)
+- [ ] Front bezel: with no setting, the rack diagram draws the bezel of a FlashArray//X70 R5 and not that of an R760; it appears on the R760 after choosing "Fitted" in the device form; models without a bezel have no "Front bezel" field (`test_rack_ears.py`, `faceplate.test.ts`)
+- [ ] Front bezel: "Open bezels" in the toolbar shows all drives, and the choice is kept after a reload; pointing at one device switches only that one; the rear view does not change
+- [ ] After an upgrade `devices.front_bezel` is empty and the rack diagram follows the model default (migration 0275)
+- [ ] Each maker has one spelling in the library (GL.iNet, ASRock Rack, DrayTek); a library imported before the upgrade is merged too (`test_device_library.py`)
+- [ ] Series drawings: models of one series with different port counts (Catalyst 2960X with 24 and 48 ports) look the same and each has the right number of ports; ports that the template does not mention are still drawn (`faceplate.test.ts`)
+- [ ] Rack devices whose specification lists no power supply show one power inlet on the rear, patch panels do not (`faceplate.test.ts`)
+- [ ] The maker pane of the library browser has only a background, no line on one side
+- [ ] Two power supplies on the rear of a Synology RS822RP+ and a Huawei S5735; 24 bays on the front and 12 on the rear of a Supermicro 847BE1C4 (`locate.test.ts`)
+- [ ] After an upgrade LANCOM LN-1700 and Extreme AP4020 are 0U and drawn as wireless access points (`test_device_library.py`)
+- [ ] Library corrections: RX1217 is 2U and RS822+ has four 1000base-t ports; a correction is not applied when the hash of the upstream file differs (`test_device_library.py`)
+- [ ] Library corrections: Catalyst 3850-24S shows 24 SFP ports and one module slot on the right; Yamaha SWX2110-16G has 16 ports
+- [ ] Outlets follow their type: eight C13 and one C19 on APC AP4423, ten NEMA outlets on AP4450A, round Schuko outlets on European strips; `locate` still finds every outlet
+- [ ] Multi-node models (Dell C6400) show four nodes on the rear and 24 bays on the front; the blades of FX2 stay on the front; QXS-424 has 24 bays on the front and two controllers on the rear
+- [ ] `locateDrives`: bay 1 is below bay 0 on Dell R540, bay 2 is right of bay 1 on Synology RS2421+, bay 1 is above bay 0 on Supermicro; the rear bays of R740xd are 24 to 27 (`locate.test.ts`)
+- [ ] A tape library (StoreEver MSL2024) has no disk bays on the front and two tape drives on the rear; ML350 Gen10 shows eight upright slots; the ports of Extreme VSP-7254XSQ and A10 Thunder 4440 are on the front
+- [ ] Industrial chassis: IPC-610-H can be found in the library and shows three 5.25-inch bays and one 3.5-inch bay on the front and 15 upright slots on the rear; ACP-4360 has exactly six trays; IPC847E shows its network ports on the rear
 - [ ] The notice about device drawings (our own, not manufacturer images) is in the library window, the model editor and the version page, and in the README, the installation guide and the website
 - [ ] An uploaded picture takes precedence over the drawing, and deleting it brings the drawing back; choosing a model downloads no picture from GitHub
 - [ ] Find space: units taken by a device or a reservation are not free; incomplete power data shows "Unknown"; a hint appears when a device in the rack has no U position

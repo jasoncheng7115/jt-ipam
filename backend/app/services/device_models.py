@@ -55,7 +55,7 @@ def library_view(e: DeviceLibraryEntry, *, full: bool = False) -> dict[str, Any]
         "outlets": len(d.get("outlets") or []),
     }
     if full:
-        out["components"] = lib.components_of(d)
+        out["components"] = lib.components_of(d, f"{e.manufacturer} {e.model}", float(e.u_height))
     return out
 
 
