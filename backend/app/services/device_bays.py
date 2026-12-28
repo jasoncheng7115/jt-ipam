@@ -24,8 +24,8 @@ _BAY_KIND: list[tuple[str, re.Pattern[str]]] = [
     ("pcie", re.compile(r"pci", re.I)),
     ("uplink", re.compile(r"network module|uplink|^vim\b|(?:expansion|extension) module", re.I)),
 ]
-#: 位置前面這些字只是種類的別稱，拿掉之後才是第幾槽
-_PREFIX = re.compile(r"^(?:psu|psm|pem|pwr|powersupply|power|ps|pm|pcie|pci|e|ocp|flexiblelom|flexlom|alom|lom|rndc|ndc|aiom|siom|boss"
+#: 位置前面這些字只是種類的別稱，拿掉之後才是第幾槽。`pcie` 由 pci＋e 比對，不另外列：同一段字有兩種拆法，回溯會倍增
+_PREFIX = re.compile(r"^(?:psu|psm|pem|pwr|powersupply|power|ps|pm|pci|e|ocp|flexiblelom|flexlom|alom|lom|rndc|ndc|aiom|siom|boss"
                      r"|networkmodule|uplink|vim|expansionmodule|extensionmodule|module|slot|bay)+(?=[a-z]?\d|[a-z]?$)")
 _GEN = re.compile(r"gen ?\d", re.I)                     # PCIe-Gen3-2 是第二槽，不是 32
 _HEIGHT = re.compile(r"\b(?:(fh|full[- ]?height)|(lp|low[- ]?profile))\b", re.I)

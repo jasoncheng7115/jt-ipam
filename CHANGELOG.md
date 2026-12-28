@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Fixed
+- **Slot names of a model**: long, repetitive names no longer slow processing down.
+
 ## [1.0.36] - 2026-12-28
 
 ### Added

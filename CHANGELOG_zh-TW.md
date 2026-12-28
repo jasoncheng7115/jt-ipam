@@ -4,6 +4,11 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [Unreleased]
+
+### 修正
+- **型號的插槽名稱**：很長又重複的名稱不再拖慢處理。
+
 ## [1.0.36] - 2026-12-28
 
 ### 新增

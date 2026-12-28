@@ -1,6 +1,8 @@
 """擴充槽與卡片型號：上游的名稱與位置 → 我們存的樣子（擴充卡第一階段）。"""
 from __future__ import annotations
 
+import time
+
 import pytest
 from app.services import device_bays as bays
 
@@ -91,3 +93,12 @@ def test_a_card_keeps_its_name_templates_and_description() -> None:
     assert psu["data"]["power"] == [{"name": "PSU", "media": "iec-60320-c14", "max_w": 750}]
     with pytest.raises(ValueError):
         bays.convert_module({"manufacturer": "Dell"})
+
+
+def test_a_long_repetitive_bay_name_is_handled_at_once() -> None:
+    """`pcie` 只能有一種拆法：以前也能拆成 pci＋e，名稱裡重複越多次、比對時間就倍增。"""
+    start = time.perf_counter()
+    assert bays._PREFIX.sub("", "pcie" * 5000 + "!") == "pcie" * 5000 + "!"
+    assert time.perf_counter() - start < 2
+    for text, left in (("pcie3", "3"), ("pcieslot2", "2"), ("pci1", "1"), ("e4", "4"), ("ocp", ""), ("slotpciea", "a")):
+        assert bays._PREFIX.sub("", text) == left

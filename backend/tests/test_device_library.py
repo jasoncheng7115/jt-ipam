@@ -23,6 +23,10 @@ def _no_extra(request, monkeypatch, tmp_path):
     if "gh" in request.fixturenames or "db_session" in request.fixturenames:
         monkeypatch.setattr(extra, "EXTRA", tmp_path / "none.txt")
 
+    async def offline() -> bytes:                              # 第二個來源也不可以真的連出去：GitHub 上有新的型號檔時，筆數就對不上
+        raise lib.LibraryError("cannot reach GitHub: no route")
+    monkeypatch.setattr(lib, "fetch_own", offline)
+
 SWITCH = """
 manufacturer: Acme
 model: Switch {n}
