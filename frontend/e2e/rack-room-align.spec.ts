@@ -6,6 +6,7 @@
  * 就比別人低個幾 px。差距很小，用看的只會覺得「地板高度好像不一樣」，要量。
  */
 import { test, expect } from "@playwright/test";
+import { pickSampleRoom } from "./helpers/rackRoom";
 
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
@@ -18,8 +19,7 @@ async function openRoom(page: any) {
   await page.waitForURL((u: URL) => !u.pathname.includes("/login"));
   await page.goto("/racks");
   await page.waitForTimeout(600);
-  await page.locator(".n-base-selection").first().click();       // 選機房
-  await page.locator(".n-base-select-option").first().click();
+  await pickSampleRoom(page);
   await page.locator(".rack-row .rack-frame").first().waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);                                // 等 ResizeObserver 回報
 }

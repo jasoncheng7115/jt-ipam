@@ -4,9 +4,53 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.37] - 2026-12-29
+
+### Added
+- **Racks take upright devices** (migration 0282): a long PDU is mounted in the side channel of a rack and takes no rack units.
+  - Choose "Upright at the side" in the device form, or press the plus sign in the side channel of the rack diagram. Set the side, the column, the lowest unit, the length and which way the cord leaves.
+  - Up to three columns on each side. The rack diagram, the exports, the embedded picture and the AI assistant know the position. A PDU longer than the rack is recorded as it is and marked.
+- **Desktop devices can stand on their side**: a Mac mini or a DGX Spark class machine is drawn upright when "Standing on its side" is ticked.
+- **Realistic drawings on shelves and side by side**: devices on a shelf, in a KALLAX or sharing a rack unit are drawn at their real size, standing on the shelf.
+- **More models and drawings**
+  - Power: FT, Powercom, IDEAL, Delta, Ablerex, SUNBOX and Aten.
+  - Mail security and archiving: Softnext, Cellopoint, Openfind, HGiga, Nusoft and AboCom.
+  - Redrawn after a comparison with photos: Apple, machines of the DGX Spark class, Shuttle, Ubiquiti, Mellanox SX6012, and many Cisco, HPE, Aruba, Dell, Juniper, Fortinet, Palo Alto, Arista, Extreme, Huawei, APC, Eaton, industrial network and storage models.
+  - More than one hundred Axiomtek models, and corrections to the existing ones from the data sheets.
+  - Aruba has an entry of its own in the list of makers.
+  - About one thousand further models measured one by one on photos: AIC, Infortrend, ASUS, ASRock Rack, Gigabyte, Chenbro, QCT, NetApp, Everpure, Nvidia, ASUSTOR, QNAP, Synology and others. All drawings were compared with photos a second and a third time and about 600 details corrected.
+  - About 9,600 network cameras are drawn with the real housing of the maker instead of a generic shape: Vivotek, LILIN, AVTech, GeoVision, Hikvision, Dahua, Uniview, TVT, i-PRO, Bosch, Sony, Hanwha, Reolink, VIGI and others. Rears that no source shows keep the generic drawing.
+  - About 430 models that had only one side drawn have the other side too.
+  - The external bays of 128 rack cases are drawn where they are, and 89 doors and panels count as removable front bezels.
+- **More front bezels**: Dell PowerEdge of the 12th, 13th and 17th generation, VxRail, PowerProtect DP4400, PowerVault ME4, ME5 and MD, DR4100, NX3240, and Cohesity C5000. The drives behind show through the openings.
+- **Accessories for external 5.25" and 3.5" bays** (migration 0281): choose what is installed under "Expansion slots" on the device page, the same way as expansion cards. For administrators only.
+  - **Built-in accessories**: common hot-swap racks for 2.5" and 3.5" drives, optical drives, and the GeneSys racks and internal brackets, 52 in total.
+  - **Quick custom**: number of drives, their size and the number of bays.
+  - **Accessories that take two or three bays**: the following bays name the accessory that covers them. When there are too few bays or one is taken, the change is refused and the message names the bay.
+  - **Shown in the drawings**: trays, locks and lights as on the real racks, in realistic and line drawings and in the rack diagram.
+- **GeneSys desktop chassis**: MINI-201B, MINI-205B, MINI-206B, MINI-204B-USB3 and MICRO-101B-USB3.
+- **GeneSys desktop chassis redrawn**: front and rear of MINI-202B, 203B, 204B and 207B, MICRO-100B to 103B and ATX-100B measured on photos of the real devices, with weights, expansion slots and drive bays.
+  - **Power supply of the MINI-203B**: choose 1U Flex or PS2 for the rear.
+  - **Door of the MICRO-100B**: the door counts as a front bezel and can be left out to see the 5.25" bays.
+- **GeneSys rack cases**: the external bays visible on the C238B, C260B, C330B, C335B, C338B, C430B, C440B, C480G, E266B, E266LB and ATX-101B can be clicked in the drawing to install an accessory.
+
+### Changed
+- The website introduces the realistic device drawings and the new floor plan, with screenshots in three languages.
+- **"Front drive bays" is now "Front layout"**, and the same for the rear, because it also selects the power supply.
+- **The linked model is shown where it matters**: the rack tooltip and the device page show the model chosen from the library; the text an integration reported is shown next to it.
+- **Drawings of tall devices** stand next to each other, front and rear; pictures of different height stand on the same line.
+- The menu for choosing a model is wider and shows the full name, and the small rack on the device page uses the full height next to the details.
 
 ### Fixed
+- **Pages load faster**
+  - nginx now compresses the program files of the web interface. Upgrading adds the setting; sites that set gzip themselves are left alone.
+  - The drawing data is split by manufacturer, and a page downloads only the manufacturers it shows: it used to be 15 MB at once, now about 0.1 MB first and about 0.02 to 0.2 MB per manufacturer.
+  - The drawing of a model is found faster.
+- **Small rack at the top right of the device page**: 80 cm wide racks no longer stick out of the right edge of the card.
+- **Phones**: cards use the narrower side margins again, so the content gets more width.
+- **Power sockets keep their real proportions** in the drawings, turned the way they are on the device. Figure-eight and cloverleaf inlets, US 20 A outlets and locking outlets have a shape of their own.
+- The columns of the port table on the device page no longer overlap.
+- **Decrypting a backup**: the documented command also works when the Python of the system lacks the `cryptography` package; it uses the Python of jt-ipam, or says what to install.
 - **Slot names of a model**: long, repetitive names no longer slow processing down.
 
 ## [1.0.36] - 2026-12-28

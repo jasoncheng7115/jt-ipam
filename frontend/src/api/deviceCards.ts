@@ -1,11 +1,15 @@
 /** 裝置上的擴充卡：看插槽、安裝、拆下、更換、換槽、埠對應。`dry_run` 只回會發生什麼 */
 import { apiClient } from "@/api/client";
 
-export type BayKind = "pcie" | "ocp" | "boss" | "uplink";
+/** od、fd：5.25 吋、3.5 吋外接槽，裝磁碟抽取架 */
+export type BayKind = "pcie" | "ocp" | "boss" | "uplink" | "od" | "fd";
+export const isDriveBay = (kind?: BayKind | null): boolean => kind === "od" || kind === "fd";
 export interface CardPortSpec { name: string; type?: string | null; media?: string | null }
 export interface CardModel {
   id: string | null; manufacturer: string; model: string; part_number: string | null; kind: BayKind; height: "fh" | "lp" | null;
   ports: CardPortSpec[]; customized: boolean; description: string | null;
+  /** 抽取架裝什麼（`6x2.5`、`ODD`；null＝面板上看不到）與占連續幾槽 */
+  drives: string | null; span: number;
   /** 選卡清單才有：站台裝了幾張、內建卡的代號、型號庫的代號 */
   used?: number; builtin?: string; library?: string;
 }
@@ -16,8 +20,10 @@ export interface DeviceBay {
   key: string; name: string; label: string; kind: BayKind; side: "front" | "rear" | null; height: "fh" | "lp" | null; position: string | null;
   /** 型號已經沒有這個槽，但卡還記著 */
   missing: boolean; card: InstalledCard | null;
+  /** 被前一槽的抽取架蓋住：那個抽取架的名稱；`room` 是從這一槽起連續空著幾槽（自己這一槽裝著的不算擋路） */
+  covered_by: string | null; room: number;
 }
-export type CardSource = { card_model_id: string } | { library: string } | { builtin: string } | { custom: { ports: number; media: string; height?: "fh" | "lp" | null } };
+export type CardSource = { card_model_id: string } | { library: string } | { builtin: string } | { custom: { ports: number; media: string; height?: "fh" | "lp" | null } } | { custom: { drives: number; size: string; span?: number } };
 export interface ExistingPort { id: string; name: string; mac_address: string | null; origin: string | null; cabled: boolean }
 export interface CardPlan {
   card_id?: string; slot: string; card: CardModel;
@@ -54,14 +60,14 @@ export async function updateCard(deviceId: string, cardId: string, body: { seria
 export async function pickCards(kind: BayKind, q = "", page = 1, limit = 30): Promise<{ used: CardModel[]; builtin: CardModel[]; library: { total: number; items: CardModel[] } }> {
   return (await apiClient.get("/api/v1/card-models", { params: { kind, q, page, limit } })).data;
 }
-export type CardType = "rj45" | "sfp" | "qsfp" | "fc" | "sas" | "boot" | "gpu" | "other";
+export type CardType = "rj45" | "sfp" | "qsfp" | "fc" | "sas" | "boot" | "gpu" | "other" | "d25" | "d35" | "dm2" | "de3" | "odd" | "bracket";
 export interface CardFit { total: number; types: { type: CardType; n: number; speeds: string[] }[] }
 const fits = new Map<string, Promise<CardFit>>();
 /** 裝得進這種插槽的卡各類型幾種。同一種插槽只問一次；站台新增自訂卡之後要 `forgetCardFit()` */
-export function cardsThatFit(kind: BayKind, height: "fh" | "lp" | null): Promise<CardFit> {
-  const key = `${kind}:${height ?? ""}`, had = fits.get(key);
+export function cardsThatFit(kind: BayKind, height: "fh" | "lp" | null, room = 1): Promise<CardFit> {
+  const drive = isDriveBay(kind) && room > 0, key = `${kind}:${height ?? ""}:${drive ? room : ""}`, had = fits.get(key);
   if (had) return had;
-  const r = apiClient.get("/api/v1/card-models/summary", { params: { kind, ...(height ? { height } : {}) } }).then((x) => x.data as CardFit);
+  const r = apiClient.get("/api/v1/card-models/summary", { params: { kind, ...(height ? { height } : {}), ...(drive ? { room } : {}) } }).then((x) => x.data as CardFit);
   fits.set(key, r);
   r.catch(() => fits.delete(key));
   return r;

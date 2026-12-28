@@ -694,8 +694,14 @@ async def update_device(
     if "type" in changes and changes["type"] != before["type"]:
         obj.type_source = "manual"
     # 放進機櫃時先防呆：U 位不可越界或與其他裝置（同安裝方向）重疊（與裝置匯入共用 services/device_write）
-    from app.services.device_write import PlacementError, check_placement, link_primary_ip
+    from app.services.device_write import (
+        PlacementError,
+        check_placement,
+        link_primary_ip,
+        settle_mount,
+    )
     try:
+        settle_mount(obj, changes)
         await check_placement(session, obj, exclude_device_id=obj.id)
     except PlacementError as exc:
         raise HTTPException(status_code=409, detail=detail_of(exc, "rack_placement_error")) from exc

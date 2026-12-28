@@ -145,6 +145,35 @@ def _part_geom(dev: dict[str, Any], rack_left: float,
     return x, max(w, 2.0), x + max(w, 2.0) / 2
 
 
+#: 直立裝在側邊的裝置（長條 PDU）畫多寬：市售多為 56 mm
+SIDE_DEVICE_MM = 56.0
+
+
+def _side_devices(devices: list[dict[str, Any]], x_left: float, x_right: float, side: float, bounds: list[float], rows: int) -> list[str]:
+    """直立裝在走線空間的裝置。嵌入圖不分正反面，都從正面看：裝在背面的左右對調。名稱直著寫。"""
+    mine = [d for d in devices if d.get("side_mount")]
+    if not mine or side <= 0:
+        return []
+    cols = max(int(d.get("side_col") or 0) for d in mine) + 1
+    w = min(SIDE_DEVICE_MM * RACK_REF_WIDTH_PX / RACK_REF_WIDTH_MM, side / cols)
+    out: list[str] = []
+    for d in mine:
+        left = (d["side_mount"] == "left") != (d.get("rack_face") == "rear")
+        col, lo = int(d.get("side_col") or 0), max(1, int(d.get("side_u") or 1))
+        hi = min(rows, lo + int(d.get("side_len") or rows) - 1)
+        if lo > rows:
+            continue
+        x = x_left + side - (col + 1) * w if left else x_right + col * w
+        y0, y1 = bounds[rows - hi], bounds[rows - lo + 1]
+        cx, cy = x + w / 2, (y0 + y1) / 2
+        out.append(f'<rect class="rack-side-device" x="{x + 1:.2f}" y="{y0:.2f}" width="{w - 2:.2f}" height="{y1 - y0:.2f}" rx="2" '
+                   f'fill="{_COLORS.get(str(d.get("type") or ""), _DEFAULT_COLOR)}" stroke="rgba(0,0,0,0.35)"><title>{_esc(d.get("name"))}</title></rect>')
+        if w >= 12:
+            out.append(f'<text x="{cx:.2f}" y="{cy:.2f}" transform="rotate(-90 {cx:.2f} {cy:.2f})" text-anchor="middle" dominant-baseline="central" '
+                       f'font-size="11" font-weight="bold" fill="#ffffff">{_esc(d.get("name"))}</text>')
+    return out
+
+
 def build_rack_svg(name: str, u_height: int, devices: list[dict[str, Any]],
                    *, kind: str | None = None, width_mm: int | None = None,
                    row_height_mm: int | None = None,
@@ -524,6 +553,10 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
         if kind in ("rack", "industrial") and (top_px or bl[-1]):
             body += _cabinet_panels(_palette(kind, finish), rack_left, COL_W, edge, top, top_px, bounds[rows_drawn],
                                     bl[-1])
+        if channels:
+            # 最下面那一列的邊界含底座：裝置的下緣停在 U1 的底
+            inner = [*bounds[:-1], bounds[rows_drawn] - bl[-1]]
+            body += _side_devices(devices, rack_left - edge, rack_left + COL_W + _RAIL_W, side, inner, rows_drawn)
 
     p: list[str] = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '

@@ -48,7 +48,7 @@ function portRows(ports: Port[], max: number, stacked = true, room = 420, split 
 /** 直流供電：機房設備是端子台（型號帶 DC），其他是變壓器的圓孔 */
 const DC = /^dc-|molex/i;
 export const DC_NAME = /[- ]DC\b|-48V/i;
-const inlet = (media: string | null | undefined, name: string) => (/^usb/i.test(media ?? "") ? "usbc:in" : /c20$/i.test(media ?? "") ? "iecl:in" : !DC.test(media ?? "") ? "iec" : DC_NAME.test(name) || /rugged|sg1595r/i.test(name) ? "dct" : "dc");
+const inlet = (media: string | null | undefined, name: string) => (/^usb/i.test(media ?? "") ? "usbc:in" : /c20$/i.test(media ?? "") ? "iecl:in" : /c8$/i.test(media ?? "") ? "iece:in" : /c6$/i.test(media ?? "") ? "iecc:in" : !DC.test(media ?? "") ? "iec" : DC_NAME.test(name) || /rugged|sg1595r/i.test(name) ? "dct" : "dc");
 /** 規格裡的名稱寫明在哪一面（Front USB、Rear Outlet 3） */
 export const sideOf = (name: string): "front" | "rear" | null => /\bfront\b(?![- ]?end)/i.test(name) ? "front" : /\brear\b/i.test(name) ? "rear" : null;
 /** 每個插座在哪一面；只有一部分寫明時，其餘的在另一面。都沒寫就是空的 */

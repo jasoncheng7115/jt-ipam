@@ -22,6 +22,7 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -118,8 +119,13 @@ class CardModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     #: 自己填的規格，不是型號庫或內建的
     customized: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    #: 5.25 吋、3.5 吋外接槽的配件裝什麼：`6x2.5`、`4xM.2`、`ODD`；NULL＝面板上看不到（內部轉接架），或不是這種配件
+    drives: Mapped[str | None] = mapped_column(String(16))
+    #: 占連續幾槽（3 顆 3.5 吋的抽取架占兩個 5.25 吋槽）
+    span: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1", nullable=False)
 
-    __table_args__ = (CheckConstraint("height IS NULL OR height IN ('fh','lp')", name="ck_card_models_height"),)
+    __table_args__ = (CheckConstraint("height IS NULL OR height IN ('fh','lp')", name="ck_card_models_height"),
+                      CheckConstraint("span BETWEEN 1 AND 6", name="ck_card_models_span"))
 
 
 class DeviceCard(Base, UUIDPrimaryKeyMixin, TimestampMixin):

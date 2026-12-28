@@ -106,6 +106,27 @@ def test_decrypt_tool_is_standalone() -> None:
             assert not any(a.name.startswith("app") for a in node.names)
 
 
+def test_decrypt_tool_without_cryptography(tmp_path) -> None:
+    """系統的 python3 多半沒有 cryptography：主機上有 jt-ipam 就改用它的 venv，沒有就說要裝什麼，不要噴 traceback。"""
+    import shutil
+    import subprocess
+    import sys
+    tool = tmp_path / "backend" / "app" / "services" / "backup_crypt.py"
+    tool.parent.mkdir(parents=True)
+    shutil.copy(bc.__file__, tool)
+    cmd = [sys.executable, "-I", "-S", str(tool), "decrypt", "a b.jtbak", "--out", "x"]    # -S：看不到 site-packages
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    assert r.returncode == 3
+    assert "python3-cryptography" in r.stderr and "Traceback" not in r.stderr
+    venv = tmp_path / "backend" / ".venv" / "bin" / "python"
+    venv.parent.mkdir(parents=True)
+    venv.write_text('#!/bin/sh\nfor a in "$@"; do echo "[$a]"; done\n')
+    venv.chmod(0o755)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=False)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split("\n")[:5] == [f"[{tool}]", "[decrypt]", "[a b.jtbak]", "[--out]", "[x]"]
+
+
 def test_cli_exit_codes(tmp_path, monkeypatch) -> None:
     from app.cli import backup_encrypt
 

@@ -118,6 +118,10 @@ FINISHES: dict[str, tuple[str, ...]] = {
 }
 
 
+#: 側邊有走線空間、裝得了直立 PDU 的型態
+SIDE_KINDS = frozenset({"rack", "industrial"})
+
+
 def uses_rack_units(kind: str | None) -> bool:
     """這個型態的列是「U」還是「層」—— 畫面標籤與說明文字都看它。"""
     # 未知型態一律當標準機櫃 —— 跟 rack_defaults 與前端的 usesLevels 同一個規則；
@@ -452,6 +456,27 @@ async def assert_placement_ok(
         from app.services.rack_space import assert_not_reserved
         await assert_not_reserved(session, rack_id=rack_id, u_position=u_position, u_size=u_size,
                                   rack_face=rack_face, exclude_id=exclude_reservation_id)
+
+
+async def assert_side_ok(session: AsyncSession, *, rack_id: uuid.UUID, face: str | None, side: str, col: int, u: int, length: int | None,
+                         exclude_device_id: uuid.UUID | None = None) -> int:
+    """直立裝在側邊走線空間的位置合不合法；回長度（沒給就是從下緣到櫃頂）。
+
+    比機櫃長的不擋：實物就是那麼長，照實記錄、圖上提醒（`side_too_long`）。
+    """
+    rack = await session.get(Rack, rack_id)
+    if rack is None:
+        raise RackPlacementError("機櫃不存在", code="rack_not_found")
+    if rack.kind not in SIDE_KINDS:
+        raise RackPlacementError("只有標準機櫃與工業機櫃的側邊可以直立安裝", code="rack_side_unsupported")
+    if u > rack.u_height:
+        raise RackPlacementError(f"超出機櫃範圍：U{u}", code="rack_out_of_range", bottom=u, top=u, name=rack.name, height=rack.u_height)
+    size = length or rack.u_height - u + 1
+    for d in (await session.execute(select(Device).where(Device.rack_id == rack_id, Device.side_mount == side, Device.side_col == col))).scalars():
+        lo = d.side_u or 1
+        if d.id != exclude_device_id and (d.rack_face or "rear") == (face or "rear") and lo < u + size and u < lo + (d.side_len or rack.u_height):
+            raise RackPlacementError(f"與「{d.name}」裝在同一個位置；請換一排或另一側", code="rack_side_overlap", name=d.name)
+    return size
 
 
 async def assert_rack_height_ok(

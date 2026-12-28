@@ -7,8 +7,9 @@ import { getLibraryEntry } from "@/api/deviceModels";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
+import UprightPlate from "@/components/UprightPlate.vue";
 import { layoutLabel } from "@/composables/layoutLabel";
-import { isTall, layoutsOf, type PlateModel } from "@/faceplate";
+import { isTall, isUpright, layoutsOf, loadPlates, type PlateModel } from "@/faceplate";
 import { CancelIcon, EyeIcon } from "@/icons";
 
 /** 站台的型號（可能有自己上傳的照片），或型號庫的一筆（清單上沒帶規格時自己去讀） */
@@ -23,8 +24,9 @@ const shown = ref<ZoomModel | null>(null), spec = ref<PlateModel | null>(null), 
 watch(() => props.model, async (m) => {
   if (!m) return;
   shown.value = m; bezel.value = false; failed.value = false; pick.value = {};
-  spec.value = m.components ? { ...m, components: m.components } : null;
-  if (spec.value || !m.slug) return;
+  spec.value = null;
+  if (m.components) { const own = { ...m, components: m.components }; await loadPlates(m.manufacturer).catch(() => undefined); if (props.model === m) spec.value = own; return; }
+  if (!m.slug) return;
   try { const e = await getLibraryEntry(m.slug); if (props.model === m && e.components) spec.value = { ...e, components: e.components }; }
   catch { failed.value = true; }
 }, { immediate: true });
@@ -37,6 +39,8 @@ const choices = computed(() => (["front", "rear"] as const).flatMap((side) => {
 }));
 /** 高的設備正面與背面左右並排（使用者 2026-12-28） */
 const beside = computed(() => !!spec.value && isTall(spec.value));
+/** 直立裝的長條 PDU：立起來看。有上傳照片的照原樣排 */
+const upright = computed(() => !!spec.value && isUpright(spec.value) && !photo("front") && !photo("rear"));
 const fit = computed<[string, string]>(() => ["100%", beside.value ? "58vh" : "46vh"]);
 const photo = (side: "front" | "rear") => !!shown.value?.id && !!(side === "front" ? shown.value.has_front_image : shown.value.has_rear_image);
 </script>
@@ -48,7 +52,8 @@ const photo = (side: "front" | "rear") => !!shown.value?.id && !!(side === "fron
       <label v-for="c in choices" :key="c.side">{{ t(c.side === "front" ? "devices.front_layout" : "devices.rear_layout") }}
         <n-select :value="c.value" :options="c.options" size="small" :consistent-menu-width="false" @update:value="(v: string) => { pick = { ...pick, [c.side]: v }; }" /></label>
     </div>
-    <div v-if="spec" class="pz" :class="{ beside }" data-testid="plate-zoom">
+    <UprightPlate v-if="spec && upright" :model="spec" :layout="pick" height="68vh" data-testid="plate-zoom" />
+    <div v-else-if="spec" class="pz" :class="{ beside }" data-testid="plate-zoom">
       <figure v-if="bezel"><figcaption>{{ t("device_models.face_bezel") }}</figcaption><ModelFaceplate :model="spec" side="front" bezel :fit="fit" :layout="pick" :bezel-set="true" /></figure>
       <figure v-for="s in (['front', 'rear'] as const)" :key="s">
         <figcaption>{{ t(s === "front" ? "racks.face_front" : "racks.face_rear") }}</figcaption>
@@ -78,7 +83,9 @@ const photo = (side: "front" | "rear") => !!shown.value?.id && !!(side === "fron
 .pz :deep(img) { width: 100%; max-height: 46vh; }
 /* 並排：兩張以上一起放得下，窄的畫面自動換行 */
 .pz.beside { flex-flow: row wrap; justify-content: center; }
-.pz.beside figure { flex: 1 1 260px; max-width: 580px; }
+/* 高度不同的（正面有天線、背面只有機身）下緣對齊，像放在同一個桌面上 */
+.pz.beside figure { flex: 1 1 260px; max-width: 580px; display: flex; flex-direction: column; }
+.pz.beside figcaption + * { margin-top: auto; }
 .pz.beside :deep(img) { max-height: 58vh; }
 .pz-note { font-size: 12px; opacity: .65; margin: 12px 0; }
 </style>

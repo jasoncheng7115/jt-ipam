@@ -1,0 +1,56 @@
+# 5.25 吋與 3.5 吋外接槽的配件：代號 ; 廠牌 ; 型號 ; 槽（od 5.25 吋、fd 3.5 吋、pcie） ; 占幾槽 ; 裝什麼 ; 說明
+# 裝什麼：`數量x尺寸`（2.5、3.5、M.2、E3.S）、ODD（光碟機）、-（面板看不到，外觀維持原本的蓋板）。
+# 代號存在裝置上，寫了就不要改。通用的沒有廠牌。
+od-1x3.5 ; ; 1 x 3.5" hot-swap ; od ; 1 ; 1x3.5 ;
+od-2x2.5 ; ; 2 x 2.5" hot-swap ; od ; 1 ; 2x2.5 ;
+od-4x2.5 ; ; 4 x 2.5" hot-swap ; od ; 1 ; 4x2.5 ;
+od-6x2.5 ; ; 6 x 2.5" hot-swap ; od ; 1 ; 6x2.5 ;
+od-8x2.5 ; ; 8 x 2.5" hot-swap ; od ; 1 ; 8x2.5 ;
+od-3x3.5 ; ; 3 x 3.5" hot-swap (2 bays) ; od ; 2 ; 3x3.5 ;
+od-4x3.5 ; ; 4 x 3.5" hot-swap (3 bays) ; od ; 3 ; 4x3.5 ;
+od-5x3.5 ; ; 5 x 3.5" hot-swap (3 bays) ; od ; 3 ; 5x3.5 ;
+od-odd ; ; Optical drive ; od ; 1 ; ODD ;
+fd-1x2.5 ; ; 1 x 2.5" hot-swap ; fd ; 1 ; 1x2.5 ;
+fd-2x2.5 ; ; 2 x 2.5" hot-swap ; fd ; 1 ; 2x2.5 ;
+# GeneSys（台灣工控）抽取架：https://www.genesysgroup.com.tw/c-mobilerack.htm
+gs-rw1m2-pciex4 ; GeneSys ; RW1M2-PCIeX4 ; pcie ; 1 ; - ; 1 x M.2 NVMe 64G
+gs-rw2m2-pciex16 ; GeneSys ; RW2M2-PCIeX16 ; pcie ; 1 ; - ; 2 x M.2 NVMe 64G
+gs-rw1-m2 ; GeneSys ; RW1-M2 ; fd ; 1 ; 1xM.2 ; 1 x M.2 NVMe
+gs-rw2-m2 ; GeneSys ; RW2-M2 ; fd ; 1 ; 2xM.2 ; 2 x M.2 NVMe
+gs-rw125-nvme ; GeneSys ; RW125-NVMe ; fd ; 1 ; 1x2.5 ; 1 x 2.5" NVMe 64G
+gs-rw125-12g ; GeneSys ; RW125-12G ; fd ; 1 ; 1x2.5 ; 1 x 2.5" SATA/SAS 12G
+gs-tl125-12g ; GeneSys ; TL125-12G ; fd ; 1 ; 1x2.5 ; 1 x 2.5" SATA/SAS 12G, trayless
+gs-rw225-e3.s ; GeneSys ; RW225-E3.S ; fd ; 1 ; 2xE3.S ; 2 x E3.S NVMe 128G
+gs-rw225-slimsas8i ; GeneSys ; RW225-SlimSAS8i ; fd ; 1 ; 2x2.5 ; 2 x 2.5" NVMe 64G
+gs-rw225-sas ; GeneSys ; RW225-SAS ; fd ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS 12G
+gs-tl225nvmo ; GeneSys ; TL225NVMO ; fd ; 1 ; 2x2.5 ; 2 x 2.5" NVMe 64G, trayless
+gs-tl225 ; GeneSys ; TL225 ; fd ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS 12G, trayless
+gs-rw4m2 ; GeneSys ; RW4M2 ; od ; 1 ; 4xM.2 ; 4 x M.2 NVMe 64G
+gs-rw8m2 ; GeneSys ; RW8M2 ; od ; 1 ; 8xM.2 ; 8 x M.2 NVMe 64G
+gs-rw135-pwr ; GeneSys ; RW135-PWR ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA/SAS 12G
+gs-rw135-12g ; GeneSys ; RW135-12G ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA/SAS 12G
+gs-tl135-12g ; GeneSys ; TL135-12G ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA/SAS 12G, trayless
+gs-rw225-slimsas4i ; GeneSys ; RW225-SlimSAS4i ; od ; 1 ; 2x2.5 ; 2 x 2.5" NVMe 64G
+gs-rw225-nvme ; GeneSys ; RW225-NVMe ; od ; 1 ; 2x2.5 ; 2 x 2.5" NVMe 64G
+gs-rw225-12g ; GeneSys ; RW225-12G ; od ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS 12G
+gs-rw625-12g ; GeneSys ; RW625-12G ; od ; 1 ; 6x2.5 ; 6 x 2.5" SATA/SAS 12G
+gs-rw825-12g ; GeneSys ; RW825-12G ; od ; 1 ; 8x2.5 ; 8 x 2.5" SATA/SAS 12G
+gs-rw425-mcio ; GeneSys ; RW425-MCIO ; od ; 1 ; 4x2.5 ; 4 x 2.5" NVMe 128G
+gs-rw425-slimsas4i ; GeneSys ; RW425-SlimSAS4i ; od ; 1 ; 4x2.5 ; 4 x 2.5" NVMe 64G
+gs-rw425-nvme ; GeneSys ; RW425-NVMe ; od ; 1 ; 4x2.5 ; 4 x 2.5" NVMe 64G
+gs-rw425-12g-ms ; GeneSys ; RW425-12G-MS ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS 12G
+gs-rw425-12g ; GeneSys ; RW425-12G ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS 12G
+gs-rw425 ; GeneSys ; RW425 ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS 6G
+gs-rw335-12g ; GeneSys ; RW335-12G ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS 12G
+gs-tl335-12g ; GeneSys ; TL335-12G ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS 12G, trayless
+gs-rw435-12g-ms ; GeneSys ; RW435-12G-MS ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G
+gs-rw435-12g ; GeneSys ; RW435-12G ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G
+gs-tl435-12g-ms ; GeneSys ; TL435-12G-MS ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G, trayless
+gs-tl435-12g ; GeneSys ; TL435-12G ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G, trayless
+gs-rw535-12g ; GeneSys ; RW535-12G ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS 12G
+gs-tl535-12g ; GeneSys ; TL535-12G ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS 12G, trayless
+gs-rw225-nvme-u ; GeneSys ; RW225-NVMe-U ; od ; 1 ; 2x2.5 ; 2 x 2.5" NVMe 32G, 2 x USB3
+gs-rw825-1525 ; GeneSys ; RW825-1525 ; od ; 1 ; 8x2.5 ; 8 x 2.5" SATA/SAS 6G
+gs-25-35-bk ; GeneSys ; 25-35-BK ; od ; 1 ; - ; Internal bracket: 1 x 3.5" or 2 x 2.5"
+gs-2525to3hdbk ; GeneSys ; 2525TO3HDBK ; od ; 2 ; - ; Internal bracket: 3 x 3.5"
+gs-3525to5hdbk ; GeneSys ; 3525TO5HDBK ; od ; 3 ; - ; Internal bracket: 5 x 3.5"

@@ -19,13 +19,14 @@ async def test_ears_and_depth_reach_the_diagram(db_session):
     await db_session.flush()
     db_session.add_all([
         Device(name="with", type="server", rack_id=rack.id, u_position=1, u_size=2, device_model_id=model.id),
-        Device(name="without", type="server", rack_id=rack.id, u_position=5, u_size=2, rack_ears=False, front_bezel=False),
+        Device(name="without", type="server", rack_id=rack.id, u_position=5, u_size=2, rack_ears=False, front_bezel=False, on_edge=True),
         Device(name="bezel", type="server", rack_id=rack.id, u_position=8, u_size=2, front_bezel=True),
     ])
     await db_session.commit()
     out = {d.name: d for d in (await rack_diagram(rack.id, None, db_session)).devices}
     assert out["with"].rack_ears is True
     assert out["without"].rack_ears is False
+    assert (out["with"].on_edge, out["without"].on_edge) == (False, True)
     assert out["with"].photo["full_depth"] is True
     assert out["without"].photo is None
     # 前蓋板：沒設定的照型號預設（None），有設定的照設定

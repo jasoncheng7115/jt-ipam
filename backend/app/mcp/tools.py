@@ -932,7 +932,7 @@ async def list_racks(
         for rid, *dev in (await session.execute(
             select(Device.rack_id, Device.name, Device.type, Device.u_position, Device.u_size,
                    Device.rack_face, Device.rack_slot, Device.rack_slot_span,
-                   Device.rack_vslot, Device.rack_vslot_span)
+                   Device.rack_vslot, Device.rack_vslot_span, Device.side_mount)
             .where(in_values(Device.rack_id, [r.id for r, _n in rows]))
             .order_by(Device.rack_id, Device.u_position)
         )).all():
@@ -953,7 +953,7 @@ async def list_racks(
         # 每一列被佔掉多少「面積」：橫向比例 × 層內上下比例。只數「有沒有東西」會把
         # 一層放了一台半寬裝置的情況當成整層滿了。
         area: dict[int, float] = {}
-        for (_n, _t, pos, sz, _f, _hs, hsp, _vs, vsp) in devs:
+        for (_n, _t, pos, sz, _f, _hs, hsp, _vs, vsp, _side) in devs:
             if pos is None:
                 continue
             frac = ((float(hsp or RACK_SLOTS) / RACK_SLOTS)
@@ -989,8 +989,10 @@ async def list_racks(
                 {"name": n, "type": t, "u_position": pos, "u_size": sz, "rack_face": f,
                  # 橫向：起始格與跨幾格（整列＝0/60）；層內上下：同一套 60 格
                  "rack_slot": hs, "rack_slot_span": hsp,
-                 "rack_vslot": vs, "rack_vslot_span": vsp}
-                for (n, t, pos, sz, f, hs, hsp, vs, vsp) in devs
+                 "rack_vslot": vs, "rack_vslot_span": vsp,
+                 # 直立裝在側邊（長條 PDU）：不佔 U 位
+                 **({"side_mount": sm} if sm else {})}
+                for (n, t, pos, sz, f, hs, hsp, vs, vsp, sm) in devs
             ],
             "description": rack.description,
             # 編輯表單的其餘欄位：排序編號、U 編號方向、示意圖呈現面、表面顏色、實體尺寸（mm）、
@@ -1057,6 +1059,12 @@ async def list_locations(
     } for loc in rows]
     return {"locations": out, "count": len(out), **_page(total, len(out)),
             **({"summary": summary} if summary is not None else {})}
+
+
+def _side_mount(d: Any) -> dict[str, Any]:
+    """直立裝在機櫃側邊的（長條 PDU）：不佔 U 位，沒有 u_position 不代表沒放好。佔 U 位的不列。"""
+    return {"side_mount": {"side": d.side_mount, "seen_from": d.rack_face or "rear", "column": d.side_col, "bottom_u": d.side_u,
+                           "length_u": d.side_len}} if d.side_mount else {}
 
 
 def _lifecycle(d: Device) -> dict[str, Any]:
@@ -1154,6 +1162,7 @@ async def list_devices(
             # AI 眼裡是同一個位置（60 格網格，整列＝0/60）
             "rack_slot": d.rack_slot, "rack_slot_span": d.rack_slot_span,
             "rack_vslot": d.rack_vslot, "rack_vslot_span": d.rack_vslot_span,
+            **_side_mount(d),
             "rack_id": str(d.rack_id) if d.rack_id else None,
             "group": ({"name": groups[d.group_id].name, "kind": groups[d.group_id].kind, "role": d.group_role,
                        "order": d.group_order} if d.group_id in groups else None),
@@ -1309,7 +1318,7 @@ async def get_device(
               "peer_device": peer_devs.get(pd), "peer_port": pn if pd in peer_devs else None}
              for n, t, m, d, pn, pd in port_rows]
     from app.services.device_cards import card_name, device_cards
-    cards = [{"slot": b["label"], "card": card_name(b["card"]["card"]), "serial": b["card"]["serial"], "notes": b["card"]["notes"],
+    cards = [{"slot": b["label"], "card": card_name(b["card"]["card"]), **({"drives": b["card"]["card"]["drives"]} if b["card"]["card"]["drives"] else {}), "serial": b["card"]["serial"], "notes": b["card"]["notes"],
               "ports": [p["name"] for p in b["card"]["ports"]]} for b in (await device_cards(session, dev))["bays"] if b["card"]]
     # LibreNMS 與其他整合（與 REST /devices/{id}/librenms、/integrations 同一份資料、同一層權限：裝置可讀）
     from app.api.v1.endpoints.devices import get_device_integrations, get_device_librenms
@@ -1329,6 +1338,7 @@ async def get_device(
         # 列內的橫向與上下位置（60 格網格，整列＝0/60）
         "rack_slot": dev.rack_slot, "rack_slot_span": dev.rack_slot_span,
         "rack_vslot": dev.rack_vslot, "rack_vslot_span": dev.rack_vslot_span,
+        **_side_mount(dev),
         "rack": rack_info,
         # 裝置群組（堆疊／HA／叢集）：同組成員、角色與序號、整組共用的 IP（只列看得到的）
         "group": await _device_group(session, dev, vis, vis_ip),

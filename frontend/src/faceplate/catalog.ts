@@ -17,7 +17,7 @@ function pattern(name: string): RegExp | null {
   return new RegExp(`^${body}$`, "i");
 }
 export function parseCatalog(raw: string): Entry[] {
-  const parts = new Map<string, string>(), fill = (s: string) => s.replace(/(?<!\w)@(\w+)/g, (m, k: string) => parts.get(k) ?? m);
+  const parts = new Map<string, string>(), fill = (s: string) => s.replace(/(?<![\w~^<>])@(\w+)/g, (m, k: string) => parts.get(k) ?? m);
   const out: Entry[] = [], lines = raw.split("\n").filter((l) => l.trim() && !l.startsWith("#")), DEF = /^@(\w+) = (.*)$/;
   for (const l of lines) { const def = DEF.exec(l); if (def) parts.set(def[1], fill(def[2].trim())); }      // 片段先收齊：可以寫在用到它的行後面
   for (const line of lines) {
@@ -27,14 +27,22 @@ export function parseCatalog(raw: string): Entry[] {
   }
   return out;
 }
+interface Glob { e: Entry; i: number; head: string }
 export function finder(entries: Entry[]): (name: string) => Entry | null {
-  const exact = new Map<string, Entry[]>(), globs = entries.filter((e) => e.match), seen = new Map<string, Entry | null>();
-  for (const e of entries) if (!e.match) exact.set(keyOf(e.name), [...(exact.get(keyOf(e.name)) ?? []), e]);
+  // 有 `*`、`{}` 的有好幾千條，逐條試正規式一個型號要幾毫秒：先用第一個字（廠牌）與前面固定的字篩過，再試
+  const exact = new Map<string, Entry[]>(), seen = new Map<string, Entry | null>(), loose: Glob[] = [], byWord = new Map<string, Glob[]>();
+  entries.forEach((e, i) => {
+    if (!e.match) return;
+    const head = e.name.slice(0, e.name.search(/[*{]/)).toLowerCase().replace(/\s+/g, " "), word = head.includes(" ") ? head.slice(0, head.indexOf(" ")) : null;
+    if (word === null) loose.push({ e, i, head }); else byWord.set(word, [...(byWord.get(word) ?? []), { e, i, head }]);
+  });
+  const globsFor = (k: string) => [...loose, ...(byWord.get(k.split(" ", 1)[0]) ?? [])].filter((g) => k.startsWith(g.head) && g.e.match!.test(k)).sort((a, b) => a.i - b.i).map((g) => g.e);
+  for (const e of entries) if (!e.match) { const k = keyOf(e.name), same = exact.get(k); if (same) same.push(e); else exact.set(k, [e]); }
   return (name) => {
     const k = keyOf(name);
     let hit = seen.get(k);
     if (hit === undefined) {
-      const all = [...(exact.get(k) ?? []), ...globs.filter((e) => e.match!.test(k))];
+      const all = [...(exact.get(k) ?? []), ...globsFor(k)];
       hit = all[0] ?? null;
       if (hit && !hit.size && !(hit.front && hit.rear)) {
         const part = (side: "front" | "rear") => all.find((e) => !e.size && e[side])?.[side] ?? "";

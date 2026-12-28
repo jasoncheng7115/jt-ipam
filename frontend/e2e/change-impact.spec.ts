@@ -124,6 +124,7 @@ test("從 IP 頁評估改址：看到引用、證據、缺口與模板待辦，�
   const held = new Promise<void>((r) => { release = r; });
   await page.route("**/api/v1/reports/pdf", async (route) => { await held; await route.continue(); });
   const exportBtn = page.getByTestId("cip-export");
+  await expect(page.getByText("Markdown", { exact: true })).toHaveCount(0);      // 上一次的選單收完再開，不然會點到正在消失的那一個
   await exportBtn.hover();
   const pdfDl = page.waitForEvent("download");
   await page.getByText("PDF", { exact: true }).click();

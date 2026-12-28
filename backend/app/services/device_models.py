@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +63,10 @@ def library_view(e: DeviceLibraryEntry, *, full: bool = False) -> dict[str, Any]
     return out
 
 
+#: 型號庫把 Aruba 的設備歸在 HPE、型號以 Aruba 開頭；找的人多半從品牌找，廠牌清單上另外列一項
+SUB_BRANDS = {"Aruba": "HPE"}
+
+
 async def search_library(
     session: AsyncSession, q: str = "", *, manufacturer: str | None = None, u_height: float | None = None,
     limit: int = 30, offset: int = 0, sort: str | None = None, desc: bool = False,
@@ -77,7 +81,11 @@ async def search_library(
         return [], 0
     stmt = select(DeviceLibraryEntry)
     if manufacturer:
-        stmt = stmt.where(DeviceLibraryEntry.manufacturer == manufacturer)
+        if maker := SUB_BRANDS.get(manufacturer):
+            stmt = stmt.where(or_(DeviceLibraryEntry.manufacturer == manufacturer,
+                                  and_(DeviceLibraryEntry.manufacturer == maker, DeviceLibraryEntry.model.startswith(f"{manufacturer} "))))
+        else:
+            stmt = stmt.where(DeviceLibraryEntry.manufacturer == manufacturer)
     if u_height is not None:
         stmt = stmt.where(DeviceLibraryEntry.u_height == u_height)
     order: list[Any] = [func.lower(DeviceLibraryEntry.manufacturer), func.lower(DeviceLibraryEntry.model)]
@@ -109,7 +117,16 @@ async def library_manufacturers(session: AsyncSession) -> list[dict[str, Any]]:
     used = {str(x).lower() for x in (await session.execute(select(DeviceModel.manufacturer).distinct())).scalars()}
     rows = (await session.execute(select(DeviceLibraryEntry.manufacturer, func.count())
                                   .group_by(DeviceLibraryEntry.manufacturer))).all()
-    return [{"name": m, "models": int(n), "in_use": m.lower() in used} for m, n in sorted(rows, key=lambda r: r[0].lower())]
+    out = {m: {"name": m, "models": int(n), "in_use": m.lower() in used} for m, n in rows}
+    for brand, maker in SUB_BRANDS.items():
+        n = await session.scalar(select(func.count()).select_from(DeviceLibraryEntry).where(
+            DeviceLibraryEntry.manufacturer == maker, DeviceLibraryEntry.model.startswith(f"{brand} ")))
+        if n:
+            own = out.get(brand, {"models": 0})["models"]
+            mine = await session.scalar(select(DeviceModel.id).where(
+                or_(DeviceModel.manufacturer == brand, and_(DeviceModel.manufacturer == maker, DeviceModel.model.startswith(f"{brand} ")))).limit(1))
+            out[brand] = {"name": brand, "models": own + int(n), "in_use": mine is not None}
+    return sorted(out.values(), key=lambda r: r["name"].lower())
 
 
 async def use_library_entry(session: AsyncSession, slug: str) -> DeviceModel:

@@ -1,6 +1,6 @@
 # 同一型號的硬碟配置（正面、背面可以有好幾種）：名稱 ; front 或 rear ; 代號 ; 描述
 # 名稱、描述與 @片段 的寫法同 models.txt。同一面的第一種是預設；描述寫 `=` 表示就是 models.txt 畫的那一種。
-# 代號：`數量x尺寸`，尺寸寫 2.5、3.5（吋）或 E3.S、E1.S、SFF、LFF；幾種混用用 + 相接（4x3.5+2x2.5）；沒有硬碟槽寫 none；
+# 代號：`數量x尺寸`，尺寸寫 2.5、3.5（吋）或 E3.S、E1.S、SFF、LFF；幾種混用用 + 相接（4x3.5+2x2.5）；沒有硬碟槽寫 none；差在電源等其他地方的照原廠名稱寫（PS2、1U Flex）；
 #       同尺寸有兩種時後面加冒號註明（8x2.5:NVMe）。代號存在裝置上，寫了就不要改。
 # ===== Dell =====
 # Dell Installation and Service Manual, figures 1-4 | Dell Installation and Service Manual, rear view, figures 9-10
@@ -847,3 +847,9 @@ Fujitsu PRIMERGY RX2540 M4 ; front ; 4x3.5 ; at box@0.4,3,4.3,94:#1c1d1f box@95.
 Fujitsu Primergy RX300 S6 ; front ; 6x3.5 ; at box@0.3,1,7,98:#3a3c40 box@92.7,1,7,98:#3a3c40 box@7.5,1,85,98:#1f2123 pad@1.2,18,1.4,64:#d5d7d9 pad@97.4,18,1.4,64:#d5d7d9 name@93.4,8,4,7:#d8dbde box@62.6,4,29.6,92:#2a2c2f box@64.4,6,23,14:#3a3d40 glowv@63,24,0.6,54:#6fbf3f perf@64.4,28,17.6,46:#2a2c2f usbv@82.8,27 usbv@84.6,27 usbv@86.4,27 btn@83,58 pwr@88,56 slim@64.4,80,27.4,14 b2x3@8.2,6,53.4,88
 Fujitsu Primergy RX300 S6 ; front ; 8x2.5 ; at box@0.3,1,7,98:#3a3c40 box@92.7,1,7,98:#3a3c40 box@7.5,1,85,98:#1f2123 pad@1.2,18,1.4,64:#d5d7d9 pad@97.4,18,1.4,64:#d5d7d9 name@93.4,8,4,7:#d8dbde box@62.6,4,29.6,92:#2a2c2f box@64.4,6,23,14:#3a3d40 glowv@63,24,0.6,54:#6fbf3f perf@64.4,28,17.6,46:#2a2c2f usbv@82.8,27 usbv@84.6,27 usbv@86.4,27 btn@83,58 pwr@88,56 slim@64.4,80,27.4,14 v4@8.2,5,14.8,90 v4@23.8,5,14.8,90 box@39.4,5,22,52:#33363a slim@40.4,8,20,18 perf@40,60,20.8,34:#1f2123
 Fujitsu Primergy RX300 S6 ; front ; 12x2.5 ; at box@0.3,1,7,98:#3a3c40 box@92.7,1,7,98:#3a3c40 box@7.5,1,85,98:#1f2123 pad@1.2,18,1.4,64:#d5d7d9 pad@97.4,18,1.4,64:#d5d7d9 name@93.4,8,4,7:#d8dbde box@62.6,4,29.6,92:#2a2c2f box@64.4,6,23,14:#3a3d40 glowv@63,24,0.6,54:#6fbf3f perf@64.4,28,17.6,46:#2a2c2f usbv@82.8,27 usbv@84.6,27 usbv@86.4,27 btn@83,58 pwr@88,56 slim@64.4,80,27.4,14 v4@8.2,5,14.8,90 perf@23.6,7,3,86:#1f2123 v4@27.4,5,14.8,90 perf@42.8,7,3,86:#1f2123 v4@46.6,5,14.8,90
+# GeneSys MINI-203B: rear photos with each power supply (mini-203.htm) | the PSU form is chosen when ordering
+# GeneSys MINI-203B: rear photos with each power supply (mini-203.htm) | the PSU form is chosen when ordering
+# GeneSys MINI-203B: rear photos with each power supply (mini-203.htm) | the PSU form is chosen when ordering
+# GeneSys MINI-203B: rear photos with each power supply (mini-203.htm) | the PSU form is chosen when ordering
+GeneSys MINI-203B ; rear ; 1U Flex ; =
+GeneSys MINI-203B ; rear ; PS2 ; at ring@4.7,17.3,3.4,23.6:#2b2c2e ring@10.1,17.3,3.4,23.6:#2b2c2e ring@15.6,17.3,3.4,23.6:#2b2c2e ring@21.1,17.3,3.4,23.6:#2b2c2e ring@26.5,17.3,3.4,23.6:#2b2c2e dot@30.5,1.8,2.2,5.9:#77797d dot@77.5,1.8,2.2,5.9:#77797d grille@47.3,15,15.1,37.7 grille@65.3,15,15.3,37.7 box@43.3,59.5,43.3,36.4:#b9bcc0 slotv2@87.2,5.5,11.1,90.9:pcie1,pcie2 box@3.4,37.7,36.9,59.1:#a4a6a9 fan@4,40,20.1,54.5 iec@26.2,40,11.4,22.3 rocker@29.9,75.5,5.5,14.5 box@30.9,65,4.7,5:#d23a55

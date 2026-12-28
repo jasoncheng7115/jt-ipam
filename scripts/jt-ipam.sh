@@ -819,6 +819,53 @@ patch_nginx_http2() {
     return 0
 }
 
+# nginx only compresses text/html by itself, so the program files went out as they are: several MB more on every first
+# visit, noticeable over a VPN (2026-12-29). Adds the gzip settings of the template to the static-file location of an
+# existing site ($1). Only there: API answers can carry user input next to secrets (BREACH). A site whose owner already
+# set gzip is left alone. Idempotent.
+nginx_gzip_static() {
+    local site="$1"
+    [[ -f "$site" ]] || return 0
+    grep -qE '^[[:space:]]*gzip(_types|_static)?[[:space:]]' "$site" && return 0
+    grep -qE '^[[:space:]]*try_files \$uri \$uri/ /index\.html;' "$site" || return 0
+    awk '
+        { print }
+        /^[ \t]*location \/ \{[ \t]*$/ { spa=1; next }
+        spa && /^[ \t]*try_files \$uri \$uri\/ \/index\.html;/ {
+            print "        # gzip: only the static files (the device drawings alone are several MB); API answers are not compressed (BREACH)";
+            print "        gzip on;";
+            print "        gzip_vary on;";
+            print "        gzip_proxied any;";
+            print "        gzip_min_length 1024;";
+            print "        gzip_comp_level 5;";
+            print "        gzip_types application/javascript text/javascript text/css application/json image/svg+xml;";
+            spa=0
+        }
+        /^[ \t]*\}/ { spa=0 }
+    ' "$site" > "${site}.tmp" && cat "${site}.tmp" > "$site"
+    rm -f "${site}.tmp"
+}
+
+# Upgrade: same rules as the other patch_nginx_* functions (back up, gate on `nginx -t`, restore on failure).
+patch_nginx_gzip() {
+    local site=/etc/nginx/sites-available/jt-ipam
+    [[ -f "$site" ]] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    local bak="${site}.pre-gzip.bak" before
+    before="$(cat "$site")"
+    nginx_gzip_static "$site"
+    [[ "$before" == "$(cat "$site")" ]] && return 0
+    printf '%s\n' "$before" > "$bak"
+    if apply_nginx_config; then
+        log "nginx now compresses the program files of the web interface."
+    else
+        warn "nginx -t failed after the gzip patch; restoring previous config."
+        cat "$bak" > "$site"
+        apply_nginx_config || true
+    fi
+    return 0
+}
+
 # Why Redis / Valkey did not start. journalctl alone says nothing useful: Debian's redis.conf logs to
 # /var/log/redis/redis-server.log, so the journal only has systemd's "exited, status=1" (a customer, 2026-12-07).
 # Prints: who holds the port, the server's own log, and one foreground start (5 s) that shows the real error.
@@ -3086,6 +3133,7 @@ cmd_upgrade() {
     patch_nginx_console_pages
     patch_nginx_token_logging
     patch_nginx_http2
+    patch_nginx_gzip
     # SELinux labels / booleans nginx needs (RHEL family; no-op without SELinux or without the nginx site)
     [[ -f /etc/nginx/sites-available/jt-ipam ]] && selinux_setup_nginx
 

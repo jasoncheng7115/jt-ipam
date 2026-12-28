@@ -2,23 +2,40 @@
 import type { ModelComponents } from "@/api/deviceModels";
 import rawBezels from "./bezels.txt?raw";
 import rawLayouts from "./layouts.txt?raw";
-import raw from "./models.txt?raw";
 import rawSeries from "./series.txt?raw";
 import { autoSpec, DC_NAME, MGMT, portKind, stockOf, withCages } from "./auto";
 import { finder, keyOf, parseCatalog, type Drawn, type Entry } from "./catalog";
 import { CHASSIS_W, drawPlate, PANEL_W, type Plate, type PlateStyle, type SlotCard } from "./draw";
+import { COMMON, FILES, WORDS } from "./plateLines";
 import { applySeries, fill as fillSide } from "./series";
+import { wordOf } from "./shards";
 import { bayKind, bayNames, powerOf } from "./slots";
 
 export interface PlateModel { manufacturer: string; model: string; u_height: number; device_type?: string | null; components: ModelComponents;
   /** 這一台的硬碟配置（代號），沒寫或型號沒有這種就照預設 */
   layout?: { front?: string | null; rear?: string | null } }
 /** 站台與型號庫的型號名稱找設備圖描述 */
-const ALL = parseCatalog(raw);
+const ALL = parseCatalog(COMMON);
 export const ENTRIES = ALL.filter((e) => e.size);
 /** 只寫了正面磁碟槽或背面的型號 */
 export const FACES = ALL.filter((e) => !e.size);
-const find = finder(ENTRIES), faceOf = finder(FACES);
+let find = finder(ENTRIES), faceOf = finder(FACES);
+/** 打包後描述依廠牌分檔：畫某個廠牌的型號、看它的尺寸或配置以前要先載入（開發與測試一次就有整份） */
+const PARTS = COMMON.split("\n").filter((l) => l.startsWith("@")).join("\n"), done = new Set<string>(), coming = new Map<string, Promise<void>>();
+export const platesReady = (maker: string): boolean => { const id = WORDS[wordOf(maker)]; return !id || done.has(id); };
+export function loadPlates(maker: string): Promise<void> {
+  const id = WORDS[wordOf(maker)];
+  if (!id || done.has(id)) return Promise.resolve();
+  let p = coming.get(id);
+  if (!p) {
+    p = FILES[id]().then(({ default: text }) => {
+      for (const e of parseCatalog(`${PARTS}\n${text}`)) (e.size ? ENTRIES : FACES).push(e);
+      find = finder(ENTRIES); faceOf = finder(FACES); plates.clear(); done.add(id);
+    }).finally(() => coming.delete(id));                                                       // 載入失敗（斷線）下次再試
+    coming.set(id, p);
+  }
+  return p;
+}
 /** 系列畫法：名稱與高度都要符合 */
 export const SERIES = parseCatalog(rawSeries);
 const seriesExact = new Map(SERIES.filter((e) => !e.match).map((e) => [e.name.toLowerCase(), e])), seriesGlobs = SERIES.filter((e) => e.match);
@@ -53,7 +70,7 @@ export function counts(e: Drawn, bays: string[]): Drawn {
   return { ...e, rear };
 }
 /** 插座的外形照規格：版面上先都寫成 iec，這裡依序換成 C19、美規、歐規等 */
-const FACE: [RegExp, string][] = [[/c19|c21/, "iecl"], [/^nema-l|^cs\d/, "twist"], [/^nema/, "nema"], [/^ita-[efhjkln]|schuko/, "schuko"], [/^usb-a/, "usb"], [/^usb/, "usbc"], [/^dc-|hardwired|^other/, "dct"]];
+const FACE: [RegExp, string][] = [[/c19|c21/, "iecl"], [/^nema-l|^cs\d/, "twist"], [/^nema-[56]-20/, "nemat"], [/^nema/, "nema"], [/^ita-[efhjkln]|schuko/, "schuko"], [/^usb-a/, "usb"], [/^usb/, "usbc"], [/^dc-|hardwired|^other/, "dct"]];
 const faceOfOutlet = (media?: string | null) => FACE.find(([re]) => re.test((media ?? "").toLowerCase()))?.[1] ?? "iec";
 function outlets(e: Drawn, m: PlateModel): Drawn {
   const kinds = m.components.outlets.map((o) => faceOfOutlet(o.media));
@@ -118,7 +135,7 @@ const drawn = (m: { manufacturer: string; model: string; u_height?: number; comp
 export { autoSpec, bayKind, bayNames, MGMT, portKind, powerOf, withCages };
 export const isDrawn = (m: { manufacturer: string; model: string }) => !!drawn(m) || !!faceOf(`${m.manufacturer} ${m.model}`);
 /** 只看過一面的型號：另一面照規格排，再對一次孔數。看過的那一面已經畫齊的不重複畫，兩面都沒有的補上去 */
-const NET = /\b(rj|sfp|qsfp)v?(\d*)(?:x(\d+))?(?:@[\d.,-]+)?(?::([\w,+/.#~-]+))?(?=[ /|]|$)/g;
+const NET = /\b(rj|sfp|qsfp)v?(\d*)(?:x(\d+))?[~^<>]?(?:@[\d.,-]+)?(?::([\w,+/.#~-]+))?(?=[ /|]|$)/g;
 function holesOn(spec: string): { n: Record<string, number>; tags: string } {
   const n: Record<string, number> = { rj: 0, sfp: 0, qsfp: 0 };
   let tags = "";
@@ -203,8 +220,8 @@ export const hasBezel = (m: { manufacturer: string; model: string }, setting?: b
 const plates = new Map<string, Plate>();
 export function plateOf(m: PlateModel, side: "front" | "rear", style: PlateStyle, ears = true, bezel = false, cards: SlotCard[] = []): Plate {
   const open = specOf(m), cover = bezel && side === "front" ? bezelOf(m) : null, s = cover ? { ...open, look: cover.look, front: cover.spec } : open;
-  const fitted = cards.filter((c) => new RegExp(`[:,]${c.bay_key}(?=[=, /|]|$)`).test(s[side]));      // 這一面沒畫到的槽不影響這張圖
-  const conf = fitted.map((c) => `${c.bay_key}=${c.height ?? ""}${c.ports.map((p) => `${p.type ?? ""}.${p.media ?? ""}`)}`).join("+");
+  const fitted = cards.filter((c) => new RegExp(`[:,]${c.bay_key}(?=[=, /|]|$)`).test(s[side]) || (/^(?:od|fd)\d/.test(c.bay_key) && new RegExp(`(?:^|[ /|])${c.bay_key.slice(0, 2)}\\d*(?=[@ /|]|$)`).test(s[side])));      // 這一面沒畫到的槽不影響這張圖
+  const conf = fitted.map((c) => `${c.bay_key}=${c.height ?? ""}${c.ports.map((p) => `${p.type ?? ""}.${p.media ?? ""}`)}${c.drives ? `*${c.drives}*${c.span}` : ""}`).join("+");
   const key = `${s.size};${s.look};${side};${style};${ears};${s[side]};${conf}${cover ? `;${open.look};${open.front}` : ""}`, had = plates.get(key);
   if (had) return had;
   if (plates.size > 300) plates.clear();
@@ -219,4 +236,8 @@ export function faceSizes(m: PlateModel): { w: number; h: number } {
   return { w: Math.max(...p.map((x) => (x.w === CHASSIS_W ? PANEL_W : x.w))), h: Math.max(...p.map((x) => x.h)) };
 }
 /** 高的設備（無線基地台、NAS、直立主機、帶天線的路由器）：正面與背面並排，不要上下疊出一大片空白 */
-export const isTall = (m: PlateModel): boolean => { const { w, h } = faceSizes(m); return w < h * 2.6; };
+export const isTall = (m: PlateModel): boolean => { const { w, h } = faceSizes(m); return w < h * 2.6 || isUpright(m); };
+/** 直立裝在機櫃側邊的長條 PDU：描述檔是橫著寫的（左端是電源線那一頭），看的時候要立起來 */
+export function isUpright(m: PlateModel): boolean { if (m.u_height) return false; const { w, h } = faceSizes(m); return w >= 600 && w > h * 8; }
+/** 立起來佔幾 U 高 */
+export const uprightUnits = (m: PlateModel): number => Math.min(99, Math.ceil(faceSizes(m).w / 44.45));

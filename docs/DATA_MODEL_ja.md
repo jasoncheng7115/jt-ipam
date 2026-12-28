@@ -128,6 +128,8 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - `name`、`fqdn`、`primary_ip_id`（FK ip_addresses、use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
 - 資産ライフサイクル（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`、既定 `active`、手動で管理）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。最後の 2 つは期限前に管理者へ通知し、廃止済みの機器は対象外です。
 - ラックイヤー（migration 0274）：`rack_ears`（既定 `true`）は機器にラックイヤーが付いているかを記録し、ラック図の描き方だけに影響します。
+- 縦向き取り付け（migration 0282）：`side_mount`（空可、`left`/`right`、`rack_face` の面から見た向き）は長い PDU をラック側面の配線スペースに取り付け、U を占有しません。`side_col`（0 から 2）は列で 0 が支柱側、`side_u` は下端の U、`side_len` は長さ（U 数）、`side_flip` は電源コード側が下向きかどうかです。`side_mount` と `u_position` はどちらか一方で、片方を設定するともう片方は消えます。
+- 立てて設置（migration 0282）：`on_edge`（既定 `false`）はデスクトップ機器を立てて置いているかを記録します（棚の Mac mini など）。ラック図の描き方だけに影響します。
 - フロントベゼル（migration 0275）：`front_bezel`（空可）は着脱式のフロントベゼルが付いているかを記録します。空の場合はモデルの既定に従います（標準付属なら付き、オプションなら無し）。ラック図の描き方だけに影響します。
 - ドライブ構成（migration 0278）：`front_layout` と `rear_layout`（空可、例 `12x3.5`）は、同じ型番に複数の筐体がある場合にどれかを記録します。空の場合はモデルの既定に従い、機器図の描き方だけに影響します。
 - リモート管理アドレス（migration 0279）：`mgmt_address`（空可、255 文字まで）は iDRAC、iLO、IPMI、Intel vPro などの IP アドレス、ホスト名、または http / https の URL を人が入力します。IP 記録として登録されている必要はありません。IP 記録から検出したものは読み取り時に求め、保存しません。

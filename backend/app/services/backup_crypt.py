@@ -36,9 +36,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO
 
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+try:
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+except ImportError:
+    if __name__ != "__main__":
+        raise
+    # 系統的 python3 沒有這個套件：jt-ipam 還裝著就改用它的 venv 重跑（那裡一定有；子行程看得到標記，不會繞圈）
+    _venv = Path(__file__).resolve().parents[2] / ".venv" / "bin" / "python"
+    if _venv.is_file() and not os.environ.get("JTBAK_VENV"):
+        os.environ["JTBAK_VENV"] = "1"
+        os.execv(_venv, [str(_venv), str(Path(__file__).resolve()), *sys.argv[1:]])  # noqa: S606 (fixed path, no shell)
+    print("error: the Python package cryptography is missing: apt install python3-cryptography", file=sys.stderr)
+    raise SystemExit(3) from None
 
 MAGIC = b"JTBAK1\n"
 CHUNK = 1024 * 1024

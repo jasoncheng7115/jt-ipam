@@ -19,8 +19,9 @@
  * 拍出來是 2 倍解析度（deviceScaleFactor 2）。放進 docs/shots 之前要縮成 1600 寬、轉成 256 色調色盤
  * （每張約 70–300 KB），例如 Pillow：`im.resize((1600, h)).quantize(256)`。
  *
- * 首頁輪播的三張（dashboard、warroom、hero-rack）要在 `demo_dataset.py --busy` 灌過的資料庫上拍，
- * 其他的在沒有加 --busy 的資料上拍：`--only dashboard,warroom,hero-rack` 分開跑。
+ * 首頁輪播的 dashboard、warroom 要在 `demo_dataset.py --busy` 灌過的資料庫上拍（`--only dashboard,warroom` 分開跑）；
+ * hero-rack 與 faceplate-* 要先跑 `demo_dataset.py --faceplates`，floorplan-room 要先跑 `--floorplan`，
+ * 其他的在沒有加 --busy 的資料上拍。
  *
  * 需要 frontend/node_modules 裡的 @playwright/test（`pnpm exec playwright install chromium`
  * 已經裝過瀏覽器）。跑之前先記下既有的 chromium 行程，跑完只關自己開的 ——
@@ -96,32 +97,31 @@ const SHOTS = [
     },
   },
   {
-    // 首頁輪播第三張：機房的整排機櫃。與 rack 那張不同：這張在中型站台資料上拍、整排縮小到
-    // 42U 整座看得完，平面圖捲出畫面外，三座機櫃佔滿整張圖
+    // 首頁輪播第三張：擬真設備圖的整排機櫃（`demo_dataset.py --faceplates` 的示範機房，要先裝好型號庫），
+    // 縮小到 24U 整座看得完，平面圖捲出畫面外
     name: "hero-rack",
     async go(page) {
-      await page.evaluate(() => localStorage.setItem("jt.rackRoomZoom", "0.6"));
+      await page.evaluate(() => { localStorage.setItem("jt.rackRoomZoom", "0.76"); localStorage.setItem("jt.rackNames", "0"); });
       await page.goto(`${BASE}/racks`);
       await settle(page, 1500);
       await page.locator(".n-base-selection").first().click();
-      await page.locator(".n-base-select-option", { hasText: "Tokyo DC" }).first().click();
-      await settle(page, 2500);
+      await page.locator(".n-base-select-option", { hasText: "Nagoya Lab" }).first().click();
+      await settle(page, 3500);
       const row = page.locator(".rack-row").first();
-      const text = await row.innerText();
-      for (const n of ["TYO-R01", "TYO-R02", "TYO-R03", "TYO-R04", "vm-host-01", "spine-sw-01"]) {
-        if (!text.includes(n)) throw new Error(`機房沒有切換成功或資料不是中型站台（缺 ${n}）`);
-      }
+      // 第一次載入圖的程式比較慢：等到畫出來，等不到就是型號庫沒裝或沒跑 --faceplates
+      await row.locator("[data-testid=faceplate]").nth(24).waitFor({ timeout: 30_000 });
       // 把整排機櫃上方的工具列捲到畫面頂端（平面圖在它上面，捲出畫面外）
       await page.evaluate(() => {
         const r = document.querySelector(".rack-row");
         const bar = r?.previousElementSibling || r;
         bar.scrollIntoView({ block: "start" });
       });
+      await page.mouse.move(800, 400); await page.mouse.wheel(0, -70);      // 不要被頂端固定的標題列蓋住
       await page.waitForTimeout(900);
     },
     async after(page) {
-      // 縮放比例存在 localStorage：不清掉的話，同一輪後面的 rack 那張也會是縮小的
-      await page.evaluate(() => localStorage.removeItem("jt.rackRoomZoom"));
+      // 縮放比例存在 localStorage：不清掉的話，同一輪後面的機櫃圖也會是縮小的
+      await page.evaluate(() => { localStorage.removeItem("jt.rackRoomZoom"); localStorage.removeItem("jt.rackNames"); });
     },
   },
   {
@@ -146,30 +146,29 @@ const SHOTS = [
     async go(page) { await page.goto(`${BASE}/topology`); await settle(page, 3000); },
   },
   {
-    name: "rack",
-    async go(page) {
-      await page.goto(`${BASE}/racks`);
-      await settle(page, 1500);
-      // 選機房而不是單一機櫃：整排並列才看得出這個畫面在做什麼。
-      // 用 .n-base-select-option 而不是 getByText —— 後者會先命中頁面上別的地方
-      // 同名的字，點下去什麼也不會發生，而且**不會報錯**（拍出來還是預設那一櫃）。
-      await page.locator(".n-base-selection").first().click();
-      await page.locator(".n-base-select-option", { hasText: "Tokyo DC" })
-        .first().click();
-      await settle(page, 2500);
-      // 確認真的切過去了：預設是照名稱排第一的那一櫃（OSA-R01），沒切到就會拍到它
-      const heading = await page.locator("body").innerText();
-      if (!heading.includes("TYO-R01")) throw new Error("機房沒有切換成功");
-      // 機房平面圖在最上面，機櫃 U 位圖在它下面 —— 不捲的話這張會變成 floorplan.png。
-      // 捲到機櫃卡片的標題（「TYO-R01（42U）」，標點隨語系），不要捲到平面圖裡那個同名的小標籤：
-      // 那個本來就在畫面上，scrollIntoViewIfNeeded 會什麼都不做。
-      await page.locator(".n-card-header", { hasText: "TYO-R01" }).first().scrollIntoViewIfNeeded();
-      await page.waitForTimeout(900);
-    },
-  },
-  {
     name: "floorplan",
     async go(page) { await page.goto(`${BASE}/locations`); await settle(page, 2500); },
+  },
+  {
+    // 機房平面圖：`demo_dataset.py --floorplan` 建的示範機房（房間大小、冷熱通道、空調與兩排機櫃，依使用率上色）
+    name: "floorplan-room",
+    viewport: { width: 1600, height: 1000 },
+    async go(page) {
+      const id = await page.evaluate(async () => {
+        const r = await fetch("/api/v1/locations?page_size=500", { headers: { Authorization: `Bearer ${sessionStorage.getItem("access_token")}` } });
+        const d = await r.json(); return (d.items ?? d).find((x) => x.name === "Kyoto Hall")?.id;
+      });
+      if (!id) throw new Error("沒有平面圖示範機房：先跑 demo_dataset.py --floorplan");
+      await page.goto(`${BASE}/locations/${id}`);
+      await settle(page, 1500);
+      await page.locator(".n-tabs-tab", { hasText: /^(平面配置|Floor plan|フロアプラン)$/ }).first().click();
+      await settle(page, 2500);
+      if (await page.locator(".plan [data-rack]").count() < 16) throw new Error("平面圖沒有畫出 16 座機櫃");
+      await page.getByTestId("fp-color-by").click();
+      await page.locator(".n-base-select-option", { hasText: /^(Space used|U 使用率|U 使用率)$/ }).first().click();
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(900);
+    },
   },
   {
     name: "device-ports",
@@ -289,6 +288,66 @@ const SHOTS = [
     },
   },
   {
+    // 首頁「擬真設備圖」的主圖：`demo_dataset.py --faceplates` 建的示範機房（要先裝好型號庫）
+    name: "faceplate-racks",
+    viewport: { width: 1900, height: 1500 },
+    async go(page) {
+      // 名稱標籤會蓋住左邊的埠：這張不顯示名稱，層架那張才顯示
+      await page.evaluate(() => { localStorage.removeItem("jt.rackRoomZoom"); localStorage.setItem("jt.rackNames", "0"); });
+      await page.goto(`${BASE}/racks`);
+      await settle(page, 1500);
+      await page.locator(".n-base-selection").first().click();
+      await page.locator(".n-base-select-option", { hasText: "Nagoya Lab" }).first().click();
+      await settle(page, 3500);
+      const row = page.locator(".rack-row").first();
+      const text = await row.innerText();
+      for (const n of ["NGO-R01", "NGO-R02", "NGO-R03"]) if (!text.includes(n)) throw new Error(`機房沒有切換成功（缺 ${n}）`);
+      await row.locator("[data-testid=faceplate]").nth(24).waitFor({ timeout: 30_000 });      // 等不到就是型號庫沒裝
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(900);
+      const clip = await row.evaluate((e) => {
+        const rs = [...e.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.right <= window.innerWidth);
+        const x = Math.min(...rs.map((r) => r.left)), y = Math.min(...rs.map((r) => r.top));
+        return { x, y, width: Math.max(...rs.map((r) => r.right)) - x, height: Math.min(window.innerHeight, Math.max(...rs.map((r) => r.bottom))) - y };
+      });
+      return { clip };
+    },
+    async after(page) { await page.evaluate(() => localStorage.removeItem("jt.rackNames")); },
+  },
+  {
+    // 層架上的桌上型主機與 NAS：照實際大小畫，有一台立起來擺
+    name: "faceplate-shelf",
+    viewport: { width: 1600, height: 1500 },
+    async go(page) {
+      await page.goto(`${BASE}/racks`);
+      await settle(page, 1500);
+      await page.locator(".n-base-selection").first().click();
+      await page.locator(".n-base-select-option", { hasText: "Nagoya Bench" }).first().click();
+      await settle(page, 3000);
+      const card = page.locator(".rack-row").first().locator(".n-card").first();
+      if (await card.locator("[data-testid=faceplate]").count() < 7) throw new Error("層架上的設備圖沒有畫出來");
+      await card.scrollIntoViewIfNeeded();
+      return card;
+    },
+  },
+  {
+    // 型號庫的縮圖檢視
+    name: "faceplate-library",
+    viewport: { width: 1400, height: 1000 },
+    async go(page) {
+      await page.evaluate(() => localStorage.setItem("jt.libraryView", "thumbs"));
+      await page.goto(`${BASE}/devices?tab=models`);
+      await settle(page, 1500);
+      await page.locator("[data-testid=dm-add]").click();
+      const box = page.locator("[data-testid=library-browser]");
+      await box.locator(".dlb-list button", { hasText: /^Dell/ }).first().click();
+      await box.locator("[data-testid=dlb-q] input").fill("PowerEdge R7");
+      await settle(page, 2500);
+      return page.locator(".n-modal").first();
+    },
+    async after(page) { await page.evaluate(() => localStorage.removeItem("jt.libraryView")); },
+  },
+  {
     // 三種新型態並排：角鋼層架（台灣最常見）、IKEA KALLAX、LackRack。
     // 示範資料的 Taichung Office 只放這三座，跟 rack-shelves 一樣只截那一排卡片。
     name: "rack-more-kinds",
@@ -390,7 +449,7 @@ async function login(page) {
 
 async function setLocale(page, locale) {
   const r = await api(page, "/api/v1/me/preferences", {
-    method: "PATCH", body: JSON.stringify({ locale }),
+    method: "PATCH", body: JSON.stringify({ locale, theme: "light" }),      // 佈景也存在帳號上，會蓋過瀏覽器的設定
   });
   if (r.status !== 200) throw new Error(`切語言失敗 ${locale}: ${r.status}`);
   // 存進 localStorage 才會在重新整理後沿用（未登入畫面也讀這個鍵）
@@ -404,7 +463,8 @@ try {
   for (const [short, locale] of Object.entries(LANGS)) {
     const dir = path.resolve(OUT, short);
     await mkdir(dir, { recursive: true });
-    const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2 });
+    const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 2, colorScheme: "light" });
+    await ctx.addInitScript(() => localStorage.setItem("theme", "light"));      // 「自動」晚上會變深色，拍出來每次不一樣
     const page = await ctx.newPage();
     await login(page);
     await setLocale(page, locale);
@@ -414,6 +474,7 @@ try {
         if (shot.viewport) await page.setViewportSize(shot.viewport);
         // go() 可回傳要拍的區域：元素（Locator）或 { clip }；沒回傳＝整個視窗
         const area = await shot.go(page);
+        await page.addStyleTag({ content: ".chat-fab{display:none!important}" });      // 浮動按鈕會蓋住圖
         // 把滑鼠移開再拍：停在圖表上會留下一個 tooltip，看起來像截圖時手滑
         await page.mouse.move(4, 4);
         await page.waitForTimeout(400);

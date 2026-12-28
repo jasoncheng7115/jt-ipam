@@ -27,7 +27,7 @@ describe("硬碟配置", () => {
       for (const u of [1, 2, 3, 4, 5]) {
         const p = { ...m, u_height: u, layout: { [l[1]]: l[2] } };
         if (!plateOf({ ...p, layout: undefined }, "front", "line").bays.length && l[3] === "=") continue;
-        const n = l[2] === "none" ? 0 : l[2].split("+").reduce((a, x) => a + parseInt(x), 0), got = locateDrives(p).filter((d) => d.side === l[1] && !d.external).length;
+        const n = l[2].split("+").reduce((a, x) => a + (/^\d+x/.test(x) ? parseInt(x) : 0), 0), got = locateDrives(p).filter((d) => d.side === l[1] && !d.external).length;
         if (got === n) break;
         if (u === 5) wrong.push(`${name} ${l[1]} ${l[2]}: ${got}`);
       }

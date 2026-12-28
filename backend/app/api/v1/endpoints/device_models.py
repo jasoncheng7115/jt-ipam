@@ -72,7 +72,7 @@ class BaySpec(StrictModel):
     """一個插槽。`key` 是這個型號裡不重複的代號（沒給就依名稱產生），`position` 是名稱範本 `{module}` 要填的值。"""
     key: Annotated[str | None, Field(min_length=1, max_length=32, pattern=r"^[a-z0-9-]+$")] = None
     name: Annotated[str, Field(min_length=1, max_length=64)]
-    kind: Literal["pcie", "ocp", "boss", "uplink", "psu", "other"] | None = None          # 沒給就依名稱判斷
+    kind: Literal["pcie", "ocp", "boss", "uplink", "od", "fd", "psu", "other"] | None = None          # 沒給就依名稱判斷
     position: Annotated[str | None, Field(max_length=32)] = None
     side: Literal["front", "rear"] | None = None
     height: Literal["fh", "lp"] | None = None

@@ -145,7 +145,7 @@ async def find_space(session: AsyncSession, *, u_size: int, rack_face: str | Non
         reserved_w[r.rack_id] = reserved_w.get(r.rack_id, 0) + (r.planning_w or 0)
     unplaced: dict[uuid.UUID, int] = {}
     for (rid,) in (await session.execute(select(Device.rack_id).where(
-            in_values(Device.rack_id, ids), or_(Device.u_position.is_(None), Device.u_size.is_(None))))).all():
+            in_values(Device.rack_id, ids), Device.side_mount.is_(None), or_(Device.u_position.is_(None), Device.u_size.is_(None))))).all():
         unplaced[rid] = unplaced.get(rid, 0) + 1
     fs = faces(rack_face)
     out = []

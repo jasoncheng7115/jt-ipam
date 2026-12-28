@@ -305,6 +305,130 @@ def _existing(api: Api, path: str, key: str = "name", page_size: int = 500) -> d
     return {str(i[key]): str(i["id"]) for i in items or [] if i.get(key)}
 
 
+#: 擬真設備圖的示範機房（--faceplates；文件站拍 faceplate-racks、faceplate-shelf 用）：
+#: (名稱, 型別, 機櫃, U 位, U 數, 型號庫代號, 其他欄位)。型號庫要先裝好（裝置型號 → 型號庫）。
+FACE_ROOM = "Nagoya Lab"
+FACE_BENCH = "Nagoya Bench"      # 層架比 24U 機櫃高，放同一排會把機櫃往下推，所以另外一間
+FACE_RACKS = [("NGO-R01", "rack", 24, 800, 1000), ("NGO-R02", "rack", 24, 800, 1000), ("NGO-R03", "rack", 24, 800, 1000),
+              ("NGO-S01", "wire_shelf", 3, 1200, 450)]
+FACE_DEVICES: list[tuple[str, str, str, int, int, str, dict[str, Any]]] = [
+    ("ngo-patch-01", "patch_panel", "NGO-R01", 24, 1, "generic-24-port-copper-patch-panel", {}),
+    ("ngo-gw-01", "router", "NGO-R01", 23, 1, "ubiquiti-unifi-dream-machine-pro", {}),
+    ("ngo-fw-01", "firewall", "NGO-R01", 22, 1, "fortinet-fg-200f", {}),
+    ("ngo-fw-02", "firewall", "NGO-R01", 20, 2, "palo-alto-networks-pa-3220", {}),
+    ("ngo-rt-01", "router", "NGO-R01", 19, 1, "mikrotik-ccr2004-16g-2s-plus", {}),
+    ("ngo-core-01", "switch", "NGO-R01", 17, 1, "cisco-n9k-c93180yc-fx", {}),
+    ("ngo-core-02", "switch", "NGO-R01", 16, 1, "cisco-n9k-c93180yc-fx", {}),
+    ("ngo-acc-01", "switch", "NGO-R01", 14, 1, "cisco-c9300-48p", {}),
+    ("ngo-acc-02", "switch", "NGO-R01", 13, 1, "hpe-aruba-6300m-48g-poe4-4sfp56", {}),
+    ("ngo-acc-03", "switch", "NGO-R01", 12, 1, "juniper-ex4400-48f", {}),
+    ("ngo-acc-04", "switch", "NGO-R01", 11, 1, "arista-dcs-7050sx3-48yc8c", {}),
+    ("ngo-acc-05", "switch", "NGO-R01", 10, 1, "ubiquiti-unifi-switch-pro-max-48-poe", {}),
+    ("ngo-ups-01", "ups", "NGO-R01", 1, 2, "apc-smt3000rm2u", {}),
+    ("ngo-vm-01", "server", "NGO-R02", 23, 2, "dell-poweredge-r750", {}),
+    ("ngo-vm-02", "server", "NGO-R02", 21, 2, "dell-poweredge-r760", {}),
+    ("ngo-vm-03", "server", "NGO-R02", 19, 2, "hpe-proliant-dl380-gen10", {}),
+    ("ngo-vm-04", "server", "NGO-R02", 17, 2, "lenovo-thinksystem-sr650-v3", {}),
+    ("ngo-web-01", "server", "NGO-R02", 16, 1, "dell-poweredge-r650", {}),
+    ("ngo-web-02", "server", "NGO-R02", 15, 1, "hpe-proliant-dl360-gen10", {}),
+    ("ngo-ai-01", "server", "NGO-R02", 6, 8, "jt-nvidia-dgx-h100", {}),
+    ("ngo-ib-01", "switch", "NGO-R02", 5, 1, "nvidia-qm9700", {}),
+    ("ngo-ups-02", "ups", "NGO-R02", 1, 2, "apc-smt3000rm2u", {}),
+    ("ngo-san-01", "storage", "NGO-R03", 23, 2, "netapp-aff-a150", {}),
+    ("ngo-san-02", "storage", "NGO-R03", 20, 3, "jt-everpure-flasharray-x50-r5", {}),
+    ("ngo-san-03", "storage", "NGO-R03", 18, 2, "jt-dell-powervault-me5024", {}),
+    ("ngo-nas-01", "storage", "NGO-R03", 14, 3, "synology-rs4021xs-plus", {}),
+    ("ngo-nas-02", "storage", "NGO-R03", 12, 2, "qnap-ts-883xu-rp", {}),
+    ("ngo-nas-03", "storage", "NGO-R03", 7, 4, "jt-truenas-m50", {}),
+    ("ngo-ups-03", "ups", "NGO-R03", 1, 2, "apc-smt3000rm2u", {}),
+    ("ngo-spark-01", "server", "NGO-S01", 3, 1, "nvidia-dgx-spark", {"rack_slot": 0, "rack_slot_span": 12}),
+    ("ngo-spark-02", "server", "NGO-S01", 3, 1, "jt-altos-gb10-f1", {"rack_slot": 13, "rack_slot_span": 12}),
+    ("ngo-mac-01", "server", "NGO-S01", 3, 1, "apple-mac-studio-2025-m4-max", {"rack_slot": 27, "rack_slot_span": 14}),
+    ("ngo-mac-02", "server", "NGO-S01", 3, 1, "apple-mac-mini-2024-m4", {"rack_slot": 43, "rack_slot_span": 12, "on_edge": True}),
+    ("ngo-nas-11", "storage", "NGO-S01", 2, 1, "jt-synology-ds1823xs-plus", {"rack_slot": 0, "rack_slot_span": 24}),
+    ("ngo-nas-12", "storage", "NGO-S01", 2, 1, "synology-ds923-plus", {"rack_slot": 28, "rack_slot_span": 16}),
+    ("ngo-lab-01", "server", "NGO-S01", 1, 1, "jt-genesys-mini-203b", {"rack_slot": 0, "rack_slot_span": 28}),
+    ("ngo-lab-02", "server", "NGO-S01", 1, 1, "jt-genesys-mini-203b", {"rack_slot": 30, "rack_slot_span": 28}),
+]
+
+
+def _faceplates(api: Api) -> None:
+    """建立擬真設備圖的示範機房。已經有的不重建。"""
+    locs = _existing(api, "/locations")
+    for room in (FACE_ROOM, FACE_BENCH):
+        if room not in locs:
+            locs[room] = api.call("POST", "/locations", {"name": room, "address": "Nagoya, Japan"})[1]["id"]
+    room_of = {name: FACE_BENCH if kind == "wire_shelf" else FACE_ROOM for name, kind, *_ in FACE_RACKS}
+    racks = _existing(api, "/racks")
+    for name, kind, u, w, d in FACE_RACKS:
+        if name not in racks:
+            st, body = api.call("POST", "/racks", {"name": name, "location_id": locs[room_of[name]], "u_height": u, "kind": kind, "width_mm": w, "depth_mm": d})
+            if st >= 400:
+                print(f"  ! rack {name}: {st} {body}")
+                continue
+            racks[name] = body["id"]
+            if kind == "wire_shelf":
+                api.call("PATCH", f"/racks/{racks[name]}", {"row_height_mm": 240})
+    models: dict[str, str] = {}
+    have, added = _existing(api, "/devices"), 0
+    for name, dtype, rack, u_pos, u_size, slug, more in FACE_DEVICES:
+        if name in have:
+            continue
+        if slug not in models:
+            st, body = api.call("POST", "/device-models/from-library", {"slug": slug})
+            if st >= 400:
+                print(f"  ! model {slug}: {st} {body}")
+                continue
+            models[slug] = body["id"]
+        st, body = api.call("POST", "/devices", {"name": name, "type": dtype, "rack_id": racks[rack], "location_id": locs[room_of[rack]],
+                                                 "u_position": u_pos, "u_size": u_size, "rack_face": "front", "device_model_id": models[slug], **more})
+        if st >= 400:
+            print(f"  ! device {name}: {st} {body}")
+        else:
+            added += 1
+    print(f"擬真設備圖示範裝置 {added}")
+
+
+HALL = "Kyoto Hall"
+
+
+def _floorplan(api: Api) -> None:
+    """建立機房平面圖的示範機房（--floorplan；文件站的 floorplan-room 截圖用）：10.2 × 7.4 公尺、兩排各 8 座機櫃。"""
+    locs = _existing(api, "/locations")
+    if HALL in locs:
+        print("平面圖示範機房已經有了")
+        return
+    room = api.call("POST", "/locations", {"name": HALL, "address": "Kyoto, Japan"})[1]["id"]
+    w, d, rack_w, rack_d = 10200, 7400, 600, 1100
+    #: 每座機櫃用掉幾 U：有滿有空，顏色才看得出差別
+    used = [38, 34, 30, 22, 36, 12, 26, 6, 40, 33, 18, 28, 8, 24, 35, 0]
+    positions = []
+    for i, n in enumerate(used):
+        name, row = f"{'AB'[i // 8]}-{i % 8 + 1:02d}", i // 8
+        rack = api.call("POST", "/racks", {"name": name, "location_id": room, "u_height": 42, "width_mm": rack_w, "depth_mm": rack_d})[1]["id"]
+        # 兩排面對面，中間是冷通道
+        positions.append({"id": rack, "pos_x": round((2700 + i % 8 * rack_w) / w, 4), "pos_y": round((2600 if row == 0 else 4800) / d, 4),
+                          "pos_rot": 0 if row == 0 else 180, "pos_w": rack_w / w, "pos_h": rack_d / d})
+        u = 1
+        while n > 0:
+            size = min(n, 8)
+            api.call("POST", "/devices", {"name": f"kyo-{name.lower()}-{u:02d}", "type": "server", "rack_id": rack, "location_id": room,
+                                          "u_position": u, "u_size": size, "rack_face": "front"})
+            u, n = u + size, n - size
+
+    def thing(key: str, kind: str, x: int, y: int, ow: int, oh: int, rot: int = 0, label: str | None = None) -> dict[str, Any]:
+        return {"id": key, "type": kind, "x": round(x / w, 4), "y": round(y / d, 4), "w": round(ow / w, 4), "h": round(oh / d, 4), "rot": rot, "label": label}
+
+    objects = [
+        thing("cold", "cold_aisle", 4800, 3700, 4800, 1100), thing("hot1", "hot_aisle", 4800, 1500, 4800, 1100), thing("hot2", "hot_aisle", 4800, 5900, 4800, 1100),
+        thing("ac1", "cooling", 900, 2600, 900, 900, 0, "CRAC 1"), thing("ac2", "cooling", 900, 4800, 900, 900, 0, "CRAC 2"),
+        thing("ups1", "ups", 9200, 1500, 1200, 900, 0, "UPS A"), thing("ups2", "ups", 9200, 2700, 1200, 900, 0, "UPS B"),
+        thing("pnl", "panel", 9200, 3700, 1000, 400, 0, "MDB"), thing("door", "door", 8900, 7300, 1100, 200, 180),
+        thing("col1", "column", 1700, 3700, 450, 450), thing("col2", "column", 7900, 3700, 450, 450)]
+    st, body = api.call("PUT", f"/locations/{room}/rack-positions", {"positions": positions, "room": {"width_mm": w, "depth_mm": d}, "objects": objects})
+    print(f"平面圖示範機房 {len(positions)} 座機櫃" if st < 400 else f"  ! 平面圖: {st} {body}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -318,12 +442,21 @@ def main() -> int:
                          "拍 ssh-rdp 那張圖用；需要 --db-url）。會多出幾筆 IP、改變其他畫面，所以預設不做。")
     ap.add_argument("--busy", action="store_true",
                     help="放大成中型站台（官網首頁輪播用；需要 --db-url）。會改變幾乎每個畫面，所以預設不做。")
+    ap.add_argument("--faceplates", action="store_true",
+                    help="只建立擬真設備圖的示範機房（文件站的 faceplate 截圖用；要先裝好型號庫）")
+    ap.add_argument("--floorplan", action="store_true", help="只建立機房平面圖的示範機房（文件站的 floorplan-room 截圖用）")
     args = ap.parse_args()
     if args.busy and not args.db_url:
         ap.error("--busy 需要 --db-url（存活記錄、異常、虛擬機都沒有 API，要直接寫資料庫）")
 
     api = Api(args.base)
     api.login(args.user, args.password)
+    if args.faceplates or args.floorplan:
+        if args.faceplates:
+            _faceplates(api)
+        if args.floorplan:
+            _floorplan(api)
+        return 0
 
     # ── 機房與機櫃 ──
     loc_ids = _existing(api, "/locations")

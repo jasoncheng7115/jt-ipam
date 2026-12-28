@@ -6,6 +6,7 @@
  * 只像「橫桿粗了一點」，量 background-origin 與板的位置才抓得到。
  */
 import { test, expect, type Page } from "@playwright/test";
+import { pickSampleRoom } from "./helpers/rackRoom";
 
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
@@ -21,8 +22,7 @@ async function login(page: Page) {
 async function openRoom(page: Page) {
   await page.goto("/racks");
   await page.waitForTimeout(800);
-  await page.locator(".n-base-selection").first().click();
-  await page.locator(".n-base-select-option").first().click();
+  await pickSampleRoom(page);
   await page.locator(".rack-row .rack-frame").first().waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);
 }

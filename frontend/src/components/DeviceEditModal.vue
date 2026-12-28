@@ -16,7 +16,8 @@ import {
 } from "@/api/basic";
 import { getRackDiagram, type RackDiagram } from "@/api/racks";
 import DeviceModelPicker, { type PickedModel } from "@/components/DeviceModelPicker.vue";
-import { applyDeviceModel, cachedDeviceModel, useLibraryModel } from "@/api/deviceModels";
+import { applyDeviceModel, cachedDeviceModel, libraryPlate, useLibraryModel } from "@/api/deviceModels";
+import type { PlateModel } from "@/faceplate";
 import { useAuthStore } from "@/stores/auth";
 import JtDatePicker from "@/components/JtDatePicker.vue";
 import { LIFECYCLES } from "@/utils/deviceLifecycle";
@@ -27,6 +28,8 @@ import { EditIcon, PlusIcon, SaveIcon, CancelIcon, RacksIcon } from "@/icons";
 import { useCustomers } from "@/composables/useCustomers";
 import { layoutOptions } from "@/composables/layoutLabel";
 import { apiErrMsg } from "@/api/client";
+import SideMountFields from "@/components/SideMountFields.vue";
+import { hasSideChannel, type SideMount } from "@/utils/sideMount";
 
 const props = defineProps<{ show: boolean; device: Device | null }>();
 const emit = defineEmits<{ (e: "update:show", v: boolean): void; (e: "saved"): void }>();
@@ -63,6 +66,7 @@ function onPickModel(m: PickedModel | null) {
   const units = m.u_height ? Math.max(1, Math.ceil(m.u_height)) : null;
   if (units && (f.u_size == null || (last && f.u_size === Math.max(1, Math.ceil(last.u_height))))) f.u_size = units;
   if (m.device_type && !props.device) f.type = m.device_type;
+  if (!m.id && m.slug && !m.u_height) void libraryPlate(m.slug).then(suggestSide);
 }
 const detectFrom = computed(() => ({ device_id: props.device?.id, ip_id: form.value.primary_ip_id ?? undefined,
   vendor: form.value.vendor.trim() || undefined, model: form.value.model.trim() || undefined }));
@@ -76,14 +80,14 @@ const form = ref<{
   name: string; fqdn: string; type: string; vendor: string; model: string; serial: string;
   description: string; location_id: string | null; rack_id: string | null;
   u_position: number | null; u_size: number | null;
-  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; front_bezel: boolean | null; front_layout: string; rear_layout: string; mgmt_address: string;
+  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; on_edge: boolean; front_bezel: boolean | null; front_layout: string; rear_layout: string; mgmt_address: string;
   customer_id: string | null; primary_ip_id: string | null;
   lifecycle: DeviceLifecycle; asset_tag: string;
   purchased_on: string | null; warranty_until: string | null; support_until: string | null;
 }>({
   name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
   location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
+  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, on_edge: false, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
 });
 function emptyAsset() {
   return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null };
@@ -123,6 +127,22 @@ const rackHeightOpts = computed(() => [
 const heightPosOpts = computed(() => Array.from({ length: heightParts.value }, (_, i) => ({
   label: t("devices.rack_vpos_nth", { n: i + 1 }), value: i + 1,
 })));
+// 安裝方式：佔 U 位，或直立裝在側邊走線空間（長條 PDU）
+const mount = ref<"u" | "side">("u");
+const side = ref<SideMount>(newSide());
+function newSide(): SideMount { return { side_mount: "left", side_col: 0, side_u: 1, side_len: 40, side_flip: false, rack_face: "rear" }; }
+const rackHeight = computed(() => racks.value.find((r) => r.id === form.value.rack_id)?.u_height);
+const canSide = computed(() => !!form.value.rack_id && hasSideChannel((racks.value.find((r) => r.id === form.value.rack_id) as any)?.kind));
+const onSide = computed(() => canSide.value && mount.value === "side");
+const mountOpts = computed(() => [{ value: "u", label: t("devices.mount_u") }, { value: "side", label: t("devices.mount_side") }]);
+/** 型號是直立裝的長條：帶入長度；還沒放位置的就先選直立 */
+async function suggestSide(m: PlateModel | null) {
+  if (!m) return;
+  const f = await import("@/faceplate");
+  if (!f.isUpright(m) || (props.device?.side_mount && props.device.device_model_id === modelId.value)) return;
+  side.value = { ...side.value, side_len: f.uprightUnits(m) };
+  if (form.value.u_position == null) mount.value = "side";
+}
 // 主要 IP：搜尋走後端，見 useIpOptions 的說明（GitHub issue #27）
 const { options: ipOptions, loading: ipLoading, search: searchIps,
         onSearch: onIpSearch, ensure: ensureIp } = useIpOptions();
@@ -151,15 +171,18 @@ async function loadLists() {
 /** 型號有畫前蓋板才問有沒有裝；設備圖的描述檔很大，要用到時才載入 */
 const bezel = ref<{ included: boolean } | null>(null), layouts = ref<{ side: "front" | "rear"; options: { value: string; label: string }[] }[]>([]);
 watch([modelId, () => props.show], async ([id, show]) => {
-  bezel.value = null; layouts.value = [];
+  bezel.value = null; layouts.value = []; desktop.value = false;
   if (!id || !show) return;
   const [m, f] = await Promise.all([cachedDeviceModel(id), import("@/faceplate")]);
   if (!m || modelId.value !== id) return;
-  bezel.value = f.bezelOf(m);
+  bezel.value = f.bezelOf(m); desktop.value = !m.u_height && !f.isUpright(m);
+  void suggestSide(m);
   layouts.value = (["front", "rear"] as const).map((side) => ({ side, options: layoutOptions(f.layoutsOf(m, side), t) })).filter((x) => x.options.length);
   // 換了型號：這個型號沒有的配置就回到預設，畫面上選的才等於存進去的
   for (const side of ["front", "rear"] as const) if (!f.layoutsOf(m, side).slice(1).some((x) => x.key === form.value[`${side}_layout`])) form.value[`${side}_layout`] = "";
 });
+/** 桌上型設備才問要不要立起來擺 */
+const desktop = ref(false);
 const bezelChoice = computed({
   get: () => (form.value.front_bezel === null ? "model" : form.value.front_bezel ? "yes" : "no"),
   set: (v: string) => { form.value.front_bezel = v === "model" ? null : v === "yes"; },
@@ -177,7 +200,7 @@ function fillForm(d: Device | null) {
       location_id: d.location_id, rack_id: d.rack_id, u_position: d.u_position, u_size: d.u_size,
       rack_face: (d as any).rack_face ?? null,
       rack_slot: (d as any).rack_slot ?? 0,
-      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, front_bezel: d.front_bezel ?? null, front_layout: d.front_layout ?? "", rear_layout: d.rear_layout ?? "", mgmt_address: d.mgmt_address ?? "",
+      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, on_edge: !!d.on_edge, front_bezel: d.front_bezel ?? null, front_layout: d.front_layout ?? "", rear_layout: d.rear_layout ?? "", mgmt_address: d.mgmt_address ?? "",
       customer_id: d.customer_id ?? null, primary_ip_id: (d as any).primary_ip_id ?? null,
       lifecycle: d.lifecycle ?? "active", asset_tag: d.asset_tag ?? "", purchased_on: d.purchased_on ?? null,
       warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null,
@@ -187,11 +210,14 @@ function fillForm(d: Device | null) {
     widthPos.value = posFor((d as any).rack_slot, widthParts.value);
     heightParts.value = partsFor((d as any).rack_vslot_span);
     heightPos.value = posFor((d as any).rack_vslot, heightParts.value);
+    mount.value = d.side_mount ? "side" : "u";
+    side.value = d.side_mount ? { side_mount: d.side_mount, side_col: d.side_col ?? 0, side_u: d.side_u ?? 1, side_len: d.side_len ?? 1, side_flip: !!d.side_flip, rack_face: d.rack_face ?? "rear" } : newSide();
   } else {
+    mount.value = "u"; side.value = newSide();
     form.value = {
       name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
       location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
+      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, on_edge: false, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
     };
   }
 }
@@ -327,10 +353,10 @@ async function submit() {
       vendor: form.value.vendor?.trim() || null, model: form.value.model?.trim() || null,
       serial: form.value.serial?.trim() || null, description: form.value.description ?? "",
       location_id: form.value.location_id, rack_id: form.value.rack_id,
-      u_position: form.value.u_position, u_size: form.value.u_size,
-      rack_face: form.value.rack_id ? form.value.rack_face : null,
+      ...(onSide.value ? { ...side.value, u_position: null } : { side_mount: null, u_position: form.value.u_position, rack_face: form.value.rack_id ? form.value.rack_face : null }),
+      u_size: form.value.u_size,
       rack_slot: form.value.rack_id ? slotFor(widthParts.value, widthPos.value) : 0,
-      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears, front_bezel: form.value.front_bezel,
+      rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears, on_edge: form.value.on_edge && !onSide.value, front_bezel: form.value.front_bezel,
       front_layout: form.value.front_layout || null, rear_layout: form.value.rear_layout || null, mgmt_address: form.value.mgmt_address.trim() || null,
       // 層架才有層內位置；機櫃一律整層佔滿，與改版前行為相同
       rack_vslot: (form.value.rack_id && rackUsesLevels.value)
@@ -422,7 +448,11 @@ async function submit() {
                     style="width: 100%" @update:value="onRackChange" />
         </n-form-item>
       </div>
-      <div class="dev-row">
+      <n-form-item v-if="canSide" :label="t('devices.mount_mode')">
+        <n-select v-model:value="mount" :options="mountOpts" data-testid="device-mount" />
+      </n-form-item>
+      <SideMountFields v-if="onSide" v-model:value="side" :rack-height="rackHeight" />
+      <div v-if="!onSide" class="dev-row">
         <n-form-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">
           <n-input-group>
             <n-input-number v-model:value="form.u_position" :min="1" :max="99" clearable
@@ -439,11 +469,11 @@ async function submit() {
         </n-form-item>
       </div>
       <div class="dev-row">
-        <n-form-item :label="t('devices.rack_face')">
+        <n-form-item v-if="!onSide" :label="t('devices.rack_face')">
           <n-select v-model:value="form.rack_face" :options="rackFaceOpts" clearable
                     :disabled="!form.rack_id" :placeholder="t('devices.rack_face_front')" style="width: 100%" />
         </n-form-item>
-        <n-form-item class="slot-col" :label="t('devices.rack_width')">
+        <n-form-item v-if="!onSide" class="slot-col" :label="t('devices.rack_width')">
           <!-- 固定 120px 兩個併排會超出欄寬而換行：改成等分並允許縮，一列放得下 -->
           <div class="slot-pair">
             <n-select v-model:value="widthParts" :options="rackSideOpts" :disabled="!form.rack_id"
@@ -452,13 +482,16 @@ async function submit() {
                       :disabled="!form.rack_id" :consistent-menu-width="false" />
           </div>
         </n-form-item>
-        <n-form-item v-if="form.rack_id && !rackUsesLevels" :label="t('devices.rack_ears_label')">
+        <n-form-item v-if="form.rack_id && !rackUsesLevels && !onSide" :label="t('devices.rack_ears_label')">
           <n-tooltip :style="{ maxWidth: '340px' }">
             <template #trigger>
               <n-checkbox v-model:checked="form.rack_ears" data-testid="device-rack-ears">{{ t("devices.rack_ears") }}</n-checkbox>
             </template>
             {{ t("devices.rack_ears_hint") }}
           </n-tooltip>
+        </n-form-item>
+        <n-form-item v-if="form.rack_id && !onSide && (desktop || form.on_edge)" :label="t('devices.on_edge_label')">
+          <n-checkbox v-model:checked="form.on_edge" data-testid="device-on-edge">{{ t("devices.on_edge") }}</n-checkbox>
         </n-form-item>
         <n-form-item v-if="form.rack_id && !rackUsesLevels && bezel" :label="t('devices.front_bezel')">
           <n-select v-model:value="bezelChoice" :options="bezelOpts" :consistent-menu-width="false" data-testid="device-front-bezel" />

@@ -8,9 +8,10 @@ import { NButton, NCheckbox, NDataTable, NIcon, NInput, NModal, NPagination, NRa
 import { browseLibrary, getLibraryEntry, listLibraryMakers, type LibraryEntry, type LibraryMaker } from "@/api/deviceModels";
 import { apiErrMsg } from "@/api/client";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
+import UprightPlate from "@/components/UprightPlate.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import PlateZoom, { type ZoomModel } from "@/components/PlateZoom.vue";
-import { isTall, type PlateModel } from "@/faceplate";
+import { isTall, isUpright, type PlateModel } from "@/faceplate";
 import { CancelIcon, CheckIcon, GalleryIcon, ListIcon } from "@/icons";
 
 const props = defineProps<{ show: boolean; multiple?: boolean; busy?: boolean }>();
@@ -102,7 +103,7 @@ async function onExpand(keys: DataTableRowKey[]) {
 }
 const cols = computed<DataTableColumns<LibraryEntry>>(() => [
   ...(props.multiple ? [{ type: "selection" as const, disabled: (e: LibraryEntry) => !!e.model_id }] : []),
-  { type: "expand", renderExpand: (e) => (specs.value[e.slug]
+  { type: "expand", renderExpand: (e) => (specs.value[e.slug] && isUpright(specs.value[e.slug]) ? h(UprightPlate, { model: specs.value[e.slug], height: "420px" }) : specs.value[e.slug]
     ? h("div", { class: ["dlb-plates", { beside: isTall(specs.value[e.slug]) }], title: t("device_models.zoom"), onClick: () => { zoom.value = specs.value[e.slug]; } }, (["front", "rear"] as const).flatMap((side) => [
       ...(side === "front" && bezels.value.has(e.slug) ? [h("div", { class: "dlb-side" }, t("device_models.face_bezel")), h(ModelFaceplate, { model: specs.value[e.slug], side, fit: ["100%", "170px"], bezel: true, bezelSet: true })] : []),
       h("div", { class: "dlb-side" }, t(side === "front" ? "racks.face_front" : "racks.face_rear")), h(ModelFaceplate, { model: specs.value[e.slug], side, fit: ["100%", "170px"], bezelSet: true,
@@ -211,7 +212,7 @@ const cols = computed<DataTableColumns<LibraryEntry>>(() => [
 .dlb-main :deep(.dlb-part), .dlb-main :deep(.dlb-side) { font-size: 12px; opacity: .65; }
 /* 「正面」「背面」放在圖的左邊同一欄：背面沒有機架耳、比較窄，標題放在圖上方時兩邊的左緣會對不齊 */
 .dlb-main :deep(.dlb-plates) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px 14px; max-width: 670px; }
-.dlb-main :deep(.dlb-plates.beside) { grid-template-columns: repeat(2, auto minmax(0, 1fr)); max-width: 760px; }
+.dlb-main :deep(.dlb-plates.beside) { grid-template-columns: repeat(2, auto minmax(0, 1fr)); max-width: 760px; align-items: end; }
 .dlb-main :deep(.dlb-plates) { cursor: zoom-in; }
 .dlb-view { display: inline-flex; align-items: center; gap: 6px; }
 .dlb-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; height: 500px; overflow-y: auto; align-content: start; }

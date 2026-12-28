@@ -53,11 +53,17 @@ import { useTablePagination } from "@/composables/useTablePagination";
 import { shortOcsAgent } from "@/utils/ocsAgent";
 import CertDeliveryPanel from "@/components/CertDeliveryPanel.vue";
 import type { CertDelivery } from "@/api/certificates";
-import { useDescColumns } from "@/composables/useDescColumns";
+import { useDescColumns, useElHeight } from "@/composables/useDescColumns";
+import { cachedDeviceModel, type DeviceModel } from "@/api/deviceModels";
+import { sideText, type SideMount } from "@/utils/sideMount";
 
 // 標題在左的描述表格：寬度不夠三欄就改兩欄（iPad 橫向）
 const deviceDescEl = ref<any>(null);
 const descCols = useDescColumns(deviceDescEl);
+// 右邊的機櫃縮圖畫到跟左邊資料表一樣高；窄畫面疊成上下兩段時不低於預設高度
+const headInfoEl = ref<HTMLElement | null>(null);
+const headInfoH = useElHeight(headInfoEl);
+const rackThumbH = computed(() => (headInfoH.value ? Math.min(900, Math.max(460, headInfoH.value)) : null));
 const pg = useTablePagination();
 const { t, te } = useI18n();
 
@@ -172,6 +178,19 @@ function goBack() {
   void router.push({ name: "devices" });
 }
 const rackDiagram = ref<RackDiagramData | null>(null);
+/** 選用的裝置型號 */
+const linkedModel = ref<DeviceModel | null>(null);
+watch(() => device.value?.device_model_id, async (id) => {
+  const m = id ? await cachedDeviceModel(id) : null;
+  if (device.value?.device_model_id === id || !id) linkedModel.value = m;
+}, { immediate: true });
+/** 整合回報的廠牌型號，跟選用的型號不同才列 */
+const reportedModel = computed(() => {
+  const m = linkedModel.value, d = device.value;
+  if (!m || !d) return "";
+  const s = [d.vendor, d.model].filter(Boolean).join(" ").trim();
+  return s.toLowerCase() === `${m.manufacturer} ${m.model}`.toLowerCase() || s.toLowerCase() === m.model.toLowerCase() ? "" : s;
+});
 /** 帶著機櫃 id 去機櫃頁 —— 少了 query 只會停在「上次看的那一櫃」，看起來像點錯了。 */
 function openRackPage() {
   const id = device.value?.rack_id;
@@ -524,12 +543,16 @@ onMounted(() => {
           </n-button>
         </n-space>
         <div class="dev-head-row">
-          <div class="dev-head-info">
+          <div ref="headInfoEl" class="dev-head-info">
         <n-descriptions ref="deviceDescEl" bordered :column="descCols" size="small" label-placement="left">
           <n-descriptions-item :label="t('common.name')">{{ device.name }}</n-descriptions-item>
           <n-descriptions-item :label="t('common.type')">{{ t(`devices.type_${device.type}`) }}</n-descriptions-item>
-          <n-descriptions-item :label="t('devices.vendor')">{{ device.vendor ?? "—" }}</n-descriptions-item>
-          <n-descriptions-item :label="t('devices.model')">{{ device.model ?? "—" }}</n-descriptions-item>
+          <!-- 選了裝置型號就以它為準；整合回報的文字（常是作業系統或主機板名稱）另外標明 -->
+          <n-descriptions-item :label="t('devices.vendor')">{{ linkedModel?.manufacturer ?? device.vendor ?? "—" }}</n-descriptions-item>
+          <n-descriptions-item :label="t('devices.model')">
+            <span data-testid="device-model">{{ linkedModel?.model ?? device.model ?? "—" }}</span>
+            <div v-if="reportedModel" style="font-size: 12px; opacity: .6">{{ t("rack_diagram.reported_model") }}{{ t("common.colon") }}{{ reportedModel }}</div>
+          </n-descriptions-item>
           <n-descriptions-item :label="t('devices.serial')">{{ device.serial ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.mgmt')" :span="descCols"><MgmtLinks :links="device.mgmt_links" /></n-descriptions-item>
           <n-descriptions-item :label="t('nav.locations')">
@@ -543,8 +566,11 @@ onMounted(() => {
                  ? t("racks.rows_levels", { n: rack.u_height }) : rack.u_height + "U" }})</a>
             <span v-else>—</span>
           </n-descriptions-item>
-          <n-descriptions-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">{{ device.u_position ?? "—" }}</n-descriptions-item>
-          <n-descriptions-item :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">{{ device.u_size ?? "—" }}</n-descriptions-item>
+          <n-descriptions-item v-if="device.side_mount" :label="t('devices.side_name')" :span="2">{{ sideText(device as unknown as SideMount, t) }}</n-descriptions-item>
+          <template v-else>
+            <n-descriptions-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">{{ device.u_position ?? "—" }}</n-descriptions-item>
+            <n-descriptions-item :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">{{ device.u_size ?? "—" }}</n-descriptions-item>
+          </template>
           <n-descriptions-item :label="t('devices.rack_face')">
             {{ (device as any).rack_face === "rear" ? t("devices.rack_face_rear")
                : (device as any).rack_face === "front" ? t("devices.rack_face_front") : "—" }}
@@ -574,7 +600,7 @@ onMounted(() => {
           <div v-if="rackDiagram" class="dev-head-rack" :title="t('racks.open_in_racks')"
                @click="openRackPage">
             <RackDiagram :diagram="rackDiagram" :show-legend="false" :highlight-id="device.id"
-                         :compact="true" :bare="true" :controls="false" />
+                         :compact="true" :bare="true" :controls="false" :max-height="rackThumbH" :face="device.side_mount ? device.rack_face ?? 'rear' : null" />
           </div>
         </div>
       </n-card>

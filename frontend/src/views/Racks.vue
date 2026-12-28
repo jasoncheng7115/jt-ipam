@@ -36,6 +36,9 @@ import RackDiagram from "@/components/RackDiagram.vue";
 import RackPowerCard from "@/components/RackPowerCard.vue";
 import RackRoomToolbar from "@/components/RackRoomToolbar.vue";
 import { hasGroups, withoutGroups } from "@/utils/rackGroups";
+import SideMountFields from "@/components/SideMountFields.vue";
+import { sideText, type SideMount } from "@/utils/sideMount";
+import { cachedDeviceModel } from "@/api/deviceModels";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import RackSpaceModal from "@/components/RackSpaceModal.vue";
 import RackReservationModal, { type ReservationDraft } from "@/components/RackReservationModal.vue";
@@ -115,7 +118,7 @@ watch(roomZoom, (v) => {
   try { localStorage.setItem(ROOM_ZOOM_KEY, String(v)); } catch { /* 忽略 */ }
 });
 const mergedHasRear = computed(() =>
-  roomDiagrams.value.some((d: any) => (d.devices || []).some((x: any) => x.rack_face === "rear")));
+  roomDiagrams.value.some((d: any) => [...(d.devices || []), ...(d.side_devices || [])].some((x: any) => x.rack_face === "rear")));
 const roomFocus = ref<RD | null>(null);   // 在平面圖上點選的機櫃 → 顯示其 U 位
 const roomFocusEl = ref<HTMLElement | null>(null);
 async function onRoomRackSelect(rackId: string) {
@@ -717,12 +720,32 @@ const pickPartsOpts = computed(() => WIDTH_PARTS.map((n) => ({
 const pickPosOpts = computed(() => Array.from({ length: pickParts.value }, (_, i) => ({
   label: t("devices.rack_pos_nth", { n: i + 1 }), value: i + 1,
 })));
+/** 直立裝在側邊：有值時視窗改問哪一側、第幾排、長度 */
+const pickSide = ref<SideMount | null>(null);
+const pickRackHeight = computed(() => rows.value.find((r) => r.id === pickRackId.value)?.u_height);
+async function onPickSide(side: "left" | "right", rackId: string, face: "front" | "rear") {
+  const height = rows.value.find((r) => r.id === rackId)?.u_height ?? 40;
+  const used = [diagram.value, roomFocus.value, ...roomDiagrams.value].find((x) => x?.rack_id === rackId)?.side_devices ?? [];
+  const col = [0, 1, 2].find((c) => !used.some((d) => d.side_mount === side && d.rack_face === face && d.side_col === c)) ?? 0;
+  const loading = onPickEmpty(1, rackId);
+  pickSide.value = { side_mount: side, side_col: col, side_u: 1, side_len: height, side_flip: false, rack_face: face };
+  await loading;
+}
+// 選了長條 PDU 就帶入它的長度
+watch(() => pickDeviceId.value, async (id) => {
+  const model = pickSide.value && pickableDevices.value.find((d) => d.id === id)?.device_model_id;
+  const m = model ? await cachedDeviceModel(model) : null;
+  if (!m) return;
+  const f = await import("@/faceplate");
+  if (f.isUpright(m) && pickSide.value && pickDeviceId.value === id) pickSide.value = { ...pickSide.value, side_len: f.uprightUnits(m) };
+});
 const pickableDevices = ref<Device[]>([]);
 const pickBusy = ref(false);
 const pickDeviceOpts = computed(() => pickableDevices.value.map((d) => ({
   label: d.ip ? `${d.name} — ${d.ip}` : d.name, value: d.id,
 })));
 async function onPickEmpty(u: number, rackId: string, slot?: number) {
+  pickSide.value = null;
   pickEmptyU.value = u;
   pickRackId.value = rackId;
   pickDeviceId.value = null;
@@ -760,7 +783,7 @@ const showReserve = ref(false);
 const reserveDraft = ref<ReservationDraft | null>(null);
 const reserveEdit = ref<Reservation | null>(null);
 const spaceReload = ref(0);
-const roomHasPhotos = computed(() => roomDiagrams.value.some((d) => d.devices.some((x) => x.photo)));
+const roomHasPhotos = computed(() => roomDiagrams.value.some((d) => [...d.devices, ...(d.side_devices ?? [])].some((x) => x.photo)));
 function openReserve(d: ReservationDraft) { reserveEdit.value = null; reserveDraft.value = d; showReserve.value = true; }
 function openReservation(r: Reservation) { reserveDraft.value = null; reserveEdit.value = r; showReserve.value = true; }
 async function onPickReservation(id: string, rackId: string) {
@@ -789,7 +812,7 @@ async function confirmPickDevice() {
   if (!pickDeviceId.value || !pickRackId.value || pickEmptyU.value == null) return;
   pickBusy.value = true;
   try {
-    await updateDevice(pickDeviceId.value, {
+    await updateDevice(pickDeviceId.value, pickSide.value ? { rack_id: pickRackId.value, ...pickSide.value } : {
       rack_id: pickRackId.value, u_position: pickEmptyU.value,
       u_size: Math.max(1, pickDeviceSize.value || 1),
       rack_slot: slotFor(pickParts.value, pickPos.value),
@@ -798,7 +821,7 @@ async function confirmPickDevice() {
     showDevicePick.value = false;
     msg.success(t("common.ok"));
     await refreshRackEverywhere(pickRackId.value);
-  } catch (e: any) { msg.error(e?.response?.data?.detail ?? t("errors.server")); }
+  } catch (e) { msg.error(apiErrMsg(e)); }
   finally { pickBusy.value = false; }
 }
 
@@ -855,7 +878,9 @@ function doMergedExport(key: string) {
       slot: slotNotation(dev),
       rack_face: dev.rack_face ?? "front",
       primary_ip: dev.primary_ip ?? "",
-    })));
+    })).concat((d.side_devices ?? []).map((dev: any) => ({
+      rack: d.name, name: dev.name, type: dev.type, u_position: dev.side_u, u_size: dev.side_len, slot: sideText(dev, t), rack_face: dev.rack_face, primary_ip: dev.primary_ip ?? "",
+    }))));
   exportTable(fmt, "room-racks", cols, rows, "Racks");
 }
 </script>
@@ -930,7 +955,7 @@ function doMergedExport(key: string) {
             {{ t("common.cancel") }}
           </n-button>
         </n-space>
-        <rack-diagram :diagram="roomFocus" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
+        <rack-diagram :diagram="roomFocus" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-reservation="onPickReservation" />
         <RackPowerCard v-if="(roomFocus as any).rack_id" :rack-id="(roomFocus as any).rack_id" />
       </n-card>
 
@@ -947,7 +972,7 @@ function doMergedExport(key: string) {
                 <rack-diagram :diagram="d" :show-legend="false" :editable="isAdmin"
                               :floor-align-to="maxRoomU" :face="mergedFace" :shared-zoom="roomZoom" :controls="false"
                               @measured="onRackMeasured" @update:face="mergedFace = $event"
-                              bare @pick-empty="onPickEmpty" @pick-reservation="onPickReservation">
+                              bare @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-reservation="onPickReservation">
                   <template #name><span class="merged-rack__name" data-testid="merged-rack-name">{{ d.name }}<span class="merged-rack__u">{{ rowsText(d.u_height, (d as any).kind) }}</span></span></template>
                 </rack-diagram>
               </div>
@@ -966,7 +991,7 @@ function doMergedExport(key: string) {
                             :show-legend="false" :editable="isAdmin" :floor-align-to="maxRoomU"
                             :face="mergedFace" :shared-zoom="roomZoom"
                             @measured="onRackMeasured" @update:face="mergedFace = $event"
-                            @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
+                            @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-reservation="onPickReservation" />
             </div>
             <!-- 整排機櫃共用一個圖例（不用每櫃都重複） -->
             <div class="rack-legend-shared">
@@ -983,7 +1008,7 @@ function doMergedExport(key: string) {
 
     <!-- 單一機櫃模式 -->
     <n-spin v-else :show="diagramLoading">
-      <rack-diagram v-if="diagram" :diagram="diagram" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
+      <rack-diagram v-if="diagram" :diagram="diagram" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-reservation="onPickReservation" />
       <n-card v-else-if="!selected" :title="t('racks.diagram_title')">
         <p style="opacity: 0.7">{{ t("racks.diagram_empty") }}</p>
       </n-card>
@@ -1263,11 +1288,13 @@ function doMergedExport(key: string) {
     </n-modal>
 
     <n-modal v-model:show="showDevicePick" preset="card" style="width: 420px"
-             :title="t('racks.place_device') + (pickPosLabel ? ' · ' + pickPosLabel : '')">
+             :title="pickSide ? t('rack_diagram.place_side') : t('racks.place_device') + (pickPosLabel ? ' · ' + pickPosLabel : '')">
       <n-form-item :label="t('nav.devices')">
         <n-select v-model:value="pickDeviceId" :options="pickDeviceOpts" filterable
                   :placeholder="t('racks.pick_device_ph')" />
       </n-form-item>
+      <SideMountFields v-if="pickSide" v-model:value="pickSide" :rack-height="pickRackHeight" />
+      <template v-else>
       <n-form-item :label="pickUsesLevels ? t('devices.level_size') : t('racks.u_size')">
         <n-input-number v-model:value="pickDeviceSize" :min="1" :max="20" style="width: 140px" />
       </n-form-item>
@@ -1280,8 +1307,9 @@ function doMergedExport(key: string) {
         </n-space>
       </n-form-item>
       <p style="font-size:12px; opacity:.6; margin:0 0 8px">{{ pickUsesLevels ? t("racks.place_device_hint_level") : t("racks.place_device_hint") }}</p>
+      </template>
       <n-space justify="end">
-        <n-button v-if="!pickUsesLevels" data-testid="rack-reserve-here" @click="reserveHere"><template #icon><n-icon><ReservedIcon /></n-icon></template>{{ t("rack_space.reserve_here") }}</n-button>
+        <n-button v-if="!pickUsesLevels && !pickSide" data-testid="rack-reserve-here" @click="reserveHere"><template #icon><n-icon><ReservedIcon /></n-icon></template>{{ t("rack_space.reserve_here") }}</n-button>
         <n-button @click="showDevicePick = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}</n-button>
         <n-button type="primary" :disabled="!pickDeviceId" :loading="pickBusy" @click="confirmPickDevice"><template #icon><n-icon><CheckIcon /></n-icon></template>
           {{ t("common.confirm") }}

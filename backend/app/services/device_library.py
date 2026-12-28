@@ -376,7 +376,7 @@ def _extra_rows(raw: bytes | None = None) -> tuple[str, list[dict[str, Any]]]:
         e["data"] = extra.with_watts(e["slug"], e["data"])
         body = json.dumps(e, sort_keys=True).encode()
         rows.append(_row(e, path=f"{extra.PREFIX}{e['slug']}", sha=blob_sha(body)))
-    return f"{FORMAT_VERSION}:{device_shape.FIRST_MARK}:{len(MAKERS)}:{extra.digest(raw)}", rows
+    return f"{FORMAT_VERSION}:{device_shape.FIRST_MARK}:{len(MAKERS)}:{len(device_bays.KINDS)}:{extra.digest(raw)}", rows
 
 
 async def _apply_extra(session: AsyncSession) -> int:

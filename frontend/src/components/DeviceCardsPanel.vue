@@ -6,7 +6,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { NAlert, NButton, NCard, NDataTable, NIcon, NSelect, NSpace, NTag, NTooltip, useMessage } from "naive-ui";
 import { apiErrMsg } from "@/api/client";
 import { updateDevice } from "@/api/basic";
-import { forgetCardFit, listDeviceCards, type DeviceBay } from "@/api/deviceCards";
+import { forgetCardFit, isDriveBay, listDeviceCards, type DeviceBay } from "@/api/deviceCards";
 import { cachedDeviceModel, type DeviceModel } from "@/api/deviceModels";
 import CardChangeModal, { type ChangeMode } from "@/components/CardChangeModal.vue";
 import CardPickerModal from "@/components/CardPickerModal.vue";
@@ -14,11 +14,12 @@ import CardTitle from "@/components/CardTitle.vue";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
 import SlotTip from "@/components/SlotTip.vue";
+import UprightPlate from "@/components/UprightPlate.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import { useTablePagination } from "@/composables/useTablePagination";
 import { autoSort } from "@/composables/useTableSort";
 import { layoutOptions } from "@/composables/layoutLabel";
-import { isTall, layoutsOf } from "@/faceplate";
+import { isTall, isUpright, layoutsOf } from "@/faceplate";
 import { locateSlots } from "@/faceplate/locate";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import { DeleteIcon, EditIcon, ExpansionCardIcon, LinkIcon, MoveIcon, PlusIcon, RefreshIcon, ReplaceIcon } from "@/icons";
@@ -48,6 +49,8 @@ function done() { forgetCardFit(); void refresh(); emit("changed"); }
 /** 這一台的硬碟配置（同一型號有 24×2.5 吋、12×3.5 吋等好幾種）：選了就存，圖立刻換 */
 type Side = "front" | "rear";
 const SIDES: Side[] = ["front", "rear"];
+/** 直立裝的長條 PDU：立起來看 */
+const upright = computed(() => !!model.value && isUpright(model.value) && !model.value.has_front_image && !model.value.has_rear_image);
 const beside = computed(() => !!model.value && isTall(model.value));   // 高的設備正反面左右並排
 const layout = ref<Record<Side, string>>({ front: "", rear: "" }), saving = ref(false);
 watch(() => [props.frontLayout, props.rearLayout], ([f, r]) => { layout.value = { front: f ?? "", rear: r ?? "" }; }, { immediate: true });
@@ -59,19 +62,22 @@ async function setLayout(side: Side, v: string) {
   catch (e) { layout.value = had; msg.error(apiErrMsg(e)); }
   finally { saving.value = false; }
 }
-const cards = computed(() => bays.value.flatMap((b) => (b.card ? [{ id: b.card.id, bay_key: b.key, height: b.card.card.height, ports: b.card.card.ports }] : [])));
+const cards = computed(() => bays.value.flatMap((b) => (b.card ? [{ id: b.card.id, bay_key: b.key, height: b.card.card.height, ports: b.card.card.ports, drives: b.card.card.drives, span: b.card.card.span }] : [])));
+/** 這一槽現在是什麼：卡名、被哪個抽取架占著、或空的 */
+const nowIn = (b: DeviceBay) => cardName(b) || (b.covered_by ? t("cards.covered", { card: b.covered_by }) : t("cards.empty"));
+const usable = (b: DeviceBay) => !b.card && !b.covered_by;
 const cardName = (b: DeviceBay) => (b.card ? `${b.card.card.manufacturer} ${b.card.card.model}`.trim() : "");
-/** 圖上標得出位置的插槽在哪一面 */
-const drawn = computed(() => (model.value && plateStyle.value !== "off" ? locateSlots({ ...model.value, layout: layout.value }) : []));
+/** 圖上標得出位置的插槽在哪一面（圖上有畫、型號規格沒列的外接槽不算） */
+const drawn = computed(() => (model.value && plateStyle.value !== "off" ? locateSlots({ ...model.value, layout: layout.value }).filter((s) => bays.value.some((b) => b.key === s.key)) : []));
 const sideOf = (key: string) => drawn.value.find((s) => s.key === key)?.side ?? null;
 /** 自己上傳了照片的那一面用照片，要點插槽的那一面用圖 */
 const photo = (s: Side) => !!(s === "front" ? model.value?.has_front_image : model.value?.has_rear_image) && !drawn.value.some((x) => x.side === s);
 const tips = computed(() => Object.fromEntries(bays.value.map((b) => [b.key, {
-  text: `${b.label}: ${cardName(b) || t("cards.empty")}`,
+  text: `${b.label}: ${nowIn(b)}`,
   ports: Object.fromEntries((b.card?.ports ?? []).map((p) => [p.no, [p.name, ...p.cables.map((c) => c.far && `→ ${c.far}`)].filter(Boolean).join(" ")])),
 }])));
 /** 空槽在圖上也能點；清單有同樣的按鈕，圖太小點不準時用清單 */
-const freeKeys = computed(() => (props.admin ? bays.value.filter((b) => !b.card).map((b) => b.key) : []));
+const freeKeys = computed(() => (props.admin ? bays.value.filter(usable).map((b) => b.key) : []));
 function pickKey(key: string) { const b = bays.value.find((x) => x.key === key); if (b) pick(b); }
 /** 圖上標不出位置的插槽：畫成一排放在圖下面，一樣點得到 */
 const loose = computed(() => (model.value && plateStyle.value !== "off" ? bays.value.filter((b) => !sideOf(b.key)) : []));
@@ -94,16 +100,16 @@ const actions = (b: DeviceBay) => (b.card
   ? h(NSpace, { size: 2, wrap: false, wrapItem: false }, () => [
       b.missing ? null : act(ReplaceIcon, t("cards.replace"), `card-replace-${b.key}`, () => pick(b)),
       act(MoveIcon, t("cards.do_move"), `card-move-${b.key}`, () => change(b, "move")),
-      act(LinkIcon, t("cards.do_map"), `card-map-${b.key}`, () => change(b, "map"), undefined, !b.card!.card.ports.length),
+      isDriveBay(b.kind) ? null : act(LinkIcon, t("cards.do_map"), `card-map-${b.key}`, () => change(b, "map"), undefined, !b.card!.card.ports.length),
       act(EditIcon, t("cards.do_edit"), `card-edit-${b.key}`, () => change(b, "edit"), "success"),
       act(DeleteIcon, t("cards.do_remove"), `card-remove-${b.key}`, () => change(b, "remove"), "error"),
     ])
-  : h(NButton, { size: "tiny", type: "primary", ghost: true, "data-testid": `card-install-${b.key}`, onClick: () => pick(b) }, { icon: () => h(NIcon, null, () => h(PlusIcon)), default: () => t("cards.install") }));
+  : b.covered_by ? null : h(NButton, { size: "tiny", type: "primary", ghost: true, "data-testid": `card-install-${b.key}`, onClick: () => pick(b) }, { icon: () => h(NIcon, null, () => h(PlusIcon)), default: () => t("cards.install") }));
 const cols = computed(() => autoSort<DeviceBay>([
   { title: t("cards.col_slot"), key: "label", width: narrow.value ? 96 : 116, render: (b) => h("div", null, [h("b", null, b.label),
     h("div", { class: "dcp-tags" }, [b.height ? h(NTag, { size: "tiny", bordered: false }, () => t(`cards.h_${b.height}`)) : null, b.missing ? h(NTag, { size: "tiny", type: "warning", bordered: false }, () => t("cards.missing")) : null])]) },
   { title: t("cards.col_card"), key: "card", sortValue: (b) => cardName(b) || null, ...(narrow.value ? {} : { minWidth: 170 }), render: (b) => h("div", { class: "dcp-card" }, [
-    b.card ? h("span", null, cardName(b)) : h("span", { class: "dcp-dim" }, t("cards.empty")),
+    b.card ? h("span", null, cardName(b)) : h("span", { class: "dcp-dim" }, nowIn(b)),
     b.card?.card.description ? h("small", { class: "dcp-desc", title: b.card.card.description }, b.card.card.description) : null,
     b.card?.serial ? h("small", null, `S/N ${b.card.serial}`) : null, b.card?.notes ? h("small", null, b.card.notes) : null,
     ...(narrow.value ? [b.card?.ports.length ? portTags(b) : null, props.admin ? h("div", null, [actions(b)]) : null] : [])]) },
@@ -122,7 +128,8 @@ defineExpose({ refresh });
       <n-button size="small" :loading="loading" @click="refresh"><template #icon><n-icon><RefreshIcon /></n-icon></template>{{ t("common.refresh") }}</n-button>
     </n-space>
     <div class="dcp-body" :class="{ narrow }">
-    <div v-if="model && plateStyle !== 'off'" class="dcp-plates" :class="{ beside }">
+    <UprightPlate v-if="model && upright && plateStyle !== 'off'" :model="model" :layout="layout" height="440px" />
+    <div v-else-if="model && plateStyle !== 'off'" class="dcp-plates" :class="{ beside }">
     <div v-for="s in SIDES" :key="s" class="dcp-plate" :data-testid="`cards-plate-${s}`">
       <span>{{ t(s === "front" ? "racks.face_front" : "racks.face_rear") }}
         <n-select v-if="choices[s].length" size="tiny" class="dcp-layout" :value="layout[s]" :options="choices[s]" :disabled="!admin" :loading="saving" :consistent-menu-width="false"
@@ -133,8 +140,8 @@ defineExpose({ refresh });
     </div>
     <div v-if="loose.length" class="dcp-loose" data-testid="cards-loose">
       <span>{{ t("cards.loose") }}</span>
-      <button v-for="b in loose" :key="b.key" type="button" :class="{ used: !!b.card, on: hover === b.key }" :disabled="!admin || !!b.card"
-              @click="pick(b)" @mouseenter="(e: MouseEvent) => onHover(b.key, rectOf(e))" @mouseleave="onHover(null, null)"><b>{{ b.label }}</b><small>{{ cardName(b) || t("cards.empty") }}</small></button>
+      <button v-for="b in loose" :key="b.key" type="button" :class="{ used: !!b.card, on: hover === b.key }" :disabled="!admin || !usable(b)"
+              @click="pick(b)" @mouseenter="(e: MouseEvent) => onHover(b.key, rectOf(e))" @mouseleave="onHover(null, null)"><b>{{ b.label }}</b><small>{{ nowIn(b) }}</small></button>
     </div>
     </div>
       <div v-if="bays.length">
@@ -176,6 +183,7 @@ defineExpose({ refresh });
 .dcp-plate > div { overflow-x: auto; }
 /* 圖要看得清插孔：手機上保持寬度、左右捲動 */
 .dcp-plate :deep(.faceplate) { min-width: 640px; }
-.dcp-plates.beside .dcp-plate { flex: 1 1 260px; max-width: 420px; }
+.dcp-plates.beside .dcp-plate { flex: 1 1 260px; max-width: 420px; display: flex; flex-direction: column; }
+.dcp-plates.beside .dcp-plate > div { margin-top: auto; }          /* 高度不同時下緣對齊 */
 .dcp-plates.beside :deep(.faceplate) { min-width: 0; }
 </style>

@@ -478,7 +478,7 @@ Every control listed in the compliance mapping (`docs/COMPLIANCE*.md`) has a lin
 - [ ] **Consoles say why they were closed** (frontend `consoleRevoked.test.ts`, `rdweb/__tests__/session.test.ts`): open SSH, SFTP, RDP, VNC, noVNC, BMC and RustDesk web consoles and deactivate the account / sign it out / withdraw `can_ssh` → the screen states the matching reason (not just "disconnected"); repeat with the UI in English and Japanese
 - [ ] **Audit table** (`tests/test_audit_hardening.py`): after a fresh install and after an upgrade, `doctor` shows "audit table owned by jt_ipam_audit_owner"; connecting with the backend.env credentials, `UPDATE`/`DELETE`/`TRUNCATE audit_logs` and `ALTER TABLE audit_logs DISABLE TRIGGER` all fail while `INSERT` works; after restoring a backup, `jt-ipam.sh harden-audit` restores it; with audit forwarding on, events arriving in Graylog carry `this_hash`/`prev_hash` and every anchor run sends an `audit_anchor`
 - [ ] **Public endpoint tokens** (`tests/test_public_endpoint_tokens.py`): the DSV and rack embed settings responses contain no token, Show returns it and the audit page has `secret_view`; the token is ciphertext in the database settings; with 8088 off, `curl http://<host>:8088/api/v1/lookup/...` gets 404 and data only after turning it on; with allowed sources set, other addresses get 404; an expired token gets 401 "Token expired"; the lookup and embed lines in `/var/log/nginx/access.log` contain no `token=`
-- [ ] **Backup encryption** (`tests/test_backup_encryption.py`): set a passphrase in System settings and run `systemctl start jt-ipam-backup.service` → `/var/backups/jt-ipam/` holds only `jt-ipam-<date>.jtbak` with no plain directory, and `last-run` has `encrypted=1`; `backup_crypt.py decrypt` with the right passphrase yields the dump and backend.env and a wrong one fails; with no passphrase the diagnostics "Backup encryption" item warns; restore from a .jtbak once following INSTALL
+- [ ] **Backup encryption** (`tests/test_backup_encryption.py`): set a passphrase in System settings and run `systemctl start jt-ipam-backup.service` → `/var/backups/jt-ipam/` holds only `jt-ipam-<date>.jtbak` with no plain directory, and `last-run` has `encrypted=1`; `backup_crypt.py decrypt` with the right passphrase yields the dump and backend.env and a wrong one fails; with no passphrase the diagnostics "Backup encryption" item warns; restore from a .jtbak once following INSTALL, with the `python3` of the system (without `cryptography` it switches to the venv of jt-ipam; where jt-ipam is not installed it says what to install, no traceback)
 - [ ] **Outbound address checks** (`tests/test_net_guard.py`): create an IP for 127.0.0.1 (or 169.254.169.254) and open an SSH console → 403 "A console cannot be opened to this address"; set the LDAP/SMTP server to 169.254.169.254 → the connection test fails and says it was blocked; a local mail relay (127.0.0.1:25) still works; addresses in `OUTBOUND_ALLOW_CIDRS` still work
 - [ ] **Topology per object** (`tests/test_topology_scope.py`): an account granted one subnet opens the topology → it sees the devices in that subnet, a "Showing only the devices…" note on top, and no VPN or VMs; an account with no access still gets 403; the AI chat answers the same
 - [ ] **ZAP**: the "ZAP baseline" CI job is green; before a release still run the authenticated scan from `SECURITY.md`, with zero high, medium and low findings
@@ -2945,6 +2945,9 @@ Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_s
 - [ ] Front bezel: with no setting, the rack diagram draws the bezel of a FlashArray//X70 R5 and not that of an R760; it appears on the R760 after choosing "Fitted" in the device form; models without a bezel have no "Front bezel" field (`test_rack_ears.py`, `faceplate.test.ts`)
 - [ ] Front bezel: "Open bezels" in the toolbar shows all drives, and the choice is kept after a reload; pointing at one device switches only that one; the rear view does not change
 - [ ] Bezel and drive layout: on the models page open the large view of a Dell R740; the drives behind the hexagons of "Front (bezel)" match the front below. Choose 16 × 2.5" at the top: front and bezel both change to upright 2.5" bays (`faceplate.test.ts`, `library-thumbs.spec.ts`)
+- [ ] More bezels: fit the front bezel on a Dell R430, R720, R770, R6715, VxRail VP-760, PowerProtect DP4400, ME4024, MD1220 and a Cohesity C5000 and compare with a product photo; the drives show through the openings, the line drawing has outlines only
+- [ ] US 20 A outlets have a T-shaped slot on the left (APC AP4452, Delta NX-3K), locking outlets three curved slots (APC SRT3000RMXLT)
+- [ ] Home page, "Realistic device drawings": text and screenshots follow the language (Chinese, English, Japanese), pictures enlarge on click, no sideways scrolling at phone width. Retake the pictures with `demo_dataset.py --faceplates` and `docs-shots.mjs --only faceplate-racks,faceplate-shelf,faceplate-library`
 - [ ] Planned power: the models page shows numbers in the "Planned power" column; the form says whether the value is stated by the maker or estimated; your own number is not overwritten by library updates (`test_device_library.py`)
 - [ ] Planned power on devices: the maker's figure is copied to the device, an estimate is not, and an existing planned power is left alone
 - [ ] Expansion slots: every slot can be clicked next to the drawing; slots without a position are listed in a row below it and open the card picker as well
@@ -3721,6 +3724,37 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   - The rack thumbnail on the device page keeps its size and does not shrink and jump back, also on macOS with scroll bars always shown
   - On the dashboard the outline of a rack has all four sides; names of narrow racks are not cut off and there is no extra scroll bar below them
   - Pointing at an empty expansion slot shows how many kinds of cards fit in total and by type, and the numbers add up; low profile slots leave out full height cards; the install window has a line between list and preview (above and below each other on a phone)
+- [ ] **Compressed static files** (`scripts/tests/test_nginx_gzip.sh`):
+  - After a new install and after an upgrade, `curl -skI -H 'Accept-Encoding: gzip' https://<host>/assets/<file>.js` has `Content-Encoding: gzip`; API answers have not
+  - Running the upgrade again adds nothing; a site file where the administrator already set `gzip` is unchanged; it is restored when `nginx -t` fails
+- [ ] **Drawing data split by manufacturer** (`src/faceplate/__tests__/shards.test.ts`):
+  - Every library model finds the same description as with the whole file; lines starting with `{a,b}` reach both manufacturers
+  - Opening the rack page downloads only the files of the manufacturers on screen; offline or after a failed download the automatic drawing is shown, without an error
+  - Library browser, zoom, device page, device form, card picker and rack diagram all show the realistic drawing (test the production build, development mode does not split)
+- [ ] **Small rack on the device page** (`e2e/device-drive-layout.spec.ts`): an 80 cm rack stays inside the card at widths 1440, 1100 and 390
+- [ ] **Class names of the UI library** (`src/__tests__/uiLibraryClasses.test.ts`): after upgrading naive-ui every `.n-…` in our styles still exists
+- [ ] **External bays and doors of cases**: Axiomtek AX61400, GeneSys C480E and Advantech ACP-4320 show the closed door in the model library; without the front bezel the external bays are visible and can be clicked to choose an accessory
+- [ ] **Finding the drawing of a model** (`src/faceplate/__tests__/faceplate.test.ts`): filtering by maker first gives the same line as testing every line
+- [ ] **Upright mounting, standing on the side, real pictures on shelves** (`e2e/side-mount.spec.ts`, `tests/test_rack_side_mount.py`, `src/utils/__tests__/sideMount.test.ts`, `tests/test_rack_ears.py`):
+  - After the upgrade (migration 0282) existing devices keep their positions; downgrade and upgrade again succeed
+  - "Upright at the side" in the device form hides the U fields, and choosing a long PDU fills in the length; going back to rack units clears the side position, and the other way round
+  - The plus sign in the side channel opens the dialog with the first free column; an overlap in the same column is refused and names the other device; shelf racks do not offer it
+  - A PDU mounted at the rear is clear at the rear, faint and mirrored at the front; one longer than the rack is marked
+  - PNG, SVG and draw.io exports and the embedded picture show the upright PDU; the AI assistant can tell which side it is on
+  - A device with a model on a shelf is drawn at its real size, standing on the shelf; the tooltip shows the chosen model first and the reported one separately
+  - A Mac mini or DGX Spark with "Standing on its side" is drawn upright; rack devices do not offer it
+  - Upright devices show front and rear side by side on the device page; pictures of different height (DrayTek Vigor2866ax) stand on the same line; the small rack is about as tall as the details
+  - The model menu shows full names (`SX6012F-1BFS`) and stays inside the screen on a phone
+  - The port table of the device page does not overlap at 1280 wide or with long cable names
+  - The list of makers has Aruba with only the Aruba models, which are still found under HPE (`tests/test_device_models.py`)
+- [ ] **Sockets and their direction in the drawings** (`src/faceplate/__tests__/faceplate.test.ts`): C13 and C19 are never distorted; the inlet of a Mac mini is a figure eight; stacked network ports face the same way as on the device
+- [ ] **Accessories in external 5.25" and 3.5" bays** (`tests/test_drive_bay_accessories.py`, `src/faceplate/__tests__/driveBays.test.ts`):
+  - With an RW625-12G in the first 5.25" bay of a MINI-203B the drawing shows six 2.5" trays and bay 2 keeps its cover; after replacing it with an RW335-12G both bays become one rack with three 3.5" trays, and bay 2 names the accessory that covers it
+  - An accessory for two bays is refused in the last bay, when the next bay is taken, and nothing can be installed in a covered bay; the message names the bay. Moving and replacing behave the same
+  - Quick custom asks for the number of drives, the size and the number of bays, not for ports; the form for PCIe slots is unchanged, and the API answers 422 when both are mixed
+  - Pointing at an empty bay counts only accessories that fit; those that do not show on the panel, such as the 25-35-BK, leave the cover as it is
+  - After an upgrade the 5.25" bays of existing own models accept accessories and installed cards are still there; export and import keep accessories and the bays they take
+  - The rear of the MINI-203B can be set to 1U Flex or PS2; with "Front bezel" off the MICRO-100B shows its 5.25" bays
 
 ---
 

@@ -1,10 +1,11 @@
+import type { PlateModel } from "@/faceplate";
 import { apiClient } from "@/api/client";
 import { LONG_OP_TIMEOUT_MS } from "@/api/integrations";
 
 export interface ModelPort { name: string; type: string; media?: string | null; label?: string | null; rear?: string | null }
 export interface ModelPower { name: string; media?: string | null; label?: string | null; max_w?: number | null }
 /** 插槽。`key` 在一個型號裡不重複，`position` 是連接埠名稱範本 {module} 的值，`height` 是全高 fh、半高 lp */
-export interface ModelBay { key: string; name: string; kind: "pcie" | "ocp" | "boss" | "uplink" | "psu" | "other"; position?: string; side?: "front" | "rear"; height?: "fh" | "lp" }
+export interface ModelBay { key: string; name: string; kind: "pcie" | "ocp" | "boss" | "uplink" | "od" | "fd" | "psu" | "other"; position?: string; side?: "front" | "rear"; height?: "fh" | "lp" }
 /** shape（非機架式的外形）、blades（刀鋒槽數）只用來畫圖。bays 以前只存名稱 */
 export interface ModelComponents { ports: ModelPort[]; power: ModelPower[]; outlets: ModelPower[]; shape?: string | null; bays?: (string | ModelBay)[] | null; blades?: number | null;
   /** 整台的規劃用電與來源：spec＝原廠寫的最大耗電、psu＝用電源額定估的 */
@@ -61,6 +62,12 @@ export interface ApplyError { device_id: string; device: string | null; code: st
 
 const API = "/api/v1/device-models";
 
+/** 要畫圖或看尺寸的型號：先把那個廠牌的描述載入（打包後依廠牌分檔）。載入失敗就照規格自動排 */
+async function drawable<T extends { manufacturer: string } | null>(m: T): Promise<T> {
+  if (m) try { await (await import("@/faceplate")).loadPlates(m.manufacturer); } catch { /* 斷線：照規格自動排 */ }
+  return m;
+}
+
 /** 沒給關鍵字就是瀏覽：照廠牌、型號排 */
 export async function browseLibrary(params: LibraryQuery): Promise<{ items: LibraryEntry[]; total: number }> {
   return (await apiClient.get(`${API}/library`, { params })).data;
@@ -69,7 +76,11 @@ export async function listLibraryMakers(): Promise<LibraryMaker[]> {
   return (await apiClient.get(`${API}/library/manufacturers`)).data.items;
 }
 export async function getLibraryEntry(slug: string): Promise<LibraryEntry> {
-  return (await apiClient.get(`${API}/library/entry/${encodeURIComponent(slug)}`)).data;
+  return drawable((await apiClient.get<LibraryEntry>(`${API}/library/entry/${encodeURIComponent(slug)}`)).data);
+}
+/** 型號庫的規格，拿來畫圖或看尺寸；查不到回 null */
+export async function libraryPlate(slug: string): Promise<PlateModel | null> {
+  try { const e = await getLibraryEntry(slug); return { ...e, components: e.components! }; } catch { return null; }
 }
 export async function getLibraryStatus(): Promise<LibraryStatus> {
   return (await apiClient.get(`${API}/library/status`)).data;
@@ -156,7 +167,7 @@ export function forgetModelImage(id: string): void {
 const models = new Map<string, Promise<DeviceModel | null>>();
 export function cachedDeviceModel(id: string): Promise<DeviceModel | null> {
   let p = models.get(id);
-  if (!p) models.set(id, p = getDeviceModel(id).catch(() => { models.delete(id); return null; }));
+  if (!p) models.set(id, p = getDeviceModel(id).then(drawable<DeviceModel | null>).catch(() => { models.delete(id); return null; }));
   return p;
 }
 export function forgetDeviceModel(id: string): void { models.delete(id); }

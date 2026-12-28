@@ -902,6 +902,8 @@ async def _sync_devices(
             customer_id=_cust_id(row),
         )
 
+    from app.services.device_write import settle_mount
+
     def apply_dev(obj, row):  # type: ignore[no-untyped-def]
         loc_legacy = _to_int_or_none(row.get("location"))
         rack_legacy = _to_int_or_none(row.get("rack"))
@@ -915,6 +917,7 @@ async def _sync_devices(
         obj.location_id = location_legacy_to_uuid.get(loc_legacy) if loc_legacy else None
         obj.rack_id = rack_legacy_to_uuid.get(rack_legacy) if rack_legacy else None
         obj.u_position = _to_int_or_none(row.get("rack_start"))
+        settle_mount(obj, {"u_position": obj.u_position})
         obj.u_size = _to_int_or_none(row.get("rack_size"))
         obj.description = row.get("description") or None
         obj.customer_id = _cust_id(row)

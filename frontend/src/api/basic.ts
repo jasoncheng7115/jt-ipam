@@ -125,7 +125,8 @@ export interface DeviceMgmtLink {
 export type DeviceLifecycle = "planned" | "active" | "stock" | "retired";
 export type DeviceDue = "soon" | "expired" | "missing";
 export interface DeviceAssetFields {
-  rack_ears?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
+  side_mount?: "left" | "right" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
+  rack_ears?: boolean; on_edge?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
   purchased_on?: string | null; warranty_until?: string | null; support_until?: string | null;
 }
 export interface Device {
@@ -146,7 +147,8 @@ export interface Device {
   /** 裝置型號（/device-models）；null＝沒有連型號 */
   device_model_id?: string | null;
   /** 資產生命週期；日期是 YYYY-MM-DD */
-  rack_ears?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; mgmt_links?: DeviceMgmtLink[] | null; lifecycle: DeviceLifecycle; asset_tag: string | null;
+  side_mount?: "left" | "right" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
+  rack_ears?: boolean; on_edge?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; mgmt_links?: DeviceMgmtLink[] | null; lifecycle: DeviceLifecycle; asset_tag: string | null;
   purchased_on: string | null; warranty_until: string | null; support_until: string | null;
   /** 裝置群組（堆疊／HA／叢集）摘要；不在群組裡是 null */
   group?: DeviceGroupSummary | null;

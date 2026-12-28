@@ -243,8 +243,9 @@ async def place_device(reservation_id: uuid.UUID, payload: PlaceDevice, user: Cu
     if not await can_write(session, user, "device", dev.id):
         raise HTTPException(403, detail="Write permission on the device is required")
     before = {"rack_id": str(dev.rack_id) if dev.rack_id else None, "u_position": dev.u_position}
-    from app.services.device_write import check_placement
+    from app.services.device_write import check_placement, settle_mount
     dev.rack_id, dev.u_position = rack.id, r.u_position
+    settle_mount(dev, {"u_position": r.u_position})
     dev.u_size = dev.u_size or r.u_size
     dev.rack_face = r.rack_face or dev.rack_face or "front"
     if rack.location_id is not None:

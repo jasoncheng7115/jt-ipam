@@ -5,6 +5,7 @@
  * 「平面圖少了一台」，根本不知道還有機櫃等著被放上去。用量的：跟平面圖同一列、頂端對齊、不重疊。
  */
 import { test, expect } from "@playwright/test";
+import { pickSampleRoom } from "./helpers/rackRoom";
 
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
@@ -36,8 +37,7 @@ for (const theme of ["light", "dark"] as const) test(`未擺放托盤在平面�
   await page.goto("/racks");
   await page.waitForTimeout(600);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-  await page.locator(".n-base-selection").first().click();       // 選機房
-  await page.locator(".n-base-select-option").first().click();
+  await pickSampleRoom(page);
 
   // 上傳平面圖 → 元件會自動進入編輯模式
   await page.locator('input[type="file"]').first().setInputFiles(

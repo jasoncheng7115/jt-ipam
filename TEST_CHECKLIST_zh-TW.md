@@ -378,7 +378,7 @@ PostgreSQL 叢集早就存在（於是 `pgvector` 裝到錯的那一個）、`pn
 - [ ] **主控台被收回時說明原因**（前端 `consoleRevoked.test.ts`、`rdweb/__tests__/session.test.ts`）：SSH、SFTP、RDP、VNC、noVNC、BMC、RustDesk 網頁各開一個，分別停用帳號、強制登出、收回 `can_ssh` → 畫面寫出對應原因（不是只有「已中斷」），切成英文、日文再試一次
 - [ ] **稽核表**（`tests/test_audit_hardening.py`）：全新安裝與升級之後 `doctor` 顯示「audit table owned by jt_ipam_audit_owner」；用 backend.env 的帳密連資料庫，`UPDATE`、`DELETE`、`TRUNCATE audit_logs` 與 `ALTER TABLE audit_logs DISABLE TRIGGER` 全部失敗、`INSERT` 照常；還原備份後跑 `jt-ipam.sh harden-audit` 恢復；設定稽核轉送後 Graylog 收到的事件有 `this_hash`、`prev_hash`，每輪錨定也有一筆 `audit_anchor`
 - [ ] **公開端點權杖**（`tests/test_public_endpoint_tokens.py`）：DSV 與機櫃嵌入的設定頁 API 回應裡沒有權杖、按「顯示」才拿得到且稽核頁有 `secret_view`；資料庫的設定裡權杖是密文；8088 沒打開時 `curl http://<host>:8088/api/v1/lookup/...` 回 404、打開後才回資料；設了允許的來源後別的位址回 404；權杖過期回 401「Token expired」；`/var/log/nginx/access.log` 裡查表與嵌入圖的那幾行沒有 `token=`
-- [ ] **備份加密**（`tests/test_backup_encryption.py`）：在系統設定設好密碼、手動跑 `systemctl start jt-ipam-backup.service` → `/var/backups/jt-ipam/` 只剩 `jt-ipam-<日期>.jtbak`、沒有明文目錄，`last-run` 有 `encrypted=1`；用 `backup_crypt.py decrypt` 加正確密碼解得出 dump 與 backend.env、錯的密碼失敗；沒設密碼時系統診斷「備份加密」為警告；照 INSTALL 的還原步驟從 .jtbak 還原一次
+- [ ] **備份加密**（`tests/test_backup_encryption.py`）：在系統設定設好密碼、手動跑 `systemctl start jt-ipam-backup.service` → `/var/backups/jt-ipam/` 只剩 `jt-ipam-<日期>.jtbak`、沒有明文目錄，`last-run` 有 `encrypted=1`；用 `backup_crypt.py decrypt` 加正確密碼解得出 dump 與 backend.env、錯的密碼失敗；沒設密碼時系統診斷「備份加密」為警告；照 INSTALL 的還原步驟從 .jtbak 還原一次，用系統的 `python3` 執行（沒有 `cryptography` 時自動改用 jt-ipam 的 venv；沒裝 jt-ipam 時說明要裝什麼，不出現 traceback）
 - [ ] **出站位址檢查**（`tests/test_net_guard.py`）：建一筆 127.0.0.1（或 169.254.169.254）的 IP、開 SSH 主控台 → 回 403「這個位址不能開主控台」；LDAP、SMTP 伺服器設成 169.254.169.254 → 測試連線失敗並說明被擋；本機郵件轉送（127.0.0.1:25）照常；設了 `OUTBOUND_ALLOW_CIDRS` 的位址照常
 - [ ] **拓樸圖逐物件權限**（`tests/test_topology_scope.py`）：只授權一個子網路的帳號打開拓樸圖 → 看得到那個子網路裡的裝置、上方有「只顯示你有權限的…」說明、沒有 VPN 與虛擬機；零權限帳號仍是 403；AI 對話問拓樸結果一致
 - [ ] **ZAP**：CI 的「ZAP baseline」綠燈；發版前仍照 `SECURITY.md` 跑一次登入後的掃描，零高中低
@@ -2225,6 +2225,7 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] FortiGate 120G 背面兩端各一個電源插座，1200D 的 2 個電源模組在左下，140E-POE 的備援電源接頭在插座旁邊（`faceplate.test.ts`）
 - [ ] FortiSwitch 224E 的主控台埠與 2 個電源插座在背面，FortiWeb 4000F 正面有 2 個硬碟槽（`faceplate.test.ts`）
 - [ ] NetApp AFF A250 背面是上下兩台控制器，AFF A70 左右各 4 個直立擴充槽，DS460C 兩側是風扇、中間是電源（`faceplate.test.ts`）
+- [ ] 官網首頁「擬真設備圖」：中、英、日三種語言的文字與截圖都跟著切換，點圖可放大，手機寬度不會左右捲動。截圖用 `demo_dataset.py --faceplates` 與 `docs-shots.mjs --only faceplate-racks,faceplate-shelf,faceplate-library` 重拍
 - [ ] HPE ProLiant DL380p Gen8 的 2 顆電源在右側上下排列；DL180 G6 的電源在左側，正面有 12 個硬碟槽（`faceplate.test.ts`）
 - [ ] Dell PowerEdge R550 的 2 顆電源並排在右側，R750 與 R6715 左右各 1 顆；Fujitsu RX2530 M6 與 Cisco UCS C220 M3 的電源在左側（`faceplate.test.ts`）
 - [ ] Dell PowerVault MD3260 兩側是風扇；ME4084 的 5 個風扇在控制器與電源之間；IBM FlashSystem 7300 左右各 1 顆電源（`faceplate.test.ts`）
@@ -2240,6 +2241,8 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] 前蓋板：FlashArray//X70 R5 沒有設定時機櫃圖畫出蓋板，R760 沒有設定時不畫、裝置編輯改成「有裝」後畫出來；沒有蓋板的型號看不到「前蓋板」欄位（`test_rack_ears.py`、`faceplate.test.ts`）
 - [ ] 前蓋板：工具列「打開蓋板」後全部看得到硬碟，重新整理後記得選擇；滑到單一台設備上可以只切換那一台；背面圖不受影響
 - [ ] 蓋板與硬碟配置：型號頁點 Dell R740 的圖放大，「正面（蓋板）」六角孔後面的硬碟和下面的正面一樣；上方把硬碟配置改成 16 顆 2.5 吋，正面與蓋板一起變成直立的 2.5 吋槽（`faceplate.test.ts`、`library-thumbs.spec.ts`）
+- [ ] 前蓋板補齊：Dell R430、R720、R770、R6715、VxRail VP-760、PowerProtect DP4400、ME4024、MD1220 與 Cohesity C5000 裝上前蓋板，和產品照並排比對；從開口看得到後面的硬碟，線稿只有外框
+- [ ] 美規 20 A 插座左邊的孔是橫 T 形（APC AP4452、Delta NX-3K），鎖定式插座是三道弧形孔（APC SRT3000RMXLT）
 - [ ] 規劃用電：型號頁「規劃用電」欄有數字；編輯型號時欄位下方寫明是原廠標示或推估；改成自己的數字後，型號庫更新不會蓋掉（`test_device_library.py`）
 - [ ] 規劃用電套用到裝置：原廠數字帶進裝置的規劃用電，推估值不帶；裝置已經有規劃用電時不更動
 - [ ] 擴充槽：每一槽都能從圖上點到；圖上沒標位置的列在圖下方一排，點了一樣開啟選卡
@@ -2872,6 +2875,37 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
   - 裝置頁右上的機櫃縮圖大小固定，不會一直縮小又跳回來；macOS 設成「一律顯示捲軸」也一樣
   - 儀表板的機櫃滑過時四邊外框都在，窄機櫃的名稱不被切掉、底下沒有多一條捲軸
   - 滑過空的擴充槽看得到可以裝幾種卡、各類型幾種，加總相符；半高的插槽不算全高的卡；安裝視窗左右之間有分隔線，手機上改成上下分隔
+- [ ] **直立安裝、立起來擺、層架擬真圖**（`e2e/side-mount.spec.ts`、`tests/test_rack_side_mount.py`、`src/utils/__tests__/sideMount.test.ts`、`tests/test_rack_ears.py`）：
+  - 升級後（遷移 0282）既有裝置的位置不變；降版與再升版成功
+  - 裝置表單選「直立在側邊」後 U 位欄位收起，選長條 PDU 的型號會帶出長度；改回佔 U 位時側邊的位置清掉，反過來也一樣
+  - 機櫃圖側邊的加號打開安裝視窗，預設第一個空的排；同一側、同一排重疊會被擋，訊息寫出是哪一台；層架型機櫃沒有這個選項
+  - 裝在背面的 PDU 在背面清楚顯示、正面是淡的，左右對調；比機櫃長的有提醒
+  - PNG、SVG、draw.io 匯出與對外嵌入的圖片都畫出直立的 PDU；AI 助理回答得出它裝在哪一側
+  - 層架上選了型號的裝置照實際大小畫擬真圖、底部貼著層板；提示卡第一行是選用的型號，回報的型號另列
+  - Mac mini、DGX Spark 勾「立起來擺」後機櫃圖是直立的；佔 U 位的機架設備沒有這個選項
+  - 裝置頁的直立設備正面、背面左右並排；DrayTek Vigor2866ax 這種高度不同的底部對齊；右上小機櫃高度跟左側資料差不多
+  - 選型號的下拉選單看得到完整名稱（`SX6012F-1BFS`）；手機寬度下不超出畫面
+  - 裝置頁連接埠表格在 1280 寬與有長線路名稱時欄位不重疊
+  - 型號庫的廠牌清單有 Aruba，點進去只有 Aruba 的型號，HPE 底下仍找得到（`tests/test_device_models.py`）
+- [ ] **靜態檔壓縮**（`scripts/tests/test_nginx_gzip.sh`）：
+  - 全新安裝與升級後，`curl -skI -H 'Accept-Encoding: gzip' https://<主機>/assets/<檔名>.js` 都有 `Content-Encoding: gzip`；API 的回應沒有
+  - 重跑升級不會重複加；管理員自己寫過 `gzip` 的站台設定不變；`nginx -t` 失敗時還原
+- [ ] **設備圖的資料依廠牌分檔**（`src/faceplate/__tests__/shards.test.ts`）：
+  - 分檔後每個型號庫的型號找到的描述要與整份一起時相同；`{甲,乙}` 開頭的兩家都有
+  - 開機櫃頁時，瀏覽器的網路記錄只出現畫面上那些廠牌的檔；離線或載入失敗時改用自動排列的圖，不出現錯誤
+  - 型號庫瀏覽、放大檢視、裝置頁、裝置表單、選擴充卡、機櫃圖都看得到擬真圖（用正式建置的檔案測，開發模式不分檔）
+- [ ] **裝置頁的小機櫃**（`e2e/device-drive-layout.spec.ts`）：80 公分寬的機櫃在 1440、1100、390 寬都不超出卡片
+- [ ] **UI 函式庫的類別名**（`src/__tests__/uiLibraryClasses.test.ts`）：升級 naive-ui 後，樣式裡用到的 `.n-…` 都還存在
+- [ ] **機箱的外接槽與門**：Axiomtek AX61400、GeneSys C480E、Advantech ACP-4320 在型號庫正面畫著關上的門，切掉前蓋板看得到外接槽，點槽可以選配件
+- [ ] **找型號的圖**（`src/faceplate/__tests__/faceplate.test.ts`）：先用廠牌篩過的結果與逐條比對相同
+- [ ] **設備圖的插座與方向**（`src/faceplate/__tests__/faceplate.test.ts`）：C13、C19 不管外框多扁都不變形；Mac mini 的電源孔是八字形；上下兩列的網路孔方向跟實機一致
+- [ ] **5.25 吋與 3.5 吋外接槽的配件**（`tests/test_drive_bay_accessories.py`、`src/faceplate/__tests__/driveBays.test.ts`）：
+  - MINI-203B 的 5.25 吋槽 1 裝 RW625-12G，圖上出現 6 個 2.5 吋抽取匣，槽 2 仍是蓋板；換成 RW335-12G 後兩槽合成一個 3 顆 3.5 吋的抽取架，槽 2 標示被它占著
+  - 占 2 槽的裝在最後一槽、後面已有配件、或裝進被占的槽都會擋下，訊息寫出槽名；移動與更換也一樣
+  - 快速自訂只問幾顆、多大、占幾槽，不問連接埠；PCIe 槽的自訂表單不變，兩種混填時 API 回 422
+  - 滑過空槽只算裝得下的配件；25-35-BK 這類從面板看不到的裝上後蓋板不變
+  - 升級後既有自建型號的 5.25 吋槽變成可以選配件，已經裝的卡還在；系統匯出再匯入後配件與占的槽數不變
+  - MINI-203B 背面可以選 1U Flex 或 PS2；MICRO-100B 關上「前蓋板」後看得到 5.25 吋槽
 
 ---
 

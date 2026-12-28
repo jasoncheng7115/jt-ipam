@@ -125,7 +125,7 @@ const options = computed<(SelectOption | SelectGroupOption)[]>(() => {
 function renderLabel(o: SelectOption | SelectGroupOption) {
   const m = o.type === "group" ? null : known.get(String(o.value));
   if (!m) return String(o.label ?? "");
-  return h("div", { class: "dmp-opt" }, [
+  return h("div", { class: "dmp-opt", title: [`${m.manufacturer} ${m.model}`, m.part_number].filter(Boolean).join("  ") }, [
     h("span", { class: "dmp-name" }, `${m.manufacturer} ${m.model}`),
     m.part_number && m.part_number !== m.model ? h("span", { class: "dmp-part" }, m.part_number) : null,
     h(NTag, { size: "tiny", bordered: false }, () => (m.u_height ? `${m.u_height}U` : "0U")),
@@ -150,6 +150,7 @@ watch(() => props.modelId, async (id) => {
     <n-select :value="value" :options="options" filterable remote clearable :clear-filter-after-select="false"
               :loading="loading" :disabled="disabled" :render-label="renderLabel" data-testid="device-model-picker"
               :placeholder="placeholder ?? t('device_models.pick_ph')"
+              :consistent-menu-width="false" :menu-props="{ class: 'dmp-menu' }"
               @focus="() => { if (!site.length && !library.length) void search(''); }"
               @search="onSearch" @scroll="onScroll" @update:value="onUpdate">
       <template #empty>{{ err || t("device_models.pick_empty") }}</template>
@@ -177,7 +178,9 @@ watch(() => props.modelId, async (id) => {
 </style>
 <!-- 選項畫在 body 底下的彈出層，吃不到 scoped 樣式 -->
 <style>
+/* 欄位旁邊還有兩顆按鈕，選單跟著欄位寬就只剩廠牌看得到：自己定寬 */
+.dmp-menu { width: min(600px, 94vw); }
 .dmp-opt { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.dmp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dmp-part { font-size: 12px; opacity: .6; white-space: nowrap; }
+.dmp-name { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmp-part { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; opacity: .6; white-space: nowrap; }
 </style>

@@ -109,6 +109,18 @@ async def test_browsing_marks_what_the_site_already_has(client, auth_headers, li
     assert (await client.get(f"{API}/library/manufacturers")).status_code == 401
 
 
+async def test_aruba_has_an_entry_of_its_own(client, auth_headers, library, db_session) -> None:
+    """型號庫把 Aruba 歸在 HPE：廠牌清單上兩邊都找得到。"""
+    from app.models.device_model import DeviceLibraryEntry
+    for slug, model in (("hpe-aruba-6100-24g", "Aruba 6100 24G"), ("hpe-proliant-dl20", "ProLiant DL20")):
+        db_session.add(DeviceLibraryEntry(slug=slug, path=f"x/{slug}", blob_sha="0" * 40, manufacturer="HPE", model=model, u_height=1, data={}, search=slug.replace("-", "")))
+    await db_session.commit()
+    makers = {x["name"]: x for x in (await client.get(f"{API}/library/manufacturers", headers=auth_headers)).json()["items"]}
+    assert (makers["Aruba"]["models"], makers["Aruba"]["in_use"], makers["HPE"]["models"]) == (1, False, 2)
+    r = (await client.get(f"{API}/library", headers=auth_headers, params={"manufacturer": "Aruba"})).json()
+    assert [x["model"] for x in r["items"]] == ["Aruba 6100 24G"]
+
+
 async def test_choosing_twice_gives_the_same_model(client, auth_headers, library) -> None:
     a, b = [await _use(client, auth_headers, "cisco-catalyst930048p") for _ in range(2)]
     assert a["id"] == b["id"] and a["weight_kg"] == 7.8 and len(a["components"]["ports"]) == 3

@@ -2,6 +2,7 @@ import { apiClient } from "@/api/client";
 import type { RackGroupInfo } from "@/utils/rackGroups";
 import type { FloorObjectType } from "@/utils/floorplan";
 import type { RackStat } from "@/utils/floorStyle";
+import type { SideMount } from "@/utils/sideMount";
 
 /** 機架型態。以 U 計：rack / industrial / lackrack；其餘以「層」計。 */
 export type RackKind = "rack" | "industrial" | "shelf" | "wire_shelf" | "wood_shelf"
@@ -26,12 +27,19 @@ export interface RackDeviceSlot {
   group?: RackGroupInfo | null;
   /** 有沒有裝機架耳（安裝托架） */
   rack_ears?: boolean;
+  /** 桌上型設備立起來擺：圖轉 90 度 */
+  on_edge?: boolean;
   /** 可拆的前蓋板：null＝照型號預設 */
   front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null;
   /** 連了型號：full_depth＝機身整櫃深；front / rear＝這一面有沒有上傳照片 */
-  photo?: { id: string; full_depth?: boolean | null; front: boolean; rear: boolean } | null;
+  photo?: { id: string; full_depth?: boolean | null; front: boolean; rear: boolean; /** 選用的裝置型號（廠牌 型號） */ name?: string } | null;
   /** 裝了哪些擴充卡 */
-  cards?: { id: string; bay_key: string; kind: string; height: string | null; name: string; ports: { type: string | null; media: string | null }[] }[];
+  cards?: { id: string; bay_key: string; kind: string; height: string | null; name: string; ports: { type: string | null; media: string | null }[]; /** 磁碟抽取架 */ drives?: string | null; span?: number }[];
+}
+
+/** 直立裝在側邊走線空間的裝置（長條 PDU）：不佔 U 位 */
+export interface RackSideDevice extends SideMount {
+  device_id: string; name: string; type: string; vendor: string | null; model: string | null; primary_ip: string | null; photo?: RackDeviceSlot["photo"];
 }
 
 export interface RackReservationSlot {
@@ -67,6 +75,7 @@ export interface RackDiagram {
   render_cols?: number;
   render_divider_px?: number;
   devices: RackDeviceSlot[];
+  side_devices?: RackSideDevice[];
   conflicts: Record<string, unknown>[];
   /** 還沒過期的預留 */
   reservations?: RackReservationSlot[];

@@ -2,7 +2,7 @@
 
 一個槽存成 `{key, name, kind, position, side, height}`，後三項上游有寫才有（不猜）：
 - `key`：這台裝置裡不重複的代號，從位置整理出來（`PCIe-1`、`PCIE1` → `pcie1`）。之後裝卡與畫圖都用它指名是哪一槽。
-- `kind`：pcie／ocp（含 NDC、LOM）／boss／uplink（交換器的上行模組）／psu／other。
+- `kind`：pcie／ocp（含 NDC、LOM）／boss／uplink（交換器的上行模組）／od（5.25 吋外接槽）／fd（3.5 吋外接槽）／psu／other。
 - `position`：上游原文，連接埠名稱範本的 `{module}` 要填它。
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-KINDS = ("pcie", "ocp", "boss", "uplink", "psu", "other")
+KINDS = ("pcie", "ocp", "boss", "uplink", "od", "fd", "psu", "other")
 MAX_BAYS = 1000
 
 # 記憶卡、記憶體、處理器不是外觀看得到的插槽
@@ -23,6 +23,8 @@ _BAY_KIND: list[tuple[str, re.Pattern[str]]] = [
     ("ocp", re.compile(r"\bocp|flex(?:ible)?lom|\ba?lom\b|\br?ndc\b|^[as]iom\b", re.I)),
     ("pcie", re.compile(r"pci", re.I)),
     ("uplink", re.compile(r"network module|uplink|^vim\b|(?:expansion|extension) module", re.I)),
+    ("od", re.compile(r"^(?:external )?5\.25", re.I)),
+    ("fd", re.compile(r"^external 3\.5", re.I)),
 ]
 #: 位置前面這些字只是種類的別稱，拿掉之後才是第幾槽。`pcie` 由 pci＋e 比對，不另外列：同一段字有兩種拆法，回溯會倍增
 _PREFIX = re.compile(r"^(?:psu|psm|pem|pwr|powersupply|power|ps|pm|pci|e|ocp|flexiblelom|flexlom|alom|lom|rndc|ndc|aiom|siom|boss"
@@ -68,6 +70,8 @@ def parse(raw: Any) -> list[dict[str, Any]]:
             continue
         position = str(x.get("position") or "").strip()[:32]
         kind = x["kind"] if x.get("kind") in KINDS else _kind(name)
+        if kind == "other" and (now := _kind(name)) in ("od", "fd"):       # 還沒有這兩種的時候存的：代號也重取（那時裝不了東西，沒有人記著）
+            kind, x = now, {**x, "key": None}
         stem = str(x.get("key") or _key(name, kind, position) or kind)[:28]
         key, n = stem, 1
         while key in used:

@@ -3,6 +3,7 @@ import vue from "@vitejs/plugin-vue";
 import { fileURLToPath, URL } from "node:url";
 import { readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { splitPlates } from "./src/faceplate/shards";
 
 // 從 package.json 讀版本號，build 時注入 __APP_VERSION__
 const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf-8"));
@@ -24,6 +25,30 @@ function emitVersionJson(): Plugin {
         fileURLToPath(new URL("./dist/version.json", import.meta.url)),
         JSON.stringify({ version: pkg.version, build }),
       );
+    },
+  };
+}
+
+// 設備圖的描述檔：說明（出處）是中文，整個字串因此要用兩倍的記憶體，畫面用不到，打包時拿掉。
+// models.txt 有十幾 MB，再依廠牌分檔（src/faceplate/shards.ts），用到哪個廠牌才載入哪一份
+function faceplateData(): Plugin {
+  const dir = fileURLToPath(new URL("./src/faceplate/", import.meta.url)), V = "\0plates/";
+  const read = (f: string) => readFileSync(f, "utf-8").split("\n").filter((l) => l.trim() && !l.startsWith("#")).join("\n");
+  let parts: ReturnType<typeof splitPlates> | undefined;
+  const split = () => (parts ??= splitPlates(read(`${dir}models.txt`)));
+  return {
+    name: "faceplate-data",
+    enforce: "pre",
+    apply: "build",
+    resolveId: (id) => (id.startsWith("virtual:plates/") ? V + id.slice("virtual:plates/".length) : null),
+    load(id) {
+      if (id.startsWith(V)) return `export default ${JSON.stringify(split().files[id.slice(V.length)])}`;
+      if (id === `${dir}plateLines.ts`) {
+        const { common, words, files } = split();
+        return `export const COMMON = ${JSON.stringify(common)};\nexport const WORDS = ${JSON.stringify(words)};\nexport const FILES = {${Object.keys(files).map((k) => `${JSON.stringify(k)}: () => import("virtual:plates/${k}")`).join(",")}};`;
+      }
+      const m = /^(.*\/src\/faceplate\/\w+\.txt)\?raw$/.exec(id);
+      return m ? `export default ${JSON.stringify(read(m[1]))}` : null;
     },
   };
 }
@@ -53,7 +78,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
 
   return {
-    plugins: [vue(), emitVersionJson(), pruneOldAssets()],
+    plugins: [faceplateData(), vue(), emitVersionJson(), pruneOldAssets()],
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
     },

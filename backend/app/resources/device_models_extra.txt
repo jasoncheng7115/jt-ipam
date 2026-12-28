@@ -1,4 +1,4 @@
-# revision: 2026-12-28.21 d70ed9cd87e72e0e
+# revision: 2026-12-29.7 a2ac1d45ca619ed9
 # jt-ipam 自己補的型號：社群型號庫沒有的常見型號。寫法見 app/services/device_library_extra.py。
 # 規格照原廠公開的規格頁；每一段開頭寫資料來源。
 # 授權：這個檔案的型號資料與 device_library_extra.py 的 FIXES 以 CC0 1.0 釋出（公眾領域），其餘程式碼是 AGPL-3.0-or-later。
@@ -24,9 +24,9 @@ ASUSTOR ; AS6510T ; 0 ; 2xt:LAN_{} 2xm:LAN_{} ; 1xc14:250 ; - ; shape=nas drives
 ASUSTOR ; AS6504RS ; 1 ; 2xm:LAN_{} 2xg:LAN_{} ; 1xc14:250 ; - ; drives=4 w=7.85
 ASUSTOR ; AS6504RD ; 1 ; 2xm:LAN_{} 2xg:LAN_{} ; 2xc14:250 ; - ; drives=4 psus=2 w=9.3
 ASUSTOR ; AS6512RD ; 2 ; 2xm:LAN_{} 2xg:LAN_{} ; 2xc14:350 ; - ; drives=12 psus=2 w=11.7
-ASUSTOR ; AS7212RDX ; 2 ; 2xt:LAN_{} 2xg:LAN_{} ; 2xc14:550 ; - ; drives=12 pcie=2 psus=2 w=14
-ASUSTOR ; AS7216RDX ; 3 ; 2xt:LAN_{} 2xg:LAN_{} ; 2xc14:550 ; - ; drives=16 pcie=2 psus=2 w=15.3
-ASUSTOR ; AS7224RDX ; 4 ; 2xt:LAN_{} 2xg:LAN_{} ; 2xc14:550 ; - ; drives=24 pcie=2 psus=2 w=18.6
+ASUSTOR ; AS7212RDX ; 2 ; 2xg:LAN_{} 2xt:LAN_{} ; 2xc14:550 ; - ; drives=12 pcie=2 psus=2 w=14
+ASUSTOR ; AS7216RDX ; 3 ; 2xg:LAN_{} 2xt:LAN_{} ; 2xc14:550 ; - ; drives=16 pcie=2 psus=2 w=15.3
+ASUSTOR ; AS7224RDX ; 4 ; 2xg:LAN_{} 2xt:LAN_{} ; 2xc14:550 ; - ; drives=24 pcie=2 psus=2 w=18.6
 # Buffalo (Japan, official): https://www.buffalo.jp/product/detail/ts3420dn0404.html , ts3430dn0404.html , ts5420dn0404.html , ts5420rn0404.html , ts3420rn0404.html (spec tables: ports, bays, weight, dimensions; power is an internal AC100V supply with a detachable cord, shown as c14)
 Buffalo ; TeraStation TS3420DN ; 0 ; 1xm:LAN_{} 1xg:LAN_{} ; 1xc14:85 ; - ; shape=nas drives=4 w=7.0
 Buffalo ; TeraStation TS3430DN ; 0 ; 1xm:LAN_{} 1xg:LAN_{} ; 1xc14:85 ; - ; shape=nas drives=4 w=6.2
@@ -330,10 +330,10 @@ Advantech ; EKI-2528, EKI-2528I ; 0 ; 8xf ; 2xdc ; - ; shape=din
 ORing ; IES-1082GP ; 0 ; 8xf 2xs ; 3xdc ; - ; shape=din w=0.678
 ORing ; IGS-9084GP-LA ; 0 ; 8xg 4xs 1xcon ; 2xdc ; - ; shape=din w=0.779
 # Edgecore: https://cdn.shopify.com/s/files/1/0067/4735/7299/files/ECS4100-52P_ECS4100-52P.pdf (Edgecore ECS4100 datasheet copy; combo ports counted as RJ-45 and SFP; 28TC and 12PH are not 19-inch width), https://www.apresia.jp/products/wireless/support/docs/EAP102_Datasheet.pdf , https://www.apresia.jp/products/wireless/support/docs/EAP101_Datasheet.pdf (Edgecore datasheets hosted by Apresia)
-Edgecore ; ECS4100-12PH ; 0 ; 10xg 4xs 1xcon ; - ; - ; shape=desk w=2.381
+Edgecore ; ECS4100-12PH ; 0 ; 10xg 4xs 1xcon ; 1xc14 ; - ; shape=desk w=2.381
 Edgecore ; ECS4100-28P ; 1 ; 24xg 4xs 1xcon ; 1xc14 ; - ; w=3.935
 Edgecore ; ECS4100-52P ; 1 ; 48xg 4xs 1xcon ; 1xc14 ; - ; w=4.397
-Edgecore ; ECS4100-28TC ; 0 ; 28xg 4xs 1xcon ; - ; - ; shape=desk w=2.2
+Edgecore ; ECS4100-28TC ; 0 ; 28xg 4xs 1xcon ; 1xc14 ; - ; shape=desk w=2.2
 Edgecore ; EAP102 ; 0 ; 2xm 1xcon 2xax ; 1xdc ; - ; shape=ap w=0.7
 Edgecore ; EAP101 ; 0 ; 1xm 2xg 1xcon 2xax ; 1xdc ; - ; shape=ap w=0.65
 # ATEN: https://www.aten.com/us/en/products/kvm/kvm-over-ip-switches/kn4116va/ , .../kn2116a/ , .../kn2116va/ , .../kn4016vb/ , https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe8216 (official product pages; KVM ports not modelled, as for the existing KN lines; KN2116A inlet is described as a 3-prong AC socket and written as C14; PE8216 network port stated only as a 10/100 interface)
@@ -481,7 +481,6 @@ Lenovo ; ThinkSystem DM120S ; 2 ; - ; 2xc14:913 ; - ; drives=12 psus=2
 Lenovo ; ThinkSystem DM600S ; 4 ; - ; 2xc20:2325 ; - ; drives=60 psus=2
 Lenovo ; ThinkSystem DG5000 ; 2 ; 1xg:Controller_A_Mgmt 2xt:Controller_A_10GbE_{} 1xusbmicro:Controller_A_USB_Console 1xg:Controller_B_Mgmt 2xt:Controller_B_10GbE_{} 1xusbmicro:Controller_B_USB_Console ; 2xc14:1600 ; - ; drives=24 psus=2
 # Fujitsu: https://sp.ts.fujitsu.com/dmsp/Publications/public/ds-eternus-dx200-s5-ww-en.pdf (data sheet: 2.5-inch controller enclosure and drive enclosures 482 x 88 mm = 2U; drive slots per enclosure and PSU inlet not stated)
-Fujitsu ; ETERNUS DX200 S5 ; 2 ; - ; - ; -
 # NetApp: official docs.netapp.com and the NetAppDocs GitHub repositories could not be read (docs site returns 403, the repositories are no longer public), so only vendor datasheets hosted by partners were used. Only chassis height (and drive slots where printed) is given; PSU, inlets and onboard ports are not stated in them. Sources: https://cdn.blueally.com/sandataworks/datasheets/hardware/netapp-aff-a-series-ds.pdf (DS-3582, Table 1: A900 8U, A800 4U with 48 SSD slots, A400 4U), https://www.content.shi.com/SHIcom/ContentAttachmentImages/SharedResources/PDFs/NetApp/NetApp-030221-FAS-Storage-Arrays-Datasheet.pdf (DS-4020: FAS500f 2U, FAS9000 8U, FAS8700 4U, FAS8300 4U), https://equvera.com/wp-content/uploads/2026/03/122827-ds-4316-fas-techsheet.pdf (FAS9500 8U, FAS8700 4U, FAS8300 4U)
 NetApp ; AFF A800 ; 4 ; - ; 4xc14 ; - ; drives=48
 NetApp ; AFF A400, FAS8300, FAS8700 ; 4 ; - ; 4xc14 ; -
@@ -553,12 +552,10 @@ Infortrend ; EonStor DS 2016G2, EonStor DS 2016R2C, EonStor DS 3016GU, EonStor D
 Infortrend ; EonStor DS 2024G2, EonStor DS 2024R2C, EonStor DS 3024SUC, EonStor DS 3024RUC, EonStor DS 4024S2C, EonStor DS 4024R2C ; 4 ; - ; - ; - ; drives=24 psus=2
 # Hitachi Vantara (official specification matrix): https://www.hitachivantara.com/en-us/pdf/specifications/virtual-storage-platform-e-series-family-matrix.pdf (E590H / E790H controller 2U with built-in 24-slot SFF NVMe drive tray; E1090 / E1090H controller 4U, no built-in drive tray). The VSP 5200 / 5600 sheet gives only a 4U "node" height, so those are left out.
 HITACHI ; VSP E590H, VSP E790H ; 2 ; - ; 2xc14 ; - ; drives=24
-HITACHI ; VSP E1090, VSP E1090H ; 4 ; - ; - ; -
+HITACHI ; VSP E1090, VSP E1090H ; 4 ; - ; 2xc14 ; -
 # Huawei OceanStor Dorado V6 (official data sheet, partner-hosted): https://www.eurostor.com/wp-content/uploads/datenblaetter/Huawei_OceanStor_Dorado_5000_6000.pdf (controller enclosures 86.1 mm high = 2U). Slot count differs between the SAS and NVMe controller enclosures, so no drive count.
 Huawei ; Dorado 6000 V6 Enclosure ; 2 ; - ; 2xc14 ; -
 # Fujitsu ETERNUS (official data sheets): https://sp.ts.fujitsu.com/dmsp/Publications/public/ds-eternus-dx60-s5-ww-en.pdf (2.5-inch and 3.5-inch controller enclosures both 2U, 88 mm), ds-eternus-dx500-s5-ww-en.pdf (controller 3U, 133 mm), ds-eternus-af650-s3-ww-en.pdf (controller 3U, 133 mm). Drive slots per enclosure are not stated.
-Fujitsu ; ETERNUS DX60 S5 ; 2 ; - ; - ; -
-Fujitsu ; ETERNUS DX500 S5, ETERNUS AF650 S3 ; 3 ; - ; - ; -
 # NetApp AFF A20 / A30 / A50 / A70 (partner-hosted spec table, page text read): https://us.itglobal.com/products/hardware/netapp/ (A20, A30, A50 "2U chassis with two HA controllers and 24 SSD slots"; A70 "4U chassis with two HA controllers and 48 SSD slots"; A1K is printed both as "4U chassis" and "2X2U" so it is left out)
 NetApp ; AFF A20, AFF A30, AFF A50 ; 2 ; - ; 2xc14 ; - ; drives=24
 NetApp ; AFF A70 ; 4 ; - ; 4xc14 ; - ; drives=48
@@ -591,7 +588,7 @@ HPE ; 3PAR StoreServ 8000 LFF Enclosure ; 4 ; - ; 2xc14 ; - ; drives=24
 HPE ; Alletra 9060, Alletra 9080 ; 4 ; - ; 4xc14 ; - ; drives=48
 HPE ; Alletra 2240 Drive Enclosure ; 2 ; - ; 2xc14 ; - ; drives=24
 # Dell PowerProtect DD6400 ("2U EIA rack units"): https://cdn.blueally.com/sanstorageworks/datasheets/data-protection/dellemc-powerprotect-dd-ss.pdf
-Dell ; PowerProtect DD6400 ; 2 ; - ; - ; -
+Dell ; PowerProtect DD6400 ; 2 ; - ; 2xc14 ; -
 # IBM Storwize (Lenovo Press product guides naming the IBM models, page text read): https://lenovopress.lenovo.com/tips1301 (Storwize V5000: control and expansion enclosures 2U, 12 LFF or 24 SFF bays, two redundant hot-swap 800 W AC power supplies), https://lenovopress.lenovo.com/tips1302 (Storwize V7000 with 12 Gb SAS: controller unit 2U 24 SFF bays, two 1200 W power supplies; SFF expansion 2U 24 bays and LFF expansion 2U 12 bays, two 800 W power supplies)
 IBM ; Storwize V5000 LFF Control Enclosure, Storwize V5000 LFF Expansion Enclosure ; 2 ; - ; - ; - ; drives=12 psus=2
 IBM ; Storwize V5000 SFF Control Enclosure, Storwize V5000 SFF Expansion Enclosure ; 2 ; - ; - ; - ; drives=24 psus=2
@@ -614,7 +611,6 @@ Advantech ; IPC-611 ; 4 ; - ; - ; - ; od=3 fd=1 pcie=7 fans=1 psus=1 part=IPC-61
 Advantech ; IPC-623 ; 4 ; - ; 1xc14:500 ; - ; od=2 fd=1 pcie=20 fans=3 psus=1 part=IPC-623BP-50ZD w=27.4
 Advantech ; IPC-623BP-1KZC ; 4 ; - ; 1xc20:1200 ; - ; od=2 fd=1 pcie=20 fans=3 psus=1 w=27.4
 Advantech ; IPC-631 ; 4 ; - ; 1xc14:500 ; - ; slim=1 fans=2 psus=1 part=IPC-631MB-50B w=8
-Advantech ; IPC-602 ; 2 ; - ; 1xc14:300 ; - ; od=1 fd=2 pcie=6 fans=2 psus=1 w=9.8
 Advantech ; IPC-603MB ; 2 ; - ; 1xc14:350 ; - ; slim=1 fans=2 psus=1 part=IPC-603MB-35C w=6.4
 Advantech ; ACP-1010 ; 1 ; - ; - ; - ; fd=1 slim=1 pcie=1 fans=2 psus=1 part=ACP-1010MB-00BE w=8
 Advantech ; ACP-2000 ; 2 ; - ; - ; - ; fd=2 slim=1 pcie=6 fans=2 psus=1 part=ACP-2000EBP-00C w=11.3
@@ -634,8 +630,6 @@ Advantech ; ACP-4010MB-00C ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 fans=2 psus=1 w=16
 Advantech ; ACP-4020 ; 4 ; - ; 1xc14:500 ; - ; fd=2 slim=1 pcie=14 fans=2 psus=1 part=ACP-4020BP-50B w=8.5
 Advantech ; ACP-4020MB-30B ; 4 ; - ; 1xc14:300 ; - ; fd=2 slim=1 pcie=7 fans=2 psus=1 w=8.5
 Advantech ; ACP-4020MB-50B ; 4 ; - ; 1xc14:500 ; - ; fd=2 slim=1 pcie=7 fans=2 psus=1 w=8.5
-Advantech ; ACP-4320 ; 4 ; - ; - ; - ; od=2 drives=2 pcie=15 fans=2 psus=1 part=ACP-4320BP-00C w=17.6
-Advantech ; ACP-4320MB-50C ; 4 ; - ; 1xc14:500 ; - ; od=2 drives=2 pcie=7 fans=2 psus=1 w=17.6
 Advantech ; ACP-4340 ; 4 ; - ; 1xc14:500 ; - ; slim=1 drives=4 pcie=14 fans=2 psus=1 part=ACP-4340BP-50B w=12.5
 Advantech ; ACP-4340MB-50B ; 4 ; - ; 1xc14:500 ; - ; slim=1 drives=4 pcie=7 fans=2 psus=1 w=12.5
 Advantech ; ACP-4340MB-70B ; 4 ; - ; 1xc14:700 ; - ; slim=1 drives=4 pcie=7 fans=2 psus=1 w=12.5
@@ -663,14 +657,9 @@ Advantech ; HPC-8316SA-55RB1 ; 3 ; - ; 2xc14:550 ; - ; drives=16 pcie=7 fans=4 p
 Advantech ; HPC-8424SE-R8A1E ; 4 ; - ; 2xc14:800 ; - ; drives=24 pcie=7 fans=4 psus=2 w=31
 Advantech ; HPC-8424SA-R5A1E ; 4 ; - ; 2xc14:550 ; - ; drives=24 pcie=7 fans=4 psus=2 w=31
 # iEi (IEI) - https://www.ieiworld.com/en/product/RACK-360.php , .../RACK-305G.php , .../RACK-3000G.php , .../RACK-220G.php , .../RACK-1150G.php , .../RACK-5000B.php and the datasheets linked there
-iEi ; RACK-360G, RACK-360E ; 4 ; - ; - ; - ; od=3 pcie=14 fans=1 psus=1 w=11
-iEi ; RACK-360GATX, RACK-360EATX ; 4 ; - ; 1xc14:300 ; - ; od=3 pcie=7 fans=1 psus=1 w=11
-iEi ; RACK-305G ; 4 ; - ; 1xc14:300 ; - ; od=3 pcie=14 fans=2 psus=1 w=10.4
-iEi ; RACK-305GATX ; 4 ; - ; 1xc14:300 ; - ; od=3 pcie=7 fans=2 psus=1 w=10.4
 iEi ; RACK-3000G ; 4 ; - ; 1xc14:300 ; - ; od=3 fd=1 pcie=14 fans=2 psus=1 w=13
 iEi ; RACK-3000GATX ; 4 ; - ; 1xc14:300 ; - ; od=3 fd=1 pcie=7 fans=2 psus=1 w=13
 iEi ; RACK-220G ; 2 ; - ; 1xc14:300 ; - ; od=1 fd=1 pcie=6 fans=2 psus=1 w=8.2
-iEi ; RACK-220GATX ; 2 ; - ; 1xc14:300 ; - ; od=1 fd=1 fans=2 psus=1 w=8.2
 iEi ; RACK-1150G ; 1 ; - ; 1xc14:180 ; - ; od=1 pcie=3 fans=3 psus=1 w=7.5
 iEi ; RACK-1150G-PE ; 1 ; - ; 1xc14:180 ; - ; od=1 pcie=2 fans=3 psus=1 w=7.5
 iEi ; RACK-5000B ; 5 ; - ; - ; - ; pcie=7 fans=4 psus=1 part=RACK-5000B-R10
@@ -728,7 +717,6 @@ Sliger ; CX3152a ; 3 ; - ; - ; - ; pcie=5 psus=1 w=6.24
 Sliger ; CX3170a ; 3 ; - ; - ; - ; pcie=8 psus=1 w=6.8
 Sliger ; CX3250g ; 3 ; - ; - ; - ; od=6 pcie=8 psus=1 w=10.43
 Sliger ; CX3701 ; 3 ; - ; - ; - ; drives=10 pcie=2 psus=1 w=8.73
-Sliger ; CX3702 ; 3 ; - ; - ; - ; drives=10 pcie=4 psus=1 w=10.32
 Sliger ; CX4150a ; 4 ; - ; - ; - ; pcie=8 psus=1 w=7.37
 Sliger ; CX4150e ; 4 ; - ; - ; - ; od=2 pcie=8 psus=1 w=7.82
 Sliger ; CX4170a ; 4 ; - ; - ; - ; pcie=8 psus=1 w=8.39
@@ -789,7 +777,7 @@ NetApp ; E4060 ; 4 ; - ; 2xc14 ; - ; drives=60 w=102
 NetApp ; EF50 ; 2 ; - ; 2xc14 ; - ; drives=24
 # NetApp StorageGRID (vendor datasheet, partner-hosted copy): https://media.zones.com/images/pdf/netapp-storagegrid-datasheet.pdf (SGF6112 1U 12; SGF6024 3U 24 and SG6160 5U 60, both including the 1U compute controller; SG5860 4U 60; SG110 and SG1100 1U service appliances). Grid/client ports of SG110 (4x 25/10GbE) and SG1100 (4x 100GbE): NetApp product poster above
 NetApp ; StorageGRID SGF6112 ; 1 ; - ; 2xc14 ; - ; drives=12
-NetApp ; StorageGRID SGF6024 ; 3 ; - ; - ; - ; drives=24 w=41.17
+NetApp ; StorageGRID SGF6024 ; 3 ; - ; 4xc14 ; - ; drives=24 w=41.17
 NetApp ; StorageGRID SG6160 ; 5 ; - ; 4xc14 ; - ; drives=60
 NetApp ; StorageGRID SG5860 ; 4 ; - ; 2xc14 ; - ; drives=60
 NetApp ; StorageGRID SG110 ; 1 ; 4xy:Port_{} ; 2xc14 ; -
@@ -824,17 +812,17 @@ HPE ; 3PAR StoreServ 20000 LFF Enclosure ; 2 ; - ; 2xc14 ; - ; drives=12 w=17.3
 IBM ; FlashSystem 5045 LFF ; 2 ; - ; - ; - ; drives=12 psus=2 w=28.3
 IBM ; FlashSystem 5045 SFF ; 2 ; - ; - ; - ; drives=24 psus=2 w=27.3
 # IBM FlashSystem 5600 / 7600 / 9600 (IBM comparison table): https://www.ibm.com/products/flashsystem (1U / 2U / 2U enclosure; raw capacity 633 TB / 1.6 PB with modules up to 52.8 TB; 12 and 32 drives read as search excerpt of IBM's product pages), https://www.ibm.com/products/flashsystem-9600 ("Up to 32 NVMe ... in a 2U storage enclosure")
-IBM ; FlashSystem 5600 ; 1 ; - ; - ; - ; drives=12
-IBM ; FlashSystem 7600, FlashSystem 9600 ; 2 ; - ; - ; - ; drives=32
+IBM ; FlashSystem 5600 ; 1 ; - ; 2xc14 ; - ; drives=12
+IBM ; FlashSystem 7600, FlashSystem 9600 ; 2 ; - ; 4xc14 ; - ; drives=32
 # IBM TS4300 tape library (Lenovo Press product guide): https://lenovopress.lenovo.com/lp0773.pdf (3U, two Ethernet management ports on the base module, up to two hot-swap 230 W supplies with C14 - only the first one is included, 21 kg / 13 kg)
 IBM ; TS4300 ; 3 ; 2xg:Mgmt_{} ; 1xc14:230 ; - ; psus=2 w=21
 IBM ; TS4300 Expansion Module ; 3 ; - ; - ; - ; psus=2 w=13
 # Hitachi VSP One Block (official specifications): https://www.hitachivantara.com/content/dam/hvac/pdfs/specifications/virtual-storage-platform-one-block-specifications.pdf (node 2U, 87 mm); 24 drives in the controller chassis: https://www.hitachi.co.jp/products/it/storage-solutions/products/hybrid_cloud/vsp_one_2u_block_appliance/data/vsp_one_2u_block_appliance_spec.pdf (search excerpt)
-HITACHI ; VSP One Block 24, VSP One Block 26, VSP One Block 28 ; 2 ; - ; - ; - ; drives=24
+HITACHI ; VSP One Block 24, VSP One Block 26, VSP One Block 28 ; 2 ; - ; 2xc14 ; - ; drives=24
 # Hitachi VSP G350 / G370 / G700 / G900 (distributor page with the Hitachi family matrix): https://vstecsindo.net/virtual-storage-platform-g-series/ (G350, G370: 2U, 12 LFF or 24 SFF internal slots, 46 kg with disks; G700, G900: 4U, no internal slots)
 HITACHI ; VSP G350 SFF, VSP G370 SFF ; 2 ; - ; 2xc14 ; - ; drives=24 w=46
 HITACHI ; VSP G350 LFF, VSP G370 LFF ; 2 ; - ; 2xc14 ; - ; drives=12 w=46
-HITACHI ; VSP G700 ; 4 ; - ; - ; -
+HITACHI ; VSP G700 ; 4 ; - ; 2xc14 ; -
 HITACHI ; VSP G900 ; 4 ; - ; 2xc14 ; -
 # Huawei OceanStor Dorado 8000 / 18000 V6 (Evaluator Group product brief): https://futurumgroup.com/wp-content/uploads/documents/EGL2_Huawei_OceanStor_Dorado-9.pdf ("two or four controllers in a 4U enclosure without storage devices")
 Huawei ; Dorado 8000 V6 Enclosure, Dorado 18000 V6 Enclosure ; 4 ; - ; 4xc14 ; -
@@ -857,14 +845,14 @@ Promise ; Vess R3600iS ; 3 ; 1xg:Mgmt 4xg:1GbE_{} ; 2xc14 ; - ; drives=16
 Promise ; Vess R3600iD ; 3 ; 1xg:Controller_1_Mgmt 4xg:Controller_1_1GbE_{} 1xg:Controller_2_Mgmt 4xg:Controller_2_1GbE_{} ; 2xc14 ; - ; drives=16
 Promise ; Vess R3600xiS ; 3 ; 1xg:Mgmt 4xg:1GbE_{} 2xx:10GbE_{} ; 2xc14 ; - ; drives=16
 Promise ; Vess R3600xiD ; 3 ; 1xg:Controller_1_Mgmt 4xg:Controller_1_1GbE_{} 2xx:Controller_1_10GbE_{} 1xg:Controller_2_Mgmt 4xg:Controller_2_1GbE_{} 2xx:Controller_2_10GbE_{} ; 2xc14 ; - ; drives=16
-Promise ; Vess R3604fiS ; 3 ; 1xg:Mgmt 4xg:1GbE_{} 4xfc16:FC_{} ; 1xc14 ; - ; drives=16
-Promise ; Vess R3604fiD ; 3 ; 1xg:Controller_1_Mgmt 4xg:Controller_1_1GbE_{} 4xfc16:Controller_1_FC_{} 1xg:Controller_2_Mgmt 4xg:Controller_2_1GbE_{} 4xfc16:Controller_2_FC_{} ; 1xc14 ; - ; drives=16
+Promise ; Vess R3604fiS ; 3 ; 1xg:Mgmt 4xg:1GbE_{} 4xfc16:FC_{} ; 2xc14 ; - ; drives=16
+Promise ; Vess R3604fiD ; 3 ; 1xg:Controller_1_Mgmt 4xg:Controller_1_1GbE_{} 4xfc16:Controller_1_FC_{} 1xg:Controller_2_Mgmt 4xg:Controller_2_1GbE_{} 4xfc16:Controller_2_FC_{} ; 2xc14 ; - ; drives=16
 Promise ; Vess R3600tiS ; 3 ; 1xg:Mgmt 4xg:1GbE_{} 2xt:10GbE_{} ; 2xc14 ; - ; drives=16
 Promise ; Vess R3600tiD ; 3 ; 1xg:Controller_1_Mgmt 4xg:Controller_1_1GbE_{} 2xt:Controller_1_10GbE_{} 1xg:Controller_2_Mgmt 4xg:Controller_2_1GbE_{} 2xt:Controller_2_10GbE_{} ; 2xc14 ; - ; drives=16
 # Promise Vess A6000 (official product page): https://promise.com/Products/Vess/A6000/ ("3U 16-drive (Vess A6600) and 4U 24-drive (Vess A6800)"; specification table for the A6600P: 2 x Gigabit Ethernet, 32.5 kg with drives)
 Promise ; Vess A6600P ; 3 ; 2xg:LAN_{} ; 1xc14 ; - ; drives=16 w=32.5
-Promise ; Vess A6600 ; 3 ; - ; - ; - ; drives=16
-Promise ; Vess A6800, Vess A6800P ; 4 ; - ; - ; - ; drives=24
+Promise ; Vess A6600 ; 3 ; - ; 2xc14 ; - ; drives=16
+Promise ; Vess A6800 ; 4 ; - ; 3xc14 ; - ; drives=24
 # Lenovo ThinkSystem (product guides): https://lenovopress.lenovo.com/lp0910.pdf (DE6000F), lp0911.pdf (DM5000F), lp0912.pdf (DM7000F, no internal drives), lp1270.pdf (DM7100H, no internal drives), https://lenovopress.lenovo.com/lp1755.pdf (DG7000, no internal drives); rear-view component lists and "System specifications", weights fully configured
 Lenovo ; ThinkSystem DE6000F ; 2 ; 1xg:Controller_A_Mgmt 1xcon:Controller_A_Console 1xusbmicro:Controller_A_USB_Console 1xg:Controller_B_Mgmt 1xcon:Controller_B_Console 1xusbmicro:Controller_B_USB_Console ; 2xc14:913 ; - ; drives=24 psus=2 w=23.47
 Lenovo ; ThinkSystem DM5000F ; 2 ; 1xg:Controller_A_Mgmt 2xx:Controller_A_Cluster_{} 1xcon:Controller_A_Console 1xusbmicro:Controller_A_USB_Console 1xg:Controller_B_Mgmt 2xx:Controller_B_Cluster_{} 1xcon:Controller_B_Console 1xusbmicro:Controller_B_USB_Console ; 2xc14:913 ; - ; drives=24 psus=2 w=27.6
@@ -873,8 +861,6 @@ Lenovo ; ThinkSystem DG7000 ; 4 ; 1xg:Controller_A_Mgmt 2xy:Controller_A_HA_{} 2
 
 # ───── 台灣品牌與伺服器機箱（第三批；交換器的內建電源照慣例記為 C14）
 # ASRock Rack: official chassis manuals https://download.asrock.com/Manual/1U4LW-C242.pdf (1U4LW/1U4L series: 4 external 3.5-inch bays; the LAN ports depend on the server board and are not in this manual) and https://download.asrock.com/Manual/1U4L4E-ICX2T.pdf
-ASRock Rack ; 1U4LW-E3C224, 1U4LW-X470, 1U4LW-X570, 1U4LW-X570/2L2T, 1U4LW-C252, 1U4LW-ICX/2T, 1U4LW-ROME/2T, 1U4L-B650/2L2T ; 1 ; - ; 1xc14 ; - ; drives=4
-ASRock Rack ; 1U4LW-X470 RPSU, 1U4LW-X570 RPSU, 1U4LW-X570/2L2T RPSU ; 1 ; - ; - ; - ; drives=4 psus=2
 ASRock Rack ; 1U4L4E-ICX/2T ; 1 ; 2xt:LAN_{} 1xg:BMC ; - ; - ; drives=4 sff=4 pcie=1 psus=2
 # Tyan: https://www.storagereview.com/review/tyan-transport-cx-gc68a-b8036-server-review and https://www.pugetsystems.com/parts/Motherboard/TYAN-Transport-SX-TS65-B8036-EPYC-2U-Server-13633 (12 front bays; two more 2.5-inch bays at the rear of the TS65)
 Tyan ; Transport CX GC68A-B8036 ; 1 ; 2xg:LAN_{} 1xg:BMC ; 2xc14 ; - ; drives=12 pcie=2 w=10.5
@@ -885,17 +871,14 @@ MSI ; CX270-S5062 ; 2 ; 1xg:BMC ; - ; - ; psus=2
 MSI ; CX170-S5062 ; 1 ; 1xg:BMC ; - ; - ; drives=12 pcie=2 psus=2
 # AIC servers: official product pages https://www.aicipc.com/products-detail/<model>/ (sb101-a6, sb101-tu, sb102-ca, ... ; OCP slots are not counted; rear 2.5-inch bays are left out; the inlet is only given where the SKU table names it)
 AIC ; SB101-A6 ; 1 ; 1xg:BMC ; - ; - ; drives=4 pcie=2 psus=2
-AIC ; SB101-TU ; 1 ; 1xg:BMC ; - ; - ; drives=4 pcie=2 psus=2
 AIC ; SB102-CA ; 1 ; 2xt:LAN_{} 2xg:LAN_{} 1xg:BMC ; - ; - ; drives=12 pcie=3 psus=2
 AIC ; SB102-HK ; 1 ; 1xg:BMC ; 2xc14:1600 ; - ; drives=12 pcie=2 psus=2
 AIC ; SB102-SU ; 1 ; 2xg:LAN_{} 1xg:BMC ; 2xc14:2000 ; - ; drives=12 pcie=3 psus=2
-AIC ; SB102-TU ; 1 ; 1xg:BMC ; - ; - ; drives=10 pcie=2 psus=2
 AIC ; SB201-A6 ; 2 ; 1xg:BMC ; - ; - ; drives=24 pcie=1 psus=2
 AIC ; SB201-HK ; 2 ; 1xg:BMC ; 2xc14:2000 ; - ; drives=24 pcie=2 psus=2
 AIC ; SB201-SU ; 2 ; 2xg:LAN_{} 1xg:BMC ; 2xc14:2000 ; - ; drives=24 pcie=2 psus=2
 AIC ; SB201-TU ; 2 ; 1xg:LAN 1xg:BMC ; - ; - ; drives=24 pcie=5 psus=2
 AIC ; SB201-VA ; 2 ; 2xg:LAN_{} 1xg:BMC ; 2xc14:2000 ; - ; drives=24 psus=2
-AIC ; SB202-A6 ; 2 ; - ; - ; - ; drives=12 pcie=6 psus=2
 AIC ; SB202-SU ; 2 ; 2xg:LAN_{} 1xg:BMC ; - ; - ; drives=12 psus=2
 AIC ; SB202-TU ; 2 ; 1xg:LAN 1xg:BMC ; - ; - ; drives=12 pcie=5 psus=2
 AIC ; SB202-VA ; 2 ; 2xg:LAN_{} 1xg:BMC ; 2xc14:2000 ; - ; drives=12 pcie=6 psus=2
@@ -1081,7 +1064,8 @@ ShareTech ; MS-6420X ; 1 ; 3xg:Port_{} 2xx 1xcon ; 1xc14 ; -
 ShareTech ; MS-6430X ; 1 ; 3xg:Port_{} 2xx 1xcon ; 1xc14 ; -
 ShareTech ; MS-7010 ; 1 ; 4xm:Port_{} 1xcon ; 1xc14 ; -
 ShareTech ; MS-7020 ; 1 ; 4xm:Port_{} 2xx 1xcon ; 1xc14 ; -
-ShareTech ; NU-6000, HiGuard VI ; 0 ; - ; - ; - ; shape=desk
+ShareTech ; NU-6000 ; 0 ; - ; - ; - ; shape=desk
+ShareTech ; HiGuard VI ; 0 ; 4xg:Port_{} 1xcon:Console ; 1xdc ; - ; shape=desk
 ShareTech ; Edge 300 ; 0 ; 3xg:Port_{} ; - ; - ; shape=desk
 # ── fw
 # Deciso (shop pages with the specification tables): https://shop.opnsense.com/product/dec2687-opnsense-rack-security-appliance/ , https://shop.opnsense.com/product/dec3852-opnsense-rack-security-appliance/ , https://shop.opnsense.com/product/dec3920-opnsense-rack-security-appliance/ , https://shop.opnsense.com/product/dec4240-opnsense-rack-security-appliance/ , https://shop.opnsense.com/product/dec4280-opnsense-rack-security-appliance/ , https://shop.opnsense.com/product/dec677-opnsense-desktop-security-appliance/ (console connector type read from the product photos; AC inlet type of the rack units not shown, power given as 100-240VAC only)
@@ -1172,17 +1156,11 @@ CASwell ; N16910SAS ; 3 ; 2xg ; 2xc14:500 ; - ; drives=16 pcie=3 psus=2
 Axiomtek ; NA345 ; 0 ; 4xg 1xcon ; 1xdc ; - ; shape=mini
 Axiomtek ; NA346B ; 0 ; 4xg 1xcon ; 1xdc ; - ; shape=mini
 Axiomtek ; NA347 ; 0 ; 3xg 1xcon ; 1xdc ; - ; shape=mini
-Axiomtek ; NA348 ; 0 ; 4xm 2xg 1xcon ; 1xdc ; - ; shape=mini
-Axiomtek ; NA350C ; 0 ; 2xg 2xs 3xm 1xcon ; 1xdc ; - ; shape=mini
-Axiomtek ; NA362 ; 0 ; 6xg 1xcon ; 1xdc ; - ; shape=mini
-Axiomtek ; NA366 ; 0 ; 2xx 8xg 1xcon 1xusbc ; 1xdc ; - ; shape=mini
 # https://www.axiomtek.com/products/systems-and-platforms/network-communication-platform/rackmount-network-appliance/ (na345r na592 na593 na721 na860 na861 na870 na873)
 Axiomtek ; NA345R ; 1 ; 6xg 1xcon ; 1xc14:65 ; - ; half sff=1
 Axiomtek ; NA592 ; 1 ; 8xg 2xs 1xcon ; 1xc14:300 ; - ; cards=2 sff=2
 Axiomtek ; NA593 ; 1 ; 8xg 2xs 1xcon 1xusbc ; 1xc14:400 ; - ; cards=2 sff=2
 Axiomtek ; NA721 ; 1 ; 8xg 4xx 1xcon 1xusbc ; 1xc14:300 ; - ; cards=2 sff=2
-Axiomtek ; NA860 ; 2 ; 2xg 1xcon ; 2xc14:800 ; - ; cards=6 sff=2 psus=2 fans=5
-Axiomtek ; NA870 ; 2 ; 2xg 1xcon ; 2xc14:1300 ; - ; cards=6 sff=2 psus=2 fans=5
 Axiomtek ; NA861 ; 1 ; 2xg 1xcon ; 2xc14:400 ; - ; cards=4 sff=2 psus=2 fans=3
 Axiomtek ; NA873 ; 1 ; 2xg:MGMT_IPMI_{} 1xcon ; 2xc14:800 ; - ; cards=4 sff=2 psus=2 fans=4
 # https://www.axiomtek.com/products/systems-and-platforms/network-communication-platform/din-rail-cybersecurity-gateway/
@@ -1192,13 +1170,11 @@ Axiomtek ; INA300 ; 0 ; 6xm 2xs 1xcon ; 1xdc ; - ; shape=din
 # https://www.axiomtek.com/products/systems-and-platforms/industrial-pc/industrial-chassis/ (rackmount and desktop chassis, no ports)
 Axiomtek ; AX61120TB ; 1 ; - ; 1xc14 ; - ; fd=2 fans=3
 Axiomtek ; AX61135TM ; 1 ; - ; 1xc14 ; - ; drives=2 fans=2
-Axiomtek ; AX61221TM ; 2 ; - ; - ; - ; od=1 fd=1 fans=1
-Axiomtek ; AX61222TB, AX61220TB ; 2 ; - ; - ; - ; slim=1 fd=1 fans=2
 Axiomtek ; AX61223TM ; 2 ; - ; 1xc14 ; - ; slim=1 od=1 fd=1 fans=1
-Axiomtek ; AX61400 ; 4 ; - ; - ; - ; od=3 fd=2 fans=1
-Axiomtek ; AX61410 ; 4 ; - ; 1xc14 ; - ; od=3 fd=2 fans=1
+Axiomtek ; AX61400 ; 4 ; - ; - ; - ; od=3 fd=1 fans=1
+Axiomtek ; AX61410 ; 4 ; - ; 1xc14 ; - ; od=3 fd=1 fans=1
 Axiomtek ; AX6156LE ; 4 ; - ; - ; - ; od=3 fd=1 fans=1
-Axiomtek ; AX60501, AX60551 ; 0 ; - ; - ; - ; shape=desk od=1 fd=2 fans=1
+Axiomtek ; AX60501, AX60551 ; 0 ; - ; - ; - ; shape=desk od=1 fd=1 fans=1
 Axiomtek ; AX60810 ; 0 ; - ; 1xc14 ; - ; shape=desk od=1 fd=2 fans=1
 Axiomtek ; ECM300 ; 0 ; - ; 1xc14 ; - ; shape=desk drives=1 fans=1
 Axiomtek ; ECM500 ; 0 ; - ; 1xc14 ; - ; shape=desk drives=1
@@ -1224,7 +1200,6 @@ Axiomtek ; eBOX100B ; 0 ; 2xm 4xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX570 ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX626A ; 0 ; 1xm 1xg 3xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX630A ; 0 ; 3xm 4xde9 ; 1xdc ; - ; shape=mini drives=2
-Axiomtek ; eBOX630B ; 0 ; 3xm 4xde9 ; 1xdc ; - ; shape=mini drives=2
 Axiomtek ; eBOX640A ; 0 ; 1xm 1xg 4xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX671A ; 0 ; 4xg 4xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX671B ; 0 ; 3xm 1xg 4xde9 ; 1xdc ; - ; shape=mini
@@ -1232,7 +1207,6 @@ Axiomtek ; eBOX671-521-FL ; 0 ; 6xg 2xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; eBOX710A ; 0 ; 4xg 4xde9 ; 1xdc ; - ; shape=mini pcie=1
 Axiomtek ; eBOX710-521-FL ; 0 ; 6xg 2xde9 ; 1xdc ; - ; shape=mini pcie=1
 # https://www.axiomtek.com/products/systems-and-platforms/transportation-system/transportation-embedded-system/ and edge-ai-transportation-system/
-Axiomtek ; tBOX110 ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
 Axiomtek ; tBOX210 ; 0 ; 5xm ; 1xdc ; - ; shape=mini
 Axiomtek ; tBOX500-510-FL, tBOX510-FL ; 0 ; 1xg 1xde9 ; 1xdc ; - ; shape=mini drives=2
 Axiomtek ; tBOX520 ; 0 ; 1xm 1xde9 ; 1xdc ; - ; shape=mini drives=2
@@ -1240,13 +1214,9 @@ Axiomtek ; UST200-83H-FL ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=din
 Axiomtek ; UST210-83K-FL ; 0 ; 4xg ; 1xdc ; - ; shape=din
 Axiomtek ; UST510-52B-FL ; 0 ; 9xg ; 1xdc ; - ; shape=mini
 Axiomtek ; UST520 ; 0 ; 8xm 1xde9 ; 1xdc ; - ; shape=mini
-Axiomtek ; UST600-ONX ; 0 ; - ; 1xdc ; - ; shape=mini
 # https://www.axiomtek.com/products/systems-and-platforms/edge-ai-gpu-computing/nvidia-jetson-system/
 Axiomtek ; AIE100-ONX, AIE100-ONA, AIE100-903-FL, AIE100-903-FL-NX, AIE100-T2NX ; 0 ; 2xg ; 1xdc ; - ; shape=mini
-Axiomtek ; AIE510-ONX ; 0 ; 1xg 1xm ; 1xdc ; - ; shape=mini
 Axiomtek ; AIE810-ONX ; 0 ; 2xg ; 1xdc ; - ; shape=mini
-Axiomtek ; AIE900A-AO ; 0 ; 2xm 8xg ; 1xdc ; - ; shape=mini
-Axiomtek ; AIE900B-ONX ; 0 ; 5xg ; 1xdc ; - ; shape=mini
 # ── ui
 # https://techspecs.ui.com/unifi/cloud-gateways/udm-beast
 Ubiquiti ; UniFi Dream Machine Beast ; 1 ; 2xg 8xt 2xx 2xy 1xcon ; 1xc14 ; - ; w=5.5
@@ -1276,9 +1246,7 @@ Ubiquiti ; UniFi Switch Industrial DIN 8 PoE ; 0 ; 8xg 2xs 1xusbc ; 2xdc ; - ; s
 # ── shu
 # Shuttle XPC cube; https://www.shuttle.com/ (MiniPC Product Guide, product pages SB860R8 SW580R8 SH570R8 SH570R6)
 Shuttle ; SB860R8 ; 0 ; 2xm:LAN_{} ; 1xc14:500 ; - ; shape=mini w=3.9
-Shuttle ; SW580R8 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xc14:500 ; - ; shape=mini w=3.5
 Shuttle ; SH570R8 ; 0 ; 2xg:LAN_{} ; 1xc14:500 ; - ; shape=mini w=3.5
-Shuttle ; SH570R6 ; 0 ; 2xg:LAN_{} ; 1xc14 ; - ; shape=mini
 # Shuttle XPC slim (MiniPC Product Guide pages XPC SLIM 4L-5L and 1L; product pages XH610V DH32UE)
 Shuttle ; XZ890G2, XB860G2 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:180 ; - ; shape=mini w=1.9
 Shuttle ; XH810G ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:180 ; - ; shape=mini w=1.7
@@ -1286,7 +1254,6 @@ Shuttle ; XH810 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:120 ; - ; shape=mini w=1.9
 Shuttle ; XH610G2 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:180 ; - ; shape=mini w=2.98
 Shuttle ; XH610G ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:180 ; - ; shape=mini w=1.9
 Shuttle ; XH610 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:120 ; - ; shape=mini w=2.2
-Shuttle ; XH610V ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc ; - ; shape=mini
 Shuttle ; XH510G ; 0 ; 1xg:LAN_1 ; 1xdc:180 ; - ; shape=mini w=1.9
 Shuttle ; DN11H ; 0 ; 4xm:LAN_{} ; 1xdc:120 ; - ; shape=mini w=1.23
 Shuttle ; DB860 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:180 ; - ; shape=mini w=1.32
@@ -1294,14 +1261,9 @@ Shuttle ; DH770 ; 0 ; 2xm:LAN_{} ; 1xdc:120 ; - ; shape=mini w=1.3
 Shuttle ; DH810 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:120 ; - ; shape=mini w=1.3
 Shuttle ; DH810S ; 0 ; 1xg:LAN_1 ; 1xdc:120 ; - ; shape=mini w=1.3
 Shuttle ; DH610, DH610V2 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:120 ; - ; shape=mini w=1.3
-Shuttle ; DH32U ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=1.03
 Shuttle ; DH32UE ; 0 ; 2xg:LAN_{} ; 1xdc ; - ; shape=mini
-Shuttle ; DH02U ; 0 ; 1xg:LAN_1 ; 1xdc:120 ; - ; shape=mini w=2.2
 # Shuttle XPC fanless (MiniPC Product Guide pages XPC FANLESS)
-Shuttle ; DL40N, DL30N ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.15
 Shuttle ; DS50U ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:90 ; - ; shape=mini w=1.6
-Shuttle ; DS20U ; 0 ; 2xg:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.4
-Shuttle ; DS20U V2 ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.4
 # Shuttle XPC nano (MiniPC Product Guide pages XPC NANO)
 Shuttle ; NA20H, NA10H ; 0 ; 2xm:LAN_{} ; 1xdc:120 ; - ; shape=mini w=0.8
 Shuttle ; NT20H, NT10H ; 0 ; 2xm:LAN_{} ; 1xdc:120 ; - ; shape=mini w=0.8
@@ -1313,7 +1275,6 @@ Shuttle ; NW10U ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini w=0.34
 # Shuttle Box PC and Edge PC (IPC Product Guide pages 10, 16, 17; product pages BPCWL02 BPCWL03)
 Shuttle ; BPCAR02, BPCRL02, BPCAL02, BPCEL02 ; 0 ; 2xm:LAN_{} ; 1xdc:90 ; - ; shape=mini w=2.85
 Shuttle ; BPCAR03, BPCRL03, BPCAL03, BPCEL03, BPCEL07 ; 0 ; 2xm:LAN_{} ; 1xdc:150 ; - ; shape=mini w=2.85
-Shuttle ; BPCWL02, BPCWL03 ; 0 ; 2xg:LAN_{} ; 1xdc ; - ; shape=mini
 Shuttle ; SPCNV03, SPCNV13 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:65 ; - ; shape=mini w=0.7
 Shuttle ; SPCEL02, SPCEL03, SPCEL12, SPCEL13 ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=0.7
 # Shuttle All-in-One (MiniPC Product Guide pages XPC AIO; product page P22U)
@@ -1369,30 +1330,28 @@ GeneSys ; E365B ; 3 ; - ; 2xc14 ; - ; od=6 fd=1 psus=2 w=11
 GeneSys ; S316B-ATX-12G ; 3 ; - ; 1xc14 ; - ; drives=16 psus=1 w=13
 GeneSys ; C430B ; 4 ; - ; 1xc14 ; - ; od=1 psus=1 w=7
 GeneSys ; C440B ; 4 ; - ; 1xc14 ; - ; od=1 psus=1 w=8.54
-GeneSys ; C450B ; 4 ; - ; 1xc14 ; - ; od=1 psus=1
 GeneSys ; C452B ; 4 ; - ; 1xc14 ; - ; psus=1 w=10
-GeneSys ; C480A, C480E ; 4 ; - ; 1xc14 ; - ; od=3 psus=1
-GeneSys ; C480E-SBC ; 4 ; - ; 1xc14 ; - ; od=3 pcie=14 psus=1
 GeneSys ; C480G ; 4 ; - ; 1xc14 ; - ; od=2 fd=2 psus=1 w=8.8
 GeneSys ; E420B ; 4 ; - ; 1xc14 ; - ; od=2 pcie=7 psus=1
 GeneSys ; E430B ; 4 ; - ; 1xc14 ; - ; od=3 psus=1
 GeneSys ; E430e ; 4 ; - ; 1xc14 ; - ; od=2 fd=1 psus=1 w=8
 GeneSys ; E450B ; 4 ; - ; 1xc14 ; - ; od=3 psus=1 w=10
 GeneSys ; E450e ; 4 ; - ; 1xc14 ; - ; od=3 psus=1 w=9
-GeneSys ; E451B ; 4 ; - ; 1xc14 ; - ; od=6 psus=1 w=12
-GeneSys ; E465B ; 4 ; - ; 2xc14 ; - ; od=6 psus=2 w=15
 GeneSys ; S408B-TWIN-ITX ; 4 ; - ; 2xc14 ; - ; drives=8 psus=2
 GeneSys ; S420B-ATX ; 4 ; - ; 1xc14 ; - ; drives=20 psus=1 w=17
 # desktop / mini-tower / wall-mount chassis: https://www.genesysgroup.com.tw/c-mini-itx.htm c-micro-atx.htm c-atx.htm
-GeneSys ; MINI-202B ; 0 ; - ; 1xc14 ; - ; shape=mini psus=1
-GeneSys ; MINI-203B ; 0 ; - ; 1xc14 ; - ; shape=mini od=2 psus=1
-GeneSys ; MINI-204B ; 0 ; - ; 1xc14 ; - ; shape=mini psus=1
-GeneSys ; MINI-207B ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 psus=1
-GeneSys ; MICRO-100B ; 0 ; - ; 1xc14 ; - ; shape=mini od=3 fd=1 pcie=4 psus=1
-GeneSys ; MICRO-101B ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 pcie=4 psus=1
-GeneSys ; MICRO-102B ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=4 psus=1
-GeneSys ; MICRO-103B ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 pcie=4 psus=1
-GeneSys ; ATX-100B ; 0 ; - ; 1xc14 ; - ; shape=mini od=3 pcie=7 psus=1
+GeneSys ; MINI-201B ; 0 ; - ; 1xdc:60 ; - ; shape=mini w=1.8
+GeneSys ; MINI-202B ; 0 ; - ; 1xc14 ; - ; shape=mini fd=1 pcie=1 psus=1 w=2.35
+GeneSys ; MINI-203B ; 0 ; - ; 1xc14 ; - ; shape=mini od=2 pcie=2 psus=1 w=3.65
+GeneSys ; MINI-204B, MINI-204B-USB3 ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=1 psus=1 w=1.52
+GeneSys ; MINI-205B ; 0 ; - ; 1xdc:60 ; - ; shape=mini w=1.5
+GeneSys ; MINI-206B ; 0 ; - ; 1xdc:60 ; - ; shape=mini w=1
+GeneSys ; MINI-207B ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 pcie=1 psus=1 w=2.2
+GeneSys ; MICRO-100B ; 0 ; - ; 1xc14 ; - ; shape=mini od=3 fd=1 pcie=4 psus=1 w=8.2
+GeneSys ; MICRO-101B, MICRO-101B-USB3 ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 pcie=4 psus=1 w=2.5
+GeneSys ; MICRO-102B ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=4 psus=1 w=4.31
+GeneSys ; MICRO-103B ; 0 ; - ; 1xc14 ; - ; shape=mini slim=1 pcie=4 psus=1 w=3
+GeneSys ; ATX-100B ; 0 ; - ; 1xc14 ; - ; shape=mini od=3 pcie=7 psus=1 w=6.77
 GeneSys ; ATX-101B ; 0 ; - ; 1xc14 ; - ; shape=mini od=1 fd=1 pcie=7 psus=1 w=5
 # ── das1
 # https://www.owc.com/solutions/thunderbay-4 , /thunderbay-flex-8 , /mercury-elite-pro-quad ; https://eshop.macsales.com/item/owc-thunderbay-4 (dimensions, weight, power: ThunderBay 4 TB3 kit, ThunderBay 8, ThunderBay 4 mini, Flex 8, Mercury Elite Pro Quad, Gemini, Express 4M2, Mercury Elite Pro Dual); checked 2026-12-27
@@ -1462,13 +1421,6 @@ ASUSTOR ; AS6004U ; 0 ; - ; 1xdc ; - ; shape=nas drives=4 w=2.7
 ASUSTOR ; AS5004U, Xpanstor 4 ; 0 ; - ; 1xdc ; - ; shape=nas drives=4 w=2.03
 # https://www.areca.com.tw/products/jbod-4038ml.html , thunderbolt-8050T3U.html , thunderbolt-8050T3.html , thunderbolt-8050T3-rack.html
 Areca ; ARC-4038ML ; 0 ; - ; 1xc14:300 ; - ; shape=nas drives=8 w=6.8
-Areca ; ARC-8050T3U-4 ; 0 ; - ; 1xc14:150 ; - ; shape=nas drives=4 w=3.6
-Areca ; ARC-8050T3U-8 ; 0 ; - ; 1xc14:300 ; - ; shape=nas drives=8 w=6.8
-Areca ; ARC-8050T3-8 ; 0 ; - ; 1xc14:270 ; - ; shape=nas drives=8 w=6.8
-Areca ; ARC-8050T3-12 ; 0 ; - ; 1xc14:400 ; - ; shape=nas drives=12 w=9.5
-Areca ; ARC-8050T3-12R ; 2 ; - ; 2xc14:550 ; - ; drives=12 psus=2 w=27
-Areca ; ARC-8050T3-16R ; 3 ; - ; 2xc14:550 ; - ; drives=16 psus=2 w=31
-Areca ; ARC-8050T3-24R ; 4 ; - ; 2xc14:550 ; - ; drives=24 psus=2 w=34
 # https://www.promise.com/media_bank/Download%20Bank/Manual/Pegasus2_Product%20Manual.pdf
 Promise ; Pegasus2 R4 ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=4
 Promise ; Pegasus2 R6 ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=6
@@ -1480,7 +1432,6 @@ HighPoint ; RocketStor 6418AS ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=8 w=6.0
 HighPoint ; RocketStor 6418TS ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=8 w=6.08
 HighPoint ; RocketStor 6628A ; 0 ; - ; 1xc14 ; - ; shape=nas drives=8 w=5.85
 # https://documents.westerndigital.com/content/dam/doc-library/en_us/assets/public/western-digital/product/platforms/ultrastar-data60-hybrid-platform/product-brief-ultrastar-data60-hybrid-storage-platform.pdf
-Western Digital ; Ultrastar Data60 ; 4 ; - ; 2xc14:1300 ; - ; drives=60 psus=2 fans=4 w=27.3
 # https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-e-4u106-DS1980-12-2205US-en_US.pdf , https://www.seagate.com/content/dam/seagate/en/content-fragments/products/datasheets/system-rebrand/exos-e-5u84/exos-e-5u84-DS1977-6-2212US-en_US.pdf
 Seagate ; Exos E 4U106 ; 4 ; - ; - ; - ; drives=106 psus=2 w=45
 Seagate ; Exos E 5U84 ; 5 ; - ; - ; - ; drives=84 psus=2
@@ -1616,7 +1567,7 @@ Altos ; BrainSphere T350 F5 ; 0 ; 2xg:LAN_{} ; 2xc14:800 ; - ; shape=nas drives=
 Altos ; BrainSphere P130 F7 ; 0 ; 1xg:LAN_1 ; 1xc14:750 ; - ; shape=desk drives=4 pcie=3
 Altos ; BrainSphere P130 F10 ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xc14:1000 ; - ; shape=desk drives=3 slim=1 pcie=4
 Altos ; BrainSphere P550 F4 ; 0 ; 2xt:LAN_{} ; 2xc14:2200 ; - ; shape=nas drives=8
-Altos ; GB10 F1 ; 0 ; 1xt:LAN_1 ; - ; - ; shape=mini w=1.5
+Altos ; GB10 F1 ; 0 ; 1xt:LAN 2xc2:CX-7_{} ; 1xpd:240 ; - ; shape=mini w=1.5
 # ── lex
 # LEX Computech / LEX System, official datasheets linked from https://www.lex.com.tw/zh-tw/products/system/<category> (embedded-box-pc, din-rail-system, rugged-embedded-system, box-pc-with-pcie-pci-expansion, rack-mount, edge-ai-vision-learning, ip66-ip67-box-pc): LAN counts, weight and DC input from each model's PDF datasheet. Power is the wide-range DC input (external adapter optional).
 LEX ; BLADE 2I385D ; 0 ; 3xg:LAN_{} ; 1xdc ; - ; shape=mini w=0.3
@@ -1727,13 +1678,6 @@ Nvidia ; SN5610 ; 2 ; 64xo:OSFP_{} 2xy:SFP28_{} 1xg:MGT 1xcon ; - ; - ; w=26.9 f
 Nvidia ; Q3200-RA ; 2 ; 36xo:OSFP_{} 2xg:MGT_{} 1xcon ; - ; - ; w=49 fans=5 psus=4
 Nvidia ; Q3400-RA ; 4 ; 72xo:OSFP_{} 2xg:MGT_{} 1xcon ; - ; - ; w=60 fans=10 psus=8
 # GB10 (DGX Spark class) partner desktops. Sources: https://www.asus.com/networking-iot-servers/desktop-ai-supercomputer/ultra-small-ai-supercomputers/asus-ascent-gx10/techspec/ , https://www.dell.com/support/manuals/en-us/dell-pro-max-fcm1253-micro/dell_pro_max_with_gb10_fcm1253_om/external-ports-and-slots , https://h20195.www2.hp.com/v2/GetDocument.aspx?docname=c09212373 , https://psref.lenovo.com/Product/ThinkStation_PGX?tab=spec , https://download-2.msi.com/archive/mnu_exe/ipc/C931v1.1_English.pdf , https://www.acer.com/us-en/desktops-and-all-in-ones/veriton-workstations/veriton-gn100-ai-mini-workstation/pdp/DT.R6LAA.002 , https://www.gigabyte.com/AI-TOP-PC/GIGABYTE-AI-TOP-ATOM/sp
-ASUS ; Ascent GX10 ; 0 ; 1xt:LAN 1xc:ConnectX-7 ; 1xdc ; - ; shape=mini w=1.48
-Dell ; Pro Max with GB10 ; 0 ; 1xt:LAN 2xc:QSFP_{} ; 1xdc ; - ; shape=mini w=1.31
-HP ; ZGX Nano G1n AI Station ; 0 ; 1xt:LAN 2xc:QSFP_{} ; 1xdc ; - ; shape=mini w=1.25
-Lenovo ; ThinkStation PGX ; 0 ; 1xt:LAN 2xc:QSFP_{} ; 1xdc ; - ; shape=mini w=1.2
-MSI ; EdgeXpert MS-C931 ; 0 ; 1xt:LAN 1xc:QSFP ; 1xdc ; - ; shape=mini w=1.2
-Acer ; Veriton GN100 ; 0 ; 1xt:LAN ; 1xdc ; - ; shape=mini w=1.2
-Gigabyte ; AI TOP ATOM ; 0 ; 1xt:LAN 2xc:QSFP_{} ; 1xdc ; - ; shape=mini w=1.2
 # Jetson / IGX. Sources: https://docs.nvidia.com/jetson/agx-orin-devkit/user-guide/latest/hardware_layout.html , https://docs.nvidia.com/jetson/orin-nano-devkit/user-guide/latest/hardware_layout.html , https://docs.nvidia.com/jetson/agx-thor-devkit/user-guide/latest/hardware_layout.html , https://developer.download.nvidia.com/assets/embedded/secure/jetson/Nano/docs/NV_Jetson_Nano_Developer_Kit_User_Guide.pdf , https://docs.nvidia.com/igx/user-guide/latest/OV/orin/system-overview.html
 Nvidia ; Jetson AGX Orin Developer Kit ; 0 ; 1xt:LAN ; 1xdc ; - ; shape=mini
 Nvidia ; Jetson Orin Nano (Super) Developer Kit ; 0 ; 1xg:LAN ; 1xdc ; - ; shape=mini
@@ -1784,7 +1728,7 @@ HITACHI ; VSP G200 ; 2 ; - ; - ; -
 HITACHI ; VSP G400, VSP G600, VSP G800 ; 4 ; - ; 2xc14 ; -
 HITACHI ; VSP F400, VSP F600, VSP F800 ; 4 ; - ; 2xc14 ; -
 # Huawei OceanStor 2200 V3 / 2600 V3 data sheets (partner copies on also.com): 2U controller enclosure, 86.1 mm
-Huawei ; OceanStor 2200 V3, OceanStor 2600 V3 ; 2 ; - ; - ; -
+Huawei ; OceanStor 2200 V3, OceanStor 2600 V3 ; 2 ; - ; 2xc14 ; -
 # Huawei New-Gen OceanStor 5210/5310/5510/5610 data sheet: https://www.netwell.ru/upload/iblock/0e3/3xx90pwtd6skx2d5bdiqnwy41csm0o3n.pdf (controller enclosure 86.1 mm)
 Huawei ; OceanStor 5210, OceanStor 5310, OceanStor 5510, OceanStor 5610 ; 2 ; - ; - ; -
 # TrueNAS（iXsystems）：使用手冊、安裝指南與型錄，索引在 https://www.truenas.com/docs/hardware/ 。SAS 埠只畫在圖上；雙控制器機種的插槽與埠先列控制器 1、再列控制器 2
@@ -3474,3 +3418,1122 @@ Ubiquiti ; UniFi Switch Enterprise Audio Video XG 24 PoE ; 1 ; 24xt 4xc 1xg:MGMT
 Ubiquiti ; UniFi UPS PoE Switch Mission Critical ; 1 ; 9xg ; 1xc14 1xdc ; 2xn515r ; w=9
 # Lenovo Press lp0886 figure of the rear: 1460 W AC power supplies (IEC 320-C20 power connector)
 Lenovo ; ThinkSystem DM7000F ; 3 ; 1xg:Controller_A_Mgmt 2xx:Controller_A_Cluster_{} 4xx:Controller_A_Host_{} 2xt:Controller_A_10GbE_{} 1xcon:Controller_A_Console 1xusbmicro:Controller_A_USB_Console 1xg:Controller_B_Mgmt 2xx:Controller_B_Cluster_{} 4xx:Controller_B_Host_{} 2xt:Controller_B_10GbE_{} 1xcon:Controller_B_Console 1xusbmicro:Controller_B_USB_Console ; 2xc20:1460 ; - ; psus=2 w=34.5
+# https://www.upspowercom.com/TW/UPS-BNT.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-BNT/BNT-Catalog.pdf p2 (rear photographs of the BNT-600A and BNT-1000AP), ups-bnt-03.png, ups-bnt-05.png (front and rear, type label BNT-1500AP)
+Powercom ; BNT-600A ; 0 ; - ; 1xc14 ; 2xn515r ; w=6 shape=ups
+Powercom ; BNT-1000AP ; 0 ; - ; 1xc14 ; 5xn515r ; w=13.4 shape=ups
+Powercom ; BNT-1500AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=15.5 shape=ups
+# https://www.upspowercom.com/TW/UPS-COM.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-COM/COM-Catalog.pdf p2 (rear photographs of the COM-500 and COM-1000S), COM-500.jpg (front)
+Powercom ; COM-500 ; 0 ; - ; 1xc14 ; 2xn515r ; w=3.3 shape=ups
+Powercom ; COM-1000S ; 0 ; - ; 1xc14 ; 3xn515r ; w=5.5 shape=ups
+# https://www.upspowercom.com/TW/UPS-WAR.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-WAR/WAR-Catalog.pdf p2 (rear photographs of the WAR-500A and WAR-1000AP), WAR-400-600-1.jpg (front)
+Powercom ; WAR-500A ; 0 ; - ; - ; 3xn515r ; w=4.5 shape=ups
+Powercom ; WAR-1000AP ; 0 ; - ; - ; 4xn515r ; w=6.2 shape=ups
+# https://www.upspowercom.com/TW/UPS-RPT.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-RPT/RPT-Catalog.pdf p2 (rear photographs of the RPT-600A and RPT-1000AP), https://www.upspowercom.com/pcm-img/UPS-RPT/UPS-RPT-01.jpg, UPS-RPT-03.jpg (fronts)
+Powercom ; RPT-600A ; 0 ; - ; - ; 3xn515r ; w=4.3 shape=ups
+Powercom ; RPT-1000AP ; 0 ; - ; - ; 3xn515r ; w=5.4 shape=ups
+# https://www.upspowercom.com/UPS-RPT.jsp , https://www.upspowercom.com/pcm-img/UPS-RPT/RPT-01.jpg (IEC rear drawings `RPT 600-1K` and `RPT 1025-2K`), RPT-ReadMe-1.pdf p4, RPT-ReadMe-2.pdf p4
+Powercom ; RPT-600AP ; 0 ; - ; - ; 3xc13 ; w=4.3 shape=ups
+Powercom ; RPT-800AP ; 0 ; - ; - ; 3xc13 ; w=4.8 shape=ups
+Powercom ; RPT-1025AP ; 0 ; - ; - ; 6xc13 ; w=8.5 shape=ups
+Powercom ; RPT-1500AP ; 0 ; - ; - ; 6xc13 ; w=10.1 shape=ups
+Powercom ; RPT-2000AP ; 0 ; - ; - ; 6xc13 ; w=11.1 shape=ups
+# https://www.upspowercom.com/UPS-RPT-PLUS.jsp , https://www.upspowercom.com/pcm-img/UPS-RPT-PLUS/RPT-PLUS-1.jpg, -5.jpg, -9.jpg (fronts), -3.jpg, -4.jpg, -7.jpg, -8.jpg, -11.jpg, -12.jpg (labelled rears)
+Powercom ; RPT-650IU ; 0 ; - ; - ; 4xc13 ; w=3.9 shape=ups
+Powercom ; RPT-850IU ; 0 ; - ; - ; 4xc13 ; w=4.9 shape=ups
+Powercom ; RPT-1050IU ; 0 ; - ; - ; 4xc13 ; w=5.1 shape=ups
+Powercom ; RPT-650EU ; 0 ; - ; - ; 3xschuko ; w=3.9 shape=ups
+Powercom ; RPT-850EU ; 0 ; - ; - ; 3xschuko ; w=4.9 shape=ups
+Powercom ; RPT-1050EU ; 0 ; - ; - ; 3xschuko ; w=5.1 shape=ups
+Powercom ; RPT-1200IU ; 0 ; - ; - ; 6xc13 ; w=8.2 shape=ups
+Powercom ; RPT-1500IU ; 0 ; - ; - ; 6xc13 ; w=10.2 shape=ups
+Powercom ; RPT-2200IU ; 0 ; - ; - ; 6xc13 ; w=10.7 shape=ups
+Powercom ; RPT-1200EU ; 0 ; - ; - ; 4xschuko ; w=8.2 shape=ups
+Powercom ; RPT-1500EU ; 0 ; - ; - ; 4xschuko ; w=10.2 shape=ups
+Powercom ; RPT-2200EU ; 0 ; - ; - ; 4xschuko ; w=10.7 shape=ups
+Powercom ; RPT-1200IULCD ; 0 ; - ; - ; 6xc13 ; w=8.3 shape=ups
+Powercom ; RPT-1600IULCD ; 0 ; - ; - ; 6xc13 ; w=10.3 shape=ups
+Powercom ; RPT-2200IULCD ; 0 ; - ; - ; 6xc13 ; w=10.8 shape=ups
+Powercom ; RPT-1200EULCD ; 0 ; - ; - ; 4xschuko ; w=8.3 shape=ups
+Powercom ; RPT-1600EULCD ; 0 ; - ; - ; 4xschuko ; w=10.3 shape=ups
+Powercom ; RPT-2200EULCD ; 0 ; - ; - ; 4xschuko ; w=10.8 shape=ups
+# https://www.upspowercom.com/TW/UPS-SMK.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-SMK/SMK-Catalog.pdf p2 (rear photographs of the SMK-1000A and SMK-3000A), SMK-LED_LCD-2.jpg (front), RMK-Catalog.pdf p1-2 (SMK-1000-RM front and rear)
+Powercom ; SMK-1000A ; 0 ; - ; 1xc14 ; 6xn515r ; w=15 shape=ups
+Powercom ; SMK-3000A ; 0 ; - ; - ; 4xn515r ; w=19.8 shape=ups
+Powercom ; SMK-1000-RM ; 3 ; - ; 1xc14 ; 4xn515r ; w=17 half
+# https://www.upspowercom.com/TW/UPS-KRM.jsp , https://www.upspowercom.com/pcm-img/TW/UPS-KRM/KIN-Catalog2.pdf p2 (rear photograph of the KIN-3000, 110 V), ups-kin-09.jpg (front); the round locking output next to the four 5-15R is not named by the maker and is left out of the outlets
+Powercom ; KIN-3000AP ; 0 ; - ; - ; 4xn515r ; w=30 shape=ups
+# https://www.upspowercom.com/UPS-MAC.jsp , https://www.upspowercom.com/pcm-img/UPS-MAC/UPS-MAC-05.jpg, UPS-MAC-06.jpg (labelled IEC rear drawings), UPS-MAC-02.jpg, -03.jpg, -04.jpg (fronts), MAC-ReadMe-2.pdf p6; the 110 V version in TW/UPS-MAC/MAC.pdf has NEMA 5-15R outlets and a fixed cord instead; no drawing of the MAC-1500 IEC rear, left out
+Powercom ; MAC-1000 ; 0 ; - ; 1xc14 ; 4xc13 ; w=10.4 shape=ups
+Powercom ; MAC-2000 ; 0 ; - ; 1xc14 ; 8xc13 1xc19 ; w=20.3 shape=ups
+Powercom ; MAC-3000 ; 0 ; - ; 1xc20 ; 8xc13 1xc19 ; w=22.9 shape=ups
+Powercom ; MAC-6000 ; 0 ; - ; 1xhard ; - ; w=78 shape=ups
+Powercom ; MAC-10000 ; 0 ; - ; 1xhard ; - ; w=88.4 shape=ups
+# https://www.upspowercom.com/UPS-MAC2.jsp , https://www.upspowercom.com/pcm-img/UPS-MAC2/MACAN2-2.jpg, -3.jpg, -5.jpg, -6.jpg, -7.jpg, -8.jpg (front and rear photographs), MAC2-ReadMe.pdf p4 (IEC type rear per capacity)
+Powercom ; MAC1000TIN ; 0 ; - ; 1xc14 ; 4xc13 ; w=10.4 shape=ups
+Powercom ; MAC1500TIN ; 0 ; - ; 1xc14 ; 6xc13 ; w=16.4 shape=ups
+Powercom ; MAC2000TIN ; 0 ; - ; 1xc14 ; 8xc13 ; w=20.3 shape=ups
+Powercom ; MAC3000TIN ; 0 ; - ; 1xc20 ; 8xc13 1xc19 ; w=22.9 shape=ups
+# https://www.upspowercom.com/UPS-IMP.jsp , https://www.upspowercom.com/pcm-img/UPS-IMP/IMP-ReadMe-1.pdf p4 (425-1000 VA, IEC type rear), IMP-ReadMe-2.pdf p4 (1025-3000 VA), UPS-IMP-01.jpg (fronts: digital IMD left, LED IMP right); the page says the IMD has the same specification; IMP-3000AP left out, its inlet is shown both as a C14 and as a cord
+Powercom ; IMP-425AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.1 shape=ups
+Powercom ; IMP-525AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.1 shape=ups
+Powercom ; IMP-625AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.3 shape=ups
+Powercom ; IMP-825AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.8 shape=ups
+Powercom ; IMP-1000AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.8 shape=ups
+Powercom ; IMP-1025AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=13.5 shape=ups
+Powercom ; IMP-1200AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=13.5 shape=ups
+Powercom ; IMP-1500AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=16 shape=ups
+Powercom ; IMP-2000AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=16.6 shape=ups
+Powercom ; IMD-425AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.1 shape=ups
+Powercom ; IMD-525AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.1 shape=ups
+Powercom ; IMD-625AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.3 shape=ups
+Powercom ; IMD-825AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.8 shape=ups
+Powercom ; IMD-1000AP ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.8 shape=ups
+Powercom ; IMD-1025AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=13.5 shape=ups
+Powercom ; IMD-1200AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=13.5 shape=ups
+Powercom ; IMD-1500AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=16 shape=ups
+Powercom ; IMD-2000AP ; 0 ; - ; 1xc14 ; 6xc13 ; w=16.6 shape=ups
+# https://www.upspowercom.com/UPS-INF.jsp , https://www.upspowercom.com/pcm-img/UPS-INF/UPS-INF-02.jpg (front), UPS-INF-03.jpg (rear), INF-ReadMe.pdf p4 (Schuko type 500-800 VA and 1100-1500 VA)
+Powercom ; INF-500AP ; 0 ; - ; - ; 2xschuko ; w=5.8 shape=ups
+Powercom ; INF-800AP ; 0 ; - ; - ; 2xschuko ; w=7.2 shape=ups
+Powercom ; INF-1100AP ; 0 ; - ; - ; 2xschuko ; w=10.8 shape=ups
+Powercom ; INF-1500AP ; 0 ; - ; - ; 2xschuko ; w=12.2 shape=ups
+# https://www.upspowercom.com/UPS-FLY.jsp , https://www.upspowercom.com/pcm-img/UPS-FLY/FLY-2.jpg (top with the sockets), FLY-ReadMe.pdf p4; the cord end is another face and is not drawn
+Powercom ; FLY-650EU ; 0 ; - ; - ; 8xschuko ; w=5.4 shape=ups
+Powercom ; FLY-850EU ; 0 ; - ; - ; 8xschuko ; w=5.8 shape=ups
+Powercom ; FLY-1050EU ; 0 ; - ; - ; 8xschuko ; w=6 shape=ups
+# https://www.upspowercom.com/UPS-SPR.jsp , https://www.upspowercom.com/pcm-img/UPS-SPR/UPS-SPR-04.jpg (IEC rear drawings), SPR-ReadMe-1.pdf p5 (rack 1K-2K and 3 kVA), SPR-ReadMe-2.pdf p5 (500-700 VA), UPS-SPR-01.jpg, UPS-SPR-03.jpg (fronts)
+Powercom ; SPR-500A ; 1 ; - ; 1xc14 ; 6xc13 ; w=8.9 half
+Powercom ; SPR-700A ; 1 ; - ; 1xc14 ; 6xc13 ; w=9.1 half
+Powercom ; SPR-1000A ; 2 ; - ; 1xc14 ; 8xc13 ; w=14.4
+Powercom ; SPR-1500A ; 2 ; - ; 1xc14 ; 8xc13 ; w=16.7
+Powercom ; SPR-2000A ; 2 ; - ; 1xc14 ; 8xc13 ; w=18.8
+Powercom ; SPR-3000A ; 2 ; - ; 1xc20 ; 8xc13 1xc19 ; w=26.5
+# https://www.upspowercom.com/UPS-SPT.jsp , https://www.upspowercom.com/pcm-img/UPS-SPT/UPS-SPT-02.jpg, -03.jpg (fronts), -04.jpg, -05.jpg (IEC rears), SPT-ReadMe-1.pdf p5 (tower 1K-2K and 3 kVA), SPT-ReadMe-2.pdf p5 (500-700 VA)
+Powercom ; SPT-500A ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.2 shape=ups
+Powercom ; SPT-700A ; 0 ; - ; 1xc14 ; 5xc13 ; w=6.8 shape=ups
+Powercom ; SPT-1000A LCD ; 0 ; - ; 1xc14 ; 8xc13 ; w=14 shape=ups
+Powercom ; SPT-1500A LCD ; 0 ; - ; 1xc14 ; 8xc13 ; w=15 shape=ups
+Powercom ; SPT-2000A LCD ; 0 ; - ; 1xc14 ; 8xc13 ; w=17.5 shape=ups
+Powercom ; SPT-3000A LCD ; 0 ; - ; - ; 8xc13 1xc19 ; w=25.4 shape=ups
+# https://www.upspowercom.com/UPS-SRT.jsp , https://www.upspowercom.com/pcm-img/UPS-SRT/UPS-SRT-03.jpg (IEC rear drawings 1000/1500/2000/3000), UPS-SRT-02.jpg (front), SRT-ReadMe.pdf p5-6
+Powercom ; SRT-1000A ; 2 ; - ; 1xc14 ; 8xc13 ; w=16.7
+Powercom ; SRT-1500A ; 2 ; - ; 1xc14 ; 8xc13 ; w=24
+Powercom ; SRT-2000A ; 2 ; - ; 1xc20 ; 8xc13 1xc19 ; w=27.5
+Powercom ; SRT-3000A ; 2 ; - ; 1xc20 ; 8xc13 1xc19 ; w=36.8
+# https://www.upspowercom.com/UPS-VGD.jsp , https://www.upspowercom.com/pcm-img/UPS-VGD/UPS-VGD-05.jpg (IEC rear drawings of the 700 VA to 5 kVA), UPS-VGD-04.jpg, UPS-VGD-01.jpg, -02.jpg, -03.jpg (fronts), VGD-ReadMe.pdf p6 (700-1500 VA, 2-3 kVA IEC type), VGD-ReadMe2.pdf p5-7 (4-20 kVA; the 6-20 kVA have terminal blocks only)
+Powercom ; VGD-700 ; 0 ; - ; 1xc14 ; 4xc13 ; w=15.3 shape=ups
+Powercom ; VGD-1000 ; 0 ; - ; 1xc14 ; 4xc13 ; w=16 shape=ups
+Powercom ; VGD-1500 ; 0 ; - ; 1xc14 ; 4xc13 ; w=17.7 shape=ups
+Powercom ; VGD-2000 ; 0 ; - ; 1xc14 ; 8xc13 1xc19 ; w=30.6 shape=ups
+Powercom ; VGD-3000 ; 0 ; - ; 1xc20 ; 8xc13 1xc19 ; w=33.5 shape=ups
+Powercom ; VGD-4000 ; 0 ; - ; 1xhard ; 8xc13 2xc19 ; w=50 shape=ups
+Powercom ; VGD-5000 ; 0 ; - ; 1xhard ; 8xc13 2xc19 ; w=50 shape=ups
+Powercom ; VGD-6K ; 0 ; - ; 1xhard ; - ; w=86 shape=ups
+Powercom ; VGD-8K ; 0 ; - ; 1xhard ; - ; w=112 shape=ups
+Powercom ; VGD-10K ; 0 ; - ; 1xhard ; - ; w=112 shape=ups
+Powercom ; VGD-12K ; 0 ; - ; 1xhard ; - ; w=190 shape=ups
+Powercom ; VGD-15K ; 0 ; - ; 1xhard ; - ; w=207 shape=ups
+Powercom ; VGD-20K ; 0 ; - ; 1xhard ; - ; w=207 shape=ups
+# https://www.upspowercom.com/UPS-VGS.jsp , https://www.upspowercom.com/pcm-img/UPS-VGS/UPS-VGS-06.jpg (IEC rear drawings of the 1/1.5/2/3 kVA), UPS-VGS-01.jpg, -02.jpg, -03.jpg (fronts), VGS-ReadMe2.pdf p6 (6 and 10 kVA)
+Powercom ; VGS-1000 ; 0 ; - ; 1xc14 ; 4xc13 ; w=15.2 shape=ups
+Powercom ; VGS-1500 ; 0 ; - ; 1xc14 ; 4xc13 ; w=19.4 shape=ups
+Powercom ; VGS-2000 ; 0 ; - ; 1xc14 ; 8xc13 1xc19 ; w=28.8 shape=ups
+Powercom ; VGS-3000 ; 0 ; - ; 1xc20 ; 8xc13 1xc19 ; w=30 shape=ups
+Powercom ; VGS-6000 ; 0 ; - ; 1xhard ; - ; w=86 shape=ups
+Powercom ; VGS-10000 ; 0 ; - ; 1xhard ; - ; w=96.5 shape=ups
+# https://www.upspowercom.com/UPS-VRM.jsp , https://www.upspowercom.com/pcm-img/UPS-VRM/UPS-VRM-04.jpg (IEC rear drawings of the 1500/2000/3000 VA), VRM-ReadMe.pdf p7 (1U 700-1000 VA, IEC type), UPS-VRM-01.jpg, -02.jpg (fronts); the maker sells the 700 and 1000 VA in 1U and in 2U, listed here as the 1U
+Powercom ; VRM-700 ; 1 ; - ; 1xc14 ; 4xc13 ; w=15.5
+Powercom ; VRM-1000 ; 1 ; - ; 1xc14 ; 4xc13 ; w=15.5
+Powercom ; VRM-1500 ; 2 ; - ; 1xc14 ; 4xc13 ; w=19.1
+Powercom ; VRM-2000 ; 2 ; - ; 1xc14 ; 4xc13 1xc19 ; w=31.7
+Powercom ; VRM-3000 ; 2 ; - ; 1xc20 ; 4xc13 1xc19 ; w=31.7
+# https://www.upspowercom.com/UPS-VRT.jsp , https://www.upspowercom.com/pcm-img/UPS-VRT/UPS-VRT-07.jpg (IEC rear drawings `VRT 1000-1500`, `VRT 2000-3000`), UPS-VRT-06.jpg (`VRT 6000`, `VRT 10000`), https://www.upspowercom.com/pcm-img/UPS-VRTL/UPS-VRTL-01.jpg, -02.jpg (front of the same cases), UPS-VRTL-03.jpg (colours of the 6 kVA rear)
+Powercom ; VRT-1000 ; 2 ; - ; 1xc14 ; 4xc13 ; w=16.3
+Powercom ; VRT-1500 ; 2 ; - ; 1xc14 ; 4xc13 ; w=17.9
+Powercom ; VRT-2000 ; 2 ; - ; 1xc20 ; 4xc13 1xc19 ; w=29.8
+Powercom ; VRT-3000 ; 2 ; - ; 1xc20 ; 4xc13 1xc19 ; w=32.6
+Powercom ; VRT-6000 ; 3 ; - ; 1xhard ; - ; w=20
+Powercom ; VRT-10000 ; 3 ; - ; 1xhard ; - ; w=25
+# https://www.upspowercom.com/UPS-TC.jsp , https://www.upspowercom.com/pcm-img/UPS-TC/UPS-TC-01.jpg (24 V, 14 kg), UPS-TC-02.jpg (48 V, 21 kg), UPS-TC-03.jpg (terminal blocks), TW/UPS-TC/TC-2500-3000.pdf, TC2K.pdf, TC650.pdf; all connectors are on the front
+Powercom ; TC-650 ; 2 ; - ; 1xc14 ; 1xc13 ; w=13 half
+Powercom ; TC-1100 ; 2 ; - ; 1xc14 ; 1xc13 ; w=13 half
+Powercom ; TC-2000 ; 3 ; - ; 1xc14 ; 2xc13 ; w=21 half
+Powercom ; TC-2500 ; 3 ; - ; 1xhard ; - ; w=21
+Powercom ; TC-3000 ; 3 ; - ; 1xhard ; - ; w=34
+# https://www.upspowercom.com/UPS-SPD.jsp , https://www.upspowercom.com/UPS-SPD2.jsp , https://www.upspowercom.com/pcm-img/UPS-SPD2/SPD-ReadMe.pdf p4, https://www.upspowercom.com/pcm-img/UPS-SPD/UPS-SPD-01.jpg (top with the sockets); data jacks and USB are on the side and are not drawn
+Powercom ; SPD-450E ; 0 ; - ; - ; 8xschuko ; w=3.8 shape=ups
+Powercom ; SPD-650E ; 0 ; - ; - ; 8xschuko ; w=3.8 shape=ups
+Powercom ; SPD-850E ; 0 ; - ; - ; 8xschuko ; w=4.2 shape=ups
+Powercom ; SPD-1000E ; 0 ; - ; - ; 8xschuko ; w=4.3 shape=ups
+Powercom ; SPD-650U ; 0 ; - ; - ; 8xschuko ; w=7 shape=ups
+Powercom ; SPD-850U ; 0 ; - ; - ; 8xschuko ; w=7.7 shape=ups
+Powercom ; SPD-1000U ; 0 ; - ; - ; 8xschuko ; w=7.7 shape=ups
+# https://www.upspowercom.com/UPS-CUB.jsp , https://www.upspowercom.com/pcm-img/UPS-CUB/CUB-ReadMe.pdf p4, UPS-CUB-01.jpg, -02.jpg (top with the sockets); USB, data jacks and the breaker are on another face and are not drawn
+Powercom ; CUB-450E ; 0 ; - ; - ; 8xschuko ; w=3.5 shape=ups
+Powercom ; CUB-650E ; 0 ; - ; - ; 8xschuko ; w=3.7 shape=ups
+Powercom ; CUB-850E ; 0 ; - ; - ; 8xschuko ; w=3.9 shape=ups
+Powercom ; CUB-1000E ; 0 ; - ; - ; 8xschuko ; w=3.9 shape=ups
+# https://www.upspowercom.com/UPS-WOW.jsp , https://www.upspowercom.com/pcm-img/UPS-WOW/WOW-ReadMe.pdf p5-6 (Schuko type 500-700 VA with three, 850-1000 VA with four sockets), UPS-WOW-01.jpg; U = USB, S = RS-232, otherwise the same
+Powercom ; WOW-500U ; 0 ; - ; - ; 3xschuko ; w=2.5 shape=ups
+Powercom ; WOW-500S ; 0 ; - ; - ; 3xschuko ; w=2.5 shape=ups
+Powercom ; WOW-700U ; 0 ; - ; - ; 3xschuko ; w=2.6 shape=ups
+Powercom ; WOW-700S ; 0 ; - ; - ; 3xschuko ; w=2.6 shape=ups
+Powercom ; WOW-850U ; 0 ; - ; - ; 4xschuko ; w=3.8 shape=ups
+Powercom ; WOW-850S ; 0 ; - ; - ; 4xschuko ; w=3.8 shape=ups
+Powercom ; WOW-1000U ; 0 ; - ; - ; 4xschuko ; w=4 shape=ups
+Powercom ; WOW-1000S ; 0 ; - ; - ; 4xschuko ; w=4 shape=ups
+# https://www.upspowercom.com/UPS-DRU.jsp , https://www.upspowercom.com/pcm-img/UPS-DRU/002.jpg (500/850), 005.jpg (1000/1500), DRU-ReadMe.pdf; https://www.upspowercom.com/UPS-DRD.jsp , https://www.upspowercom.com/pcm-img/UPS-DRD/001.jpg, DRD ReadMe.pdf; input and output are screw terminals on the front
+Powercom ; DRU-500 ; 0 ; - ; 1xhard ; - ; w=4.3 shape=din
+Powercom ; DRU-850 ; 0 ; - ; 1xhard ; - ; w=4.9 shape=din
+Powercom ; DRU-1000 ; 0 ; - ; 1xhard ; - ; w=6.8 shape=din
+Powercom ; DRU-1500 ; 0 ; - ; 1xhard ; - ; w=7 shape=din
+Powercom ; DRD-240 ; 0 ; - ; 1xdc ; - ; w=0.97 shape=din
+Powercom ; DRD-480 ; 0 ; - ; 1xdc ; - ; w=0.97 shape=din
+# https://www.ftups.com.tw/4-pro-ups-1-ts_t-spe.html , https://www.ftups.com.tw/img/1000BS-110.png (front); model name FT-TS10H: https://24h.pchome.com.tw/prod/DCAR02-A900FC644 ; the maker states 6 outlets, USB and RJ-11 (110 V), the outlet and inlet types are not published and no rear view was found
+FT ; FT-TS10H ; 0 ; - ; - ; - ; w=5 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-as_t-spe.html , https://www.ftups.com.tw/img/1000BS-110.png , FT-1000BS-front-10.png (front); model name FT-AS10H: https://24h.pchome.com.tw/store/DCAR02 ; 6 outlets (110 V), types not published, no rear view found
+FT ; FT-AS10H ; 0 ; - ; - ; - ; w=8.2 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-bs-spe.html , https://www.ftups.com.tw/img/1000BS-220.png (front); 220 V, 6 outlets, USB; types not published, no rear view found; model name FT-BS10H: https://24h.pchome.com.tw/store/DCAR02
+FT ; FT-BS10H ; 0 ; - ; - ; - ; w=4.7 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-b-spe.html , https://www.ftups.com.tw/img/B-1.png (front); model name FT-B10H (1000VA / 700W): https://www.ftups.com.tw/6-join.html ; 6 outlets, USB and RS-232; types not published, no rear view found
+FT ; FT-B10H ; 0 ; - ; - ; - ; w=8.7 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-ft6-spe.html , https://www.ftups.com.tw/img/0-Electric-Warrior--01.png , 6series-01.png , 6-panel-23.png (front, LED panel = standard; the LCD panel is an option); model names FT-610H (page keywords of https://www.ftups.com.tw/) and FT-630H (https://24h.pchome.com.tw/store/DCAR02); 6 outlets, types not published, no rear view found
+FT ; FT-610H ; 0 ; - ; - ; - ; w=15 shape=ups
+FT ; FT-630H ; 0 ; - ; - ; - ; w=34 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-ft1-w-spe.html , https://www.ftups.com.tw/img/Electric-Knight001.png , FT-1-002.png (front); model names FT-110H (1000VA / 800W) and FT-130H (3000VA / 2400W): https://www.ftups.com.tw/6-join.html ; outlet and inlet types not published, no rear view found
+FT ; FT-110H ; 0 ; - ; - ; - ; w=9.6 shape=ups
+FT ; FT-130H ; 0 ; - ; - ; - ; w=27.6 shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-ft1-w-spe.html , https://www.ftups.com.tw/img/FT-1-002.png , FT-1-6-20K.png (front); model names FT-160H-T (6000VA / 4800W) and FT-110T-T (10000VA / 8000W): https://www.ftups.com.tw/6-join.html , which states 220/110 V output and that the customer's input and output wires are fixed to the unit. Drawn at 250x830 mm, the size with isolation module, which has the proportions of the photo; the units without that module are 190x688 mm. No weight, because it depends on the version (61 / 114 kg, 66 / 142 kg); no rear view of these units found
+FT ; FT-160H-T ; 0 ; - ; 1xhard ; - ; shape=ups
+FT ; FT-110T-T ; 0 ; - ; 1xhard ; - ; shape=ups
+# https://www.ftups.com.tw/4-pro-ups-1-ft1w-rack-spe.html (3KVA 655x438x88 2U 27.6 kg; 6KVA main unit 552x438x88 2U 15 kg, its battery unit 2U and isolation unit 3U are separate boxes), https://www.ftups.com.tw/img/FT-1-rack.png , FT-1-02.png , FT-1-03.png (fronts); model names FT-130H-U and FT-160H-U: https://www.ftups.com.tw/6-join.html ; outlet and inlet types of the FT-130H-U not published, no rear views found
+FT ; FT-130H-U ; 2 ; - ; - ; - ; w=27.6
+FT ; FT-160H-U ; 2 ; - ; 1xhard ; - ; w=15
+# https://www.ftups.com.tw/3-pro-avr-e-1000p-spe.html (8 outlets, 1.6 kg), https://www.ftups.com.tw/img/E1000P-front.png , AVR-E1000P-01.png (top with the outlets), E-1000P.png (RJ-11 on the side); drawn is the top, which holds the outlets. The slots also take round pins; entered as NEMA 5-15R because the unit is 110 V. The plug of the fixed cord is not published
+FT ; AVR-E1000P ; 0 ; - ; - ; 8xn515r ; w=1.6 shape=desk
+# https://www.ftups.com.tw/3-pro-avr-e-a-12k-4k-spe.html (270x115x190 mm, 4 outlets), https://www.ftups.com.tw/img/AVR-E1-4KA-1.png (front and rear, 4 NEMA 5-15R, RJ-11), E1-1-2K-4K-01.png (front); model names: https://24h.pchome.com.tw/store/DCAR02 ; the plug of the fixed cord is not published
+FT ; AVR-E1.2KA ; 0 ; - ; - ; 4xn515r ; w=4 shape=desk
+FT ; AVR-E2KA ; 0 ; - ; - ; 4xn515r ; w=5 shape=desk
+FT ; AVR-E3KA ; 0 ; - ; - ; 4xn515r ; w=6 shape=desk
+FT ; AVR-E4KA ; 0 ; - ; - ; 4xn515r ; w=7 shape=desk
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=17 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-5X00C-C-01-210407.pdf
+IDEAL ; IDEAL-5704C, IDEAL-5706C, IDEAL-5708C, IDEAL-5710C, IDEAL-5712C, IDEAL-5715C, IDEAL-5720C ; 0 ; - ; - ; 8xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=18 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-7X00C-C-01-210331.pdf
+IDEAL ; IDEAL-7704C, IDEAL-7706C, IDEAL-7708C, IDEAL-7710C, IDEAL-7712C, IDEAL-7715C, IDEAL-7720C ; 0 ; - ; - ; 8xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=19
+IDEAL ; IDEAL-5205C, IDEAL-5207C ; 0 ; - ; - ; 8xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=20 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-I203-7700B-C-03-230718-R.pdf
+IDEAL ; IDEAL-7720B, IDEAL-7730B ; 0 ; - ; - ; 3xn520r 4xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=21
+IDEAL ; IDEAL-7710CR, IDEAL-7720CR ; 2 ; - ; - ; 8xn515r
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=46 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-I462-7730CR-C-01-260413-R.pdf
+IDEAL ; IDEAL-7730CR ; 3 ; - ; - ; 8xn515r
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=41 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-5X7X00CH-1K-2K-C-02-211012(1).pdf
+IDEAL ; IDEAL-5706CH, IDEAL-5708CH ; 0 ; - ; - ; 8xn515r ; shape=ups
+IDEAL ; IDEAL-5710CH, IDEAL-5712CH, IDEAL-5715CH, IDEAL-5720CH ; 0 ; - ; - ; 10xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=42 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-5X7X00CH-1K-2K-C-02-211012(1).pdf
+IDEAL ; IDEAL-7706CH, IDEAL-7708CH ; 0 ; - ; - ; 8xn515r ; shape=ups
+IDEAL ; IDEAL-7710CH, IDEAL-7712CH, IDEAL-7715CH, IDEAL-7720CH ; 0 ; - ; - ; 10xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=17&sn=44
+IDEAL ; IDEAL-7710CHB ; 0 ; - ; - ; 8xn515r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=18&sn=47 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-9200LCLRC-1-3K-C-02-250618(WEB).pdf
+IDEAL ; IDEAL-9201LRC ; 2 ; - ; - ; 4xn515r
+IDEAL ; IDEAL-9202LRC ; 2 ; - ; - ; 4xn515r 1xn520r
+IDEAL ; IDEAL-9203LRC ; 2 ; - ; 1xhard ; 3xn520r
+# https://tw.idealups.com.tw/products_view.php?PID=18&sn=49 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-9200LCLRC-1-3K-C-02-250618(WEB).pdf
+IDEAL ; IDEAL-9201LC ; 0 ; - ; - ; 4xn515r ; shape=ups
+IDEAL ; IDEAL-9202LC, IDEAL-9203LC ; 0 ; - ; - ; 4xn515r 1xn520r ; shape=ups
+# https://tw.idealups.com.tw/products_view.php?PID=18&sn=36 https://www.idealups.com.tw (presentation 9200LRB(HV) 6-10K 250401)
+IDEAL ; IDEAL-9206LRB, IDEAL-9210LRB ; 6 ; - ; 1xhard ; -
+# https://tw.idealups.com.tw/products_view.php?PID=18&sn=40 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-9300LRB-12U-C-03%20201119.pdf
+IDEAL ; IDEAL-9306LRB-12U, IDEAL-9310LRB-12U ; 12 ; - ; 1xhard ; 6xn515r
+# https://tw.idealups.com.tw/products_view.php?PID=18&sn=40 https://tw.idealups.com.tw/userfiles/files/Manual/UPS-9320LRB-C-04%20201119.pdf
+IDEAL ; IDEAL-9320LRB-19U ; 19 ; - ; 1xhard ; -
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=22
+IDEAL ; PS-800, PS-1000, PS-1200, PS-2000 ; 0 ; - ; - ; 8xn515r ; shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=24 https://tw.idealups.com.tw/products_view.php?PID=21&sn=61
+IDEAL ; PSCU-600, PSCU-800, PSCU-1000 ; 0 ; - ; - ; 8xn515r ; shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=25
+IDEAL ; PS-379U-800 ; 0 ; - ; - ; 4xn515r ; shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=26 https://tw.idealups.com.tw/userfiles/files/Manual/AVR-I261-3%20Steps-C-03-210401.pdf
+IDEAL ; PS Pro-3000L ; 0 ; - ; - ; 8xn515r ; w=4.5 shape=box
+IDEAL ; PS Pro-4000L ; 0 ; - ; - ; 8xn515r ; w=5.25 shape=box
+IDEAL ; PS Pro-5000L ; 0 ; - ; - ; 8xn515r ; w=6.9 shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=27 https://tw.idealups.com.tw/userfiles/files/Manual/AVR-IPTPro-C-04-221004(190mm).pdf
+IDEAL ; IPT Pro-1200L ; 0 ; - ; - ; 4xn515r ; w=3 shape=box
+IDEAL ; IPT Pro-2000L ; 0 ; - ; - ; 4xn515r ; w=5 shape=box
+IDEAL ; IPT Pro-3000L ; 0 ; - ; - ; 4xn515r ; w=6 shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=60 https://tw.idealups.com.tw/userfiles/files/Manual/AVR-I116-IPT-TRIAC%201-C-01-251008.pdf
+IDEAL ; TRIAC1-I116-1K, TRIAC1-I116-2K ; 0 ; - ; - ; 4xn515r ; shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=57 https://tw.idealups.com.tw/userfiles/files/Manual/AVR-TRIAC1-I586-C-02-251008.pdf
+IDEAL ; TRIAC1-I586-3K, TRIAC1-I586-5K, TRIAC1-I586-8K, TRIAC1-I586-10K ; 0 ; - ; 1xhard ; 1xn520r ; shape=box
+# https://tw.idealups.com.tw/products_view.php?PID=16&sn=58
+IDEAL ; TRIAC1-I821-8K, TRIAC1-I821-10K, TRIAC1-I821-12K, TRIAC1-I821-15K, TRIAC1-I821-20K ; 0 ; - ; 1xhard ; - ; shape=box
+# https://www.deltaww.com/zh-TW/products/amplon-ups/1kva-3kva-single-phase-ups-rt-series https://www.deltapowersolutions.com/media/download/Quick-Guide-UPS-new-RT-110V-1-3kVA-98-Model-zh-tw.pdf
+Delta ; RT-1K-LV ; 2 ; - ; 1xn515p ; 8xn515r ; w=12.4
+Delta ; RT-2K-LV ; 2 ; - ; 1xhard ; 8xn520r ; w=20.8
+Delta ; RT-3K-LV ; 2 ; - ; 1xhard ; 8xn520r ; w=30
+# https://www.deltaww.com/zh-TW/products/amplon-ups/5kva-10kva-single-phase-ups-rt-series
+Delta ; RT-5K, RT-6K ; 2 ; - ; 1xhard ; - ; w=10.9
+Delta ; RT-10K ; 2 ; - ; 1xhard ; - ; w=15.2
+# https://www.deltaww.com/zh-TW/products/amplon-ups/10kva-20kva-three-phase-ups-rt-series https://www.deltapowersolutions.com/media/download/Leaflet_UPS_RT-10-20kVA_zh-tw_ECCAAO-01-JY.pdf
+Delta ; RT-10K3P ; 2 ; - ; 1xhard ; - ; w=16.6
+Delta ; RT-15K3P ; 2 ; - ; 1xhard ; - ; w=22
+Delta ; RT-20K3P ; 2 ; - ; 1xhard ; - ; w=22.5
+# https://www.deltaww.com/zh-TW/products/amplon-ups/1kva-3kva-single-phase-ups-nx-series https://www.deltapowersolutions.com/media/download/User-Manual_UPS_NX-1-3-kVA_zh-tw_501328850101.pdf
+Delta ; NX-1K ; 0 ; - ; - ; 4xn515r ; w=13 shape=ups
+Delta ; NX-2K ; 0 ; - ; 1xhard ; 8xn520r ; w=23.3 shape=ups
+Delta ; NX-3K ; 0 ; - ; 1xhard ; 6xn520r ; w=30 shape=ups
+# https://www.deltaww.com/zh-TW/products/amplon-ups/3kva-single-phase-ups-n-series-220v https://www.deltapowersolutions.com/media/download/Manual-UPS-N-3kVA-new-zh-tw.pdf.pdf
+Delta ; N-3K ; 0 ; - ; 1xc20 ; 6xc13 1xc19 ; w=24.4 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/20kva-40kva-three-phase-ups-hph-series-gen2
+Delta ; HPH-20K ; 0 ; - ; 1xhard ; - ; w=44 shape=ups
+Delta ; HPH-30K, HPH-40K ; 0 ; - ; 1xhard ; - ; w=50 shape=ups
+# https://www.deltaww.com/zh-TW/products/modulon-ups/20kva-120kva-modular-ups-dph-series
+Delta ; DPH-80K ; 0 ; - ; 1xhard ; - ; w=150 shape=ups
+Delta ; DPH-120K ; 0 ; - ; 1xhard ; - ; w=162 shape=ups
+# https://www.deltaww.com/zh-TW/products/modulon-ups/20kva-200kva-three-phase-modular-ups-dph-series
+Delta ; DPH-80K-FR ; 0 ; - ; 1xhard ; - ; w=269 shape=ups
+Delta ; DPH-200K-FR ; 0 ; - ; 1xhard ; - ; w=275 shape=ups
+# https://www.deltaww.com/zh-TW/products/modulon-ups/50kva-600kva-modular-ups-dph-series
+Delta ; DPH-300K ; 0 ; - ; 1xhard ; - ; w=311 shape=ups
+Delta ; DPH-500K ; 0 ; - ; 1xhard ; - ; w=317 shape=ups
+Delta ; DPH-600K ; 0 ; - ; 1xhard ; - ; w=605 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/20kva-500kva-three-phase-ups-nt-series
+Delta ; NT-15K ; 0 ; - ; 1xhard ; - ; w=335 shape=ups
+Delta ; NT-20K ; 0 ; - ; 1xhard ; - ; w=365 shape=ups
+Delta ; NT-30K ; 0 ; - ; 1xhard ; - ; w=365 shape=ups
+Delta ; NT-40K ; 0 ; - ; 1xhard ; - ; w=425 shape=ups
+Delta ; NT-50K ; 0 ; - ; 1xhard ; - ; w=460 shape=ups
+Delta ; NT-60K ; 0 ; - ; 1xhard ; - ; w=506 shape=ups
+Delta ; NT-80K ; 0 ; - ; 1xhard ; - ; w=525 shape=ups
+Delta ; NT-100K ; 0 ; - ; 1xhard ; - ; w=700 shape=ups
+Delta ; NT-120K ; 0 ; - ; 1xhard ; - ; w=745 shape=ups
+Delta ; NT-160K ; 0 ; - ; 1xhard ; - ; w=1050 shape=ups
+Delta ; NT-200K ; 0 ; - ; 1xhard ; - ; w=1085 shape=ups
+Delta ; NT-260K ; 0 ; - ; 1xhard ; - ; w=1680 shape=ups
+Delta ; NT-320K ; 0 ; - ; 1xhard ; - ; w=1720 shape=ups
+Delta ; NT-400K ; 0 ; - ; 1xhard ; - ; w=1920 shape=ups
+Delta ; NT-500K ; 0 ; - ; 1xhard ; - ; w=2410 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/300kva-1200kva-three-phase-ups-dps-series
+Delta ; DPS-300K ; 0 ; - ; 1xhard ; - ; w=515 shape=ups
+Delta ; DPS-400K ; 0 ; - ; 1xhard ; - ; w=700 shape=ups
+Delta ; DPS-500K ; 0 ; - ; 1xhard ; - ; w=811 shape=ups
+Delta ; DPS-600K ; 0 ; - ; 1xhard ; - ; w=970 shape=ups
+Delta ; DPS-800K ; 0 ; - ; 1xhard ; - ; w=1270 shape=ups
+Delta ; DPS-1000K ; 0 ; - ; 1xhard ; - ; w=1850 shape=ups
+Delta ; DPS-1200K ; 0 ; - ; 1xhard ; - ; w=2000 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/450kva-1375kva-three-phase-ups-dpm-series
+Delta ; DPM-450K, DPM-550K ; 0 ; - ; 1xhard ; - ; w=1268 shape=ups
+Delta ; DPM-825K ; 0 ; - ; 1xhard ; - ; w=1863 shape=ups
+Delta ; DPM-1100K ; 0 ; - ; 1xhard ; - ; w=2883 shape=ups
+Delta ; DPM-1375K ; 0 ; - ; 1xhard ; - ; w=3490 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/250kva-1750kva-three-phase-ups-dpm-gen2-series
+Delta ; DPM-250K ; 0 ; - ; 1xhard ; - ; w=675.5 shape=ups
+Delta ; DPM-1000K ; 0 ; - ; 1xhard ; - ; w=2450 shape=ups
+Delta ; DPM-1250K ; 0 ; - ; 1xhard ; - ; w=2836.3 shape=ups
+# https://www.deltaww.com/zh-TW/products/ultron-ups/300kva-2100kva-three-phase-ups-dpm-gen2-series
+Delta ; DPM-300K ; 0 ; - ; 1xhard ; - ; w=675.5 shape=ups
+Delta ; DPM-1200K ; 0 ; - ; 1xhard ; - ; w=2408 shape=ups
+Delta ; DPM-1500K ; 0 ; - ; 1xhard ; - ; w=2779 shape=ups
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=2&sgid=2&gid=20 https://www.ablerex.com.tw/ch/upload/pddownloadfs1307104132178432.pdf
+Ablerex ; AS 1K ; 0 ; - ; 1xc14 ; 3xc13 ; w=10 shape=ups
+Ablerex ; AS 2K ; 0 ; - ; 1xc14 ; 6xc13 ; w=16.5 shape=ups
+Ablerex ; AS 3K ; 0 ; - ; 1xc20 ; 6xc13 ; w=22.5 shape=ups
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=2&sgid=2&gid=3 https://www.ablerex.com.tw/ch/upload/pddownloadfs130804542939013.pdf
+Ablerex ; MSII4500, MSII6000 ; 0 ; - ; 1xhard ; - ; w=86 shape=ups
+Ablerex ; MSII8000 ; 0 ; - ; 1xhard ; - ; w=87 shape=ups
+Ablerex ; MSII8000P ; 0 ; - ; 1xhard ; - ; w=92 shape=ups
+Ablerex ; MSII10000 ; 0 ; - ; 1xhard ; - ; w=96 shape=ups
+Ablerex ; MSII10000P ; 0 ; - ; 1xhard ; - ; w=101 shape=ups
+Ablerex ; MSII15000, MSII20000 ; 0 ; - ; 1xhard ; - ; w=60 shape=ups
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=2&sgid=3&gid=29 https://www.ablerex.com.tw/ch/upload/pddownloadfs1304104737157338.pdf
+Ablerex ; ARES 1K ; 2 ; - ; 1xc14 ; 3xc13 1xschuko
+Ablerex ; ARES 3K ; 4 ; - ; 1xc20 ; 6xc13 2xschuko
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=2&sgid=3&gid=8 https://www.ablerex.com.tw/ch/upload/pddownloadfs130710342812089.pdf
+Ablerex ; MP1000, MP2000 ; 2 ; - ; 1xc14 ; 6xc13
+Ablerex ; MP3000 ; 2 ; - ; 1xc20 ; 4xc13 1xc19
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=2&sgid=3&gid=9 https://www.ablerex.com.tw/ch/upload/pddownloadfs130710365949195.pdf
+Ablerex ; MSII4.5K RT, MSII6K RT ; 2 ; - ; 1xhard ; - ; w=24
+Ablerex ; MSII6KC ; 4 ; - ; 1xhard ; - ; w=52
+Ablerex ; MSII8KRT, MSII10KRT ; 3 ; - ; 1xhard ; - ; w=45
+Ablerex ; MSII8KPRT, MSII10KPRT ; 3 ; - ; 1xhard ; - ; w=50
+Ablerex ; MSII10KC ; 6 ; - ; 1xhard ; - ; w=86
+Ablerex ; MSII15KRT, MSII20KRT ; 5 ; - ; 1xhard ; - ; w=36
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=3&sgid=52 https://www.ablerex.com.tw/ch/upload/pddownloadfs1206104057138534.pdf
+Ablerex ; JP1000 ; 0 ; - ; 1xc14 ; 6xc13 ; w=13 shape=ups
+Ablerex ; JP1500 ; 0 ; - ; 1xc14 ; 6xc13 ; w=15 shape=ups
+Ablerex ; JP2000 ; 0 ; - ; 1xc14 ; 6xc13 ; w=22 shape=ups
+Ablerex ; JP3000 ; 0 ; - ; 1xc14 ; 6xc13 ; w=24 shape=ups
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=3&sgid=53 https://www.ablerex.com.tw/ch/upload/pddownloadfs1804113653187348.pdf
+Ablerex ; JC750 ; 2 ; - ; - ; 8xc13 ; w=15
+Ablerex ; JC1000 ; 2 ; - ; 1xc14 ; 8xc13 ; w=19.4
+Ablerex ; JC1500 ; 2 ; - ; 1xc14 ; 8xc13 ; w=20.9
+Ablerex ; JC2200 ; 2 ; - ; 1xc20 ; 8xc13 1xc19 ; w=33.8
+Ablerex ; JC3000 ; 2 ; - ; 1xc20 ; 8xc13 1xc19 ; w=37.2
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=3&sgid=54 https://www.ablerex.com.tw/ch/upload/pddownloadfs1804113653187348.pdf
+Ablerex ; JCXL1000 ; 2 ; - ; 1xc14 ; 6xc13 ; w=25
+Ablerex ; JCXL1500 ; 2 ; - ; 1xc14 ; 6xc13 ; w=27.8
+Ablerex ; JCXL2200 ; 2 ; - ; 1xc20 ; 6xc13 1xc19 ; w=42
+Ablerex ; JCXL3000 ; 2 ; - ; 1xc20 ; 6xc13 1xc19 ; w=46.2
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=1&sgid=37 https://www.ablerex.com.tw/ch/upload/pddownloadfs130307165423116.pdf
+Ablerex ; Bric 30K ; 0 ; - ; 1xhard ; - ; w=74 shape=ups
+# https://www.ablerex.com.tw/ch/products_4.php?bgid=1&mgid=1&sgid=64 https://www.ablerex.com.tw/ch/upload/pddownloadfs19060517375176.pdf
+Ablerex ; Taurus 10KVA ; 0 ; - ; 1xhard ; - ; w=84 shape=ups
+Ablerex ; Taurus 20KVA ; 0 ; - ; 1xhard ; - ; w=86 shape=ups
+Ablerex ; Taurus 30KVA ; 0 ; - ; 1xhard ; - ; w=130 shape=ups
+Ablerex ; Taurus 40KVA ; 0 ; - ; 1xhard ; - ; w=132 shape=ups
+Ablerex ; Taurus 60KVA ; 0 ; - ; 1xhard ; - ; w=200 shape=ups
+Ablerex ; Taurus 80KVA ; 0 ; - ; 1xhard ; - ; w=210 shape=ups
+# SUNBOX (慧光展業): http://www.sunbox.com.tw/product_content.php?id=<id>; the id of each model is in the comment above it. http://www.sunbox.com.tw/pdu.php is the product map
+# http://www.sunbox.com.tw/product_content.php?id=129
+SUNBOX ; SPU-2012-08 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=131
+SUNBOX ; SPM-3012-16L6 ; 0 ; - ; 1xl630p ; 16xn515r ; shape=strip w=1.8
+# http://www.sunbox.com.tw/product_content.php?id=132
+SUNBOX ; SPM-2012-10 ; 1 ; - ; 1xn515p ; 10xn515r ; half
+# http://www.sunbox.com.tw/product_content.php?id=134
+SUNBOX ; SPM-3012-24L6 ; 0 ; - ; 1xl630p ; 24xn515r ; shape=strip w=1.8
+# http://www.sunbox.com.tw/product_content.php?id=161
+SUNBOX ; SPM-2012-08R ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.1 half
+# http://www.sunbox.com.tw/product_content.php?id=315
+SUNBOX ; SPIS-2012-16 ; 0 ; 1xf:Network ; 1xn515p ; 16xn515r ; shape=strip w=1.9
+# http://www.sunbox.com.tw/product_content.php?id=325
+SUNBOX ; SPIS-3012-16L6 ; 0 ; 1xf:Network ; 1xl630p ; 16xn515r ; shape=strip w=1.9
+# http://www.sunbox.com.tw/product_content.php?id=326
+SUNBOX ; SPIS-2012-16L6 ; 0 ; 1xf:Network ; 1xl620p ; 16xn515r ; shape=strip w=1.9
+# http://www.sunbox.com.tw/product_content.php?id=320
+SUNBOX ; SPU-2012-10 ; 1 ; - ; 1xn515p ; 10xn515r ; w=1 half
+# http://www.sunbox.com.tw/product_content.php?id=394
+SUNBOX ; SPIS-2012-08 ; 1 ; 1xf:Network ; 1xn515p ; 8xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=419
+SUNBOX ; SPM-2012-08F ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.1 half
+# http://www.sunbox.com.tw/product_content.php?id=803
+SUNBOX ; SPM-3012-08L6 ; 1 ; - ; 1xl630p ; 8xn515r ; w=1.2 half
+# http://www.sunbox.com.tw/product_content.php?id=423
+SUNBOX ; SPMA-2012-08 ; 1 ; - ; 1xn515p ; 8xn515r ; w=2 half
+# http://www.sunbox.com.tw/product_content.php?id=456
+SUNBOX ; SPMA-2012-10 ; 1 ; - ; 1xn515p ; 10xn515r ; w=2 half
+# http://www.sunbox.com.tw/product_content.php?id=527
+SUNBOX ; SPMA-2012-10R ; 1 ; - ; 1xn515p ; 10xn515r ; w=2 half
+# http://www.sunbox.com.tw/product_content.php?id=530
+SUNBOX ; SPMA-1512-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=548
+SUNBOX ; SPMA-1512-08 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=571
+SUNBOX ; SPMA-2012-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=2 half
+# http://www.sunbox.com.tw/product_content.php?id=740
+SUNBOX ; SPMA-2012-12CL6D ; 1 ; - ; 1xl620p ; 12xc13 ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=850
+SUNBOX ; SPMA-2012-08RD ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=535
+SUNBOX ; SPU-1512-08 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=538
+SUNBOX ; SPU-2012-12 ; 1 ; - ; 1xn515p ; 12xn515r ; w=1.2 half
+# http://www.sunbox.com.tw/product_content.php?id=559
+SUNBOX ; SPU-1512-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=576
+SUNBOX ; SPU-2012-16 ; 0 ; - ; 1xn515p ; 16xn515r ; shape=strip w=3.5
+# http://www.sunbox.com.tw/product_content.php?id=586
+SUNBOX ; SPU-2012-08R ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=587
+SUNBOX ; SPU-2012-24L6D ; 0 ; - ; 1xl620p ; 24xn515r ; shape=strip w=1.8
+# http://www.sunbox.com.tw/product_content.php?id=589
+SUNBOX ; SPU-1512-08S8 ; 2 ; - ; 1xn515p ; 8xn515r ; w=2.5 half
+# http://www.sunbox.com.tw/product_content.php?id=608
+SUNBOX ; SPU-2012-08VS ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=621
+SUNBOX ; SPU-2012-4C4N ; 1 ; - ; 1xn515p ; 4xn515r 4xc13 ; w=1.1 half
+# http://www.sunbox.com.tw/product_content.php?id=632
+SUNBOX ; SPU-2012-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=634
+SUNBOX ; SPU-2012-10VS ; 0 ; - ; 1xn515p ; 10xn515r ; shape=strip w=1.3
+# http://www.sunbox.com.tw/product_content.php?id=640
+SUNBOX ; SPU-3012-16CL6D ; 0 ; - ; 1xl630p ; 16xc13 ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=644
+SUNBOX ; SPU-3012-24L6D ; 0 ; - ; 1xl630p ; 24xn515r ; shape=strip w=1.8
+# http://www.sunbox.com.tw/product_content.php?id=646
+SUNBOX ; SPU-2012-08HS ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=656
+SUNBOX ; SPU-2012-12CL6 ; 1 ; - ; 1xl620p ; 12xc13 ; w=1.2 half
+# http://www.sunbox.com.tw/product_content.php?id=657
+SUNBOX ; SPU-3012-12CL6D ; 1 ; - ; 1xl630p ; 12xc13 ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=666
+SUNBOX ; SPU-2012-08S8 ; 2 ; - ; 1xn515p ; 8xn515r ; w=2.5 half
+# http://www.sunbox.com.tw/product_content.php?id=669
+SUNBOX ; SPU-3012-08L6D ; 1 ; - ; 1xl630p ; 8xn515r ; w=2.6 half
+# http://www.sunbox.com.tw/product_content.php?id=670
+SUNBOX ; SPU-3012-08CL6D ; 1 ; - ; 1xl630p ; 8xc13 ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=731
+SUNBOX ; SPU-2012-08C ; 1 ; - ; 1xn515p ; 8xc13 ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=741
+SUNBOX ; SPU-2012-08D ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.7 half
+# http://www.sunbox.com.tw/product_content.php?id=743
+SUNBOX ; SPU-2012-12VS ; 0 ; - ; 1xn515p ; 12xn515r ; shape=strip w=1.3
+# http://www.sunbox.com.tw/product_content.php?id=780
+SUNBOX ; SPU-1512-04S4 ; 1 ; - ; 1xn515p ; 4xn515r ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=792
+SUNBOX ; SPU-2012-10S10 ; 2 ; - ; 1xn515p ; 10xn515r ; w=2.5 half
+# http://www.sunbox.com.tw/product_content.php?id=820
+SUNBOX ; SPU-1512-08VS ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.2 half
+# http://www.sunbox.com.tw/product_content.php?id=821
+SUNBOX ; SPU-2012-10S ; 1 ; - ; 1xn515p ; 10xn515r ; w=1.4 half
+# http://www.sunbox.com.tw/product_content.php?id=867
+SUNBOX ; SPU-3012-16L6D ; 0 ; - ; 1xl630p ; 16xn515r ; shape=strip w=3.5
+# http://www.sunbox.com.tw/product_content.php?id=885
+SUNBOX ; SPU-1512-06S6 ; 1 ; - ; 1xn515p ; 6xn515r ; w=1.6 half
+# http://www.sunbox.com.tw/product_content.php?id=892
+SUNBOX ; SPU-2012-16D ; 0 ; - ; 1xn515p ; 16xn515r ; shape=strip w=3.5
+# http://www.sunbox.com.tw/product_content.php?id=936
+SUNBOX ; SPU-3008C309 ; 1 ; - ; 1xcee32 ; 8xc13 ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=953
+SUNBOX ; SPU-1512-06U2 ; 1 ; - ; 1xn515p ; 6xn515r ; w=1.6 half
+# http://www.sunbox.com.tw/product_content.php?id=995
+SUNBOX ; SPU-2012-12S12 ; 2 ; - ; 1xn515p ; 12xn515r ; w=2.5 half
+# http://www.sunbox.com.tw/product_content.php?id=544
+SUNBOX ; SPU-2012-08CD ; 1 ; - ; 1xn515p ; 8xc13 ; half
+# http://www.sunbox.com.tw/product_content.php?id=503
+SUNBOX ; SPME-3012-08L6D ; 1 ; - ; 1xl630p ; 8xn515r ; w=2.5 half
+# http://www.sunbox.com.tw/product_content.php?id=567
+SUNBOX ; SPME-3012-12L6D ; 0 ; - ; 1xl630p ; 12xn515r ; shape=strip w=2
+# http://www.sunbox.com.tw/product_content.php?id=579
+SUNBOX ; SPME-1512-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=610
+SUNBOX ; SPME-2012-08S ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=649
+SUNBOX ; SPME-3012-24L6 ; 0 ; - ; 1xl630p ; 24xn515r ; shape=strip w=2
+# http://www.sunbox.com.tw/product_content.php?id=651
+SUNBOX ; SPME3012CL6 ; 1 ; - ; 1xl630p ; 12xc13 ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=984
+SUNBOX ; SPME2012CL6 ; 1 ; - ; 1xl620p ; 12xc13 ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=678
+SUNBOX ; SPME2008 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=679
+SUNBOX ; SPME2010 ; 1 ; - ; 1xn515p ; 10xn515r ; w=1.3 half
+# http://www.sunbox.com.tw/product_content.php?id=891
+SUNBOX ; SPME2010R ; 1 ; - ; 1xn515p ; 10xn515r ; w=1.4 half
+# http://www.sunbox.com.tw/product_content.php?id=717
+SUNBOX ; SPME-2012-08V ; 0 ; - ; 1xn515p ; 8xn515r ; shape=strip w=1.3
+# http://www.sunbox.com.tw/product_content.php?id=801
+SUNBOX ; SPME-2012-08C ; 1 ; - ; 1xn515p ; 8xc13 ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=886
+SUNBOX ; SPME-2012-10S ; 1 ; - ; 1xn515p ; 10xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=896
+SUNBOX ; SPME-3012-12CL6D ; 1 ; - ; 1xl630p ; 12xc13 ; w=1.8 half
+# http://www.sunbox.com.tw/product_content.php?id=921
+SUNBOX ; SPME-2012-16S ; 0 ; - ; 1xn515p ; 16xn515r ; shape=strip w=2.6
+# http://www.sunbox.com.tw/product_content.php?id=949
+SUNBOX ; SPME3016L6D1 ; 1 ; - ; 1xl630p ; 16xn515r ; w=1.5 half
+# http://www.sunbox.com.tw/product_content.php?id=982
+SUNBOX ; SPME-3012-06C9L6D ; 1 ; - ; 1xl630p ; 6xc19 ; half
+# http://www.sunbox.com.tw/product_content.php?id=983
+SUNBOX ; SPME3012L6D ; 0 ; - ; 1xl630p ; 12xn515r ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=985
+SUNBOX ; SPME2010S ; 1 ; - ; 1xn515p ; 10xn515r ; half
+# http://www.sunbox.com.tw/product_content.php?id=999
+SUNBOX ; SPME2012D ; 0 ; - ; 1xn515p ; 12xn515r ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=611
+SUNBOX ; SPD1504S ; 0 ; - ; 1xn515p ; 4xn515r ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=749
+SUNBOX ; SPD1506S ; 0 ; - ; 1xn515p ; 6xn515r ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=612
+SUNBOX ; SPD1508S ; 0 ; - ; 1xn515p ; 8xn515r ; shape=strip
+# http://www.sunbox.com.tw/product_content.php?id=488
+SUNBOX ; SPI-1511-08M1 ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r ; half
+# http://www.sunbox.com.tw/product_content.php?id=900
+SUNBOX ; SMSD1508N8 ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r
+# http://www.sunbox.com.tw/product_content.php?id=922
+SUNBOX ; SWHD1508N8 ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r
+# http://www.sunbox.com.tw/product_content.php?id=859
+SUNBOX ; SPI-1502 ; 0 ; 1xf:Network ; 1xc14 ; 2xn515r ; shape=desk w=0.68
+# http://www.sunbox.com.tw/product_content.php?id=897
+SUNBOX ; SPI-1502-2 ; 0 ; 1xf:Network ; 1xc14 ; 2xc13 ; shape=desk w=0.68
+# http://www.sunbox.com.tw/product_content.php?id=744
+SUNBOX ; SPI-152A-10 ; 1 ; 1xf:Network ; 2xc20 ; 10xn520r ; w=2
+# http://www.sunbox.com.tw/product_content.php?id=847
+SUNBOX ; SPU-152A-10 ; 1 ; - ; 2xc20 ; 10xn520r ; w=5
+# http://www.sunbox.com.tw/product_content.php?id=848
+SUNBOX ; SPI-162A-10 ; 1 ; 1xf:Network ; 2xc20 ; 10xc13 ; w=2
+# http://www.sunbox.com.tw/product_content.php?id=849
+SUNBOX ; SPI-322A-10 ; 1 ; 1xf:Network ; 2xl630p ; 10xc13 ; w=7
+# http://www.sunbox.com.tw/product_content.php?id=898
+SUNBOX ; SPI-302A-10 ; 1 ; 1xf:Network ; 2xl530p ; 10xn520r ; w=7
+# http://www.sunbox.com.tw/product_content.php?id=956
+SUNBOX ; SPI-222A-10 ; 1 ; 1xf:Network ; 2xl620p ; 10xc13
+# ATEN (宏正): https://www.aten.com/global/en/products/power-distribution-&-rack-solutions/rack-pdu/
+# The inlet written is the one on the housing (C14 / C20) seen in the CAD drawing or photo of the maker, the way PE6108A/G, PE8108A/G are already written; the
+# table of the page gives the wall plug of the cord supplied. Models with a fixed cord have the plug of that cord. The B versions (NEMA 6-15P, 6-20P, L6-20P or L6-30P cord)
+# have the same outlets as the G versions and are not listed apart, except where they are a product of their own (PE0316B, PE0324B, PE1316B, PE5342TB).
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0110s/
+Aten ; PE0110SA ; 1 ; - ; 1xc14 ; 10xn515r ; w=0.66 half
+Aten ; PE0110SG ; 1 ; - ; 1xc14 ; 10xc13 ; w=0.66 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0112/
+Aten ; PE0112A ; 1 ; - ; 1xc14 ; 12xn515r ; w=0.65 half
+Aten ; PE0112G ; 1 ; - ; 1xc14 ; 12xc13 ; w=0.65 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0116s/
+Aten ; PE0116SA ; 0 ; - ; 1xc14 ; 16xn515r ; shape=strip w=1.1
+Aten ; PE0116SG ; 0 ; - ; 1xc14 ; 16xc13 ; shape=strip w=1.1
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0118s/
+Aten ; PE0118SA ; 1 ; - ; 1xc14 ; 18xn515r ; w=1.22 half
+Aten ; PE0118SG ; 1 ; - ; 1xc14 ; 18xc13 ; w=1.22 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0209s/
+Aten ; PE0209SG ; 1 ; - ; 1xc20 ; 8xc13 1xc19 ; w=0.67 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0210s/
+Aten ; PE0210SA ; 1 ; - ; 1xc20 ; 10xn520r ; w=0.67 half
+Aten ; PE0210SG ; 1 ; - ; 1xc20 ; 10xc13 ; w=0.67 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0212/
+Aten ; PE0212A ; 1 ; - ; 1xc20 ; 12xn520r ; w=0.63 half
+Aten ; PE0212G ; 1 ; - ; 1xc20 ; 12xc13 ; w=0.63 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0216s/
+Aten ; PE0216SA ; 0 ; - ; 1xc20 ; 16xn520r ; shape=strip w=1.1
+Aten ; PE0216SG ; 0 ; - ; 1xc20 ; 16xc13 ; shape=strip w=1.1
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0218s/
+Aten ; PE0218SA ; 1 ; - ; 1xc20 ; 18xn520r ; w=1.2 half
+Aten ; PE0218SG ; 1 ; - ; 1xc20 ; 17xc13 1xc19 ; w=1.2 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0224s/
+Aten ; PE0224SA ; 0 ; - ; 1xc20 ; 24xn520r ; shape=strip w=1.4
+Aten ; PE0224SG ; 0 ; - ; 1xc20 ; 22xc13 2xc19 ; shape=strip w=1.4
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0316b/
+Aten ; PE0316B ; 0 ; - ; 1xl630p ; 16xc13 ; shape=strip w=2.5
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0316s/
+Aten ; PE0316SA ; 0 ; - ; 1xl530p ; 16xn520r ; shape=strip w=2.1
+Aten ; PE0316SG ; 0 ; - ; 1xcee32 ; 16xc13 ; shape=strip w=2.1
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0324b/
+Aten ; PE0324B ; 0 ; - ; 1xl630p ; 22xc13 2xc19 ; shape=strip w=2.8
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe0324s/
+Aten ; PE0324SA ; 0 ; - ; 1xl530p ; 24xn520r ; shape=strip w=2.4
+Aten ; PE0324SG ; 0 ; - ; 1xcee32 ; 22xc13 2xc19 ; shape=strip w=2.4
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1109/
+Aten ; PE1109A ; 1 ; - ; 1xc14 ; 9xn515r ; w=0.75 half
+Aten ; PE1109G ; 1 ; - ; 1xc14 ; 9xc13 ; w=0.75 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1116s/
+Aten ; PE1116SA ; 0 ; - ; 1xc14 ; 16xn515r ; shape=strip w=1.3
+Aten ; PE1116SG ; 0 ; - ; 1xc14 ; 16xc13 ; shape=strip w=1.3
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1118s/
+Aten ; PE1118SA ; 1 ; - ; 1xc14 ; 18xn515r ; w=1.3 half
+Aten ; PE1118SG ; 1 ; - ; 1xc14 ; 18xc13 ; w=1.3 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1209/
+Aten ; PE1209A ; 1 ; - ; 1xc20 ; 9xn520r ; w=0.8 half
+Aten ; PE1209G ; 1 ; - ; 1xc20 ; 9xc13 ; w=0.8 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1216/
+Aten ; PE1216A ; 0 ; - ; 1xc20 ; 16xn515r ; shape=strip w=1.32
+Aten ; PE1216G ; 0 ; - ; 1xc20 ; 16xc13 ; shape=strip w=1.32
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1216s/
+Aten ; PE1216SA ; 0 ; - ; 1xc20 ; 16xn520r ; shape=strip w=1.3
+Aten ; PE1216SG ; 0 ; - ; 1xc20 ; 16xc13 ; shape=strip w=1.3
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1218s/
+Aten ; PE1218SA ; 1 ; - ; 1xc20 ; 18xn520r ; w=1.3 half
+Aten ; PE1218SG ; 1 ; - ; 1xc20 ; 18xc13 ; w=1.3 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1224s/
+Aten ; PE1224SA ; 0 ; - ; 1xc20 ; 24xn520r ; shape=strip w=1.6
+Aten ; PE1224SG ; 0 ; - ; 1xc20 ; 22xc13 2xc19 ; shape=strip w=1.6
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1316b/
+Aten ; PE1316B ; 0 ; - ; 1xl630p ; 16xc13 ; shape=strip w=3.4
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1316s/
+Aten ; PE1316SA ; 0 ; - ; 1xl530p ; 16xn520r ; shape=strip w=2.65
+Aten ; PE1316SG ; 0 ; - ; 1xcee32 ; 16xc13 ; shape=strip w=2.65
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1324/
+Aten ; PE1324G ; 0 ; - ; 1xcee32 ; 24xc13 ; shape=strip w=3.6
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe1324s/
+Aten ; PE1324SA ; 0 ; - ; 1xl530p ; 24xn520r ; shape=strip w=3.3
+Aten ; PE1324SG ; 0 ; - ; 1xcee32 ; 24xc13 ; shape=strip w=3.3
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe2220/
+Aten ; PE2220G ; 0 ; - ; 1xc20 ; 20xc13 ; shape=strip w=1.98
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe2340/
+Aten ; PE2340G ; 0 ; - ; 1xcee32 ; 40xc13 ; shape=strip w=4.65
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe4102/
+Aten ; PE4102 ; 0 ; 1xf:Network ; 1xc14 ; 2xc13 ; shape=desk w=0.7
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe4104/
+Aten ; PE4104A ; 0 ; 1xf:Network ; 1xn515p ; 4xn515r ; shape=desk w=0.9
+Aten ; PE4104G ; 0 ; 1xf:Network ; 1xc14 ; 4xc13 ; shape=desk w=0.9
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5108/
+Aten ; PE5108A ; 1 ; 1xf:Network ; 1xc20 ; 8xn515r ; w=2.77 half
+Aten ; PE5108G ; 1 ; 1xf:Network ; 1xc20 ; 8xc13 ; w=2.82 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5208/
+Aten ; PE5208A ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r ; w=2.71 half
+Aten ; PE5208G ; 1 ; 1xf:Network ; 1xc20 ; 7xc13 1xc19 ; w=2.71 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5216/
+Aten ; PE5216A ; 0 ; 1xf:Network ; 1xc20 ; 14xn515r 2xn520r ; shape=strip w=3.47
+Aten ; PE5216G ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.47
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5220s/
+Aten ; PE5220sG ; 0 ; 1xf:Network ; 1xc20 ; 20xc13 ; shape=strip w=2.13
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5221t/
+Aten ; PE5221T ; 0 ; 1xf:Network ; 1xc20 ; 18xc13 3xc19 ; shape=strip w=2.34
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5224ta/
+Aten ; PE5224TA ; 0 ; 1xf:Network ; 1xc20 ; 24xn520r ; shape=strip w=3.93
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5324/
+Aten ; PE5324G ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=5.82
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5324l/
+Aten ; PE5324LG ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=5.9
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5324ta/
+Aten ; PE5324TA ; 0 ; 1xf:Network ; 1xl530p ; 24xn520r ; shape=strip w=4.95
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5340s/
+Aten ; PE5340sG ; 0 ; 1xf:Network ; 1xcee32 ; 40xc13 ; shape=strip w=4.83
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5340sl/
+Aten ; PE5340SLG ; 0 ; 1xf:Network ; 1xcee32 ; 40xc13 ; shape=strip w=4.5
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5342tb/
+Aten ; PE5342TB ; 0 ; 1xf:Network ; 1xl630p ; 36xc13 6xc19 ; shape=strip w=6.01
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe5342tg/
+Aten ; PE5342TG ; 0 ; 1xf:Network ; 1xcee32 ; 36xc13 6xc19 ; shape=strip w=5.57
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6108av/
+Aten ; PE6108AVA ; 1 ; 1xf:Network 1xde9:RS-232 ; 1xc14 ; 8xn515r ; w=3.7 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6208av/
+Aten ; PE6208AVA ; 1 ; 1xf:Network 1xde9:RS-232 ; 1xc20 ; 8xn520r ; w=3.76 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6208/
+Aten ; PE6208A ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r ; w=2.79 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6216/
+Aten ; PE6216A ; 0 ; 1xf:Network ; 1xc20 ; 14xn515r 2xn520r ; shape=strip w=3.73
+Aten ; PE6216G ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.73
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6324/
+Aten ; PE6324G ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=6.12
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe6324l/
+Aten ; PE6324LG ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=5.76
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7108/
+Aten ; PE7108A ; 1 ; 1xf:Network ; 1xc20 ; 8xn515r ; w=2.72 half
+Aten ; PE7108G ; 1 ; 1xf:Network ; 1xc20 ; 8xc13 ; w=2.72 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7208/
+Aten ; PE7208A ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r ; w=2.74 half
+Aten ; PE7208G ; 1 ; 1xf:Network ; 1xc20 ; 7xc13 1xc19 ; w=2.74 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7214/
+Aten ; PE7214G ; 0 ; 1xf:Network ; 1xc20 ; 12xc13 2xc19 ; shape=strip w=2.7
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7216/
+Aten ; PE7216G ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.7
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7216r/
+Aten ; PE7216rG ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.7
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7324/
+Aten ; PE7324G ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=6.09
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7324r/
+Aten ; PE7324rG ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe7328/
+Aten ; PE7328G ; 0 ; 1xf:Network ; 1xcee32 ; 24xc13 4xc19 ; shape=strip w=5.05
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe8208/
+Aten ; PE8208A ; 1 ; 1xf:Network ; 1xc20 ; 8xn520r ; w=2.84 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe8216r/
+Aten ; PE8216rG ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.9
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe8324/
+Aten ; PE8324G ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=6.33
+Aten ; PE8324G2 ; 0 ; 1xf:Network ; 1xcee32 ; 6xc13 18xc19 ; shape=strip w=6.33
+Aten ; PE8324G3 ; 0 ; 1xf:Network ; 1xcee32 ; 18xc13 6xc19 ; shape=strip w=6.33
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe8324r/
+Aten ; PE8324rG ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=6.5
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe9216r/
+Aten ; PE9216rG ; 0 ; 1xf:Network ; 1xc20 ; 14xc13 2xc19 ; shape=strip w=3.8
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pe9324r/
+Aten ; PE9324rG ; 0 ; 1xf:Network ; 1xcee32 ; 21xc13 3xc19 ; shape=strip w=6.4
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg5308/
+Aten ; PG5308A ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xl530p ; 8xn520r ; w=4.27 half
+Aten ; PG5308G ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32 ; 6xc13 2xc19 ; w=3.99 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg6308/
+Aten ; PG6308A ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xl530p ; 8xn520r ; w=4.37 half
+Aten ; PG6308G ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32 ; 6xc13 2xc19 ; w=4.09 half
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg8308/
+Aten ; PG8308A ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xl530p ; 8xn520r ; w=4.65 half
+Aten ; PG8308G ; 1 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32 ; 6xc13 2xc19 ; w=4.65 half
+# Not added, the plug is a red IEC 60309 3P+N+E (16/20 A or 32 A) and the format has no such kind; drawings are ready in draw_needs_type.txt:
+#   Aten ; PG95230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 16 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=7.34
+#   Aten ; PG96230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 16 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=7.36
+#   Aten ; PG98230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 16 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=7.36
+#   Aten ; PG95330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 32 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=8.41
+#   Aten ; PG96330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 32 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=8.43
+#   Aten ; PG98330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1x<IEC 60309 32 A 3P+N+E> ; 24xc13 6xc19 ; shape=strip w=8.43
+# IDEAL (愛迪歐): https://tw.idealups.com.tw/products.php?PID=20
+# https://tw.idealups.com.tw/products_view.php?PID=20&sn=52 (PDU-741M), sn=53 (PDU-741L), sn=54 (PDU-741), sn=64 (PDU-744L)
+IDEAL ; PDU-741M-8N-300 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.5 half
+IDEAL ; PDU-741L-8N-300 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+IDEAL ; PDU-741-8N-300 ; 1 ; - ; 1xn515p ; 8xn515r ; w=1.3 half
+IDEAL ; PDU-744L-8N-300 ; 2 ; - ; 1xn515p ; 8xn515r ; w=2.26 half
+# Not added, the plug is NEMA 5-30P and the format has no such kind (sn=62, sn=56); drawings are ready in draw_needs_type.txt:
+#   IDEAL ; PDU-742M-16N-300 ; 0 ; - ; 1x<NEMA 5-30P> ; 16xn515r ; shape=strip w=3.1
+#   IDEAL ; PDU-742M-24N-300 ; 0 ; - ; 1x<NEMA 5-30P> ; 24xn515r ; shape=strip w=3.4
+# Delta (台達) InfraSuite rack PDU, table of the leaflet: https://www.deltapowersolutions.com/media/download/Leaflet_InfraSuite_rPDU_en_ECCECA-05-JY.pdf
+# The metered types have two DE-9 ports, RS232-1 and RS232-2 (leaflet). IEC309-xxA-3W at 200-240 V = blue 2P+E.
+Delta ; PDU7111 ; 1 ; - ; 1xl520p ; 8xn520r ; w=1.56 half
+Delta ; PDU5113 ; 0 ; - ; 1xl530p ; 24xn520r ; shape=strip w=4.88
+Delta ; PDU7311 ; 1 ; - ; 1xcee16 ; 12xc13 ; w=1.48 half
+Delta ; PDU5213 ; 0 ; - ; 1xl630p ; 24xc13 ; shape=strip w=4.92
+Delta ; PDU5315 ; 0 ; - ; 1xcee32 ; 24xc13 4xc19 ; shape=strip w=4.9
+Delta ; PDU1113 ; 0 ; 2xde9:RS232-{} ; 1xl530p ; 24xn520r ; shape=strip w=5.34
+Delta ; PDU1311 ; 0 ; 2xde9:RS232-{} ; 1xcee16 ; 24xc13 3xc19 ; shape=strip w=4.56
+Delta ; PDU1213 ; 0 ; 2xde9:RS232-{} ; 1xl630p ; 24xc13 ; shape=strip w=5.24
+# Delta ViLink rack PDU, data sheet of each model: https://filecenter.deltaww.com/rPDU_Selector/Files/Datasheet-1-<model>.pdf
+# and brochure: https://www.deltapowersolutions.com/media/download/Brochure_rPDU-Vilink_en_EIAKCK-04_JY.pdf
+Delta ; PDUA117BSA23500 ; 0 ; 1xg:Network ; 1xcee32 ; 36xc13 6xc19 ; shape=strip w=6.2
+Delta ; PDUA117BSA23501 ; 0 ; 1xg:Network ; 1xcee32 ; 42xc13 ; shape=strip w=6.2
+Delta ; PDUA127BSA23500 ; 0 ; 1xg:Network ; 1xcee32 ; 36xc13 6xc19 ; shape=strip w=7.2
+Delta ; PDUA127BSA23501 ; 0 ; 1xg:Network ; 1xcee32 ; 42xc13 ; shape=strip w=7.2
+Delta ; PDUA214KEA2B800 ; 0 ; 1xg:Network ; 1xl630p ; 36xc13 6xc19 ; shape=strip w=6.2
+Delta ; PDUA214KEA2B801 ; 0 ; 1xg:Network ; 1xl630p ; 42xc13 ; shape=strip w=6.2
+Delta ; PDUA216KEA2B500 ; 0 ; 1xg:Network ; 1xl630p ; 36xc13 6xc19 ; shape=strip w=6.2
+Delta ; PDUA216KEA2B501 ; 0 ; 1xg:Network ; 1xl630p ; 42xc13 ; shape=strip w=6.2
+# Not added, plug or outlet kind missing in the format (all from the two documents above):
+#   PDU7211 ; 12xc13 ; plug NEMA L6-20P
+#   PDU1211B ; 24xc13 ; plug IEC309-20A-3W, UL version (the format has 16 A and 32 A)
+#   PDU1313B ; 24xc13 4xc19 ; plug IEC309-30A-3W, UL version (the format has 16 A and 32 A)
+#   PDUD526 ; 12xc13 ; plug CS8365C
+#   AD-208/50B ; 30xc13 6xc19 ; plug CS8365C
+#   PDUE525 ; 30xc13 6xc19 ; plug CS8365C
+#   PDU2525 ; 36xc13 ; plug CS8365C
+#   PDU2421 ; 36xc13 3xc19 ; plug IEC 60309 16 A 3P+N+E
+#   PDUE421B ; 36xc13 3xc19 ; plug IEC 60309 20 A 3P+N+E
+#   PDU4425 ; 36xc13 3xc19 ; plug IEC 60309 32 A 3P+N+E
+#   PDU4425-M ; 24xc13 3xc19 ; plug IEC 60309 32 A 3P+N+E
+#   AD-240/32J ; 30xc13 6xc19 ; plug IEC 60309 32 A 3P+N+E
+#   ViLink PDUA4xx (3 phase delta) ; 42xc13 or 36+6, 30xc13 or 24+6 ; plug NEMA L21-20P, L21-30P, L15-30P or CS8365
+#   ViLink PDUA3xx (3 phase star) ; see brochure ; plug IEC 60309 16/32/60 A 3P+N+E
+# https://www.colfax-intl.com/downloads/user-guide-ultrastar-data60.pdf p.14-19 : two I/O modules, each one 10/100/1000 management Ethernet port and six Mini-SAS HD
+Western Digital ; Ultrastar Data60 ; 4 ; 1xg:IOM_A_Mgmt 1xg:IOM_B_Mgmt ; 2xc14:1300 ; - ; drives=60 psus=2 fans=4 w=27.3
+# https://inquirecontent2.ingrammicro.com/Manufacturer-Brochure/1076390049.pdf p.2 : 80 PLUS Platinum 550 W redundant power supply
+Promise ; Vess A6800P ; 4 ; - ; 2xc14:550 ; - ; drives=24
+# https://www.areca.com.tw/products/thunderbolt-8050T3U.html , thunderbolt-8050T3.html , thunderbolt-8050T3-rack.html : rear pictures show one RJ45 LAN management port; ARC-8050T3-24R has three power supplies (inlet of ARC-8050T3U-4 is a C6 socket)
+Areca ; ARC-8050T3U-4 ; 0 ; 1xg:LAN ; 1xc14:150 ; - ; shape=nas drives=4 w=3.6
+Areca ; ARC-8050T3U-8 ; 0 ; 1xg:LAN ; 1xc14:300 ; - ; shape=nas drives=8 w=6.8
+Areca ; ARC-8050T3-8 ; 0 ; 1xg:LAN ; 1xc14:270 ; - ; shape=nas drives=8 w=6.8
+Areca ; ARC-8050T3-12 ; 0 ; 1xg:LAN ; 1xc14:400 ; - ; shape=nas drives=12 w=9.5
+Areca ; ARC-8050T3-12R ; 2 ; 1xg:LAN ; 2xc14:550 ; - ; drives=12 psus=2 w=27
+Areca ; ARC-8050T3-16R ; 3 ; 1xg:LAN ; 2xc14:550 ; - ; drives=16 psus=2 w=31
+Areca ; ARC-8050T3-24R ; 4 ; 1xg:LAN ; 3xc14:550 ; - ; drives=24 psus=3 w=34
+# MSI EdgeXpert MS-C931: two ConnectX-7 200G QSFP sockets, https://www.servethehome.com/msi-edgexpert-ms-c931-review-msis-expert-take-on-gb10/ (rear photo)
+# Acer Veriton GN100: two ConnectX-7 200G QSFP sockets, https://www.storagereview.com/review/acer-veriton-gn100-review-a-standout-in-the-nvidia-spark-ecosystem (rear photo)
+Acer ; Veriton GN100 ; 0 ; 1xt:LAN 2xc2:CX-7_{} ; 1xpd:240 ; - ; shape=mini w=1.2
+# Sliger CX3702: the case has its own C14 inlet on the rear, https://www.sliger.com/products/cx3702 (rear photo)
+Sliger ; CX3702 ; 3 ; - ; 1xc14 ; - ; drives=10 pcie=4 psus=1 w=10.32
+# iEi RACK-220GATX: four expansion slots, https://files.icp-deutschland.de/produkte/K125006/web/RACK-220GATX-manual-20110727.pdf p.4 (figure 9)
+iEi ; RACK-220GATX ; 2 ; - ; 1xc14:300 ; - ; od=1 fd=1 pcie=4 fans=2 psus=1 w=8.2
+# ASUS Ascent GX10: two ConnectX-7 200G QSFP sockets and a USB-C power input (EPR PD 3.1), 240 W adapter: https://www.asus.com/networking-iot-servers/desktop-ai-supercomputer/ultra-small-ai-supercomputers/asus-ascent-gx10/techspec/ , rear photo https://www.servethehome.com/asus-ascent-gx10-review-a-new-nvidia-gb10-solution/
+ASUS ; Ascent GX10 ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:240 ; - ; shape=mini w=1.48
+# Dell Pro Max with GB10: 2x 200G QSFP, USB-C power input, 280 W adapter: https://www.dell.com/en-us/shop/cty/pdp/spd/dell-pro-max-fcm1253-micro , https://www.storagereview.com/review/dell-pro-max-with-gb10-review
+Dell ; Pro Max with GB10 ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:280 ; - ; shape=mini w=1.31
+# HP ZGX Nano G1n: 2 QSFP 200 Gbps, USB Type-C power connector: https://www.hp.com/za-en/workstations/zgx-nano-ai-station.html , 240 W adapter: https://www.servethehome.com/hp-zgx-nano-g1n-review-the-hp-take-on-the-nvidia-gb10/
+HP ; ZGX Nano G1n AI Station ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:240 ; - ; shape=mini w=1.25
+# Lenovo ThinkStation PGX: two 200G QSFP sockets, USB-C power input, 240 W adapter: https://www.servethehome.com/lenovo-thinkstation-pgx-review-the-nvidia-gb10-128gb-ai-workstation-goes-corporate/
+Lenovo ; ThinkStation PGX ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:240 ; - ; shape=mini w=1.2
+# Gigabyte AI TOP ATOM: two 200 Gbps QSFP sockets, USB Type-C power input, 240 W adapter: https://www.gigabyte.com/AI-TOP-PC/GIGABYTE-AI-TOP-ATOM/sp , https://www.servethehome.com/gigabyte-ai-top-atom-nvidia-gb10-review-a-neat-little-box/
+Gigabyte ; AI TOP ATOM ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:240 ; - ; shape=mini w=1.2
+# MSI EdgeXpert MS-C931: as already listed
+MSI ; EdgeXpert MS-C931 ; 0 ; 1xt:LAN 2xc2:QSFP_{} ; 1xpd:240 ; - ; shape=mini w=1.2
+# HGiga: hardware life cycle page of the maker with one picture per model, https://www.hgiga.com/hardware_lifecycle.html (console, USB and the eight sockets ETH0 to ETH7 are labelled on the pictures; 1U by the proportions of the pictures and, for the earlier PowerStation 4800, https://www.ithome.com.tw/review/91174: 1U, 8 GbE ports). The maker does not publish the port speed of these models (ASSUMPTION: entered as gigabit like the earlier 4800), nor the power inlet
+HGiga ; Power 3800 ; 1 ; 1xg:eth0 1xg:eth1 1xg:eth2 1xg:eth3 1xg:eth4 1xg:eth5 1xg:eth6 1xg:eth7 1xcon ; - ; -
+HGiga ; Power 4800, Power 5800, CC-150, CC-300, SLK-150, SLK-300 ; 1 ; 1xg:eth0 1xg:eth1 1xg:eth2 1xg:eth3 1xg:eth4 1xg:eth5 1xg:eth6 1xg:eth7 1xcon 1xusbmicro:USB_Console ; - ; -
+# HGiga MailSherlock 100: https://www.ithome.com.tw/review/89525 (specification from the maker: 2 GbE, one 1 TB disk; 1U by the photo)
+HGiga ; MailSherlock 100 ; 1 ; 2xg:LAN_{} ; 1xc14 ; -
+# Softnext: tests with the specification from the maker: https://www.ithome.com.tw/review/44494 (SPAM SQR 50: 1U 19 inch, 1 x 10/100), https://www.ithome.com.tw/review/50356 (SPAM SQR 200: 1U 19 inch, 2 GbE), https://www.ithome.com.tw/review/104428 (Mail SQR Expert 200U: 3 GbE; LAN1 to LAN3 readable, 1U by the proportions of the photo). Power inlet not published
+Softnext ; SPAM SQR 50 ; 1 ; 1xf:LAN_1 ; - ; -
+Softnext ; SPAM SQR 200 ; 1 ; 2xg:LAN_{} ; 1xc14 ; -
+Softnext ; Mail SQR Expert 200U ; 1 ; 3xg:LAN{} ; - ; -
+# Cellopoint: tests with the specification from the maker: https://www.ithome.com.tw/review/58827 (Email UTM 50: 2 x 10/100 with bypass, RS232 management port, one 160 GB disk, desktop), https://www.ithome.com.tw/review/96585 (Email UTM-100: 2 GbE; the photo shows a Dell PowerEdge R210, 1U, one C14 supply), https://www.ithome.com.tw/review/89524 (Email UTM-250: 2 GbE, 2 disks; the same Dell case), https://www.ithome.com.tw/review/52279 (CMA-500: 3 GbE in the specification table, 4 SATA disks; 1U by the photo)
+Cellopoint ; Email UTM 50 ; 0 ; 2xf:LAN_{} 1xde9:RS232 ; - ; - ; shape=desk
+Cellopoint ; Email UTM-100, Email UTM-250 ; 1 ; 2xg:LAN_{} ; 1xc14 ; -
+Cellopoint ; CMA-500 ; 1 ; 3xg:LAN_{} ; - ; - ; drives=4
+# Openfind: https://www.openfind.com.tw/taiwan/download/MailBase_Appliance.pdf p2 (MB2710: 1U, 2 SATA disks hot-swap) and https://www.ithome.com.tw/review/52674 (MB2710: 2 GbE); https://www.ithome.com.tw/review/96589 (MailBase 3101: 2 GbE, 2 SATA disks; same 1U case on the photo); https://www.ithome.com.tw/review/89527 (MG3101DL: 2 GbE, 2 disks; the photo shows a Dell PowerEdge R210, 1U, one C14 supply)
+Openfind ; MailBase MB2710, MailBase 3101 ; 1 ; 2xg:LAN_{} ; 1xc14 ; - ; drives=2 slim=1
+Openfind ; MailGates MG3101DL ; 1 ; 2xg:LAN_{} ; 1xc14 ; - ; slim=1
+# AboCom MG2400: https://www.ithome.com.tw/review/45880 (specification from the maker: 1U 19 inch, 2 x 10/100, one 250 GB disk)
+AboCom ; MG2400 ; 1 ; 2xf:LAN_{} ; - ; -
+# Nusoft MLS mail servers with spam filter, audit and archive: comparison table p4 of the data sheets https://www.nusoft.com.tw/tw/download/technical_document/MLS-710_Datasheet_tw_12.7.pdf , MLS-600_Datasheet_tw_12.4.pdf , MLS-600A_Datasheet_tw_12.4.pdf , MLS-1700A_Datasheet_tw_12.4.pdf , MLS-2800_Datasheet_tw_12.4.pdf , MLS-3800_Datasheet_tw_12.4.pdf , MLS-1600_Datasheet_tw_11.1.pdf , MLS-2600_Datasheet_tw_11.1.pdf , MLS-2700_Datasheet_tw_11.3.pdf , MLS-3700_Datasheet_tw_11.3.pdf ; https://www.nusoft.com.tw/us/download/technical_document/MLS-700_Datasheet_eng_12.3.pdf , MLS-900_Datasheet_eng_12.3.pdf (rack units, ports, disks, single or 1+1 supply); port names and console as labelled on the pictures. Power inlet and wattage not published
+Nusoft ; MLS-600 ; 0 ; 1xg:Ethernet ; - ; - ; shape=nas drives=1
+Nusoft ; MLS-600A ; 1 ; 1xg:Ethernet ; - ; -
+Nusoft ; MLS-700, MLS-900 ; 1 ; 1xg:Mail_Port 1xg:HA_Port 2xg:Port_{} 2xx:Port_{} 1xcon ; 1xc14 ; -
+Nusoft ; MLS-710, MLS-910 ; 1 ; 1xg:Mail_Port 1xg:HA_Port 1xcon ; 1xc14 ; -
+Nusoft ; MLS-1600 ; 1 ; 1xg:Mail_Port 1xg:HA_Port 2xg:Port_{} 1xcon ; 1xc14 ; -
+Nusoft ; MLS-1700A ; 1 ; 1xg:Mail_Port 1xg:HA_Port 4xg:Port_{} 4xx:Port_{} 1xcon ; 1xc14 ; -
+Nusoft ; MLS-2600, MLS-2700 ; 1 ; 1xg:Mail_Port 1xg:HA_Port 2xg:Port_{} 1xcon ; 1xc14 ; -
+Nusoft ; MLS-2800 ; 1 ; 1xg:Mail_Port 1xg:HA_Port 6xg:Port_{} 2xs:Port_{} 1xcon ; 1xc14 ; -
+Nusoft ; MLS-3700 ; 2 ; 4xg:Port_{} ; - ; - ; psus=2
+Nusoft ; MLS-3800 ; 2 ; 1xg:Mail_Port 1xg:HA_Port 1xcon ; - ; - ; sff=2 psus=2
+# IDEAL: https://tw.idealups.com.tw/products_view.php?PID=20&sn=62 (16N) and &sn=56 (24N)
+IDEAL ; PDU-742M-16N-300 ; 0 ; - ; 1xn530p ; 16xn515r ; shape=strip w=3.1
+IDEAL ; PDU-742M-24N-300 ; 0 ; - ; 1xn530p ; 24xn515r ; shape=strip w=3.4
+# Aten PG9 series: B = L21-20P or L21-30P, B2 = L15-20P or L15-30P, G = IEC 60309 3P+N+E 16/20 A or 32 A (table on each page)
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg95230/
+Aten ; PG95230B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2120p ; 24xc13 6xc19 ; shape=strip w=7.34
+Aten ; PG95230B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1520p ; 24xc13 6xc19 ; shape=strip w=7.34
+Aten ; PG95230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee16n ; 24xc13 6xc19 ; shape=strip w=7.34
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg96230/
+Aten ; PG96230B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2120p ; 24xc13 6xc19 ; shape=strip w=7.36
+Aten ; PG96230B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1520p ; 24xc13 6xc19 ; shape=strip w=7.36
+Aten ; PG96230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee16n ; 24xc13 6xc19 ; shape=strip w=7.36
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg98230/
+Aten ; PG98230B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2120p ; 24xc13 6xc19 ; shape=strip w=7.36
+Aten ; PG98230B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1520p ; 24xc13 6xc19 ; shape=strip w=7.36
+Aten ; PG98230G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee16n ; 24xc13 6xc19 ; shape=strip w=7.36
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg95330/
+Aten ; PG95330B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2130p ; 24xc13 6xc19 ; shape=strip w=8.41
+Aten ; PG95330B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1530p ; 24xc13 6xc19 ; shape=strip w=8.41
+Aten ; PG95330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32n ; 24xc13 6xc19 ; shape=strip w=8.41
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg96330/
+Aten ; PG96330B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2130p ; 24xc13 6xc19 ; shape=strip w=8.43
+Aten ; PG96330B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1530p ; 24xc13 6xc19 ; shape=strip w=8.43
+Aten ; PG96330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32n ; 24xc13 6xc19 ; shape=strip w=8.43
+# https://www.aten.com/global/en/products/power-distribution/rack-pdu/pg98330/
+Aten ; PG98330B ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl2130p ; 24xc13 6xc19 ; shape=strip w=8.43
+Aten ; PG98330B2 ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xl1530p ; 24xc13 6xc19 ; shape=strip w=8.43
+Aten ; PG98330G ; 0 ; 2xg:LAN_{} 1xcon:Console ; 1xcee32n ; 24xc13 6xc19 ; shape=strip w=8.43
+# Delta InfraSuite leaflet: https://www.deltapowersolutions.com/media/download/Leaflet_InfraSuite_rPDU_en_ECCECA-05-JY.pdf
+Delta ; PDU7211 ; 1 ; - ; 1xl620p ; 12xc13 ; w=1.64 half
+Delta ; PDUD526 ; 0 ; - ; 1xcs8365 ; 12xc13 ; shape=strip w=9.5
+Delta ; PDU1211B ; 0 ; 2xde9:RS232-{} ; 1xcee16 ; 24xc13 ; shape=strip w=4.6
+Delta ; PDU1313B ; 0 ; 2xde9:RS232-{} ; 1xcee32 ; 24xc13 4xc19 ; shape=strip w=5.12
+Delta ; AD-208/50B ; 0 ; 2xde9:RS232-{} ; 1xcs8365 ; 30xc13 6xc19 ; shape=strip w=8.2
+Delta ; PDUE525 ; 0 ; 2xde9:RS232-{} ; 1xcs8365 ; 30xc13 6xc19 ; shape=strip w=9
+Delta ; PDU2525 ; 0 ; 2xde9:RS232-{} ; 1xcs8365 ; 36xc13 ; shape=strip w=8
+Delta ; PDU2421 ; 0 ; 2xde9:RS232-{} ; 1xcee16n ; 36xc13 3xc19 ; shape=strip w=6.06
+Delta ; PDUE421B ; 0 ; 2xde9:RS232-{} ; 1xcee16n ; 36xc13 3xc19 ; shape=strip w=6.86
+Delta ; PDU4425 ; 0 ; 2xde9:RS232-{} ; 1xcee32n ; 36xc13 3xc19 ; shape=strip w=8.3
+Delta ; PDU4425-M ; 0 ; 2xde9:RS232-{} ; 1xcee32n ; 24xc13 3xc19 ; shape=strip w=7.1
+Delta ; AD-240/32J ; 0 ; 2xde9:RS232-{} ; 1xcee32n ; 30xc13 6xc19 ; shape=strip w=8
+# Delta ViLink three phase, data sheet of each model: https://filecenter.deltaww.com/rPDU_Selector/Files/Datasheet-1-<model>.pdf
+# PDUA327DSA23507 has no data sheet: brochure https://www.deltapowersolutions.com/media/download/Brochure_rPDU-Vilink_en_EIAKCK-04_JY.pdf (no weight)
+Delta ; PDUA312DPA23500 ; 0 ; 1xg:Network ; 1xcee16n ; 36xc13 6xc19 ; shape=strip w=7.2
+Delta ; PDUA312DPA23501 ; 0 ; 1xg:Network ; 1xcee16n ; 42xc13 ; shape=strip w=7.2
+Delta ; PDUA312DPA23502 ; 0 ; 1xg:Network ; 1xcee16n ; 36xc13 6xc19 ; shape=strip w=7.2
+Delta ; PDUA312DPA23503 ; 0 ; 1xg:Network ; 1xcee16n ; 42xc13 ; shape=strip w=7.2
+Delta ; PDUA314DRA2B8J0 ; 0 ; 1xg:Network ; 1xcee32n ; 36xc13 6xc19 ; shape=strip w=7
+Delta ; PDUA317DSA23500 ; 0 ; 1xg:Network ; 1xcee32n ; 36xc13 6xc19 ; shape=strip w=7.7
+Delta ; PDUA317DSA23501 ; 0 ; 1xg:Network ; 1xcee32n ; 42xc13 ; shape=strip w=7.7
+Delta ; PDUA317DSA23502 ; 0 ; 1xg:Network ; 1xcee32n ; 36xc13 6xc19 ; shape=strip w=7.7
+Delta ; PDUA317DSA23503 ; 0 ; 1xg:Network ; 1xcee32n ; 42xc13 ; shape=strip w=7.7
+Delta ; PDUA31ADUA2B500 ; 0 ; 1xg:Network ; 1xcee63n ; 36xc13 18xc19 ; shape=strip w=14.3
+Delta ; PDUA31ADUA2B800 ; 0 ; 1xg:Network ; 1xcee63n ; 36xc13 18xc19 ; shape=strip w=14.3
+Delta ; PDUA31ADUA2B801 ; 0 ; 1xg:Network ; 1xcee63n ; 36xc13 18xc19 ; shape=strip w=14.3
+Delta ; PDUA31ADVA23500 ; 0 ; 1xg:Network ; 1xcee63n ; 30xc13 18xc19 ; shape=strip w=10.5
+Delta ; PDUA322DPA23500 ; 0 ; 1xg:Network ; 1xcee16n ; 24xc13 6xc19 ; shape=strip w=7
+Delta ; PDUA322DPA23501 ; 0 ; 1xg:Network ; 1xcee16n ; 30xc13 ; shape=strip w=7
+Delta ; PDUA322DPA23502 ; 0 ; 1xg:Network ; 1xcee16n ; 24xc13 6xc19 ; shape=strip w=7
+Delta ; PDUA322DPA23503 ; 0 ; 1xg:Network ; 1xcee16n ; 30xc13 ; shape=strip w=7
+Delta ; PDUA327DSA23500 ; 0 ; 1xg:Network ; 1xcee32n ; 24xc13 6xc19 ; shape=strip w=7.5
+Delta ; PDUA327DSA23501 ; 0 ; 1xg:Network ; 1xcee32n ; 30xc13 ; shape=strip w=7.5
+Delta ; PDUA327DSA23502 ; 0 ; 1xg:Network ; 1xcee32n ; 24xc13 6xc19 ; shape=strip w=7.5
+Delta ; PDUA327DSA23503 ; 0 ; 1xg:Network ; 1xcee32n ; 30xc13 ; shape=strip w=7.5
+Delta ; PDUA327DSA23504 ; 0 ; 1xg:Network ; 1xcee32n ; 36xc13 6xc19 ; shape=strip w=9
+Delta ; PDUA327DSA23505 ; 0 ; 1xg:Network ; 1xcee32n ; 42xc13 ; shape=strip w=9
+Delta ; PDUA327DSA23506 ; 0 ; 1xg:Network ; 1xcee32n ; 24xc13 12xc19 ; shape=strip w=9
+Delta ; PDUA327DSA23507 ; 0 ; 1xg:Network ; 1xcee32n ; 36xc13 ; shape=strip
+Delta ; PDUA412PDA2B800 ; 0 ; 1xg:Network ; 1xl2120p ; 36xc13 6xc19 ; shape=strip w=6.8
+Delta ; PDUA412PDA2B801 ; 0 ; 1xg:Network ; 1xl2120p ; 42xc13 ; shape=strip w=6.8
+Delta ; PDUA414PEA2B800 ; 0 ; 1xg:Network ; 1xl2130p ; 36xc13 6xc19 ; shape=strip w=7.2
+Delta ; PDUA414PEA2B801 ; 0 ; 1xg:Network ; 1xl2130p ; 42xc13 ; shape=strip w=7.2
+Delta ; PDUA422PDA2B800 ; 0 ; 1xg:Network ; 1xl2120p ; 24xc13 6xc19 ; shape=strip w=7.2
+Delta ; PDUA422PDA2B801 ; 0 ; 1xg:Network ; 1xl2120p ; 30xc13 ; shape=strip w=7.2
+Delta ; PDUA424NEA2B800 ; 0 ; 1xg:Network ; 1xl1530p ; 24xc13 6xc19 ; shape=strip w=7.6
+Delta ; PDUA424NEA2B801 ; 0 ; 1xg:Network ; 1xl1530p ; 30xc13 ; shape=strip w=7.6
+Delta ; PDUA424PEA2B800 ; 0 ; 1xg:Network ; 1xl2130p ; 24xc13 6xc19 ; shape=strip w=7.6
+Delta ; PDUA424PEA2B801 ; 0 ; 1xg:Network ; 1xl2130p ; 30xc13 ; shape=strip w=7.6
+Delta ; PDUA425NEA2B500 ; 0 ; 1xg:Network ; 1xl1530p ; 24xc13 6xc19 ; shape=strip w=7.6
+Delta ; PDUA425NEA2B501 ; 0 ; 1xg:Network ; 1xl1530p ; 30xc13 ; shape=strip w=7.6
+Delta ; PDUA425SGA2B800 ; 0 ; 1xg:Network ; 1xcs8365 ; 24xc13 6xc19 ; shape=strip w=8.8
+Delta ; PDUA425SGA2B801 ; 0 ; 1xg:Network ; 1xcs8365 ; 30xc13 ; shape=strip w=8.8
+# Shuttle XPC slim 1.3 litre: datasheets of every model https://download.shuttle.eu/Datasheets/XPC_slim/ (DH310S DH310V2 DH310V2C DH370 DH410 DH410C DH410S DH470 DH470C DH610S DH670 DH670V2 DA320 DL10J DL20N DL20N6 DL20NV2 DL20N6V2)
+Shuttle ; DH410, DH410C, DH470, DH470C, DH370, DH310V2, DH310V2C ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DH410S, DH310S ; 0 ; 1xg:LAN_1 ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DH610S ; 0 ; 1xg:LAN_1 ; 1xdc:120 ; - ; shape=mini w=1.3
+Shuttle ; DH670 ; 0 ; 2xg:LAN_{} ; 1xdc:120 ; - ; shape=mini w=1.3
+Shuttle ; DH670 V2 ; 0 ; 2xm:LAN_{} ; 1xdc:120 ; - ; shape=mini w=1.3
+Shuttle ; DA320 ; 0 ; 2xg:LAN_{} ; 1xdc:120 ; - ; shape=mini w=1.13
+Shuttle ; DL10J ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini w=1.3
+Shuttle ; DL20N, DL20N6 ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini w=0.8
+Shuttle ; DL20N V2, DL20N6 V2 ; 0 ; 1xm:LAN_1 ; 1xdc:40 ; - ; shape=mini w=0.8
+# Shuttle XPC slim, older models: datasheets in the product archive https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (DH110 DH110SE DH170 DQ170 DH270 DH310 DS61v1.1 DS81 DS81L DS87 DX30); DS61: https://global.shuttle.com/products/productsSpec?pn=DS61; DS81C and DS61C: quick guides (two LAN sockets), BIOS and gigabit LAN driver files https://download.shuttle.eu/Mirror/MiniPC%26AIO/slim/ (power rating not published)
+Shuttle ; DH310, DH270, DH170, DQ170, DH110 ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DH110 SE ; 0 ; 1xg:LAN_1 ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DS61, DS61 V1.1, DS81, DS87 ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DS81L ; 0 ; 2xg:LAN_{} ; 1xdc:84 ; - ; shape=mini w=1.3
+Shuttle ; DS81C, DS61C ; 0 ; 2xg:LAN_{} ; 1xdc ; - ; shape=mini
+Shuttle ; DX30 ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini w=1.3
+# Shuttle XPC fanless 200 x 165 x 39.5 mm: datasheets https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (DS47 DS437 DS437T DS407T DS57U DS67U DS68U) and https://download.shuttle.eu/Datasheets/XPC_slim/ (DS77U DS10U); DS47C: quick guide and BIOS of DS47 https://download.shuttle.eu/Mirror/MiniPC%26AIO/ (power rating not published)
+Shuttle ; DS47, DS437, DS57U, DS67U, DS68U, DS77U ; 0 ; 2xg:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.43
+Shuttle ; DS437T, DS407T ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini w=1.43
+Shuttle ; DS47C ; 0 ; 2xg:LAN_{} ; 1xdc ; - ; shape=mini
+Shuttle ; DS10U ; 0 ; 2xg:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.5
+# Shuttle DSA2LS digital signage player: https://archive.shuttle.eu/2020/www1.shuttle.eu/products/discontinued/arm/dsa2ls/
+Shuttle ; DSA2LS ; 0 ; 1xg:LAN_1 ; 1xc6:10 ; - ; shape=mini
+# Shuttle XPC nano: datasheets https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (NC01U NC02U NC03U) and https://download.shuttle.eu/Datasheets/XPC_nano/ (NC10U NS02A NS02E NS02AV2 NS02EV2 NS03A NS03E); NC03B, NS01A: https://global.shuttle.com/products/productsSpec?pn=NC03B and ?pn=NS01A; X1: https://global.shuttle.com/products/productsSpec?pn=X1%20SERIES
+Shuttle ; NC01U ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini w=0.36
+Shuttle ; NC10U, NC03U, NC02U ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini w=0.4
+Shuttle ; NC03B ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini
+Shuttle ; NS01A ; 0 ; 1xf:LAN_1 ; 1xdc:40 ; - ; shape=mini w=0.36
+Shuttle ; NS02A, NS02E, NS02A V2, NS02E V2 ; 0 ; 1xg:LAN_1 ; 1xdc:24 ; - ; shape=mini w=0.27
+Shuttle ; NS03A, NS03E ; 0 ; 1xg:LAN_1 ; 1xdc:36 ; - ; shape=mini w=0.27
+Shuttle ; X1 ; 0 ; 1xg:LAN_1 ; 1xdc:180 ; - ; shape=mini
+# Shuttle XPC slim 3 litre and larger: datasheets https://download.shuttle.eu/Datasheets/XPC_slim/ (XH110V XH270 XH310R XH310RV XH410G XH510G2) and https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (XG41 XH61 XH61V XH81 XH81V XH97V XH110 XH110G XH170V XH310 XH310V); XC60J: https://global.shuttle.com/products/productsSpec?pn=XC60J
+Shuttle ; XH110, XH110V, XH310, XH310V, XH310R, XH310RV, XH81, XH81V, XH61V ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=2.2
+Shuttle ; XH97V, XH170V ; 0 ; 1xg:LAN_1 ; 1xdc:90 ; - ; shape=mini w=2.2
+Shuttle ; XH61 ; 0 ; 1xg:LAN_1 ; 1xdc:90 ; - ; shape=mini
+Shuttle ; XG41 ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=2.4
+Shuttle ; XH270 ; 0 ; 2xg:LAN_{} ; 1xdc:120 ; - ; shape=mini w=2.2
+Shuttle ; XC60J ; 0 ; 1xg:LAN_1 ; 1xdc:65 ; - ; shape=mini
+Shuttle ; XH110G, XH410G ; 0 ; 1xg:LAN_1 ; 1xdc:180 ; - ; shape=mini w=1.9
+Shuttle ; XH510G2 ; 0 ; 1xg:LAN_1 ; 1xdc:180 ; - ; shape=mini w=2.98
+# Shuttle XPC slim XS35 and XS36: datasheets https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (XS35 XS35GT XS35V2 XS35GTV2 XS35GS_V2 XS35GTA_V2 XS35V3 XS35V3L XS35GTA_V3 XS35GS_V3L XS35V4 XS35V5_Pro XS36V XS36VL XS36V4 XS36V5); XS35GT V2 Pro: quick guide and BIOS of XS35GT V2; XS35GS V3, XS35V5: https://global.shuttle.com/products/productsSpec?pn=XS35GS%20V3 and ?pn=XS35V5%20SERIES
+Shuttle ; XS35, XS35GT ; 0 ; 1xf:LAN_1 ; 1xdc:40 ; - ; shape=mini w=1.8
+Shuttle ; XS35V2, XS35GT V2, XS35GS V2, XS35GTA V2, XS35V3, XS35V3L, XS35GTA V3, XS35GS V3L, XS35V4, XS36V4 ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini w=2.1
+Shuttle ; XS36V, XS36VL ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini w=1.6
+Shuttle ; XS35GT V2 Pro, XS35GS V3, XS35V5, XS35V5 Pro, XS36V5 ; 0 ; 1xg:LAN_1 ; 1xdc:40 ; - ; shape=mini
+# Shuttle XPC cube: datasheets https://download.shuttle.eu/Datasheets/XPC_cube/ (SH170R6 SH310R4V2 SH370R6V2 SH370R6V2_Plus SH370R8 SH510R4 SH570R6_Plus SH610R4 SZ270R8) and https://archive.shuttle.eu/2020/www1.shuttle.eu/fileadmin/resources/download/docs/spec/barebones/ (SA76R4 SH61R4 SH67H3 SH67H7 SH81R4 SH87R6 SH97R6 SH110R4 SH170R6_Plus SH310R4 SH370R6 SH370R6_Plus SX79R5 SZ68R5 SZ77R5 SZ87R6 SZ170R8 SZ170R8V2 SZ270R9)
+Shuttle ; SH610R4, SH510R4, SH310R4, SH310R4 V2, SH110R4, SH81R4 ; 0 ; 1xg:LAN_1 ; 1xc14:300 ; - ; shape=mini w=3.4
+Shuttle ; SA76R4, SH61R4 ; 0 ; 1xg:LAN_1 ; 1xc14:250 ; - ; shape=mini w=3.2
+Shuttle ; SH67H3 ; 0 ; 1xg:LAN_1 ; 1xc14:300 ; - ; shape=mini w=3.2
+Shuttle ; SH67H7 ; 0 ; 1xg:LAN_1 ; 1xc14:300 ; - ; shape=mini w=3.6
+Shuttle ; SH87R6, SH97R6, SH170R6, SH370R6 ; 0 ; 1xg:LAN_1 ; 1xc14:300 ; - ; shape=mini w=3.5
+Shuttle ; SZ68R5, SZ77R5, SZ170R8, SH170R6 Plus, SH370R6 Plus ; 0 ; 1xg:LAN_1 ; 1xc14:500 ; - ; shape=mini w=3.5
+Shuttle ; SH370R6 V2 ; 0 ; 2xg:LAN_{} ; 1xc14:300 ; - ; shape=mini w=3.5
+Shuttle ; SX79R5, SZ87R6, SZ170R8 V2, SZ270R8, SZ270R9, SH370R8, SH370R6 V2 Plus, SH570R6 Plus ; 0 ; 2xg:LAN_{} ; 1xc14:500 ; - ; shape=mini w=3.5
+# Shuttle XPC cube: https://global.shuttle.com/products/productsSpec?pn=SH61R5 and ?pn=SZ170R6%20V2
+Shuttle ; SH61R5 ; 0 ; 1xg:LAN_1 ; 1xc14:250 ; - ; shape=mini
+Shuttle ; SZ170R6 V2 ; 0 ; 2xg:LAN_{} ; 1xc14:500 ; - ; shape=mini
+# Shuttle XPC cube: https://global.shuttle.com/Event/global/Product_Guide_2014_V1_EN.pdf page 16 (SH81J4) and Product_Guide_2015_V2_EN.pdf page 25 onwards (SH97R8, SZ170R6)
+Shuttle ; SH81J4 ; 0 ; 1xg:LAN_1 ; 1xc14:300 ; - ; shape=mini w=3.2
+Shuttle ; SH97R8, SZ170R6 ; 0 ; 1xg:LAN_1 ; 1xc14:500 ; - ; shape=mini w=3.5
+# Shuttle Edge: datasheets https://download.shuttle.eu/Datasheets/Edge/ (EN01B EN01E EN01J3 EN01J4 SPCEL02P); power adapter not included, 12 to 19 V DC terminal
+Shuttle ; EN01B, EN01E, EN01J3, EN01J4 ; 0 ; 1xg:LAN_1 ; 1xdc ; - ; shape=mini w=0.48
+Shuttle ; SPCEL02P ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=0.72
+# CORRECTIONS of existing Shuttle entries, from the datasheet of each model (SW580R8 four LAN ports; DH02U and DH32U had their weights mixed up; weights of DL30N DL40N DS20U; missing watts and weights): https://download.shuttle.eu/Datasheets/XPC_cube/ https://download.shuttle.eu/Datasheets/XPC_slim/ https://download.shuttle.eu/Datasheets/Box_PC/
+Shuttle ; SW580R8 ; 0 ; 2xg:LAN_{} 2xm:LAN_{} ; 1xc14:500 ; - ; shape=mini w=3.5
+Shuttle ; SH570R6 ; 0 ; 2xg:LAN_{} ; 1xc14:300 ; - ; shape=mini w=3.5
+Shuttle ; DH02U ; 0 ; 1xg:LAN_1 ; 1xdc:120 ; - ; shape=mini w=1.03
+Shuttle ; DH32U ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=1.3
+Shuttle ; DL40N, DL30N ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=0.8
+Shuttle ; DS20U ; 0 ; 2xg:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.5
+Shuttle ; DS20U V2 ; 0 ; 2xm:LAN_{} ; 1xdc:65 ; - ; shape=mini w=1.5
+Shuttle ; XH610V ; 0 ; 1xg:LAN_1 1xm:LAN_2 ; 1xdc:120 ; - ; shape=mini w=2.2
+Shuttle ; BPCWL02, BPCWL03 ; 0 ; 2xg:LAN_{} ; 1xdc:90 ; - ; shape=mini w=2.85
+# Axiomtek NA342: https://axiomtek.pro/files/documentation/axiomtek/na342.pdf (datasheet; 4 GbE, console, USB, 12 V adapter)
+Axiomtek ; NA342 ; 0 ; 4xg 1xcon ; 1xdc ; - ; shape=mini w=2.5
+# Axiomtek NA346: https://axiomtek.pro/files/documentation/axiomtek/na346.pdf
+Axiomtek ; NA346 ; 0 ; 4xg 1xcon ; 1xdc ; - ; shape=mini w=0.62
+# Axiomtek NA362 (C3758 version, as in the pictures): https://axiomtek.pro/files/documentation/axiomtek/na362.pdf
+Axiomtek ; NA362 ; 0 ; 6xg 4xx 1xcon ; 1xdc ; - ; shape=mini
+# Axiomtek NA362-DAMI-C3758 (4 SFP+): https://www.axiomtek.com/Download/Spec/na362.pdf
+Axiomtek ; NA362-DAMI-C3758 ; 0 ; 6xg 4xx 1xcon ; 1xdc ; - ; shape=mini
+# Axiomtek NA348 by SKU: https://www.axiomtek.com/Download/Spec/na348.pdf
+Axiomtek ; NA348, NA348-x7433RE-A, NA348-x7211RE-B, NA348-N97-A ; 0 ; 4xm 2xg 1xcon ; 1xdc ; - ; shape=mini
+Axiomtek ; NA348-x7433RE-B, NA348-x7211RE-A ; 0 ; 4xm 2xs 1xcon ; 1xdc ; - ; shape=mini
+# Axiomtek NA350C by SKU: https://www.axiomtek.com/Download/Spec/na350c.pdf
+Axiomtek ; NA350C, NA350C-x6425E-B ; 0 ; 2xg 2xs 3xm 1xcon ; 1xdc:60 ; - ; shape=mini w=1.6
+Axiomtek ; NA350C-x6425E-A ; 0 ; 4xg 3xm 1xcon ; 1xdc:60 ; - ; shape=mini w=1.6
+# Axiomtek NA366 by SKU: https://www.axiomtek.com/Download/Spec/na366.pdf
+Axiomtek ; NA366, NA366-x7405C-A, NA366-x7809C-A ; 0 ; 2xx 8xg 1xcon 1xusbc ; 1xdc ; - ; shape=mini
+Axiomtek ; NA366-x7405C-B, NA366-x7809C-B ; 0 ; 2xx 4xg 4xs 1xcon 1xusbc ; 1xdc ; - ; shape=mini
+# Axiomtek NA363R: https://axiomtek.pro/files/documentation/axiomtek/na363r.pdf (6 GbE, console, one optional LAN module, 120 W open frame supply)
+Axiomtek ; NA363R, NA363R-R6GI-C3558, NA363R-R6GI-C3758 ; 1 ; 6xg 1xcon ; 1xc14:120 ; - ; half cards=1 sff=2 w=3.5
+# Axiomtek NA590: https://www.axiomtek.com/Download/Spec/na590.pdf (C246: 8 GbE, 2 LAN modules; 300 W single supply)
+Axiomtek ; NA590, NA590-R8GI-C246 ; 1 ; 8xg 1xcon ; 1xc14:300 ; - ; cards=2 sff=2 w=6
+# Axiomtek NA860 and NA870 with two processors: 8 LAN module bays: https://www.axiomtek.com/Download/Spec/na860.pdf , https://www.axiomtek.com/Download/Spec/na870.pdf
+Axiomtek ; NA860 ; 2 ; 2xg 1xcon ; 2xc14:800 ; - ; cards=8 sff=2 psus=2 fans=5 w=12
+Axiomtek ; NA870 ; 2 ; 2xg 1xcon ; 2xc14:1300 ; - ; cards=8 sff=2 psus=2 fans=5 w=14
+# Axiomtek older NA series: https://axiomtek.nt-rt.ru/images/manuals/NA3XX.pdf (manufacturer data sheets, one page per model)
+Axiomtek ; NA342R ; 1 ; 6xg 1xcon ; 1xc14:65 ; - ; half w=7
+Axiomtek ; NA343R ; 1 ; 6xg 1xcon ; 1xc14:65 ; - ; half w=7
+Axiomtek ; NA360 ; 1 ; 8xg 1xcon ; 1xc14:270 ; - ; cards=1 w=8.2
+Axiomtek ; NA361R ; 1 ; 6xg 1xcon ; 1xc14 ; - ; half w=3.5
+Axiomtek ; NA510 ; 1 ; 8xg 1xcon ; 1xc14:270 ; - ; w=8.2
+Axiomtek ; NA550, NA550-REGI-RC ; 1 ; 14xg 1xcon ; 1xc14:300 ; - ; cards=1 w=8.32
+Axiomtek ; NA550-R2GI-RC ; 1 ; 2xg 1xcon ; 1xc14:300 ; - ; cards=3 w=8.32
+Axiomtek ; NA551, NA551-REGI-RC ; 2 ; 14xg 1xcon ; 1xc14:300 ; - ; cards=1 w=14.52
+Axiomtek ; NA551-R2GI-RC ; 2 ; 2xg 1xcon ; 1xc14:300 ; - ; cards=3 w=14.52
+Axiomtek ; NA552, NA552-RIGI-FS ; 1 ; 17xg 1xcon ; 1xc14:270 ; - ; cards=1 w=8.32
+Axiomtek ; NA560, NA560-L-R8GI-B65-CF ; 1 ; 8xg 1xcon ; 1xc14:270 ; - ; w=8.2
+Axiomtek ; NA580, NA580-R8GI-C236 ; 1 ; 8xg 1xcon ; 1xc14:270 ; - ; cards=1
+Axiomtek ; NA850, NA850-R2GI-RC ; 2 ; 2xg 1xcon ; 2xc14:650 ; - ; cards=5 psus=2 w=8.32
+# Axiomtek fanless embedded systems, earlier models: https://axiomtek.pro/catalogue/industrial_pc/embedded_system/ (data sheets, for example https://axiomtek.pro/catalogue/industrial_pc/embedded_system/ebox560-500-fl-dc-3955u/)
+Axiomtek ; eBOX100-312-FL ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=mini w=1.15
+Axiomtek ; eBOX530-830-FL ; 0 ; 1xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX560-52R-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX560-500-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini w=0.8
+Axiomtek ; eBOX560-512-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX560-880-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX565-52R-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX565-500-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX620-841-FL ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX625-312-FL ; 0 ; 2xg 3xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX625-842-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini w=1.1
+Axiomtek ; eBOX625-853-FL ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=mini w=1.2
+Axiomtek ; eBOX626-311-FL ; 0 ; 2xg 3xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX626-842-FL ; 0 ; 2xg 3xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX626-853-FL ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX630-528-FL ; 0 ; 3xg 4xde9 ; 1xdc ; - ; shape=mini drives=2
+Axiomtek ; eBOX638-842-FL ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=mini pcie=2
+Axiomtek ; eBOX640-500-FL ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX640-521-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX670-883-FL ; 0 ; 4xg 6xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX670-891-FL ; 0 ; 4xg 4xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX671-517-FL ; 0 ; 8xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; eBOX700-891-FL ; 0 ; 4xg 2xde9 ; 1xdc ; - ; shape=mini pcie=1
+# https://axiomtek.pro/catalogue/industrial_pc/ (AIE500-901-FL, rBOX, IRU151, IFB122, iNA100 data sheets)
+Axiomtek ; AIE500-901-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini
+Axiomtek ; rBOX101-6COM ; 0 ; 1xg 1xf 6xde9 ; 1xdc ; - ; shape=din w=1.9
+Axiomtek ; rBOX104 ; 0 ; 4xf:PoE_{} 1xg:LAN_1 2xde9 ; 1xdc ; - ; shape=din w=1.38
+Axiomtek ; rBOX310-4COM ; 0 ; 2xg 4xde9 ; 1xdc ; - ; shape=din w=1.5
+Axiomtek ; rBOX510-6COM ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=din w=1.5
+Axiomtek ; IRU151-I ; 0 ; 1xf 1xde9 ; 1xdc ; - ; shape=din w=0.32
+Axiomtek ; IFB122 ; 0 ; 2xf 2xde9 ; 1xdc ; - ; shape=din w=0.3
+Axiomtek ; iNA100, iNA100-D4GI-E3930 ; 0 ; 4xg 2xde9 ; 1xdc ; - ; shape=din w=1.1
+# https://www.axiomtek.com/Download/Spec/ : ico120-e3350.pdf ico310.pdf ico230.pdf ten100-0500-i.pdf aim101.pdf rsc101.pdf ipc960-525-fl.pdf ipc962-525.pdf ipc964-525.pdf ihpc300.pdf tbox324-894-fl.pdf ; axiomtek.pro : ICO120-83D, ICO100-839, ICO500-518, IRU131, rBOX630, UST100-504-FL, UST500-517-FL, tBOX300-510-FL data sheets
+Axiomtek ; ICO120-E3350 ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=din w=0.3
+Axiomtek ; ICO120-83D ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=din w=0.3
+Axiomtek ; ICO100-839 ; 0 ; 1xg 2xde9 ; 1xdc ; - ; shape=din w=0.3
+Axiomtek ; ICO310 ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=din
+Axiomtek ; ICO230 ; 0 ; 2xg 1xusbmini:Console ; 1xdc ; - ; shape=din w=0.67
+Axiomtek ; ICO500-518 ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=din w=2.11 cards=2 sff=1
+Axiomtek ; IRU131 ; 0 ; 1xf 1xde9 ; 1xdc ; - ; shape=din w=0.3
+Axiomtek ; rBOX630 ; 0 ; 1xg 1xf 4xde9 ; 1xdc ; - ; shape=din
+Axiomtek ; TEN100-0500-I ; 0 ; 5xf ; 1xdc ; - ; shape=din w=0.2
+Axiomtek ; TEN100-0800-H ; 0 ; 8xf ; 1xdc ; - ; shape=din
+Axiomtek ; TEN300-0800-H ; 0 ; 8xg ; 1xdc ; - ; shape=din
+Axiomtek ; AIM101 ; 0 ; 2xm ; 1xdc ; - ; shape=mini w=1.1
+Axiomtek ; RSC101 ; 0 ; 2xg ; 1xdc ; - ; shape=mini w=1.5
+Axiomtek ; UST100-504-FL ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=mini w=1.71
+Axiomtek ; UST500-517-FL ; 0 ; 16xg 2xde9 ; 1xdc ; - ; shape=mini drives=4
+Axiomtek ; tBOX300-510-FL ; 0 ; 1xg 1xde9 ; 1xdc ; - ; shape=mini w=5.5 drives=4
+Axiomtek ; tBOX324-894-FL ; 0 ; 4xg 1xde9 ; 1xdc ; - ; shape=mini w=5 drives=2
+Axiomtek ; IPC960-525-FL ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=desk w=3.82
+Axiomtek ; IPC962-525 ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=desk w=4.38 pcie=2
+Axiomtek ; IPC964-525 ; 0 ; 2xg 1xde9 ; 1xdc ; - ; shape=desk w=4.8 pcie=4
+Axiomtek ; IHPC300 ; 4 ; 2xg 1xde9 ; 1xc14:1200 ; - ; w=17.15 od=3 fd=1 pcie=7 fans=2
+# https://axiomtek.pro/catalogue/ (IPC950, IPC962-511/-512, IPC964-512, IPC970, IPC972, IPC974-519, tBOX810-838 data sheets), https://www.axiomtek.com/Download/Spec/ihpc100.pdf
+Axiomtek ; IPC950 ; 0 ; 1xm 2xg 1xde9 ; 1xdc ; - ; shape=desk w=4
+Axiomtek ; IPC962-511-FL, IPC962-512-FL ; 0 ; 2xg ; 1xdc ; - ; shape=desk w=4.38 pcie=2
+Axiomtek ; IPC964-512-FL ; 0 ; 2xg ; 1xdc ; - ; shape=desk w=4.8 pcie=4
+Axiomtek ; IPC970 ; 0 ; 1xm 1xg ; 1xdc ; - ; shape=desk drives=2 pcie=4
+Axiomtek ; IPC972 ; 0 ; 1xm 1xg ; 1xdc ; - ; shape=desk drives=2 pcie=6
+Axiomtek ; IPC974-519-FL ; 0 ; 2xg ; 1xdc ; - ; shape=desk w=5.9 pcie=4
+Axiomtek ; tBOX810-838-FL ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini w=0.77
+Axiomtek ; IHPC100 ; 0 ; 1xm 1xg 2xde9 ; 1xc14 ; - ; shape=desk od=3 pcie=7 fans=1
+# corrected line: the dimension drawing shows the AC inlet of the fitted ATX supply. https://www.axiomtek.com/Download/Spec/ax61221tm.pdf
+# https://www.axiomtek.com/download/eCatalogs/ 2023-2024 network appliance catalogue pp. 27-28 (NA591, specifications and dimension drawing), pp. 9-10 (NA871; no picture of the real unit, so not drawn)
+Axiomtek ; NA591, NA591-R2GI-C246 ; 1 ; 2xg 1xcon ; 1xc14:400 ; - ; cards=4 sff=2 fans=2 w=8.32
+Axiomtek ; NA871 ; 2 ; 2xg 1xg:BMC 1xusbc:Console ; 2xc14:1600 ; - ; psus=2 w=14
+# corrected lines, data sheets at https://www.axiomtek.com/Download/Spec/ : tbox110.pdf (the 4 COM are terminal blocks, there is no DE-9 serial port), ust600-onx.pdf (4 M12 2.5GbE and 1 RJ-45),
+# ebox630b.pdf (3 x 2.5GbE and 1 x 1GbE), aie900a-ao.pdf and aie900b-onx.pdf (2 DE-9 for COM / CAN), aie510-onx.pdf (1 DE-9 for COM / CAN)
+Axiomtek ; tBOX110 ; 0 ; 2xg ; 1xdc ; - ; shape=mini w=1.02
+Axiomtek ; UST600-ONX ; 0 ; 4xm 1xg ; 1xdc ; - ; shape=mini w=3.6
+Axiomtek ; eBOX630B ; 0 ; 3xm 1xg 4xde9 ; 1xdc ; - ; shape=mini drives=2 w=2.4
+Axiomtek ; AIE900A-AO ; 0 ; 2xm 8xg 2xde9 ; 1xdc ; - ; shape=mini w=3.2
+Axiomtek ; AIE900B-ONX ; 0 ; 5xg 2xde9 ; 1xdc ; - ; shape=mini w=2.54
+Axiomtek ; AIE510-ONX ; 0 ; 1xg 1xm 1xde9 ; 1xdc ; - ; shape=mini w=1.4
+GeneSys ; C450B ; 4 ; - ; 1xc14 ; - ; od=2 psus=1
+GeneSys ; C480A, C480E ; 4 ; - ; 1xc14 ; - ; od=3 fd=1 psus=1
+GeneSys ; C480E-SBC ; 4 ; - ; 1xc14 ; - ; od=3 fd=1 pcie=14 psus=1
+GeneSys ; E451B ; 4 ; - ; 1xc14 ; - ; od=6 fd=1 psus=1 w=12
+GeneSys ; E465B ; 4 ; - ; 2xc14 ; - ; od=6 fd=1 psus=2 w=15
+Advantech ; ACP-4320 ; 4 ; - ; - ; - ; od=2 fd=1 drives=2 pcie=15 fans=2 psus=1 part=ACP-4320BP-00C w=17.6
+Advantech ; ACP-4320MB-50C ; 4 ; - ; 1xc14:500 ; - ; od=2 fd=1 drives=2 pcie=7 fans=2 psus=1 w=17.6
+Axiomtek ; AX61222TB, AX61220TB ; 2 ; - ; - ; - ; slim=1 od=1 fd=1 fans=2
+Axiomtek ; AX61221TM ; 2 ; - ; 1xc14 ; - ; slim=1 od=1 fd=1 fans=1
+iEi ; RACK-360G, RACK-360E ; 4 ; - ; - ; - ; od=3 fd=1 pcie=14 fans=1 psus=1 w=11
+iEi ; RACK-360GATX, RACK-360EATX ; 4 ; - ; 1xc14:300 ; - ; od=3 fd=1 pcie=7 fans=1 psus=1 w=11
+iEi ; RACK-305G ; 4 ; - ; 1xc14:300 ; - ; od=3 fd=1 pcie=14 fans=2 psus=1 w=10.4
+iEi ; RACK-305GATX ; 4 ; - ; 1xc14:300 ; - ; od=3 fd=1 pcie=7 fans=2 psus=1 w=10.4
+Advantech ; IPC-602 ; 2 ; - ; 1xc14:300 ; - ; od=1 fd=1 pcie=6 fans=2 psus=1 w=9.8
+# AIC: rear photos on https://www.aicipc.com/products-detail/sb202-a6/ , /sb101-tu/ , /sb102-tu/ (SB202-A6 has a dedicated management RJ-45; SB101-TU and SB102-TU have one Intel I210 RJ-45 beside the management port)
+AIC ; SB202-A6 ; 2 ; 1xg:BMC ; - ; - ; drives=12 pcie=6 psus=2
+AIC ; SB101-TU ; 1 ; 1xg:LAN 1xg:BMC ; - ; - ; drives=4 pcie=2 psus=2
+AIC ; SB102-TU ; 1 ; 1xg:LAN 1xg:BMC ; - ; - ; drives=10 pcie=2 psus=2
+# ASRock Rack: the server board of each model is listed in https://download.asrock.com/Manual/1U4LW-C242.pdf (page 5); its ports are in https://download.asrock.com/Manual/E3C224.pdf (page 35), https://download.asrock.com/Manual/B650D4U.pdf (page 20) and in the ASRock Rack catalogue https://www.bvm.co.uk/wp-content/uploads/2022/01/Asrock-Rack-Catalog-2021.pdf (pages 92 to 94)
+ASRock Rack ; 1U4LW-E3C224, 1U4LW-X470, 1U4LW-X570, 1U4LW-C252 ; 1 ; 2xg:LAN_{} 1xg:BMC ; 1xc14 ; - ; drives=4
+ASRock Rack ; 1U4LW-X570/2L2T, 1U4L-B650/2L2T ; 1 ; 2xg:LAN_{} 2xt:LAN_{} 1xg:BMC ; 1xc14 ; - ; drives=4
+ASRock Rack ; 1U4LW-ICX/2T, 1U4LW-ROME/2T ; 1 ; 2xt:LAN_{} 1xg:BMC ; 1xc14 ; - ; drives=4
+ASRock Rack ; 1U4LW-X470 RPSU, 1U4LW-X570 RPSU ; 1 ; 2xg:LAN_{} 1xg:BMC ; - ; - ; drives=4 psus=2
+ASRock Rack ; 1U4LW-X570/2L2T RPSU ; 1 ; 2xg:LAN_{} 2xt:LAN_{} 1xg:BMC ; - ; - ; drives=4 psus=2
+# Fujitsu ETERNUS DX S5 Configuration Guide https://sp.ts.fujitsu.com/dmsp/Publications/public/p3ag-3982-en.pdf p. 226-229 (two controllers with RMT and MNT LAN ports, DX500 also FST; two supplies with C14 inlets), ETERNUS AF S3 https://sp.ts.fujitsu.com/dmsp/Publications/public/p3ag-4062-en.pdf
+Fujitsu ; ETERNUS DX60 S5, ETERNUS DX200 S5 ; 2 ; 1xg:CM0_RMT 1xg:CM0_MNT 1xg:CM1_RMT 1xg:CM1_MNT ; 2xc14 ; -
+Fujitsu ; ETERNUS DX500 S5, ETERNUS AF650 S3 ; 3 ; 1xg:CM0_RMT 1xg:CM0_MNT 1xg:CM0_FST 1xg:CM1_RMT 1xg:CM1_MNT 1xg:CM1_FST ; 2xc14 ; -

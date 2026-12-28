@@ -23,6 +23,7 @@ from app.services.rack import (
     RACK_REF_WIDTH_MM,
     RACK_REF_WIDTH_PX,
     RACK_SLOTS,
+    SIDE_KINDS,
     brace_levels,
     floor_default_mm,
     has_open_top,
@@ -89,6 +90,7 @@ class RackDeviceSlot(StrictModel):
     rack_vslot: int = 0
     rack_vslot_span: int = RACK_SLOTS
     rack_ears: bool = True
+    on_edge: bool = False
     front_bezel: bool | None = None      # 可拆的前蓋板：None＝照型號預設
     front_layout: str | None = None      # 硬碟配置：None＝照型號預設
     rear_layout: str | None = None
@@ -99,6 +101,23 @@ class RackDeviceSlot(StrictModel):
     photo: dict[str, Any] | None = None
     # 裝了哪些擴充卡：[{id, bay_key, kind, height, name, ports: [{type, media}]}]，設備圖把卡畫在插槽裡
     cards: list[dict[str, Any]] = []
+
+
+class RackSideDevice(StrictModel):
+    """直立裝在側邊走線空間的裝置（長條 PDU）：不佔 U 位。左右從 `rack_face` 那一面看。"""
+    device_id: uuid.UUID
+    name: str
+    type: str
+    vendor: str | None
+    model: str | None
+    primary_ip: str | None
+    rack_face: str
+    side_mount: str
+    side_col: int                   # 第幾排，0 靠立柱
+    side_u: int                     # 下緣在第幾 U
+    side_len: int                   # 佔幾 U 高
+    side_flip: bool                 # 電源線那一端朝下
+    photo: dict[str, Any] | None = None
 
 
 class RackReservationSlot(StrictModel):
@@ -149,6 +168,7 @@ class RackDiagram(StrictModel):
     numbering: str = "top-down"
     face: str = "front"
     devices: list[RackDeviceSlot]
+    side_devices: list[RackSideDevice] = []
     reservations: list[RackReservationSlot] = []
     conflicts: list[dict[str, Any]]    # 同一 U 被多 device 佔用 / 越界
 
@@ -195,7 +215,7 @@ async def _photos(session: AsyncSession, devices: list[Any]) -> dict[uuid.UUID, 
     out = {}
     for m in (await session.execute(select(DeviceModel).where(in_values(DeviceModel.id, ids)))).scalars():
         # 沒有上傳照片的也要回：前端用型號的規格畫設備圖
-        out[m.id] = {"id": str(m.id), "full_depth": m.full_depth, **{s: image_path(m, s) is not None for s in ("front", "rear")}}
+        out[m.id] = {"id": str(m.id), "name": f"{m.manufacturer} {m.model}", "full_depth": m.full_depth, **{s: image_path(m, s) is not None for s in ("front", "rear")}}
     return out
 
 
@@ -264,7 +284,18 @@ async def rack_diagram(
     # 可放的位置數：層架比 u_height 多一個（最上面那片板的上面）
     _limit = placeable_levels(getattr(rack, "kind", None), rack.u_height)
 
+    side: list[RackSideDevice] = []
     for d in devices:
+        if d.side_mount and getattr(rack, "kind", "rack") in SIDE_KINDS:
+            lo, size = d.side_u or 1, d.side_len or rack.u_height
+            side.append(RackSideDevice(
+                device_id=d.id, name=d.name, type=d.type, vendor=d.vendor, model=d.model,
+                primary_ip=ip_map.get(d.primary_ip_id) if d.primary_ip_id else fallback_ip.get(d.id), rack_face=d.rack_face or "rear",
+                side_mount=d.side_mount, side_col=d.side_col, side_u=lo, side_len=size, side_flip=d.side_flip,
+                photo=photos.get(d.device_model_id) if d.device_model_id else None))
+            if (over := lo + size - 1 - rack.u_height) > 0:
+                conflicts.append({"type": "side_too_long", "device_id": str(d.id), "name": d.name, "over": over})
+            continue
         if d.u_position is None or d.u_size is None:
             # 未設定 U 位的設備不畫；給 conflict 報告
             conflicts.append({
@@ -314,7 +345,7 @@ async def rack_diagram(
                 rack_slot_span=span,
                 rack_vslot=int(getattr(d, "rack_vslot", 0) or 0),
                 rack_vslot_span=int(getattr(d, "rack_vslot_span", RACK_SLOTS) or RACK_SLOTS),
-                rack_ears=d.rack_ears, front_bezel=d.front_bezel, front_layout=d.front_layout, rear_layout=d.rear_layout,
+                rack_ears=d.rack_ears, on_edge=d.on_edge, front_bezel=d.front_bezel, front_layout=d.front_layout, rear_layout=d.rear_layout,
                 group=group_info.get(d.id),
                 photo=photos.get(d.device_model_id) if d.device_model_id else None,
                 cards=cards.get(d.id, []),
@@ -375,6 +406,7 @@ async def rack_diagram(
         numbering=rack.numbering,
         face=rack.face,
         devices=slots,
+        side_devices=side,
         reservations=[RackReservationSlot.model_validate(r) for r in reserved],
         conflicts=conflicts,
     )
@@ -420,6 +452,7 @@ async def rack_embed_svg(
           "u_size": d.u_size, "rack_slot": d.rack_slot,
           "rack_slot_span": d.rack_slot_span, "rack_face": d.rack_face,
           "rack_vslot": d.rack_vslot, "rack_vslot_span": d.rack_vslot_span,
+          "side_mount": d.side_mount, "side_col": d.side_col, "side_u": d.side_u, "side_len": d.side_len,
           # 裝置群組：只帶名稱與總台數（別的機櫃在哪不放進對外的圖）
           "group": ({"id": groups[d.id]["id"], "name": groups[d.id]["name"], "total": groups[d.id]["total"]}
                     if d.id in groups else None)}

@@ -15,6 +15,7 @@ import { boardList } from "@/utils/rackSlots";
 import { finishColors, normalizeFinish, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { saveBlob } from "@/utils/saveFile";
 import { groupBrackets } from "@/utils/rackGroups";
+import { sideBoxes, type SideMount } from "@/utils/sideMount";
 
 export type RackNameAlign = "left" | "center" | "right";
 
@@ -23,6 +24,8 @@ export interface ExportDiagram {
   name: string;
   u_height: number;
   devices: any[];
+  /** 直立裝在側邊的裝置（長條 PDU）。匯出圖不分正反面，從正面看 */
+  side_devices?: (SideMount & { name: string; type: string })[];
   kind?: string | null;
   numbering?: string | null;
   open_top?: boolean;
@@ -363,6 +366,11 @@ export function buildRacksSvg(
       }
     }
 
+    for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
+      const x = rackLeft - sw - side + b.x, y = top + b.y, cx = x + b.w / 2, cy = y + b.h / 2;
+      p.push(`<rect class="rack-side-device" x="${x + 1}" y="${y}" width="${b.w - 2}" height="${b.h}" rx="2" fill="${colorFor(b.d.type)}" stroke="rgba(0,0,0,0.35)"/>`);
+      if (b.w >= 12) p.push(`<text x="${cx}" y="${cy}" transform="rotate(-90 ${cx} ${cy})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="bold" fill="#ffffff">${esc(b.d.name)}</text>`);
+    }
     for (const dev of (d.devices || [])) {
       const b = deviceBox(d, dev, colW);
       if (!b) continue;
@@ -500,6 +508,9 @@ export function buildRacksDrawio(
       if (shelf && !fresh && board > 0) {
         cells.push(`<mxCell id="b${n++}" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${boardColor(kind)};strokeColor=none;" vertex="1" parent="1"><mxGeometry x="${rackLeft}" y="${y + r.h - board}" width="${colW}" height="${board}" as="geometry"/></mxCell>`);
       }
+    }
+    for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
+      cells.push(`<mxCell id="sd${n++}" value="${esc(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;horizontal=0;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side + b.x + 1}" y="${top + b.y}" width="${b.w - 2}" height="${b.h}" as="geometry"/></mxCell>`);
     }
     for (const dev of (d.devices || [])) {
       const b = deviceBox(d, dev, colW);

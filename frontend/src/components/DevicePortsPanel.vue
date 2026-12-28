@@ -357,11 +357,11 @@ const cols = computed<DataTableColumns<DevicePort>>(() => [
   { title: t("ports.col_type"), key: "type", width: 90,
     sorter: (a, b) => t("ports.type_" + a.type).localeCompare(t("ports.type_" + b.type)),
     render: (r) => h(NTag, { size: "small", type: TYPE_TAG[r.type] ?? "info", bordered: false }, () => t("ports.type_" + r.type)) },
-  { title: t("ports.col_link"), key: "link", minWidth: 150,
+  { title: t("ports.col_link"), key: "link", minWidth: 220,
     sorter: (a, b) => natCompare(a.link ?? "", b.link ?? ""),
     render: (r) => r.link
       // 純文字 tooltip：避免把綠色 tag 放進深色 tooltip 造成淺色主題配色錯
-      ? h("span", { style: "display:inline-flex;align-items:center;gap:4px;max-width:100%" }, [
+      ? h("span", { style: "display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;max-width:100%" }, [       // 欄拉窄時「自動」換到下一行，不蓋到隔壁欄
           h(NTooltip, null, {
             trigger: () => h(NTag, { size: "small", type: "success", bordered: false, style: "max-width:100%" },
               () => h("span", { style: "display:inline-block;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom" }, "→ " + r.link)),

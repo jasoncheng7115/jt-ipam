@@ -231,7 +231,12 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
 
     `audit(obj, action, diff)`：實際匯入時每台裝置寫一筆稽核（由端點提供，帶操作者資訊）。
     """
-    from app.services.device_write import PlacementError, check_placement, link_primary_ip
+    from app.services.device_write import (
+        PlacementError,
+        check_placement,
+        link_primary_ip,
+        settle_mount,
+    )
 
     out = ImportOutcome()
     if not rows or not any(c.strip() for c in rows[0]):
@@ -378,7 +383,10 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
         before = None if dev is None else {k: getattr(dev, k) for k in data}
         for k, v in data.items():
             setattr(obj, k, v)
+        if dev is not None and data.get("u_position") is not None and dev.side_mount:
+            before |= {k: getattr(dev, k) for k in ("side_mount", "side_col", "side_u", "side_len", "side_flip")}
         try:
+            settle_mount(obj, data)
             await check_placement(session, obj, exclude_device_id=obj.id if dev is not None else None)
         except PlacementError as exc:
             if dev is not None:

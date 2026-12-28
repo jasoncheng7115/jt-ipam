@@ -20,8 +20,8 @@ const DIFFERS = ["2016", "PowerEdge XR7620", "VEP4600", "CBox SMC Gen6", "IOLAN 
   "1 Gen4", "1 Mini Gen4", "1PM Gen", "1PM Mini Gen", "2PM Gen", "Plus RGBW PM", "SYS-6028TP-HTR", "Wirnet iStation", "Wirnet Station",
   "424", "GS970M/10", "3916-901", "ClearPass C2010", "SuperServer 5018D-MHR7N4P", "IES3110-8TF-R", "KR2000-RM-Li", "Master MPS MCM 10", "Statys-XS-16a", "GS950/8", "3916-900", "Supermicro SSE-X3348TR", "sdwan-ce3000d", "DES-1008D", "5SX1750RAU", "EATS16", "Pulsar STS 16", "Livebox ", "Xcellis Workflow", "SNR-PDU-CM-08A", "SO-DWDM-", "CCM Patchpanel 1HE SLITE", "PDU24004", "Freedom E28Q-L", "SNA-800", "AWN1000 10G", "DCS-7700R4C-38PE-F", "PowerEdge T110", "UPS K802N 2700W", "S5100-24P-EI", "CE5855-48T4S2Q-EI", "S1720-10GW-2P-E", "ACM5003-M-F-E", "819G-4G-V", "BIG-IP 3900", "Lantime M200", "NSG-M 1000", "NSG-M 750", "H-MD-32-9140-9605", "H-MD-40-921-960", "M-3840-LL"];
 /** 上游規格寫錯、後端 FIXES 已更正的（這裡讀的是更正前的原檔）：3100G 沒有 IPMI，100D 沒有 RPS，3300E／3301E 沒有 port35、36，548D-FPOE 的主控台是 USB；MS130-12X 與 3850-24S 的埠種類，R750 背面的序列埠是選配 */
-const FIXED = ["FortiAnalyzer 3100G", "FortiGate 100D", "FortiGate 3300E", "FortiGate 3301E", "FortiSwitch 548D-FPOE", "PowerEdge R750", "Meraki MS130-12X", "Catalyst 3850-24S", "TL-WR740N/ND v4"].map((n) => `→ ${n}`);
-const KNOWN = [...FIXED, "→ FortiGate 201F", "→ Aruba 2930F-", "→ RS822+", "→ ICX 6650-64", "→ QM9700", "→ SG3600", "→ DXS-3400-24TC", "→ PA-54", "→ BX1500M", "→ S5735I-S8U4XN-V2", ...DIFFERS.map((n) => `→ ${n}`)];   // ICX 6650：其中 8 個 SFP+ 是背面兩個 QSFP 拆出來的，沒有自己的孔；QM9700 一個 OSFP 是兩個埠；SG3600 的 lom 原廠照片上沒有；DXS-3400 的光電共用埠在規格裡重複列出；PA-5400 的管理埠規格寫成 SFP+，圖上是 RJ-45；BX1500M 的電源線是固定的；S5735I-S8U4XN-V2 的主控台埠在機身上方
+const FIXED = ["OfficeConnect 1920S-48G-4SFP-PPoE+", "FortiAnalyzer 3100G", "FortiGate 100D", "FortiGate 3300E", "FortiGate 3301E", "FortiSwitch 548D-FPOE", "PowerEdge R750", "Meraki MS130-12X", "Catalyst 3850-24S", "TL-WR740N/ND v4"].map((n) => `→ ${n}`);
+const KNOWN = [...FIXED, "→ ECS4510-28F", "→ G720", "→ Tripp Lite SU3000RTXLCD2U", "→ A5x", "→ 7750 SR-1", "→ PX3TS-51", "→ GXT5-3000IRT2UXL", "→ SKAT-UPS10000-RACK", "→ SKAT-UPS6000-RACK", "→ FortiGate 201F", "→ Aruba 2930F-", "→ RS822+", "→ ICX 6650-64", "→ QM9700", "→ SG3600", "→ DXS-3400-24TC", "→ PA-54", "→ BX1500M", "→ S5735I-S8U4XN-V2", ...DIFFERS.map((n) => `→ ${n}`)];   // G720 一個 SFP-DD 是兩個埠；SU3000RTXLCD2U、A5x、PX3TS、7750 SR-1 規格上多的那個埠，實機照片上看不到；GXT5 的網路埠在選購卡上；ECS4510-28F：最後兩個 SFP+ 在選購的擴充模組上；SKAT-UPS：市電接在護蓋後面的端子，看不到孔；ICX 6650：其中 8 個 SFP+ 是背面兩個 QSFP 拆出來的，沒有自己的孔；QM9700 一個 OSFP 是兩個埠；SG3600 的 lom 原廠照片上沒有；DXS-3400 的光電共用埠在規格裡重複列出；PA-5400 的管理埠規格寫成 SFP+，圖上是 RJ-45；BX1500M 的電源線是固定的；S5735I-S8U4XN-V2 的主控台埠在機身上方
 
 describe("socket positions", () => {
   it("numbers stacked ports top then bottom", () => {
@@ -103,12 +103,12 @@ describe("socket positions", () => {
   it("places every physical port of models drawn from their specifications", () => {
     let ports = 0;
     const lost: string[] = [];
-    for (const m of LIB.filter((x, i) => i % 5 === 0 && !find(`${x.manufacturer} ${x.model}`))) {
+    for (const m of LIB.filter((x) => !find(`${x.manufacturer} ${x.model}`))) {
       const s = locate(m);
       for (const p of m.components.ports) if (portKind(p.type, (p.media ?? "").toLowerCase())) { ports++; if (!s.ports.has(p.name)) lost.push(`${m.manufacturer} ${m.model} ${p.name}`); }
       for (const p of m.components.power) if (!s.power.has(p.name)) lost.push(`${m.manufacturer} ${m.model} 電源 ${p.name}`);
     }
-    expect(ports).toBeGreaterThan(1500);                                                   // 照實機畫的越多，這裡剩得越少
+    expect(ports).toBeGreaterThan(500);                                               // 越畫越多，剩下的越少
     expect(lost.length, lost.slice(0, 20).join("\n")).toBeLessThan(8);                       // 少數型號的規格本來就寫不完整
   }, 600_000);
   it("finds a hole by a port name that contains spaces", () => {

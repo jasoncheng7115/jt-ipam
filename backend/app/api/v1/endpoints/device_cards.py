@@ -29,16 +29,27 @@ from app.services.permission import visible_ids
 router = APIRouter(prefix="/card-models", tags=["device-cards"])
 device_router = APIRouter(prefix="/devices", tags=["device-cards"])
 Session = Annotated[AsyncSession, Depends(get_session)]
+CardKind = Literal["pcie", "ocp", "boss", "uplink", "od", "fd"]
 Serial = Annotated[str | None, Field(max_length=128)]
 Notes = Annotated[str | None, Field(max_length=2000)]
 
 
 class CustomCard(StrictModel):
-    """自訂卡只要填幾個埠、哪一種、全高或半高；種類跟著插槽。"""
-    ports: Annotated[int, Field(ge=1, le=svc.MAX_CUSTOM_PORTS)]
+    """自訂卡只要填幾個埠、哪一種、全高或半高；5.25 吋與 3.5 吋外接槽的抽取架填幾顆、多大、占幾槽。種類跟著插槽。"""
+    ports: Annotated[int | None, Field(ge=1, le=svc.MAX_CUSTOM_PORTS)] = None
     media: Literal["1000base-t", "2.5gbase-t", "10gbase-t", "1000base-x-sfp", "10gbase-x-sfpp", "25gbase-x-sfp28", "40gbase-x-qsfpp",
-                   "100gbase-x-qsfp28", "16gfc-sfpp", "32gfc-sfp28", "sff-8644"]
+                   "100gbase-x-qsfp28", "16gfc-sfpp", "32gfc-sfp28", "sff-8644"] | None = None
     height: Literal["fh", "lp"] | None = None
+    drives: Annotated[int | None, Field(ge=1, le=svc.MAX_CUSTOM_DRIVES)] = None
+    size: Literal["2.5", "3.5", "M.2", "E3.S"] | None = None
+    span: Annotated[int | None, Field(ge=1, le=3)] = None
+
+    @model_validator(mode="after")
+    def _either(self) -> CustomCard:
+        net, disk = (self.ports, self.media), (self.drives, self.size)
+        if not ((all(net) and not any((*disk, self.span))) or (all(disk) and not any((*net, self.height)))):
+            raise ValueError("give either ports and media, or drives and size")
+        return self
 
 
 class CardSource(StrictModel):
@@ -225,7 +236,7 @@ async def update_card(device_id: uuid.UUID, card_id: uuid.UUID, payload: CardPat
 # ───────────────────────── 卡片型號 ─────────────────────────
 
 @router.get("")
-async def pick_cards(_user: CurrentUser, session: Session, kind: Literal["pcie", "ocp", "boss", "uplink"],
+async def pick_cards(_user: CurrentUser, session: Session, kind: CardKind,
                      q: Annotated[str, Query(max_length=100)] = "", page: Annotated[int, Query(ge=1, le=10_000)] = 1,
                      limit: Annotated[int, Query(ge=1, le=100)] = 30) -> dict[str, Any]:
     """裝得進某種插槽的卡：`used` 站台用過的（含幾張）、`builtin` 內建的、`library` 型號庫裡的（`q` 搜尋，分頁）。"""
@@ -233,10 +244,10 @@ async def pick_cards(_user: CurrentUser, session: Session, kind: Literal["pcie",
 
 
 @router.get("/summary")
-async def cards_that_fit(_user: CurrentUser, session: Session, kind: Literal["pcie", "ocp", "boss", "uplink"],
-                         height: Literal["fh", "lp"] | None = None) -> dict[str, Any]:
-    """滑過空插槽時的提示：裝得進去的卡共幾種、各類型幾種。"""
-    return await svc.summary(session, kind, height)
+async def cards_that_fit(_user: CurrentUser, session: Session, kind: CardKind, height: Literal["fh", "lp"] | None = None,
+                         room: Annotated[int | None, Query(ge=1, le=20)] = None) -> dict[str, Any]:
+    """滑過空插槽時的提示：裝得進去的卡共幾種、各類型幾種。`room`：外接槽從這一槽起連續空著幾槽，占更多槽的不算。"""
+    return await svc.summary(session, kind, height, room)
 
 
 @router.delete("/{model_id}", status_code=204)

@@ -459,7 +459,7 @@ html[data-theme="light"] .n-card > .n-card-header {
 @media (max-width: 640px) {
   /* 內容區與卡片留白縮小，把寶貴的水平空間還給內容 */
   .n-layout-content .n-layout-scroll-container { padding: 10px 10px 88px !important; }  /* 底部留給 AI 助手浮動按鈕（MainLayout） */
-  .n-card > .n-card__content { padding: 12px !important; }
+  .n-card > .n-card-content { padding-left: 12px !important; padding-right: 12px !important; padding-bottom: 12px !important; }
   .n-card > .n-card-header { padding: 12px 12px 10px !important; }
 
   /* 卡片標題列：標題與「操作按鈕區(header-extra)」改上下堆疊，

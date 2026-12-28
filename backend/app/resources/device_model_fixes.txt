@@ -388,32 +388,6 @@ netapp-aff-a90-chassis ; 0617fa17dc8659081af2a35828946174fedd6e9e ; + power PSU 
 netapp-aff-c30-001 ; be569ee981c2ad2af5c7cd338171a26b1c34c946 ; + power PSU 1 => iec-60320-c14
 netapp-aff-c60-001 ; 6004c9f1bb712355b9f2d78cb43c83f599713d71 ; + power PSU 1 => iec-60320-c14
 netapp-aff-c80-chassis ; 8a0b1fba8b5c79686f90c859eaa1f2b5d4fbd15d ; + power PSU {1..4} => iec-60320-c14
-rockwell-automation-1756-l81e ; e25ac36f4bdfe802759e7055fdf642b2eefefba9 ; + power DC => dc-terminal
-rockwell-automation-1756-l81e-nse ; a31170e365547d86e5ce07788a0bb4c1553ae349 ; + power DC => dc-terminal
-rockwell-automation-1756-l81ek ; eeb3dc88d2bce121176247fb1535cda21dda53e3 ; + power DC => dc-terminal
-rockwell-automation-1756-l81ep ; bbf3fc4ff225610701ff12340e40d614001a76fe ; + power DC => dc-terminal
-rockwell-automation-1756-l81es ; 361d54d25697e6c7bd0a398f6aebdc348f762137 ; + power DC => dc-terminal
-rockwell-automation-1756-l81esk ; 2f8fdcb7c802953cf5e6ef33c381a010b781ddd3 ; + power DC => dc-terminal
-rockwell-automation-1756-l82e ; 3e8becdba74d04ddc4b0366ee3421be2dec22dea ; + power DC => dc-terminal
-rockwell-automation-1756-l82e-nse ; 680b2de4fa9b3dd4b5cf55d06e6fced9dd18339c ; + power DC => dc-terminal
-rockwell-automation-1756-l82ek ; 27a88d65806e743c2fe796791f90749ecf31811e ; + power DC => dc-terminal
-rockwell-automation-1756-l82es ; 40a2030ead43639699d3e6b8250dce2db86040fd ; + power DC => dc-terminal
-rockwell-automation-1756-l82esk ; f37ef941e081205da2e6babcc45da06dc0ac04fc ; + power DC => dc-terminal
-rockwell-automation-1756-l83e ; 8346510018d0b4993ea94e1f0134cc6ba984f831 ; + power DC => dc-terminal
-rockwell-automation-1756-l83e-nse ; 391fc5a4758dcd7b1e023aa5bdb00eaf45b8dafa ; + power DC => dc-terminal
-rockwell-automation-1756-l83ek ; 23574a03ac1eb6b75090beec94a8b0e1274fe4f4 ; + power DC => dc-terminal
-rockwell-automation-1756-l83ep ; 2a8657a7fc7f10c94fc32d04698aa5221f89510d ; + power DC => dc-terminal
-rockwell-automation-1756-l83es ; 01117e7cec4ab34eee95ec745ca5043c8ffdd955 ; + power DC => dc-terminal
-rockwell-automation-1756-l83esk ; 3debfae08fab9ba28df8e9578bfd8e6caebc42ea ; + power DC => dc-terminal
-rockwell-automation-1756-l84e ; e734e2b1db8b12a890137e9190999245eda80519 ; + power DC => dc-terminal
-rockwell-automation-1756-l84e-nse ; 896c3d6b104235699ec8b6ad445f535828a22ca1 ; + power DC => dc-terminal
-rockwell-automation-1756-l84ek ; 9bbb3ddca0c0a14eb491b2b0f38702e7c2d47957 ; + power DC => dc-terminal
-rockwell-automation-1756-l84es ; dd40702f319f6791383a3d833ddd38b91123aa49 ; + power DC => dc-terminal
-rockwell-automation-1756-l84esk ; cd3b1603a14d7615ee1d5b44fa926f3c987b75b0 ; + power DC => dc-terminal
-rockwell-automation-1756-l85e ; 24807e4e4311d883404e7445622933563a5b723a ; + power DC => dc-terminal
-rockwell-automation-1756-l85e-nse ; 25d4bdf13a0fe7f7dbac83550e018933656d58ff ; + power DC => dc-terminal
-rockwell-automation-1756-l85ek ; ebdae1d980b74001f7a211e4cac3b656217a079c ; + power DC => dc-terminal
-rockwell-automation-1756-l85ep ; 7b1ee18fa15c511938eca479e674a22937e3a497 ; + power DC => dc-terminal
 sophos-xg-650 ; aae9e04b029dda0cc39aa7661ebb67622880aa6b ; + power PSU {1..2} => iec-60320-c14
 # https://www.dlink.com/ product pictures: DES-1005P and DES-1008C are unmanaged, no console socket on any side
 d-link-des-1005p ; e8b4194fe04ebd4f70b20ecf321c50cecb3e9518 ; - console console
@@ -1002,3 +976,217 @@ supermicro-sys-1019p-wtr ; 14ee043e11ebe34551c898c5dc5d41bd396c1eed ; - COM2
 # top view of the board (wiredzone.com 10028787): no DB9 at the rear edge, COM1 is a header
 supermicro-mbd-c9x299-pg300 ; cc7ccf4dedec57010c39cc1dedba5473bb41c75c ; - COM1
 # none
+# 1U, half width (two fit side by side): https://docs.nvidia.com/networking SX6012 / SX6018 hardware user manual, specifications (H 43.8 x W 200 mm)
+mellanox-sx6012f-1bfs ; 71ec6a0cd3c5d4d4ba6b77f4b934e2c0bbcee317 ; u = 1
+mellanox-sx6012f-1brs ; 78aff3a0b7b9f78636d81ef4aeb1d536597bb2aa ; u = 1
+mellanox-sx6012f-2bfs ; dfc112da23f938911be8d61ffa06a32ce062481a ; u = 1
+mellanox-sx6012f-2brs ; ab528baf35669f79716aedc08f4fae60e0d1bad6 ; u = 1
+mellanox-sx6012t-1bfs ; a210d3e2f44fb2d56cdc815bd689208ccd145905 ; u = 1
+mellanox-sx6012t-2bfs ; 9f6225f42127d3b20955a383f4c515ee82f1b161 ; u = 1
+# LANCOM HWS_1803VA-4G_EN.pdf: SFP socket next to WAN on the back
+lancom-1803va-4g ; b8ff9e5d83ef51664e2f57da057bd3c6061d4635 ; + network SFP => 1000base-x-sfp
+# https://www.fortinet.com/content/dam/fortinet/assets/data-sheets/fortigate-7000f-series.pdf p8: the chassis figure has eight power supplies
+fortinet-fortigate-7121f ; b2ed304fd124427e4ef2f4e44b04b406b71657d4 ; + bay PSU7 ; + bay PSU8
+# RS-232 is a 9-pin D-Sub in the maker's figures: https://assets.hikvision.com/prd/public/all/doc/m000059583/Datasheet-of-DS-7732NXI-K4_V4.74.000_20230104.pdf p6, https://assets.hikvision.com/prd/normal/all/doc/sm000060179/DS-7732NXI-I4_S_Datasheet_20260203.pdf p8, https://download.discomp.cz/hikvision/datasheets/DS-7716NI-I4_B.pdf p3
+hikvision-ds-7732nxi-k4 ; f27e76d7ffadedc91c4e81684f4cdc13627d13f0 ; ~ RS232 => de-9
+hikvision-ds-7732nxi-i4-s ; b5bf02c58d486b802591320a4b7ed11724ec4623 ; ~ RS232 => de-9
+hikvision-ds-7732ni-i4b ; 8bd25987691e499ba23867e0c72c0ab32c4ed17a ; ~ RS232 => de-9
+# https://sc1.checkpoint.com/documents/Smart1_6000_L_XL_GSG/English/CP_Smart-1_6000-L-XL_Appliances_GettingStartedGuide.pdf p18-19: two power supply units, onboard ports 1, 2, 3 and MGMT, serial console 9-pin D-Sub
+check-point-smart-1-6000-xl ; c82434555ddd5d114fdba2e93656609b7946fb9c ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14 ; + network eth1 => 1000base-t ; + network eth2 => 1000base-t ; + network eth3 => 1000base-t ; ~ ttyS0 => de-9
+# https://www.checkpoint.com/downloads/products/ds-sandblast-te100x-250x-te1000x-te2000x-appliances.pdf p3: power "Dual, hot swappable: included"
+check-point-cpap-sbte2000x ; ded5316296ba1ae0f2c53a84582717d59d96a7b8 ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14
+# https://sc1.checkpoint.com/uc/pdf/datasheets/2200-appliance-datasheet.pdf p3: "External AC to DC power adaptor"
+check-point-sg2200 ; 0f246aca92411bf04cc1333e01c727760d62bee6 ; - power PSU-External ; + power DC => dc-terminal
+# https://bi.zone/upload/for_download/Technical_specifications_BI.ZONE_SD_WAN_RUS_2026.pdf p20: printed numbers 1-4 beside the SFP+ cages, 5-8 beside the RJ-45 sockets
+bizone-sdwan-ce500n-4t4xs ; 1b009e611744b417a8a4f4a8077dcbc404b4d910 ; ~ port1 => 10gbase-x-sfpp ; ~ port2 => 10gbase-x-sfpp ; ~ port3 => 10gbase-x-sfpp ; ~ port4 => 10gbase-x-sfpp ; ~ port5 => 1000base-t ; ~ port6 => 1000base-t ; ~ port7 => 1000base-t ; ~ port8 => 1000base-t
+# https://www.powercontrol.co.uk/media/wxnghtvh/c300r-insert.pdf p2: RS232 is a 9-pin D-Sub
+certa-c300r-010-b ; 323840af3f0e73d1245db6beeb09fc6a24668e6a ; ~ Serial => de-9
+certa-c300r-015-b ; 4078859b35fa14027a9783736e7f0f303a6ec352 ; ~ Serial => de-9
+certa-c300r-020-b ; 3a290071af8a59f809516092f2faf3def62693b5 ; ~ Serial => de-9
+certa-c300r-030-b ; ae8748a0963c80113c34635f859e602fc35ef6c7 ; ~ Serial => de-9
+# https://www.powercontrol.co.uk/media/nz4ewhlk/c650-c650r-user-manual-2.pdf p7: EBM 240 438x559x129 mm (3U)
+certa-ebm-240-7ah ; bf034e0975bb6f0283c1e7443a9f902b03a4d6de ; u = 3
+certa-ebm-240-9ah ; ffb7306f8780b56c4864841b18c807640b50e7c0 ; u = 3
+# https://www.datto.com/wp-content/uploads/L200-0816.536-front.png: ports 1-8 are marked 2.5Gb PoE+
+datto-dsw250-8p-2x ; 19b8dd68c3ceaf2d27a3a943997fdda26f0082c2 ; ~ Port 1 => 2.5gbase-t ; ~ Port 2 => 2.5gbase-t ; ~ Port 3 => 2.5gbase-t ; ~ Port 4 => 2.5gbase-t ; ~ Port 5 => 2.5gbase-t ; ~ Port 6 => 2.5gbase-t ; ~ Port 7 => 2.5gbase-t ; ~ Port 8 => 2.5gbase-t
+# https://www.datacom.com.br/uploads/product/file/377e7c5f939e78dd1c7a2b7ac0b05992.pdf p10 (photo and text: 48 RJ-45, 4 SFP+, management and console)
+datacom-dm1305e-48gt-plus-4xs ; 428fd9450b0db630f50d3e4c606c59a560141b78 ; + network Ethernet1/0/48 => 1000base-t ; + network Ethernet1/0/{49..52} => 10gbase-x-sfpp ; + network mgmt-1/1/1 => 1000base-t
+# https://www.octogate.de/wp-content/uploads/2021/07/switches-quick-start-guide-serie-sw-3002.pdf p4 (rear figure "S3900-24T4S/S3900-48T4S": dual power supplies)
+fs-s3900-24t4s ; 69d696c14306e4485789a47f29776aabe2bce7b5 ; + power Slot 2 => iec-60320-c14
+# https://www.al-enterprise.com/-/media/assets/internet/documents/omniswitch-2260-datasheet-en.pdf p2 table (OS2260-48 and OS2260-P48: six 1G SFP uplinks; photo on p1 shows six cages)
+alcatel-lucent-os2260-p48 ; 23f559037daf22be54010b406159306b17164cad ; + network 1/53 => 1000base-x-sfp ; + network 1/54 => 1000base-x-sfp
+# https://www.nokia.com/asset/i/205421/ (7750 SR-s data sheet) dimensions table: SR-7s 13RU + 3RU (LVDC) or 4RU power shelf, 16RU or 17RU
+nokia-7750-sr-7s ; 6db9dd784a93b2a6cc8303cba1db718ff055e93c ; u = 16
+# 3Com Switch 4500 26-Port front picture (devicetype-library elevation-images/3Com/3com-4500-26-port.front.png): RJ-45 socket "Console (19200,8,1,N)"
+3com-4500-26-port ; 2c8c64133662392c1713fe8f72ca4381a82d80c0 ; ~ Console => rj-45
+# Baseline Switch 2226-SFP Plus user guide figure 1: no console port on either side
+3com-2226-sfp-plus ; 5603859791cb40de4d2dababb25ce029c6d403a9 ; - console
+# Baseline Switch 2816-SFP Plus and 2824-SFP Plus user guide figure 1: 16 RJ-45 plus four shared SFP, no console port
+3com-2816-sfp-plus ; 591bfb210d9232cd0024d149334347e9c73043d9 ; - GigabitEthernet0/17 ; - GigabitEthernet0/18 ; - GigabitEthernet0/19 ; - GigabitEthernet0/20 ; - console
+# Baseline Switch 2016 and 2024 user guide (archive.org manualzilla-id-6875176): no console port
+3com-2016 ; ab01b88a4b81bd3b1be821b96b78199b9cc1c15f ; - console
+# https://www.ufispace.com/files/39/UfiSpace-Data-Center-Switch-S9110-32X-Datasheet.pdf: "1 x 10G SFP+ management port" (MGMT cage in the front photo)
+ufispace-s9110-32x ; bbe331281237cd460f5b06a3cbc56c03ea5da32e ; ~ MGMT => 10gbase-x-sfpp
+# https://www.ufispace.com/products/datacenter/25g/s8901-54xc-25g-100g-data-center-switch (front photo: six QSFP28, printed 48 to 53)
+ufispace-s8901-54xc ; 4def70a074a5196de3762d7eb65344b775f94c22 ; > ethernet46-53] => ethernet48 ; + network ethernet49 => 100gbase-x-qsfp28 ; + network ethernet50 => 100gbase-x-qsfp28 ; + network ethernet51 => 100gbase-x-qsfp28 ; + network ethernet52 => 100gbase-x-qsfp28 ; + network ethernet53 => 100gbase-x-qsfp28
+# https://documentation.extremenetworks.com/wired/5520/GUID-A1737F07-4344-4901-AE5E-281ED59E1811.shtml: 36 x 10/100/1000 and 12 x 100Mb/1/2.5/5Gb, so socket 36 is a 1G one
+extreme-networks-5520-12mw-36w-fabricengine ; addf7edcb1e4bb9979b7e993e8def2e3ffdf9e41 ; ~ 1/36 => 1000base-t
+# https://documentation.extremenetworks.com/VOSS/VSP7400/HW/downloads/VSP7400_HWInstall.pdf p15 (figure 3: eight QSFP28)
+extreme-networks-vsp-7400-48y-8c ; 0a7c06e1d6cd66d78a18918ca9ba4424d1bd04b7 ; + network Ethernet 0/55 => 100gbase-x-qsfp28 ; + network Ethernet 0/56 => 100gbase-x-qsfp28
+# https://regard.ru/api/site/files/goodspdf/download/2424 p22 (figure 15: 24 RJ-45, SFP cages numbered 25 to 28)
+allied-telesis-gs970m-28ps ; 80faa2b31f16fac7f27d9536e4138f387053bcfd ; ~ port1.0.25 => 1000base-x-sfp ; ~ port1.0.26 => 1000base-x-sfp ; ~ port1.0.27 => 1000base-x-sfp ; ~ port1.0.28 => 1000base-x-sfp ; - port1.0.29 ; - port1.0.30 ; - port1.0.31 ; - port1.0.32
+# https://www.alliedtelesis.com/sites/default/files/documents/installation-guides/x210_install_guide_reva.pdf p19 (24 RJ-45, four SFP cages shared with 15, 16, 23 and 24)
+allied-telesis-x210-24gt ; 33f29fe8c371890013a3cae41e0fddd3cce5856e ; ~ port1.0.21 => 1000base-t ; ~ port1.0.22 => 1000base-t ; ~ port1.0.23 => 1000base-t ; ~ port1.0.24 => 1000base-t ; + network port1.0.15 (SFP) => 1000base-x-sfp ; + network port1.0.16 (SFP) => 1000base-x-sfp ; + network port1.0.23 (SFP) => 1000base-x-sfp ; + network port1.0.24 (SFP) => 1000base-x-sfp
+# https://www.alliedtelesis.com/sites/default/files/documents/installation-guides/xs900mx_vcstack_install_guide_revc.pdf p18, p21 (figures 1 to 3: console and USB only, no Ethernet management port)
+allied-telesis-xs916mxs ; 6e9740bdfd251b25a5e7a2a0bf0d7b091708451b ; - eth0
+allied-telesis-xs916mxt ; 8051daae8f0005d090f1b6d53627751c795b2617 ; - eth0
+# https://www.zte.com.cn/global/home_and_enterprise/campus_network/zxa10_f832.html (front picture: AC inlet, "AC 100-240V 50/60Hz")
+zte-zxa10-f832-24 ; f693f69be14a030dde9aabad940f9de5a790f446 ; ~ PSU1 => iec-60320-c14
+# https://www.qsan.com/en/data/dl_files/QSAN_Hardware Manual_XN5008R_1810_(en).pdf p.7 : the console port is a 3.5 mm jack, not an RJ-45
+qsan-xn5008r ; 488cf7ce81388e5a643b6ac0efc5437431c6f4b5 ; - Serial
+# https://pc.watch.impress.co.jp/docs/column/short-review/1666734.html : photos of the sides, the only power inlet is a USB-C socket
+gmktec-nucbox-g2-plus ; 378163c33c1087114a87fd2bddf8182ca51af4f2 ; ~ PSU => usb-c
+# https://support.apple.com/en-us/111928 : 10/100BASE-T Ethernet
+# https://support.apple.com/en-us/111837 : desktop computer 19.7 x 3.58 cm; the mains inlet of the device is a C8 socket (rear photo https://support.apple.com/en-us/102852)
+apple-mac-mini-2023 ; 2c86a14dc26f10bc580082490dcacb9a68593017 ; u = 0 ; shape = mini ; ~ Power => iec-60320-c8
+# https://support.apple.com/en-us/111900 : desktop computer 19.7 x 9.5 cm, 2.7 kg (M1 Max)
+apple-mac-studio-2022 ; 287a1383827b90bd4ddbfaae53c3c414fa945527 ; u = 0 ; shape = mini ; kg = 2.7
+# https://support.apple.com/en-us/122211 : desktop computer 19.7 x 9.5 cm
+apple-mac-studio-2025-m4-max ; 1ca7815c85e083c68835634d2f74b71235f39ec9 ; u = 0 ; shape = mini
+# https://support.apple.com/en-us/112429 : Wi-Fi 802.11a/b/g/n; the picture of the rear shows a C8 inlet
+apple-appletv31 ; 24701b3fdcb4666e25c8ab57ef02ccc9c35ace9a ; ~ wireless => ieee802.11n ; ~ Power => iec-60320-c8
+apple-appletv32 ; 8c2fb22d67decb3ced5a6369dedc5bacd11b3dbf ; ~ wireless => ieee802.11n ; ~ Power => iec-60320-c8
+# https://support.apple.com/en-us/111928 : 10/100BASE-T Ethernet; the drawing of the rear shows a C8 inlet
+apple-appletv53 ; 1507e2578a847f8c7bcb60b8db2e2f8fa58ce3c8 ; ~ eth => 100base-tx ; ~ Power => iec-60320-c8
+# https://support.apple.com/en-us/111929 : the drawing of the rear shows a C8 inlet
+apple-appletv62 ; 40e513c730ba634bc04f9da7cdf39abc517befcc ; ~ Power => iec-60320-c8
+# https://support.apple.com/en-us/111922 : 802.11ax Wi-Fi 6; the picture of the rear shows a C8 inlet
+apple-appletv111 ; 15f9b2849084324ae443878135f4a2587d8adcff ; ~ wireless => ieee802.11ax ; ~ Power => iec-60320-c8
+# APC SMX1500RMI2U: eight C13 and no C19 on the rear figure of the user manual, see the source of the drawing
+apc-smx1500rmi2u ; 4a856732dcc6e22b2ab4d2985ca229f65a2fac5b ; ~ Group 2 Outlet 3 => iec-60320-c13
+# APC Smart-UPS SRT 2200/3000 RM (without NC): no network socket on the rear figure, the network card belongs to the NC models
+apc-smart-ups-srt-2200va-rm ; c0c04e73891615edc5ec6efffecfd9a69380c1fd ; - Ethernet
+apc-smart-ups-srt-3000va-rm ; 2f2ebcd28f14dcf0448770fd11f4eefc2eea02cb ; - Ethernet
+# APC Smart-UPS SRT 2200VA RM NC: network card with one RJ-45 is fitted
+apc-smart-ups-srt-2200va-rm-nc ; 000bddcca820fd2897f2638d71b61b5f7ff3b422 ; + network Ethernet => 100base-tx
+# APC Smart-UPS SRT1000UXI-NCLI: eight C13 on the rear figure and battery connector as on the SRT1500UXI-NCLI
+apc-srt1000uxi-ncli ; 043b0e91f0abf602b5e46aaad1821fdb47e6fd73 ; + outlet Outlet 7 => iec-60320-c13 ; + outlet Outlet 8 => iec-60320-c13 ; + power XLBP Source => dc-terminal ; - USB
+# APC Smart-UPS SRT1500UXI-NCLI: the inlet of the 1500 VA model is a C14
+apc-srt1500uxi-ncli ; fe15ea0d00665f93900838ec7955d9b237240b28 ; ~ Source => iec-60320-c14
+# Eaton 5SX1750RAU: eight outlets on the rear figure of the manual
+eaton-5sx1750rau ; 8ec33239e4a04774a1126bc44b31325fe7c8bc21 ; - Power Outlet 9
+# Eaton 9PX 1000i RT 2U: eight C13 and no C19, figure 9PX 1000iRT on p9 of https://storage.mtender.gov.md/get/f369892e-5b51-4a34-8477-79cf3be80e31-1745397977385
+eaton-9px-1000i-rt-2u ; 852e2a49d3d58c6c7153ea47d31443c9f0b0e331 ; ~ Group 1 - Output 1 => iec-60320-c13
+# Eaton 5PX3000IRT2U: the unit has an RS232 port (RJ-45) and a USB-B port, p6 of https://cdn.shopify.com/s/files/1/1453/9408/files/eaton-5px-ups-230vmanual.pdf
+eaton-5px3000irt2u ; 72759d88896fc7160c8892d75e9c0fdb52c74cfe ; + console RS232 => rj-45 ; + console USB => usb-b
+# CyberPower OR1000LCDRM1U: one serial port on the rear figure
+cyberpower-or1000lcdrm1u ; ccee0fd18c5aabcc951939628a4b31ef11e7f197 ; - Serial Port II
+# Riello SDU 5000: input is a hard-wired terminal, the serial port is a DE-9
+riello-sdu-5000 ; 235abd6e58911674af2f8685f78adfff57223a49 ; ~ Power Port 1 => hardwired ; ~ Serial => de-9
+# Perle IOLAN SCG18 R: sixteen serial ports, rear figure p7 and table p9 of the hardware guide
+perle-iolan-scg18-r ; 001ffbdcbeff3267a1984586b6d0a7e74058e646 ; - tty{17..48}
+# Kehua KR2000-RM-Li: no serial port on the rear picture, p12 of https://www.sangchaigroup.com/wp-content/uploads/2023/10/Kehua-UPS-Catalog-bySangchai2023.pdf
+kehua-kr2000-rm-li ; d48253a191565fa06f1de1c7ad1820b28611310c ; - Serial
+# APC SUA750RMI2U: DE-9 serial port and USB-B port, rear figure p3 of 990-1194 https://andovercg.com/datasheets/apc-SUA1500RM2U-users-manual.pdf
+apc-sua750rmi2u ; 195862d5ef569a01af2dde2ac71fd06e2aa0f06a ; - Serial 1 ; > Serial 2 => Serial ; + console USB => usb-b
+# Riello SDH 1500, SDH 2200, SDL 3300: the serial port is a DE-9 (key 7 "RS232" on p7 of the SDH manual, rear figure of the SDL data sheet)
+riello-sdh-1500 ; 53af728cefd8eb4449eb4e79dbfe643a9b9187d6 ; ~ Serial => de-9
+riello-sdh-2200 ; facdb2427015738afe84d0eca28aac66eff1b8c2 ; ~ Serial => de-9
+riello-sdl-3300 ; 2c43d3156abd5d81664ff6e057f9b1dd0284c772 ; ~ Serial => de-9
+# Brocade 300: 10/100 management port, https://lenovopress.lenovo.com/lp0044.pdf p2 (figure of the port side)
+brocade-300 ; 7f41596341e6cefc6cac35fb57ec56df3ff09736 ; + network eth0 => 100base-tx
+# Brocade G630: 96 SFP+ ports (FC 0-95) and eight QSFP28 ports with four FC ports each (96-127), numbering tables on p11 of https://techdocs.broadcom.com/content/dam/broadcom/techdocs/us/en/pdf/fc-networking/hardware-pizza-boxes/g630-hig.pdf
+brocade-g630 ; 1686b2154aeca76e8fba91fd3fed5c69e9e13734 ; ~ FC port 0/{48..51} => 32gfc-sfp28 ; - FC port 0/{96..101} ; + network FC port 0/{96-99,100-103,104-107,108-111,112-115,116-119,120-123,124-127} => 128gfc-qsfp28
+# Ippon Innova RT II 2000: the inlet is a C20, rear figure p8 of https://www.dssl.ru/upload/iblock/a33/culoag6ioigfl7mzc1esi2aj6g6zq2vd/Rukovodstvo-polzovatelya.pdf
+ippon-innova-rt-ii-2000 ; 4d8b8f97811815f75fa6a3d7088dbddf3d8c1889 ; ~ Inlet => iec-60320-c20
+# Opengear IM4216-2, IM4232-2: the console port is a DE-9, photo in https://www.digitalmountains.gr/product_pdf/pdf/3d2a2638-43b4-444e-95f4-c67a1fd71b24.pdf
+opengear-im4216-2 ; ac1bd2beaa00a8bb7f8e1b850de5bc67bccb11a0 ; ~ Console => de-9
+opengear-im4232-2 ; 1e4b42657cd4c9d8f0666b78fcab27e2aec23807 ; ~ Console => de-9
+# Legrand J06B0B: six rear outlets, https://nonprod.docs.rs-online.com/2873/0900766b813a5de7.pdf p2 (the eight outlet unit is the J08B0B)
+legrand-j06b0b ; 3aabbb54e0bab836d9d5c8c2edf48ee34f5382fe ; - Power Outlet 7 ; - Power Outlet 8
+# 16 個 3.5 吋槽、3U：https://store.ui.com/us/en/products/envr 寫「3U NVR with (16) 2.5/3.5” drive bays」，正面照片的寬高比也是 3U
+ubiquiti-enterprise-network-video-recorder ; c2c10305caa9263355aae64f35c4cb904b9f00ac ; u = 3
+fujitsu-primergy-tx1330-m4 ; 2483733d952ed25312b48e90d515974865b8be5b ; u = 4
+fujitsu-primergy-rx200-s8 ; 703ef6050d6760711ec1767442a1789162c07c56 ; - Serial
+# IBM System x3550 Type 7978 User's Guide, rear view: two Gigabit ports, one system management port, two USB
+ibm-system-x3550 ; 18a166b5611934c2c05944133b33fffb51dc78be ; > TenGig-E 1 => Gig-E 1 ; ~ Gig-E 1 => 1000base-t ; > TenGig-E 2 => Gig-E 2 ; ~ Gig-E 2 => 1000base-t ; + network Management => 100base-tx
+# IBM System x3650 Type 7979 Installation Guide, front and rear view: two Gigabit ports, one management port, four rear and two front USB
+ibm-system-x3650 ; 8bf5e4f2e01277233f1f33e5e7fa82b635215952 ; - Gig-E3 ; - Gig-E4 ; ~ BMC => 100base-tx ; - Front USB3 ; + console Rear USB3 => usb-a ; + console Rear USB4 => usb-a
+# 5298 V7 data sheet: 2 x 1500 W or 2000 W PSUs, 1+1; the rear photo shows two
+xfusion-5298-v7 ; 278698f3bae0e165e3926730763751e75fe961fa ; - PSU3 ; - PSU4
+# https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/12-year/DS212/enu/Synology_DS212_Data_Sheet_enu.pdf  (Gigabit LAN x1)
+synology-ds212 ; 14cf9338397a3123f1be987d1353b32dda831953 ; - LAN2
+# https://global.download.synology.com/download/Document/Hardware/DataSheet/DiskStation/13-year/DS213/enu/Synology_DS213_Data_Sheet_enu.pdf  (Gigabit LAN x1)
+synology-ds213 ; c2f2acfcd8cee2bdd902180cc7a32f256ee5d2da ; - LAN2
+# https://www.lancom-systems.com/fileadmin/download/LC-LX-7300/HWS_LX-7300_EN.pdf (power only by PoE at ETH1, no DC socket)
+lancom-lx-7300 ; d35c9e1bff9244f4344c1d6c885d076cf349b6f1 ; - PS1
+# docs.eltex-co.ru WEP-2L user manual 2.4.1 fig 2 + table 2: only GE (PoE), F button, LEDs; no console socket
+eltex-wep-2l ; 9ee3f61e38e5cd2ec0e946f1da447f0144bc1457 ; - console
+# datto D200 brochure photo of the connector side: USB, 5 RJ45, SFP, reset, DC; no console socket
+datto-d200 ; d3dbce34213dcc7b32103936254ecbe350e343f6 ; - Console
+# Supermicro X11SSD-F quick reference guide MNL-1831-QRG, "Back Panel I/O Connectors": only KVM, IPMI, power button and UID; the network ports belong to the MicroLP add-on card
+supermicro-mbd-x11ssd-f ; df2c1f7abf3b18eb88154925f0502538754d884b ; - Gig-E 1 ; - Gig-E 2
+# https://www.lancom-systems.com LANCOM OAP-1700B quick reference: power only by PoE at ETH1, no DC socket
+cisco-air-cap3502e-a-k9 ; b452063dd10adb855a1cf604c219f8836e83ab1f ; + power DC => dc-terminal
+# photo of the front: the console is the USB-C socket, no RJ-45 console, as on the other C9200CX models
+cisco-c9200cx-8pt-2g ; fae9ec188d96e38f0fa810ca2ca2a29b7228aee4 ; - Console ; ~ usb => usb-c
+# rear photo of the V2.0: no DE-9 serial port
+thomas-krenn-ra1112-asepn-v2-0 ; 17b47d8af985025c7a4b1d069957be55fd2af551 ; - Serial
+# HP 1810 Switch Series management guide p1-6: external 12 V DC adapter
+hpe-officeconnect-1810-8g ; 11233331b97073e0631a647111fe774d6d01c241 ; ~ PS1 => dc-terminal
+calix-e7-20 ; a80a22f350b9405ee80e16e86605944aef1203c5 ; + power DC {1..6} => dc-terminal
+# https://www.lancom-systems.com OAP-1700B quick reference: outdoor access point, power only by PoE at ETH1, no DC socket
+lancom-oap-1700b ; ad5e3c4ede12750945aac65c15eb54a59bcf5179 ; u = 0 ; shape = ap ; - PS1
+# https://eltex.ru/storage/upload_center/files/13/WLC-HW-50.pdf rear picture: no DE-9 socket
+eltex-wlc-hw-50 ; ff06a7490925b430a9c2644d8ef85451e802402f ; - Serial
+hikvision-ds-2cd2367g3-lis2uy-sl ; 64c7ffcae4cdebebb764acaf7cf768021289681f ; + power DC => dc-terminal
+hikvision-ds-2cd2387g2p-lsu-sl ; 80f24f2d00b9f6aa367b327850bac3fe3211c7a2 ; + power DC => dc-terminal
+hikvision-ds-2cd2387g3-lis2uy-sl ; 23aa4cac5f6805c6bfe91e343ffddcdbf23091f4 ; + power DC => dc-terminal
+hikvision-ds-2cd2t87g3-lis2uy-sl ; 3213be6ecc480d5f674180380efd57e068db6310 ; + power DC => dc-terminal
+hikvision-ds-2cd63c5g1-ivs ; be640fcebf57461295c4899f0f9c55b8d31eae7e ; + power DC => dc-terminal
+hilook-ipc-b121he-luc ; 26f5d9fd9f6832a0dc2b4135f0f8a81bebfbe1a8 ; + power DC => dc-terminal
+hilook-ipc-b141he-luc ; 8346f46703f4261858718aee08e0d793255551a8 ; + power DC => dc-terminal
+hilook-ipc-b180ha-luf ; 62e4c2e17cbed7c6b8868b4f6019a046636a4a96 ; + power DC => dc-terminal
+hilook-ipc-t221he-uc ; 7279a536cccbef65a18cf6ff4a4a98e4499b971a ; + power DC => dc-terminal
+hilook-ipc-t241he-uc ; 33741823e46dbf1ab74cf2393fe3c2d54039f573 ; + power DC => dc-terminal
+hilook-ipc-t260ha-luf ; 6e125413e0622204376b8ab8ec4e07ed3daa2e3b ; + power DC => dc-terminal
+hilook-ipc-t280ha-luf ; 99169b47606b66679c60ac7ae48456a3e586e86f ; + power DC => dc-terminal
+hyundai-hyu-1024 ; 75ee44205914ce53d448472b2780f84915c431c4 ; + power DC => dc-terminal
+hyundai-hyu-1025 ; 9d4fdd603fa3129959a7259d10b4a3ca9d654a54 ; + power DC => dc-terminal
+hyundai-hyu-1026 ; 001ca2d29cdbdd6923917c886cf3ef1f7930c570 ; + power DC => dc-terminal
+hyundai-hyu-1027 ; d0198397728dfc4944fcc34cd6eb7213123e3731 ; + power DC => dc-terminal
+hyundai-hyu-1028 ; e603292932a7fffd024ab6e3b11275e9fa5b6183 ; + power DC => dc-terminal
+hyundai-hyu-1029 ; e1210714d23129df939776ebbc29084f009cec4e ; + power DC => dc-terminal
+hyundai-hyu-1087 ; a0aff1e481843776e942a8c452467e62ecf355ea ; + power DC => dc-terminal
+hyundai-hyu-1137 ; 53eeb2e730354c4ff0b78128dd9e772657a5dacb ; + power DC => dc-terminal
+hyundai-hyu-668n ; 8dd705279764f916351d8ab77fd45c6167aeb5f5 ; + power DC => dc-terminal
+hyundai-hyu-931 ; 9887b70b8969d5c6ea86a60c76818f0e5916451c ; + power DC => dc-terminal
+hyundai-hyu-932 ; 46aea6d43471cf6a3a476157e1ca9f58d830964c ; + power DC => dc-terminal
+hyundai-hyu-934 ; 7f6f5ce0765d869835047900a0ece98f7a03819c ; + power DC => dc-terminal
+hyundai-hyu-952 ; 5cb1743d980f341bac272a0a549f2b944a8fd5d7 ; + power DC => dc-terminal
+hyundai-hyu-952-u ; de82bbc5698a3cb4cb7e7aca667a0d69f1840240 ; + power DC => dc-terminal
+hyundai-hyu-957 ; f83c5c5c3815bddf970de8af7d80a40fe68c2b4b ; + power DC => dc-terminal
+hyundai-hyu-958 ; 537220f0824cee0c7315c80c5d0375143b3684a4 ; + power DC => dc-terminal
+hyundai-hyu-962 ; a69dfd8a241ce9415f5bdedf7325a11a3659ac2b ; + power DC => dc-terminal
+hyundai-hyu-964 ; 5b9e7791ae55ac182025beb552d543a8383226b0 ; + power DC => dc-terminal
+hyundai-hyu-965 ; ab5f44433bb95fd61678726cc4a413c4e0602429 ; + power DC => dc-terminal
+hyundai-hyu-966 ; b5ba07b92d1dff103d9e394b26667d89665e95e9 ; + power DC => dc-terminal
+hyundai-hyu-968 ; bb2ca8801b3fc2ad91e3f143ded6b5f8b3d22814 ; + power DC => dc-terminal
+hyundai-hyu-969 ; 4e5192df9fcbbbc94905dcef965a9df0ee75a419 ; + power DC => dc-terminal
+hyundai-hyu-970 ; d887fd320cf689de7b9c7c3c4865ba1c7ffb1101 ; + power DC => dc-terminal
+# https://www.downloads.netgear.com XS728T hardware guide, rear figure: one AC inlet
+netgear-xs728t ; 9478542149f98954d33f264a2baf4ba6cd5061de ; - PSU2
+# rear figure of the backup HSM: C14 inlet
+thales-g5backup ; f22d74af173d2bcd3bc3564ac0e8e828aeea5e48 ; ~ Power => iec-60320-c14
+hpe-aruba-1830-8g ; d030e060949095936f45c06f99ba192da6d3d689 ; + power DC => dc-terminal
+# cnfgRX2540M4.pdf and the RX2540 M5 rear picture: no serial port at the back (option)
+fujitsu-primergy-rx2540-m4 ; d4a2362ee7739e3afcb86c844d32de01af568f91 ; - Serial
+fujitsu-primergy-rx2540-m5 ; 44a269014cd6ad57cbeb3a7f2cd4e87370dc839a ; - Serial
+# rear figure of the user guide: two Ethernet jacks, the second is shared with the management
+lenovo-thinkserver-rd230 ; 23be1912a11782f510655ebe5a8a6832f49e63d8 ; - XCC
+# https://global.uniview.com IPC542SE-DK-I0: DC 12 V, AC 24 V, PoE: a terminal, not a mains inlet
+uniview-ipc542se-dk-i0 ; 7b9ba179a38d1eb78f4f38f228a38ee107fb2c7c ; ~ AC IN => hardwired
+uniview-ipc542se-hdk-i0 ; 28ddaa3c7f309f2fd36666610dcff94aeee6275d ; ~ AC IN => hardwired
+uniview-ipc544se-dk-i0 ; 4eadb1180cc158801ffabe27efa1c615c006349f ; ~ AC IN => hardwired
+uniview-ipc568eb-dgk-i0 ; b35349284575913cc614054ecbcbe38e519d2640 ; ~ AC IN => hardwired
+uniview-ipc68188efw-x25-f40g-vh ; 84faab2d255265e4f2f8bfcc1ed596c14796dd4f ; ~ AC IN => hardwired

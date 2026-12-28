@@ -59,7 +59,7 @@ const join = (cells: (string | number | null | undefined)[]) => cells.map((c) =>
 export const formatPorts = (ports: ModelPort[]) => ports.map((p) => join([p.name, p.type, p.media, p.label, p.rear])).join("\n");
 export const formatPower = (power: ModelPower[]) => power.map((p) => join([p.name, p.max_w])).join("\n");
 
-const BAY_KINDS = ["pcie", "ocp", "boss", "uplink", "psu", "other"];
+const BAY_KINDS = ["pcie", "ocp", "boss", "uplink", "od", "fd", "psu", "other"];
 /** 送出去的插槽：代號與種類沒給的，後端依名稱產生 */
 export type BayInput = Partial<ModelBay> & { name: string };
 /** `was`：原本的插槽。名稱沒變的留著原本的代號與位置，裝在裡面的卡才認得回來 */

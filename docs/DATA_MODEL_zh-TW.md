@@ -128,6 +128,8 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - `name`、`fqdn`、`primary_ip_id`（外鍵 ip_addresses，use_alter）、`type`（`server`/`switch`/`router`/`firewall`/`ap`/`storage`/`ipmi`/`other`）、`vendor`、`model`、`serial`、`customer_id`、`custom_fields`。
 - 資產生命週期（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`，預設 `active`，由人維護）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。後兩個到期前會通知管理員，已除役的不通知。
 - 機架耳（migration 0274）：`rack_ears`（預設 `true`）記錄設備有沒有裝機架耳，只影響機櫃圖的畫法。
+- 直立安裝（migration 0282）：`side_mount`（可空，`left`/`right`，從 `rack_face` 那一面看）把長條 PDU 裝在機櫃側邊的走線空間，不佔 U 位。`side_col`（0 到 2）是第幾排，0 靠立柱；`side_u` 是下緣在第幾 U，`side_len` 是佔幾 U 高，`side_flip` 是電源線那一端朝下。`side_mount` 與 `u_position` 二選一，設定其中一個就清掉另一個。
+- 立起來擺（migration 0282）：`on_edge`（預設 `false`）記錄桌上型設備是立著擺的，例如層架上的 Mac mini，只影響機櫃圖的畫法。
 - 前蓋板（migration 0275）：`front_bezel`（可空）記錄可拆的前蓋板有沒有裝；空值照型號預設（隨機附的當作有裝，選購的當作沒裝），只影響機櫃圖的畫法。
 - 硬碟配置（migration 0278）：`front_layout`、`rear_layout`（可空，例如 `12x3.5`）記錄同一型號有好幾種機箱時這一台是哪一種；空值照型號預設，只影響設備圖。
 - 遠端管理位址（migration 0279）：`mgmt_address`（可空，最多 255 字）是人填的 iDRAC、iLO、IPMI、Intel vPro 等介面的 IP、主機名稱或 http / https 網址，不要求已登錄成 IP 記錄。從 IP 記錄對到的管理介面是讀取時推算的，不另外存。

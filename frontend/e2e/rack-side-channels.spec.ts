@@ -9,16 +9,21 @@ import { test, expect } from "@playwright/test";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
 
-test("800mm 機櫃外框比 600mm 寬、寬在兩側，設備區一樣寬", async ({ page }) => {
+test("800mm 機櫃外框比 600mm 寬、寬在兩側，設備區一樣寬", async ({ page, request }) => {
   await page.goto("/login");
   await page.getByPlaceholder(/帳號|Username/).fill("admin");
   await page.getByPlaceholder(/密碼|Password/).fill(ADMIN_PASS);
   await page.getByRole("button", { name: /登入/ }).click();
   await page.waitForURL((u: URL) => !u.pathname.includes("/login"));
+  // 第一個機房不一定有機櫃（別的測試會建機房）：從樣本機櫃所在的那間看
+  const r = await request.post("/api/v1/auth/login", { data: { username: "admin", password: ADMIN_PASS, realm: "local" } });
+  const headers = { Authorization: `Bearer ${(await r.json()).access_token}` };
+  const rack = (await (await request.get("/api/v1/racks?page_size=500", { headers })).json()).items.find((x: { name: string }) => x.name === "RACK-800");
+  test.skip(!rack, "需要 seed_e2e 的 RACK-800");
+  const room = await (await request.get(`/api/v1/locations/${rack.location_id}`, { headers })).json();
   await page.goto("/racks");
-  await page.waitForTimeout(800);
   await page.locator(".n-base-selection").first().click();
-  await page.locator(".n-base-select-option").first().click();
+  await page.locator(".n-base-select-option").filter({ hasText: room.name }).first().click();
   await page.locator(".rack-row .rack-frame").first().waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);
 

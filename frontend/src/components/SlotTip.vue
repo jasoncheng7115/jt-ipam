@@ -3,15 +3,15 @@
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { NPopover, NSpin } from "naive-ui";
-import { cardsThatFit, type CardFit, type DeviceBay } from "@/api/deviceCards";
+import { cardsThatFit, isDriveBay, type CardFit, type DeviceBay } from "@/api/deviceCards";
 
 const props = defineProps<{ bay: DeviceBay | null; /** 插槽在畫面上的位置 */ at: DOMRect | null; /** 可以按下去安裝 */ admin?: boolean }>();
 const { t } = useI18n();
 const fit = ref<CardFit | null>(null), failed = ref(false);
 watch(() => props.bay, async (b) => {
   fit.value = null; failed.value = false;
-  if (!b || b.card) return;
-  try { const r = await cardsThatFit(b.kind, b.height); if (props.bay === b) fit.value = r; }
+  if (!b || b.card || b.covered_by) return;
+  try { const r = await cardsThatFit(b.kind, b.height, b.room); if (props.bay === b) fit.value = r; }
   catch { if (props.bay === b) failed.value = true; }
 }, { immediate: true });
 </script>
@@ -22,16 +22,18 @@ watch(() => props.bay, async (b) => {
       <div class="st-h"><b>{{ bay.label }}</b><span v-if="bay.height">{{ t(`cards.h_${bay.height}`) }}</span></div>
       <template v-if="bay.card">
         <div>{{ `${bay.card.card.manufacturer} ${bay.card.card.model}`.trim() }}</div>
+        <div v-if="bay.card.card.description" class="st-dim">{{ bay.card.card.description }}</div>
         <div v-if="bay.card.serial" class="st-dim">S/N {{ bay.card.serial }}</div>
         <div v-for="p in bay.card.ports" :key="p.id" class="st-row"><span>{{ p.name }}</span><span class="st-dim">{{ p.cables.map((c) => c.far && `→ ${c.far}`).filter(Boolean).join(" ") }}</span></div>
       </template>
+      <div v-else-if="bay.covered_by" class="st-dim" data-testid="slot-tip-covered">{{ t("cards.covered", { card: bay.covered_by }) }}</div>
       <template v-else>
-        <div v-if="fit" class="st-dim" data-testid="slot-tip-total">{{ t("cards.fit_total", { n: fit.total }) }}</div>
+        <div v-if="fit" class="st-dim" data-testid="slot-tip-total">{{ t(isDriveBay(bay.kind) ? "cards.fit_total_drives" : "cards.fit_total", { n: fit.total }) }}</div>
         <n-spin v-else-if="!failed" size="small" />
         <div v-for="x in fit?.types ?? []" :key="x.type" class="st-row" :data-testid="`slot-tip-${x.type}`">
           <span>{{ t(`cards.type_${x.type}`) }}<small v-if="x.speeds.length" class="st-dim">{{ x.speeds.join(" ") }}</small></span><b>{{ x.n }}</b>
         </div>
-        <div v-if="admin" class="st-dim st-foot">{{ t("cards.fit_click") }}</div>
+        <div v-if="admin" class="st-dim st-foot">{{ t(isDriveBay(bay.kind) ? "cards.fit_click_drives" : "cards.fit_click") }}</div>
       </template>
     </div>
   </n-popover>

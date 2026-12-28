@@ -14,6 +14,20 @@ export function descColumnsFor(width: number, max = 3): number {
   return width >= DESC_THREE_COLUMNS_MIN ? Math.min(3, max) : Math.min(2, max);
 }
 
+/** 元素目前的高度（px）；還沒出現是 0 */
+export function useElHeight(el: Ref<HTMLElement | null>) {
+  const height = ref(0);
+  let ro: ResizeObserver | null = null;
+  watch(el, (n) => {
+    ro?.disconnect();
+    if (!n || typeof ResizeObserver === "undefined") return;
+    ro = new ResizeObserver(() => { height.value = n.offsetHeight; });
+    ro.observe(n);
+  }, { flush: "post", immediate: true });
+  onBeforeUnmount(() => ro?.disconnect());
+  return height;
+}
+
 export function useDescColumns(el: Ref<HTMLElement | { $el?: HTMLElement } | null>, max = 3) {
   const cols = ref(max);
   let ro: ResizeObserver | null = null;

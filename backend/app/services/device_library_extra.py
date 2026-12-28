@@ -39,7 +39,9 @@ CONSOLE = {"con": ("rj-45", "Console"), "de9": ("de-9", "Serial"), "usbc": ("usb
            "usbmini": ("usb-mini-b", "USB Console"), "usbmicro": ("usb-micro-b", "USB Console")}
 POWER = {"c14": "iec-60320-c14", "c20": "iec-60320-c20", "c6": "iec-60320-c6", "c8": "iec-60320-c8", "dc": "dc-terminal", "hard": "hardwired",
          "n515p": "nema-5-15p", "n520p": "nema-5-20p", "l520p": "nema-l5-20p", "l530p": "nema-l5-30p", "l620p": "nema-l6-20p", "l630p": "nema-l6-30p",
-         "cee16": "iec-60309-2p-e-6h", "cee32": "iec-60309-2p-e-6h"}
+         "cee16": "iec-60309-2p-e-6h", "cee32": "iec-60309-2p-e-6h", "pd": "usb-c", "n530p": "nema-5-30p", "n615p": "nema-6-15p", "n620p": "nema-6-20p",
+         "l1520p": "nema-l15-20p", "l1530p": "nema-l15-30p", "l2120p": "nema-l21-20p", "l2130p": "nema-l21-30p", "cs8365": "cs8365c",
+         "cee16n": "iec-60309-3p-n-e-6h", "cee32n": "iec-60309-3p-n-e-6h", "cee63n": "iec-60309-3p-n-e-6h"}
 OUTLET = {"c13": "iec-60320-c13", "c19": "iec-60320-c19", "n515r": "nema-5-15r", "n520r": "nema-5-20r", "l630r": "nema-l6-30r", "schuko": "ita-f"}
 _BAYS = {"drives": "Drive Bay {}", "sff": "2.5\" Drive Bay {}", "od": "5.25\" Bay {}", "fd": "External 3.5\" Bay {}", "slim": "Slim Bay {}", "pcie": "PCIe Slot {}", "cards": "Slot {}", "fans": "Fan {}", "psus": "PSU {}"}
 
@@ -441,7 +443,6 @@ FIXES: dict[tuple[str, str], dict[str, Any]] = {
     ("lancom-ln-1700ue", "82c294e2b66732c140be3e2126a54ca261e79ead"): {"u_height": 0.0, "shape": "ap"},
     ("lancom-ln-1702", "b799db8292928b565f60ce9abba4869a28494d45"): {"u_height": 0.0, "shape": "ap"},
     ("lancom-ln-1702b", "279e4927bbe1c52ad6cda047f67790f654c581b8"): {"u_height": 0.0, "shape": "ap"},
-    ("lancom-oap-1700b", "ad5e3c4ede12750945aac65c15eb54a59bcf5179"): {"u_height": 0.0, "shape": "ap"},
     ("mikrotik-wap-r-ac", "78fcf98d6a7a068c565738329feba268d62d0ede"): {"u_height": 0.0, "shape": "ap"},
     # 口袋大小的路由器，上游寫成 1U：https://www.gl-inet.com/products/gl-ar150/
     ("gl-inet-gl-ar150", "4263c11af5334f3b6140e94948eef669e45ed4c0"): {"u_height": 0.0, "shape": "desk"},

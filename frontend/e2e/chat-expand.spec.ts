@@ -7,7 +7,7 @@ import { test, expect } from "@playwright/test";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
 
-const BASE = "http://127.0.0.1:5199";
+const BASE = process.env.E2E_BASE_URL || "http://127.0.0.1:5199";
 
 test("AI 對話放大／還原切換", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
