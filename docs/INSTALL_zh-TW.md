@@ -503,14 +503,16 @@ OS 版本。沒有安裝時探測照常運作，只是認得比較少。
 ### 裝置型號庫（選用）
 
 設備的高度、連接埠與電源來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0，公眾領域），在「裝置 → 型號」頁使用。
-它沒有的常見型號由 jt-ipam 補上，隨升級更新，每週更新不會動到。
+它沒有的常見型號由 [jt-ipam 專案](https://github.com/jasoncheng7115/jt-ipam)補上。兩個來源都在 GitHub，每週檢查時各自更新；其中一個連不到，不影響另一個。
 
-- 設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
+- 所有擬真圖與線稿均為 jt-ipam 專案自有繪製。設備圖依公開的產品規格繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
+- 每次更新都會先自動審核，不需要人工確認。高度、連接埠數、電源、插座、重量或功率變得不合理，或會改掉 jt-ipam 查證過的規格時，保留原本的資料，並列在「型號」頁上方。
+- jt-ipam 自己補的型號與更正也以 CC0 釋出，可以自由取用。
 - `jt-ipam.sh install` 與 `upgrade` 會匯入隨附的一份，不需要網路。
 - `jt-ipam-device-library-refresh.timer` 每週二檢查一次，只下載有變動的型號（需要對外 HTTPS 連到 `api.github.com` 與
   `raw.githubusercontent.com`）。GitHub 對匿名請求每個對外位址每小時限 60 次，遇到上限會在一小時後重試。
   「型號」頁可以關掉自動更新或立即更新；系統診斷在沒安裝、或太久沒更新成功時會提出警告。
-- 離線主機：在另一台連得到網路的 jt-ipam 匯出，複製過去再匯入。
+- 離線主機：在另一台連得到網路的 jt-ipam 匯出，複製過去再匯入。舊版匯出的檔案新版收得進來；新版匯出的檔案舊版不收，請先升級離線主機。
 
 ```bash
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library export /tmp/device-library.json.gz'
@@ -1006,7 +1008,8 @@ curl -fsSL https://ipam.example.com/api/v1/sunshine/pc-setup.sh | bash
 |---|---|
 | KDE Plasma 不再詢問 Sunshine 要不要分享畫面 | 把 Sunshine 加進 KDE 的允許清單（`kde-authorized`），KDE 自己的遠端桌面伺服器也用這個清單 |
 | `capture = kwin` 改成 `capture = portal` | Plasma 6.8 起，Flatpak 版的 Sunshine 不能再用 `kwin`。只在 Flatpak 版而且設成 `kwin` 時才改 |
-| 加上看守服務 `jt-ipam-sunshine-watch` | 2026.1106 之前的 Sunshine 可能漏接桌面的回覆，然後永遠等下去（[上游已修正](https://github.com/LizardByte/Sunshine/pull/6044)）。卡住約 15 秒就重新啟動 Sunshine；更新到修正的版本後自己停用 |
+| 加上看守服務 `jt-ipam-sunshine-watch` | 2026.1106 之前的 Sunshine 可能漏接桌面的回覆，然後永遠等下去（[上游已修正](https://github.com/LizardByte/Sunshine/pull/6044)）。卡住約 15 秒就重新啟動 Sunshine。已修正的版本不會被重新啟動 |
+| 同一個服務在連線結束後把聲音還給這台電腦 | 連線時 Sunshine 會把聲音送到自己的虛擬裝置。連線開始時螢幕是關著的，或 Sunshine 被重新啟動過，它就不會切回來，電腦會一直沒有聲音。沒有人連線時由這個服務切回原本的裝置；連線中不會更動 |
 | 設定跟著桌面啟動、重新啟動 Sunshine、測試連接埠 | 沒有要改的東西就不會重新啟動，不影響正在使用的人 |
 
 - 執行之後，Sunshine 看畫面、操作鍵盤滑鼠都**不會再問 PC 前面的人**。連線仍然要先配對，而且要在 jt-ipam 的名單裡。

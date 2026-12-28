@@ -2,14 +2,22 @@
 /** 型號的設備圖（自己畫的）。給規格直接畫；只有 id 時先讀型號。`stretch`：撐滿外框（機櫃圖）。 */
 import { computed, ref, watch } from "vue";
 import { cachedDeviceModel } from "@/api/deviceModels";
-import { hasBezel, plateOf, type PlateModel } from "@/faceplate";
-import { CHASSIS_W, PANEL_W } from "@/faceplate/draw";
+import { faceSizes, hasBezel, plateOf, type PlateModel } from "@/faceplate";
+import { CHASSIS_W, PANEL_W, type SlotCard } from "@/faceplate/draw";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 
 const props = defineProps<{ model?: PlateModel | null; modelId?: string; side?: "front" | "rear"; hideName?: boolean; stretch?: boolean; noEars?: boolean;
+  /** 正面與背面擺在一起時：[最大寬, 最高]。兩面用同一個比例縮放，有天線、一面比較高的設備才不會一大一小 */
+  fit?: [string, string];
   /** 前蓋板：畫蓋上的樣子。`bezelSet` 是裝置上的設定（null＝照型號預設），`bezel` 是現在要不要蓋 */
-  bezel?: boolean; bezelSet?: boolean | null }>();
-const emit = defineEmits<{ (e: "bezel", has: boolean): void }>();
+  bezel?: boolean; bezelSet?: boolean | null;
+  /** 這一台的硬碟配置（沒給就照型號預設） */
+  layout?: PlateModel["layout"];
+  /** 裝在插槽裡的擴充卡；`tips` 是滑過插槽與卡片插孔時的說明，`active` 是要框起來的插槽 */
+  cards?: SlotCard[]; tips?: Record<string, { text: string; ports?: Record<number, string> }>; active?: string | null; /** 按得下去的插槽（空槽）：發出 slot */ clickable?: string[];
+  /** 滑過插槽時由外面顯示提示框（發出 hover），這裡就不放瀏覽器自己的小提示 */
+  popup?: boolean }>();
+const emit = defineEmits<{ (e: "bezel", has: boolean): void; (e: "slot", key: string): void; (e: "hover", key: string | null, at: DOMRect | null): void }>();
 const { plateStyle } = usePlateStyle();
 const loaded = ref<PlateModel | null>(null);
 watch(() => props.modelId, async (id) => {
@@ -17,31 +25,48 @@ watch(() => props.modelId, async (id) => {
   const m = id ? await cachedDeviceModel(id) : null;
   if (id === props.modelId) loaded.value = m;
 }, { immediate: true });
-const spec = computed(() => props.model ?? loaded.value);
+const spec = computed<PlateModel | null>(() => { const m = props.model ?? loaded.value; return m && props.layout ? { ...m, layout: props.layout } : m; });
 /** 這台有沒有裝蓋板（型號有畫蓋板、而且裝置設定或型號預設是有裝） */
 const fitted = computed(() => !!spec.value && hasBezel(spec.value, props.bezelSet));
 watch(fitted, (v) => emit("bezel", v), { immediate: true });
-const plate = computed(() => (spec.value && plateStyle.value !== "off" ? plateOf(spec.value, props.side ?? "front", plateStyle.value, !props.noEars, !!props.bezel && fitted.value) : null));
+const plate = computed(() => (spec.value && plateStyle.value !== "off" ? plateOf(spec.value, props.side ?? "front", plateStyle.value, !props.noEars, !!props.bezel && fitted.value, props.cards) : null));
 /** 機箱比含機架耳的面板窄：不撐滿時兩側留白，正面、背面並排看才是同一個比例 */
 const view = computed(() => {
   const p = plate.value!, pad = !props.stretch && p.w === CHASSIS_W ? (PANEL_W - CHASSIS_W) / 2 : 0;
   return `${-pad} 0 ${p.w + 2 * pad} ${p.h}`;
+});
+const fitStyle = computed(() => {
+  if (!props.fit || !spec.value || !plate.value) return undefined;
+  const { w, h } = faceSizes(spec.value), [, , own] = view.value.split(" ").map(Number), share = Math.min(1, own / w);
+  return { width: `${share * 100}%`, maxWidth: `calc(min(${props.fit[0]}, ${props.fit[1]} * ${w / h}) * ${share})`, maxHeight: "none" };
 });
 const label = computed(() => (spec.value ? `${spec.value.manufacturer} ${spec.value.model}` : ""));
 </script>
 
 <template>
   <svg v-if="plate" class="faceplate" :class="{ 'fp-narrow': stretch && plate.w <= 430 }" :viewBox="view" :preserveAspectRatio="stretch && plate.w > 430 ? 'none' : 'xMidYMid meet'"
-       role="img" :aria-label="label" data-testid="faceplate">
+       role="img" :style="fitStyle" :aria-label="label" data-testid="faceplate">
     <path v-for="(s, i) in plate.shapes" :key="i" :d="s.d" :fill="s.fill" :stroke="s.stroke" :stroke-width="s.sw" />
     <text v-if="plate.name && !hideName" :x="plate.name.x" :y="plate.name.y" :font-size="plate.name.size" :fill="plate.name.fill"
           font-weight="600" font-family="sans-serif" dominant-baseline="central"
           v-bind="label.length * plate.name.size * 0.58 > plate.name.max ? { textLength: plate.name.max, lengthAdjust: 'spacingAndGlyphs' } : {}">{{ label }}</text>
+    <template v-if="tips || active">
+      <rect v-for="s in plate.slots" :key="s.key" :x="s.x" :y="s.y" :width="s.w" :height="s.h" fill="transparent" :class="{ 'fp-active': s.key === active, 'fp-click': clickable?.includes(s.key) }" :data-slot="s.key" @click="clickable?.includes(s.key) && emit('slot', s.key)"
+            @mouseenter="(e: MouseEvent) => emit('hover', s.key, (e.currentTarget as Element).getBoundingClientRect())" @mouseleave="emit('hover', null, null)">
+        <title v-if="!popup && tips?.[s.key]">{{ tips[s.key].text }}</title>
+      </rect>
+      <rect v-for="s in plate.cardSockets" :key="`${s.bay}-${s.no}`" :x="s.x" :y="s.y" :width="s.w" :height="s.h" fill="transparent" :data-socket="`${s.bay}-${s.no}`">
+        <title v-if="tips?.[s.bay]?.ports?.[s.no]">{{ tips[s.bay].ports![s.no] }}</title>
+      </rect>
+    </template>
   </svg>
 </template>
 
 <style scoped>
 .faceplate { display: block; max-width: 100%; }
 /* 窄的設備放在機櫃裡：兩側露出來的類型底色壓暗，不搶過設備本身 */
+.fp-click { cursor: pointer; }
+.fp-click:hover { stroke: #2080f0; stroke-width: 2.4; }
+.fp-active { stroke: #2080f0; stroke-width: 2.4; }
 .fp-narrow { background: rgba(13, 17, 23, 0.62); }
 </style>

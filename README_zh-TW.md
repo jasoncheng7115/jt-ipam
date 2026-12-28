@@ -1,4 +1,4 @@
-# jt-ipam v1.0.35
+# jt-ipam v1.0.36
 
 ### 為整合而生的 IPAM
 
@@ -335,4 +335,4 @@ AGPL-3.0-or-later｜商業支援請聯繫 Jason Tools。
 ### 設備圖
 
 設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
-型號的高度、連接埠與電源等規格來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0）。它沒有的常見型號，由 jt-ipam 依原廠公開的規格補上。
+型號的高度、連接埠與電源等規格來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0）。它沒有的常見型號，由 [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) 依原廠公開的規格補上，這些型號與更正同樣以 CC0 釋出。兩個來源每週都會各自更新。所有擬真圖與線稿均為 jt-ipam 專案自有繪製。

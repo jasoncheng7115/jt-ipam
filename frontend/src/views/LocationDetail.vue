@@ -271,14 +271,14 @@ const canEditPlan = computed(() => !!auth.me?.is_admin || auth.canCreate("locati
           <div class="ld-grid">
             <div>
               <div class="ld-sec">{{ t("location_detail.floor_plan") }}</div>
-              <RackFloorPlan :location-id="id" :can-edit="false" @select="pickRack" />
+              <RackFloorPlan :location-id="id" :can-edit="false" compact @select="pickRack" />
               <div class="hint">{{ t("location_detail.floor_hint") }}</div>
             </div>
             <div>
               <div class="ld-sec">{{ t("location_detail.selected_rack") }}</div>
               <template v-if="selRow">
                 <div class="ld-sel" data-testid="ld-selected-rack">
-                  <div style="max-width: 200px"><RackDiagram v-if="rackDiagram" :diagram="rackDiagram" compact bare :controls="false" :show-legend="false" /></div>
+                  <div style="width: 200px; max-width: 100%"><RackDiagram v-if="rackDiagram" :diagram="rackDiagram" compact bare :controls="false" :show-legend="false" /></div>
                   <div style="flex: 1">
                     <div class="ld-name">{{ selRow.name }}</div>
                     <div>{{ t("location_detail.devices") }}：{{ selRow.devices }}</div>
@@ -313,7 +313,7 @@ const canEditPlan = computed(() => !!auth.me?.is_admin || auth.canCreate("locati
 
         <!-- 平面配置 -->
         <n-tab-pane name="plan" :tab="t('location_detail.tab_plan')" display-directive="show:lazy">
-          <RackFloorPlan :location-id="id" :can-edit="canEditPlan" @select="openRack" />
+          <RackFloorPlan :location-id="id" :can-edit="canEditPlan" :title="loc?.name" @open="openRack" />
         </n-tab-pane>
 
         <!-- 機櫃 -->

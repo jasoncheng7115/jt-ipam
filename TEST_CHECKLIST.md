@@ -2398,6 +2398,9 @@ Disconnecting, restoring and faults:
   setup" in "Sunshine settings" and run it on the PC; every line is ok or done. A second run does not restart Sunshine; `--check` changes
   nothing and `--undo` restores. Then restart Sunshine at least 10 times **with nobody touching the PC**: it must accept connections again
   within 2 minutes every time
+- [ ] **Sound returns to the PC after a Sunshine connection** (`tests/test_sunshine_pc_setup.py`, plus a real KDE PC): connect with the screen
+  of the PC off, turn it on, disconnect; within about 15 seconds the default output is the PC's own device again. During a connection
+  the sound stays with the remote side, and `systemctl --user restart` of Sunshine during a connection does not leave the PC silent
 - [ ] **PC on, Sunshine not running**: check, pairing and connecting all say "answers, but Sunshine is not running" and open the Linux setup
   command; with the PC off they say it cannot be reached
 - [ ] **T14 headless boot**: cold boot without a monitor, connect, and note whether there is a picture
@@ -2933,9 +2936,19 @@ Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_s
 - [ ] Nexus 9336C-SE1 shows six fan modules and Celestica D4040 five (`faceplate.test.ts`)
 - [ ] Meraki MS210-24 and ProCurve 2824 show one AC inlet and a redundant power connector; on Opengear OM2248 the front USB ports and USB A to H are found on the right side (`faceplate.test.ts`, `locate.test.ts`)
 - [ ] Arista 7160-48YC6 and Nokia 7220 IXR-D3L have one power supply at each end of the rear; Dell N3248TE has management and console on the front and two stacking ports on the rear; Juniper SRX300 is a desktop device with a DC jack; FortiAnalyzer 3100G shows 16 drives (`faceplate.test.ts`)
-- [ ] A fibre enclosure such as FS FHD-1UFCE shows its four slots (`faceplate.test.ts`)
+- [ ] Desktop devices (TP-Link TL-SG108, Zyxel ATP200, Palo Alto PA-415) have the case colour of the real device, with the ports and the power inlet of the rear in the right place
+- [ ] After the upgrade the Citrix SDX-14000 is 2U, the Inelt SPI-UPS-33-010 0U, the MikroTik RB1200 1U, and the console of the Infoblox TE-1410 a DB9 (`test_device_library.py`)
+- [ ] The drawing of a vertical power strip (Raritan PX3-5516, APC AP8858) shows every outlet with C13 and C19 told apart, and stays readable and inside the model window (`library-kinds.spec.ts`)
+- [ ] Outlets named in a drawing are found by name; both supplies of a Siemens SCALANCE XB216 sit on its one terminal block (`locate.test.ts`)
+- [ ] DIN rail devices (Moxa EDS-G308, PLANET IGS-5225), a blade (Dell PowerEdge M640) and a mainboard (Supermicro X12SCA-5F) show a drawing
+- [ ] A fibre enclosure without a hand-written drawing shows the slots of its specification (`faceplate.test.ts`)
 - [ ] Front bezel: with no setting, the rack diagram draws the bezel of a FlashArray//X70 R5 and not that of an R760; it appears on the R760 after choosing "Fitted" in the device form; models without a bezel have no "Front bezel" field (`test_rack_ears.py`, `faceplate.test.ts`)
 - [ ] Front bezel: "Open bezels" in the toolbar shows all drives, and the choice is kept after a reload; pointing at one device switches only that one; the rear view does not change
+- [ ] Bezel and drive layout: on the models page open the large view of a Dell R740; the drives behind the hexagons of "Front (bezel)" match the front below. Choose 16 × 2.5" at the top: front and bezel both change to upright 2.5" bays (`faceplate.test.ts`, `library-thumbs.spec.ts`)
+- [ ] Planned power: the models page shows numbers in the "Planned power" column; the form says whether the value is stated by the maker or estimated; your own number is not overwritten by library updates (`test_device_library.py`)
+- [ ] Planned power on devices: the maker's figure is copied to the device, an estimate is not, and an existing planned power is left alone
+- [ ] Expansion slots: every slot can be clicked next to the drawing; slots without a position are listed in a row below it and open the card picker as well
+- [ ] Enter `javascript:alert(1)` as the remote management address: the message says what can be entered (three languages)
 - [ ] After an upgrade `devices.front_bezel` is empty and the rack diagram follows the model default (migration 0275)
 - [ ] Each maker has one spelling in the library (GL.iNet, ASRock Rack, DrayTek); a library imported before the upgrade is merged too (`test_device_library.py`)
 - [ ] Series drawings: models of one series with different port counts (Catalyst 2960X with 24 and 48 ports) look the same and each has the right number of ports; ports that the template does not mention are still drawn (`faceplate.test.ts`)
@@ -2949,14 +2962,70 @@ Automated: `tests/test_device_library.py`, `test_device_models.py`, `test_rack_s
 - [ ] Multi-node models (Dell C6400) show four nodes on the rear and 24 bays on the front; the blades of FX2 stay on the front; QXS-424 has 24 bays on the front and two controllers on the rear
 - [ ] `locateDrives`: bay 1 is below bay 0 on Dell R540, bay 2 is right of bay 1 on Synology RS2421+, bay 1 is above bay 0 on Supermicro; the rear bays of R740xd are 24 to 27 (`locate.test.ts`)
 - [ ] A tape library (StoreEver MSL2024) has no disk bays on the front and two tape drives on the rear; ML350 Gen10 shows eight upright slots; the ports of Extreme VSP-7254XSQ and A10 Thunder 4440 are on the front
-- [ ] Industrial chassis: IPC-610-H can be found in the library and shows three 5.25-inch bays and one 3.5-inch bay on the front and 15 upright slots on the rear; ACP-4360 has exactly six trays; IPC847E shows its network ports on the rear
+- [ ] Industrial chassis: RACK-305G can be found in the library and shows three 5.25-inch bays and one 3.5-inch bay on the front and 15 upright slots on the rear; ACP-4360 has exactly six trays; IPC847E shows its network ports on the rear
+- [ ] Models seen from one side only: the other side has the remaining ports and the power inlet, and nothing is drawn twice (all ports of the SonicWall TZ470 are on the rear); both power inlets of the MikroTik CCR1016-12S-1S+ have a place (`locate.test.ts`)
+- [ ] Large chassis: line card slots, fan trays and power supplies of Catalyst 9410R, 6509-E and Nexus 9508 are where they are on the real device, and keep their shape in a 42U rack
+- [ ] Rear of the Arista DCS-7060DX5-32-F has red fan frames and the -R model blue ones; the whole rear of the Extreme 4220 is purple (`faceplate.test.ts`)
+- [ ] The library update asks GitHub only for the list of the model folder; when that list is cut off it asks maker by maker, skips makers that did not change, and leaves the rest for the next run with the data unchanged (`test_device_library.py`)
+- [ ] Library correction: the Catalyst 4503 is 7U
+- [ ] Automatic check of library updates (`test_device_library_review.py`): an update that turns the height into 0U, loses all ports or changes the weight many times over is not taken and the installed data stays; 1U to 2U and a few more ports are taken; nothing undoes our corrections
+- [ ] Second update source (`test_device_library_own.py`): when the jt-ipam list on GitHub is newer, new models appear without an upgrade; when it is older, incomplete or cannot be downloaded, the installed one stays; when one source fails, the other is still updated
+- [ ] After changing `device_models_extra.txt`, run `python -m app.cli.device_library stamp`; a test fails when the revision line was not renewed
+- [ ] With updates turned off, `python -m app.cli.device_library update` prints "disabled" without an error
+- [ ] The Models page links both sources with the date of their data and states "All realistic and line drawings are original work of the jt-ipam project." (`e2e/library-thumbs.spec.ts`)
+- [ ] Clicking a drawing on the Models page or in the library enlarges it with front and rear; a model with an uploaded picture shows that picture; nothing overflows at phone width (`e2e/library-thumbs.spec.ts`)
+- [ ] Pages of devices linked to a model (switch, firewall, server, UPS) show the front and rear drawing; without expansion slots only the drawing; nothing when device drawings are turned off (`e2e/device-drive-layout.spec.ts`)
+- [ ] Drive bays: choosing 12 × 3.5 in for a Dell R750 on the device page changes the drawing at once, stays after a reload and shows in the rack diagram; the edit window offers the same choices; another model goes back to its default; only administrators can change it (`test_rack_ears.py`, `layouts.test.ts`, `e2e/device-drive-layout.spec.ts`)
+- [ ] Remote management address: an IP address, host name, URL with a port and IPv6 can be saved and open in a new tab from the device page; `javascript:`, `ftp://` and URLs with credentials are refused; clearing it removes the link (`test_device_mgmt_link.py`, `e2e/device-mgmt-link.spec.ts`)
+- [ ] Remote management found automatically: IPs named `<device>-idrac`, `idrac-<service tag>` or `ILO<serial>`, or with the MAC address of the iLO port, are listed; those of other devices and of networks the user cannot see are not; one equal to the entered address is not listed twice (`test_device_mgmt_link.py`)
+- [ ] The remote management address can be imported and exported, the AI tool get_device returns it, and the IP change assessment lists devices that hold the old address (`test_device_mgmt_link.py`, `test_device_import.py`)
+- [ ] Room view (one card) and dashboard: the name is centred over the rack body, also with group labels, rear labels, another zoom and a long name (`e2e/rack-room-align.spec.ts`)
+- [ ] The rack thumbnail at the top right of a device page is complete, without a scroll bar, for an 80 cm rack, a 42U rack and shelving (`e2e/device-drive-layout.spec.ts`)
+- [ ] In the library browser type a maker on the left, choose it, then clear the text: the list returns to all makers (`e2e/library-thumbs.spec.ts`)
+- [ ] Tall devices (VigorAP 903, a desktop NAS, Vigor2926ac) show front and rear side by side at one scale in the large view; rack devices one below the
+  other; narrow screens wrap (`e2e/library-thumbs.spec.ts`)
+- [ ] Models with power inlets do not show "-" as power; check the CASwell CAR-6011 and Dell MD3200, and that a device with the model gets its power ports
+  (`test_device_library.py`)
+- [ ] Clicking the device count on the Models page opens the device list with only that model and the same number, with a tag naming the model; closing the tag shows all devices again; only devices the user can see are listed (`test_device_lifecycle.py`, `e2e/library-thumbs.spec.ts`)
+- [ ] Switching between list and thumbnails in the library keeps the ticked models, paging and filters work, and the choice is remembered (`e2e/library-thumbs.spec.ts`)
+- [ ] Drawings with measured positions: coordinates are not mistaken for macro names, and models with slots or fans in their specification are drawn as written (`faceplate.test.ts`)
+- [ ] Held updates are not downloaded again every week and a moved file does not remove the model; they are checked again when the library or the rules change; a mass removal is not followed
+- [ ] The Models page shows the number of held updates and lists model, type and reason (Chinese, English, Japanese); nothing is shown when there are none
+- [ ] The bundled library passes the single-entry checks; after changing a limit, run a real GitHub update and look at what is held
+- [ ] Library corrections: the ASA 5585-X is 2U and the IE-4010 1U; the Meraki MS130-12X has 12 RJ-45 ports; the HPE 1920S-48G has 48 RJ-45 and 4 SFP; the uplinks of the Juniper QFX3500 are 40G; the HPE external LTO drive cannot take a rack unit
+- [ ] 48-port switches (Extreme 5320-48P-8XE, Meraki MS390-48P, UniFi Switch 48 Gen1) show sockets of the same size as other models, not squeezed to a line
+- [ ] Low desktop devices (Ubiquiti ER-X, Netgear GS108, MikroTik hEX S) show square RJ-45 sockets, not flat ones, both in the library and in a rack
+- [ ] Fibre panels: ghipsystems GS5108-1471-E shows eight blue couplers under coloured wavelength labels, NETWORK left and EXTENSION right; the ADVA F7/48CSM shows 2 x 24 blue couplers
+- [ ] Library corrections: Check Point QLS250 and Certa C400R are 2U; the APC BN450M is a desktop unit with six outlets; Aten PE6108 and PE8108 have a C20 inlet; LAN 3 of the Buffalo TS5420 is the 10GbE port
 - [ ] The notice about device drawings (our own, not manufacturer images) is in the library window, the model editor and the version page, and in the README, the installation guide and the website
+- [ ] Removable power supplies: add a device and choose the Dell PowerEdge R740; it shows 2 power supplies and the "Power ports" number. By default PSU-1 and PSU-2 are created, 1 creates only the first and 0 none; applying again does not make it four (`test_device_models.py`, `e2e/power-slots.spec.ts`)
+- [ ] A model that lists its power supplies (R640) follows the list and has no "Power ports" number; an account that is not an administrator does not see the number
+- [ ] Editing the R740 model: the power field is empty and the note below says that 2 power supply slots are used; the model list shows 2 power supplies, and sorting the library by power matches the numbers shown
+- [ ] After the upgrade (0276) the Models page shows the number of expansion cards and power modules (over two thousand) without network access; empty `module_library` by hand and run `device_library update --bundled` to get them back
+- [ ] A model with an edited specification keeps its ports and power supplies after the upgrade and only gets the slots; a PATCH from an old page that sends only ports does not clear the slots (`test_device_library.py`, `test_device_models.py`)
+- [ ] Online update: only changed cards are downloaded; when the list of cards is missing or cut off, models are still updated and the installed cards stay (`test_device_library.py`)
+- [ ] Offline: a file from the previous version (format 2) is accepted, its slots get a key and a kind, and the installed cards stay; after an export and import with this version the number of cards is the same
+- [ ] Drawings do not change with the upgrade: slots stored as names and slots with details are drawn the same (`locate.test.ts`)
 - [ ] An uploaded picture takes precedence over the drawing, and deleting it brings the drawing back; choosing a model downloads no picture from GitHub
 - [ ] Find space: units taken by a device or a reservation are not free; incomplete power data shows "Unknown"; a hint appears when a device in the rack has no U position
 - [ ] Reserve: hatching and name on the diagram; dragging another device there or entering that U in the device dialog is refused and names the reservation
 - [ ] An expired reservation no longer holds the space; placing a device from a reservation ends it and the device is in that position
 - [ ] Read-only account: sees reservations of the racks it can see, without reserve, place or delete buttons, and the API refuses too
 - [ ] System export and import: site models, reservations and the link from devices are all there; uploaded picture files are not part of the export; after an import the drawing is shown and nothing reports an error
+- [ ] Expansion cards: the page of an R740 shows "Expansion slots (0 / 9)"; choosing 2 x SFP+ for PCIe3 lists PCIe3-1 and PCIe3-2 first, and cancelling writes nothing; mapping the second socket to an existing port creates only one port and the existing port keeps its name and id (`test_device_cards.py`, `e2e/device-cards.spec.ts`)
+- [ ] Moving a card with a connected port: ids and cables stay, default names follow the slot (PCIe3-1 becomes PCIe1-1), renamed and imported ports keep their names; when the new name is in use the old name stays and is reported
+- [ ] Replacing a card: cables stay with the same socket; a different connector is reported; when the new card has fewer sockets the remaining ports follow the rules of removal
+- [ ] Removing a card: connected ports and their cables stay by default; they are deleted only with "Delete the cables too", and the port at the other end stays; imported and user made ports are only unlinked
+- [ ] A full height card does not fit a low profile slot, an OCP card does not fit a PCIe slot, and an occupied slot refuses another card; when two people install into one slot only one succeeds; the messages name the slot
+- [ ] Accounts that are not administrators see the slots of devices they can read, but no buttons to install or remove, and the API returns 403; devices they cannot read return 403 or 404
+- [ ] The ports of a card survive the LibreNMS reconciliation, the pseudo interface filter, removing an integration, the Hyper-V sync and cable inference; LibreNMS does not claim ports created by a card (`test_device_cards.py`)
+- [ ] Drawings: on the R640, R740, R750, DL380 Gen10 and C9300 every socket of a card is inside its slot and none overlap, in the realistic and the line style and in racks; pointing at a socket shows the port name (`cards.test.ts`)
+- [ ] After changing the model or deleting a slot, slots that still have a card are listed last, marked "Not in the model", and the card can be moved or removed
+- [ ] "Expansion slots" in the model editor: changing only this field leaves the ports alone; cards stay in slots whose name did not change
+- [ ] After a system export and import (replace and merge) the relation between cards, slots and ports is the same; the audit log names the slot, the card and the ports and cables added or removed
+- [ ] An empty slot in the drawing can be clicked to install a card (admins); the R750 has a BOSS slot that takes a BOSS card; the table sorts by slot, card and number of ports
+- [ ] When the far end is a device the user cannot read, the cable is shown but not the name of that device or port (`test_device_cards.py`)
+- [ ] Phone: the slot table and the install dialog can be used, the page does not scroll sideways and the drawing scrolls in its own frame; text is readable in the dark theme
 
 ## 7p. Relay nodes (0271): **when the node program, its installer, RDP/VNC/Sunshine tickets or connection pages, the CSP or the nginx files change**
 
@@ -3634,6 +3703,24 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   unregistered address → the IP list has a row with a dashed orange marker, an Unmanaged tag, MAC and vendor and "seen by scan agent ·
   N minutes ago", not folded into a free range; clicking the grid cell or the row opens the address page with Probe (admins), Add and Back
   at the top right; after adding, it switches to the new record's IP page and the grid and list show it as a normal registered address
+- [ ] **Floor plan redesign** (`tests/test_floor_layout.py`, `src/utils/__tests__/floorplan.test.ts`, `src/utils/__tests__/floorStyle.test.ts`, `e2e/floorplan-editor.spec.ts`, `e2e/rack-floorplan-tray.spec.ts`):
+  - A location with no image and no size shows "No layout yet"; "Set up the layout" with 9 × 6 m shows the floor grid, the rulers and the unplaced racks at the side
+  - Arrange: the preview matches the result, front to front, and the room grows when the racks do not fit; with a background image it does not grow and says so
+  - Dragging snaps and shows centimetres; Shift selection and box selection, align, distribute, line up, R turns 90°, arrow keys, Delete, Ctrl+Z, Ctrl+Shift+Z; overlapping racks have a red outline
+  - After saving and reloading, positions, angles, room size and objects are the same; a layout someone else just saved is not overwritten; leaving with unsaved changes asks first
+  - Plans that had an image before the upgrade: racks are where they were, without a grid; after filling in the room size they stay at the same spot on the image at their real size; removing the image keeps the positions
+  - The location form also has the room width and depth, and cannot be saved with only one of them; enlarging a room without an image keeps the racks at their real position
+  - Colour by space, power, problems and type all have a legend; non-administrators do not see alert counts, read-only users have no edit button and the save endpoint refuses them
+  - Searching for a device name lights up its rack and fades the others; clicking a rack shows the summary, and "Open rack" goes to the Racks page
+  - PNG, SVG and print have a title and a legend, with a light background from the dark theme too; exports are audited
+  - Phone (390 wide): two-finger zoom, the summary is below the plan, racks can be placed and rotated, no horizontal scrollbar; checked in dark and light
+- [ ] **Rack toolbar, outline on hover and slot summary** (`e2e/rack-toolbar.spec.ts`, `src/utils/__tests__/rackGroupExport.test.ts`, `tests/test_device_cards.py`):
+  - "Hide groups" removes the brackets and labels on the right, survives a reload and applies to exported drawings; racks without groups have no such button
+  - Names on the left, centered or on the right apply at once and in exports; without a choice the system setting applies
+  - Pointing at a device draws one outline around the whole device (also over several U), with realistic drawings, line drawings and no drawings
+  - The rack thumbnail on the device page keeps its size and does not shrink and jump back, also on macOS with scroll bars always shown
+  - On the dashboard the outline of a rack has all four sides; names of narrow racks are not cut off and there is no extra scroll bar below them
+  - Pointing at an empty expansion slot shows how many kinds of cards fit in total and by type, and the numbers add up; low profile slots leave out full height cards; the install window has a line between list and preview (above and below each other on a phone)
 
 ---
 

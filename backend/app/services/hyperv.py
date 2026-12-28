@@ -654,6 +654,7 @@ async def _sync_host_ports(session: AsyncSession, inst: HyperVInstance, h: dict[
     if dev_id is None:
         return 0
 
+    from app.services.device_cards import CARD_ORIGIN
     origin = f"hyperv:{inst.id}"
     existing = {p.name: p for p in (await session.execute(
         select(DevicePort).where(DevicePort.device_id == dev_id))).scalars()}
@@ -682,7 +683,7 @@ async def _sync_host_ports(session: AsyncSession, inst: HyperVInstance, h: dict[
             existing[name] = cur
             created += 1
             continue
-        if cur.source_origin in (None, origin):     # 使用者自己建的同名埠：只補空的欄位
+        if cur.source_origin in (None, origin, CARD_ORIGIN):     # 使用者自己建的、裝卡時建的同名埠：只補空的欄位
             cur.type = w["type"] if cur.source_origin == origin else cur.type
             cur.description = cur.description or w["description"]
             cur.mac_address = cur.mac_address or w["mac"]
@@ -696,7 +697,7 @@ async def _sync_host_ports(session: AsyncSession, inst: HyperVInstance, h: dict[
             tgt.peer_port_id = tgt.peer_port_id or src.id
     if h["adapters_ok"]:
         for name, p in existing.items():
-            if p.source_origin == origin and name not in want:
+            if p.source_origin == origin and p.card_id is None and name not in want:
                 await session.delete(p)
     return created
 

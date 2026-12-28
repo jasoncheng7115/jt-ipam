@@ -8,6 +8,7 @@ import { lookOf } from "./brands";
 import { panelEars as ears } from "./draw";
 import type { Stock } from "./series";
 import { shapeOf } from "./shapes";
+import { bayKind, bayNames } from "./slots";
 
 const PORT_W: Record<string, number> = { bnc: 14.2, idc: 14.2, rj: 14.2, sfp: 14.2, qsfp: 18.6, stack: 24, usb: 14, com: 26 };
 /** 埠畫成哪一種孔；沒有孔的回 null */
@@ -23,7 +24,7 @@ export function portKind(type: string, media: string): string | null {
   return type === "power" ? null : "rj";
 }
 /** 管理埠的名稱 */
-export const MGMT = /^(mgmt|management|mg\d|meth|me0|fxp\d|em\d$|out.?of.?band|oob|idrac|ilo|bmc|ipmi|xcc|imm|xclarity|cimc|irmc|ibmc|fastethernet0$|gigabitethernet0\/0$)/i;
+export const MGMT = /^(re\d:mgmt|gigethernetmgmt|m-gigabitethernet0|mgmt|management|mg\d|meth|me0|fxp\d|em\d$|out.?of.?band|oob|idrac|ilo|bmc|ipmi|xcc|imm|xclarity|cimc|irmc|ibmc|fastethernet0$|gigabitethernet0\/0$)/i;
 type Port = { name?: string; type: string; media?: string | null };
 /** 同一種孔排成幾列：一列放不下就加列，列數不超過機身放得下的。`stacked` 是上下疊（先上後下編號），配線架是一列編完再換列 */
 function portRows(ports: Port[], max: number, stacked = true, room = 420, split = 12): string[] {
@@ -72,29 +73,16 @@ function qsfpFrom(name: string, n: number): number {
   return q ? Math.max(0, n - q) : n;
 }
 export function withCages(m: PlateModel): PlateModel {
-  const c = m.components, cages = (c.bays ?? []).filter((b) => CAGE.test(b));
+  const c = m.components, cages = bayNames(c).filter((b) => CAGE.test(b));
   if (!cages.length) return m;
   const name = `${m.manufacturer} ${m.model}`, dell = /z9332f/i.test(name), from = qsfpFrom(name, cages.length);
   const ports = cages.map((b, i) => ({ name: b, type: "network" as const, media: (dell ? i < 32 : i >= from) ? "qsfp" : "sfp" }));
-  return { ...m, components: { ...c, ports: [...c.ports, ...ports], bays: c.bays!.filter((b) => !CAGE.test(b)) } };
+  return { ...m, components: { ...c, ports: [...c.ports, ...ports], bays: bayNames(c).filter((b) => !CAGE.test(b)) } };
 }
 
 /** 機箱的電源多半在背面；這些系列依原廠文件是在正面。SPLIT：模組在正面，電源線插在背面 */
 const FRONT_PSU = /^cisco (?:catalyst (?:c?45\d\d|c?65\d\d|6807|94\d\dr|96\d\dr)|76\d\d|nexus (?:95(?:0[48]|16)|n7k-c7004)|n77-|ncs-55(?:0[48]|16))|^juniper mx104\b|^arista dcs-730[48]|^fortinet fortigate 7121f/i;
 const SPLIT_PSU = /^hpe aruba 64\d\d\b|^allied telesis switchblade x81|\bmlxe-/i;
-/** 插槽名稱 → 種類；看不出來的回 null */
-export function bayKind(name: string): "psu" | "fan" | "pcie" | "drive" | "od" | "fd" | "slim" | "card" | null {
-  if (/5\.25/.test(name)) return "od";
-  if (/external 3\.5/i.test(name)) return "fd";
-  if (/^slim bay/i.test(name)) return "slim";
-  if (/^(psu|psm|pem|ps[-# ]?[\dabc]|pwr|power(?! tray)|pm ?\d|ps\d|piu|pdm\d)|^\d+\/(?:pt\d-)?p[sm][-\d]/i.test(name)) return "psu";
-  if (/fan|^(?:\d+\/)?ft\d|^f\d$|cooling|blower/i.test(name)) return "fan";
-  if (/^m\.?2|nvme m\.|transceiver|sfp|^c\d+$|^ethernet|optic/i.test(name)) return null;
-  if (/pci|riser|ocp|flexlom|lom|mezz|^aiom|^adapter \d/i.test(name)) return "pcie";
-  if (/drive|hdd|ssd|disk|\bbay ?\d|^nvme ?\d|^sata\/sas/i.test(name)) return "drive";
-  if (/slot|line ?-?card|fpc|lpu|mpu|sfu|supervisor|module|linecard|fabric|sic|mic\d|pic ?\d|^\d+(\/\d+)?$|^[a-l]$|^s\d+$|lc ?\d|expansion|extension|^vim|^(?:pim|nim|sm|v?wic|vic|vic-wic|nm|ehwic-?|spa|rs?p|s?re|cb|cb-re|sf|l?mic|mpm|cpm|cma|ctm|mm|sru|cmu|ipu|card) ?[\da-b]?\d*$|interface card/i.test(name)) return "card";
-  return null;
-}
 const HOST = /idrac|\bilo\b|bmc|ipmi|xcc|imm\d?|cimc/i;
 /** 名稱沒寫 UPS 的常見 UPS 系列 */
 const UPS_NAME = /powercom |(?:^|[^a-z])ups(?![a-z])|\bsua\d|\bsurt\d|\bsrvpm|\b5sx\d|innova rt|xanto|powerman online|\bgxt\d|\bpr\d{4}ert|\bkr\d{4}-rm|riello s?d[hl]|riello dld|delta (?:rt-|sg-?1)|liteon pf-|forza fdc|smart-ups|\bsmt?x?\d{3}|\bsrt|\b(?:9px|9sx|5px|5p)\d|\bsdu \d|\bor\d{3,4}[a-z]|tripp lite su(?:int)?\d{3}|tripp lite smart\d{3}|\bbn450/i;
@@ -136,7 +124,7 @@ export function stockOf(m: PlateModel, behind: boolean): Stock | null {
     if (at) seen.add(`${at}:${kind}`);
     holes.push({ kind, name: p.name, role: p.type === "console" ? "con" : MGMT.test(p.name) ? "mgmt" : null });
   }
-  const feeds = c.power.filter((p) => !RPS.test(`${p.name} ${p.media ?? ""}`)), count = (k: string) => (c.bays ?? []).filter((b) => bayKind(b) === k).length, mods = count("psu");
+  const feeds = c.power.filter((p) => !RPS.test(`${p.name} ${p.media ?? ""}`)), count = (k: string) => bayNames(c).filter((b) => bayKind(b) === k).length, mods = count("psu");
   const n = Math.min(u > 3 ? 6 : 4, Math.max(mods, feeds.length)), dc = feeds.length ? feeds.every((p) => DC.test(p.media ?? "")) : DC_NAME.test(name);
   return { holes, fans: Math.min(7, count("fan") || (FANS.find(([re]) => re.test(name))?.[1] ?? 0)), cards: count("card"),
     psu: !n ? "" : mods || (n > 1 && !dc) ? `${dc ? "psud" : "psu"}${n}` : feeds.map((f) => inlet(f.media, name)).join(" ") };
@@ -145,7 +133,7 @@ export function stockOf(m: PlateModel, behind: boolean): Stock | null {
 export function autoSpec(m: PlateModel, given?: string): Drawn {
   const c = m.components, name = `${m.manufacturer} ${m.model}`, bays: Record<string, number> = {};
   const face = given ?? asusFace(name, m.u_height);
-  for (const b of c.bays ?? []) { const k = bayKind(b); if (k) bays[k] = (bays[k] ?? 0) + 1; }
+  for (const b of bayNames(c)) { const k = bayKind(b); if (k) bays[k] = (bays[k] ?? 0) + 1; }
   if (!bays.fan) { const n = FANS.find(([re]) => re.test(name))?.[1]; if (n) bays.fan = n; }
   // 同一個孔登記成兩種速率（ge-0/1/0 與 xe-0/1/0）只畫一個
   const holes = new Set<string>(), real = c.ports.filter((p) => {
@@ -171,8 +159,8 @@ export function autoSpec(m: PlateModel, given?: string): Drawn {
   const feeds = c.power.filter((p) => !RPS.test(`${p.name} ${p.media ?? ""}`)), rps = c.power.length - feeds.length,
     psus = Math.min(u > 3 ? 12 : u > 2 ? 6 : 4, Math.max(feeds.length, bays.psu ?? 0)), size = `${u}U`;
   // 只有插槽的機框（光纖匣、keystone 空板、轉換器機框）：把槽畫出來，不要是一片空白
-  if (!host && !c.blades && u <= 4 && !io.length && !panel.length && !back.length && !psus && !outlets && !bays.drive && !bays.fan && (c.bays?.length ?? 0) > 0) {
-    const n = Math.min(u * 24, c.bays!.length), rows = Math.min(u * 2, Math.max(n > 1 && n <= u * 12 && n % u === 0 && n > 4 ? u : 1, Math.ceil(n / 12))), per = Math.ceil(n / rows);
+  if (!host && !c.blades && u <= 4 && !io.length && !panel.length && !back.length && !psus && !outlets && !bays.drive && !bays.fan && bayNames(c).length > 0) {
+    const n = Math.min(u * 24, bayNames(c).length), rows = Math.min(u * 2, Math.max(n > 1 && n <= u * 12 && n % u === 0 && n > 4 ? u : 1, Math.ceil(n / 12))), per = Math.ceil(n / rows);
     return { size, look, front: ["name", ...Array.from({ length: rows }, (_, r) => "grip ".repeat(Math.min(per, n - r * per)).trim())].join(" / "), rear: "_" };
   }
   if (!face && !c.ports.length && !psus && !outlets && !bays.card && !bays.pcie && (!c.blades || /shelf|tray|rack.?mount|rack-mnt|rack mnt/i.test(name)) && !bays.drive && !STORAGE.test(name) && !UPS_NAME.test(name)) {                          // 空白面板、理線架、托盤
@@ -180,14 +168,14 @@ export function autoSpec(m: PlateModel, given?: string): Drawn {
     return { size, look: ears(look) ? "black" : look, front: cable ? `name / ${"grip ".repeat(8)}` : open ? "name / vent" : "_ / name / _", rear: "_" };
   }
   if (/battery|\bebm|ebm\d|(xl|rm|rl)bp|\bbp\d|external bat/i.test(name) && !io.length) return { size, look: ears(look) ? "black" : look, front: "name / vent", rear: `${["vent", ...sockets].join(" / ")}${psus ? (DC.test(feeds[0]?.media ?? "") ? " | dct:in" : " | iec:in") : ""}` };   // UPS 的電池箱
-  if (/enclosure|cassette|fap|fiber|fibre|patch|panel/i.test(name) && (bays.card ?? 0) + (c.bays?.length ?? 0) > 1 && !io.length && !panel.length && !psus && !bays.drive) {      // 光纖箱：一格一格的面板座
-    const n = Math.min(24, c.bays!.length), rows = Math.min(u * 2, Math.ceil(n / 12)), per = Math.ceil(n / rows);
+  if (/enclosure|cassette|fap|fiber|fibre|patch|panel/i.test(name) && (bays.card ?? 0) + bayNames(c).length > 1 && !io.length && !panel.length && !psus && !bays.drive) {      // 光纖箱：一格一格的面板座
+    const n = Math.min(24, bayNames(c).length), rows = Math.min(u * 2, Math.ceil(n / 12)), per = Math.ceil(n / rows);
     return { size, look, front: ["name", ...Array.from({ length: rows }, () => Array.from({ length: per }, () => "grip").join(" "))].join(" / "), rear: "_" };
   }
   const cards = bays.card ?? 0, blades = c.blades ?? 0;
   // 工業電腦與組裝機箱：左邊散熱與按鍵，右邊外接槽；背面是擴充槽與電源
   if (!face && blades < 2 && (bays.od || bays.fd || bays.slim || CHASSIS.test(name))) {
-    const sff = (c.bays ?? []).filter((b) => /^2\.5/.test(b)).length, big = (bays.drive ?? 0) - sff, wide = big > 6 || sff > 6;
+    const sff = bayNames(c).filter((b) => /^2\.5/.test(b)).length, big = (bays.drive ?? 0) - sff, wide = big > 6 || sff > 6;
     const outer = [bays.slim ? `slim${bays.slim}` : "", bays.od ? (bays.od <= Math.min(4, u) ? `od${bays.od}` : `od${Math.ceil(bays.od / 2)} od${Math.floor(bays.od / 2)}`) : "", bays.fd ? `fd${bays.fd}` : ""], trays = [big ? grid(big, wide ? (u === 1 ? Math.ceil(big / 2) : 4) : [1, 2, 3, 4, 5, 6].find((n) => big % n === 0 && big / n <= Math.floor(u * 1.4)) ?? big) : "", sff > 6 ? (u === 1 ? grid(sff, Math.ceil(sff / 2)) : `v${sff}`) : sff ? `b${sff}x1` : ""].filter(Boolean);
     const right = [...outer.filter(Boolean), ...(wide ? [] : trays)].join(" / ");
     const slots = bays.pcie ?? 0, flat = u === 1 || (u === 2 && slots < 5), side = slots < 9 || io.length ? ["vent", ...io, ...(io.length ? [] : ["_"])] : [];
@@ -231,7 +219,7 @@ export function autoSpec(m: PlateModel, given?: string): Drawn {
   const ups = host && UPS_NAME.test(name) && (outlets > 0 || !c.ports.length);
   const inFront = ups ? ["vent lcd vent"] : host ? [face ?? (bayRow || "vent")] : [...(cards && u > 1 ? [`${"slot1 ".repeat(Math.min(2, cards))}`] : []), ...io, ...panel];
   // 1U 網路設備的擴充模組槽在連接埠右邊；埠太多就放不下
-  const modules = (c.bays ?? []).filter((b) => bayKind(b) === "card" && !/^\d+\/\d+$|\baim\b/i.test(b) && (REAR_SLOT.test(name) || !/stack/i.test(b))).length, modsBehind = !host && u === 1 && modules > 0 && modules < 5 && REAR_SLOT.test(name);
+  const modules = bayNames(c).filter((b) => bayKind(b) === "card" && !/^\d+\/\d+$|\baim\b/i.test(b) && (REAR_SLOT.test(name) || !/stack/i.test(b))).length, modsBehind = !host && u === 1 && modules > 0 && modules < 5 && REAR_SLOT.test(name);
   const many = of(["network", "console"]).length - tail.length;
   const mods = !host && u === 1 && !modsBehind && modules && modules <= (many < 29 ? 8 : 1) && (c.ports.length || psus) && many < (modules === 1 ? 58 : 29) && !panel.length ? Array.from({ length: modules > 4 ? 2 : 1 }, (_, i) => "slot1 ".repeat(modules > 4 ? Math.ceil((modules - i) / 2) : modules).trim()).join(" / ").replace(/^slot1$/, "_ slot1") : "";
   const pdu = !host && outlets && !io.length;
@@ -242,7 +230,7 @@ export function autoSpec(m: PlateModel, given?: string): Drawn {
   if (pdu) return { size, look, front: ["name", ...sockets].join(" / "), rear: psus ? `_ ${"iec:in ".repeat(Math.min(4, psus))}_` : "_" };
   const fixed = (u === 1 || NVR.test(name) || SMALL.test(name)) && psus === 1 && !bays.psu && (!host || NVR.test(name) || SMALL.test(name) || /external|adapter/i.test(feeds[0]?.name ?? ""));                                      // 小型交換器：電源做在機身裡，只有一個插座，沒有風扇
   // 電源模組槽只有第 2 個：第 1 個電源做在機身裡
-  const half = u === 1 && !host && feeds.length === 1 && bays.psu === 1 && (c.bays ?? []).some((b) => bayKind(b) === "psu" && /2$/.test(b));
+  const half = u === 1 && !host && feeds.length === 1 && bays.psu === 1 && bayNames(c).some((b) => bayKind(b) === "psu" && /2$/.test(b));
   const jacks = u === 1 && !host && !bays.fan && !bays.psu && ((feeds.length > 1 && feeds.every((p) => DC.test(p.media ?? "")) && JACKS.test(name)) || m.u_height < 1);
   const ats = !host && !bays.psu && c.outlets.some((o) => /60320|60309|nema|ita-/i.test(o.media ?? ""));          // 插座類設備沒有電源模組，直接是輸入插座
   const rugged = INDUSTRIAL.test(name) && !bays.fan && !host, plain = !bays.fan && !host && (ats || jacks || (rugged && !bays.psu));
@@ -338,7 +326,7 @@ function nasBays(model: string): number {
 function outline(m: PlateModel, key: string, shape: NonNullable<ReturnType<typeof shapeOf>>, of: (t: string[]) => Port[], outlets: number, room = Infinity): Drawn {
   const c = m.components, both = of(["front"]).length > 0, back = both ? portRows(of(["rear"]), 2, false, shape.size[0] - 30) : [], ports = of(both ? ["network", "console", "front"] : ["network", "console", "rear"]).filter((p) => (p.name ?? "").toLowerCase() !== FRONT_USB.find(([re]) => key === "nas" && re.test(`${m.manufacturer} ${m.model}`))?.[1]), n = ports.filter((p) => portKind(p.type, (p.media ?? "").toLowerCase())).length;
   const usb = key === "nas" ? FRONT_USB.find(([re]) => re.test(`${m.manufacturer} ${m.model}`))?.[1] : undefined;      // 正面那一個 USB 孔
-  const bays = (c.bays ?? []).filter((b) => bayKind(b) === "drive").length || nasBays(m.model);
+  const bays = bayNames(c).filter((b) => bayKind(b) === "drive").length || nasBays(m.model);
   let [w, h] = shape.size, rows = [] as string[];
   const cam = key.startsWith("cam") || key === "intercom" || key === "reader";
   if (key === "desk" || key === "mini") { const r = n > 10 ? 2 : 1; w = Math.max(w * 0.7, Math.min(360, Math.ceil(n / r) * 16 + 50)); h = r > 1 ? 62 : h; rows = portRows(ports, r, true, 1e4, 10); }

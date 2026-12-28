@@ -535,15 +535,19 @@ still works; it just identifies less.
 
 Heights, ports and power supplies of devices come from the
 [NetBox community's device type library](https://github.com/netbox-community/devicetype-library) (CC0, public domain), used on the Devices → Models page.
-Common models it does not have are added by jt-ipam and arrive with upgrades; the weekly update does not touch them.
+Common models it does not have are added by the [jt-ipam project](https://github.com/jasoncheng7115/jt-ipam). Both sources are on GitHub and each is updated by the weekly
+check; when one cannot be reached, the other is still updated.
 
-- Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+- All realistic and line drawings are original work of the jt-ipam project, made from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+- Every update is checked automatically; nobody has to confirm it. When the height, number of ports, power supplies, outlets, weight or wattage becomes implausible, or a specification verified by jt-ipam would be undone, the installed data is kept and the model is listed at the top of the Models page.
+- The models and corrections added by jt-ipam are released under CC0 as well and can be used freely.
 - `jt-ipam.sh install` and `upgrade` import a bundled copy; no Internet access is needed.
 - `jt-ipam-device-library-refresh.timer` checks every Tuesday and downloads only the models that changed (outbound HTTPS
   to `api.github.com` and `raw.githubusercontent.com`). GitHub allows 60 anonymous requests an hour per public address;
   when the limit is reached the timer tries again an hour later. The Models page can turn automatic updates off or update
   now, and the system diagnosis warns when the library is missing or has not been updated for too long.
-- Offline hosts: export from another jt-ipam that has Internet access, copy the file over and import it.
+- Offline hosts: export from another jt-ipam that has Internet access, copy the file over and import it. A file from an
+  older version can be imported by a newer one, but not the other way round: upgrade the offline host first.
 
 ```bash
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library export /tmp/device-library.json.gz'
@@ -1059,7 +1063,8 @@ curl -fsSL https://ipam.example.com/api/v1/sunshine/pc-setup.sh | bash
 |---|---|
 | KDE Plasma no longer asks before Sunshine shares the screen | Adds Sunshine to KDE's list of allowed programs (`kde-authorized`), the one KDE's own remote desktop server uses |
 | `capture = kwin` becomes `capture = portal` | From Plasma 6.8 on, the Flatpak version of Sunshine can no longer use `kwin`. Changed only for the Flatpak version and only when it is set to `kwin` |
-| Adds the watch service `jt-ipam-sunshine-watch` | Sunshine before 2026.1106 can miss the answer from the desktop and then waits forever ([fixed upstream](https://github.com/LizardByte/Sunshine/pull/6044)). Sunshine is restarted after hanging for about 15 seconds; the service stops by itself once a fixed version is installed |
+| Adds the watch service `jt-ipam-sunshine-watch` | Sunshine before 2026.1106 can miss the answer from the desktop and then waits forever ([fixed upstream](https://github.com/LizardByte/Sunshine/pull/6044)). Sunshine is restarted after hanging for about 15 seconds. Fixed versions are never restarted |
+| The same service gives the sound back to the PC after a connection | During a connection Sunshine sends the sound to a device of its own. When the screen was off as the connection began, or Sunshine was restarted, it does not switch back and the PC stays silent. The service switches back when nobody is connected; during a connection it changes nothing |
 | Starts Sunshine with the desktop, restarts it and tests the port | Without anything to change it does not restart Sunshine, so nobody using it is interrupted |
 
 - Afterwards Sunshine **no longer asks the person at the PC** before it shows the screen or uses the keyboard and mouse. Connecting still needs pairing and a place on the list in jt-ipam.

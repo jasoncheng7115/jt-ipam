@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy import Boolean, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -27,6 +28,15 @@ class Location(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     # 機房平面圖底圖（上傳檔相對 upload_dir 的路徑）。Location 同時當「機房」用。
     floor_plan_path: Mapped[str | None] = mapped_column(Text)
+    # 房間寬、深（mm，遷移 0280）：兩個都有時平面圖就是真實比例的房間，不需要底圖。
+    # null＝還沒設定：有底圖的照底圖比例顯示，跟以前一樣。
+    room_width_mm: Mapped[int | None] = mapped_column(Integer)
+    room_depth_mm: Mapped[int | None] = mapped_column(Integer)
+    # 房間物件（門、柱子、牆、冷氣…）：[{id, type, x, y, w, h, rot, label}]，座標與大小是 0..1（相對房間），
+    # 型別與上限見 schemas/location.py 的 FloorObject。跟機櫃位置一起存、同一個版本檢查。
+    floor_objects: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    # 底圖透明度（0..100，null＝100）
+    floor_plan_opacity: Mapped[int | None] = mapped_column(Integer)
 
 
 class Rack(Base, UUIDPrimaryKeyMixin, TimestampMixin):

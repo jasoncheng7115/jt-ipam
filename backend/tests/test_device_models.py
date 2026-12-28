@@ -12,6 +12,7 @@ from app.models.permission import Permission
 from app.models.physical import DevicePort, DevicePowerPort
 from app.services import device_library as lib
 from app.services import device_models as svc
+from app.services.device_bays import parse as parse_bays
 from sqlalchemy import select
 
 from tests.test_rbac_dns_objects import _user, auth
@@ -262,7 +263,7 @@ async def test_editing_ports_keeps_the_shape_and_slots(client, auth_headers, db_
     assert m["components"]["shape"] == "cam-dome"
     url = f"/api/v1/device-models/{m['id']}"
     m = (await client.patch(url, headers=auth_headers, json={"components": {"ports": []}})).json()
-    assert (m["components"]["ports"], m["components"]["shape"], m["components"]["bays"]) == ([], "cam-dome", ["PSU1"])
+    assert (m["components"]["ports"], m["components"]["shape"], m["components"]["bays"]) == ([], "cam-dome", [{"key": "psu1", "name": "PSU1", "kind": "psu"}])
     m = (await client.patch(url, headers=auth_headers, json={"components": {"ports": [], "shape": None}})).json()
     assert "shape" not in m["components"]
 
@@ -321,3 +322,54 @@ async def test_permissions(client, library, db_session) -> None:
 def test_zero_u_and_half_u() -> None:
     from app.models.device_model import DeviceModel
     assert [svc.u_units(DeviceModel(u_height=h)) for h in (0, 0.5, 1, 1.5)] == [None, 1, 1, 2]
+
+
+# ───────────────────────── 可抽換的電源：規格只寫插槽 ─────────────────────────
+
+R740 = {"ports": [{"name": "iDRAC", "type": "network"}],
+        "bays": parse_bays([{"name": "PSU-1"}, {"name": "PSU-2"}, {"name": "PCIe slot 1", "position": "PCIe-1"}])}
+
+
+async def test_power_ports_follow_the_power_slots(client, auth_headers, library, db_session) -> None:
+    """R740、C9300 這類型號的電源是抽換的，規格只列插槽：以前套用後沒有電源埠，之後畫電源線沒有端點。"""
+    db_session.add(_entry("Dell", "PowerEdge R740", None, 2, **R740))
+    await db_session.commit()
+    items = (await client.get(f"{API}/library", headers=auth_headers, params={"sort": "power", "desc": True})).json()["items"]
+    assert {x["model"]: (x["power"], x.get("power_from_slots")) for x in items[:2]} == {"Catalyst 9300-48P": (2, None), "PowerEdge R740": (2, True)}
+    m = await _use(client, auth_headers, "dell-poweredger740")
+    assert m["components"]["power"] == [] and [b["key"] for b in m["components"]["bays"]] == ["psu1", "psu2", "pcie1"]
+
+    async def apply(dev, **body) -> dict:
+        r = await client.post(f"/api/v1/devices/{dev.id}/apply-model", headers=auth_headers, json={"device_model_id": m["id"], **body})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    async def psus(dev) -> list[str]:
+        return sorted((await db_session.execute(select(DevicePowerPort.name).where(DevicePowerPort.device_id == dev.id))).scalars())
+    a, b, c = [await _dev(db_session) for _ in range(3)]
+    plan = await apply(a, dry_run=True)
+    assert plan["power"] == ["PSU-1", "PSU-2"] and plan["power_from_slots"] and await psus(a) == []
+    assert (await apply(a)) == plan and await psus(a) == ["PSU-1", "PSU-2"]
+    assert (await apply(a))["power"] == [] and (await apply(a))["power_skipped"]                         # 再套一次不會變四個
+    await apply(b, power_count=1)                                                                         # 只裝一顆電源
+    await apply(c, power_count=0)
+    assert await psus(b) == ["PSU-1"] and await psus(c) == []
+    r = await client.post(f"/api/v1/devices/{c.id}/apply-model", headers=auth_headers, json={"device_model_id": m["id"], "power_count": -1})
+    assert r.status_code == 422
+
+
+async def test_editing_a_model_keeps_its_slots(client, auth_headers, library, db_session) -> None:
+    """還沒重新整理的舊畫面只送連接埠與電源：插槽要留著。"""
+    db_session.add(_entry("Dell", "PowerEdge R740", None, 2, **R740))
+    await db_session.commit()
+    m = await _use(client, auth_headers, "dell-poweredger740")
+    url = f"{API}/{m['id']}"
+    r = await client.patch(url, headers=auth_headers, json={"components": {"ports": [], "power": [], "outlets": []}})
+    assert r.status_code == 200 and r.json()["components"]["bays"] == m["components"]["bays"]
+    # 整份送回去、或只送名稱，都收
+    r = await client.patch(url, headers=auth_headers, json={"components": m["components"]})
+    assert r.status_code == 200 and r.json()["components"]["bays"] == m["components"]["bays"]
+    r = await client.patch(url, headers=auth_headers, json={"components": {"bays": ["OCP1"]}})
+    assert r.json()["components"]["bays"] == [{"key": "ocp1", "name": "OCP1", "kind": "ocp"}]
+    r = await client.patch(url, headers=auth_headers, json={"components": {"bays": [{"key": "Bad Key", "name": "x"}]}})
+    assert r.status_code == 422

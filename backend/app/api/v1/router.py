@@ -28,6 +28,7 @@ from app.api.v1.endpoints import (
     custom_fields,
     customers,
     dashboard,
+    device_cards,
     device_groups,
     device_import,
     device_models,
@@ -168,6 +169,8 @@ api_v1_router.include_router(vrfs.router)
 api_v1_router.include_router(device_import.router)
 api_v1_router.include_router(device_models.router)
 api_v1_router.include_router(device_models.device_router)
+api_v1_router.include_router(device_cards.router)
+api_v1_router.include_router(device_cards.device_router)
 api_v1_router.include_router(devices.router)
 api_v1_router.include_router(device_groups.router)
 api_v1_router.include_router(locations.router)

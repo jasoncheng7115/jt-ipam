@@ -1,7 +1,8 @@
 """Linux PC 上的 Sunshine 設定腳本（agent/jt-ipam-sunshine-pc-setup.sh）。
 
 2026-12-24 實機：KDE 每次問要不要分享畫面，沒有人按就連不上；允許之後，Sunshine 2026.914 啟動 10 次仍有 2 次
-漏接桌面的回覆而永遠卡住。這裡用假的 flatpak／systemctl／ss 測腳本的判斷。
+漏接桌面的回覆而永遠卡住。2026-12-27 實機：Sunshine 結束連線時把聲音切回「auto_null」（螢幕關著時記下的），失敗後
+本機一直沒有聲音，所以看守服務也負責切回來。這裡用假的 flatpak／systemctl／ss 測腳本的判斷。
 """
 from __future__ import annotations
 
@@ -19,6 +20,13 @@ FAKES = {
     "id": 'if [ "$1" = -un ]; then echo tester; else cat "$T/uid"; fi',
     "ss": 'if [ -e "$T/listening" ]; then echo "LISTEN 0 1 *:$(cat "$T/listening") *:*"; fi',
     "sleep": 'n=$(cat "$T/sleeps" 2>/dev/null || echo 0); echo $((n+1)) > "$T/sleeps"; [ "$n" -lt 40 ]',
+    "pactl": '''case "$*" in
+      get-default-sink) cat "$T/sink" ;;
+      "list short sinks") n=1; for s in $(cat "$T/sinks"); do printf '%s\\t%s\\tPipeWire\\n' $n "$s"; n=$((n+1)); done ;;
+      "list short sink-inputs") printf '71\\t1\\t70\\tPipeWire\\n72\\t9\\t70\\tPipeWire\\n' ;;
+      set-default-sink*) echo "$2" > "$T/sink"; echo "$*" >> "$T/sound" ;;
+      *) echo "$*" >> "$T/sound" ;;
+    esac''',
     "flatpak": '''case "$1" in
       info) [ -e "$T/installed" ] || exit 1; printf '%14s %s\\n' ID: x Version: "$(cat "$T/version")" ;;
       permissions) cat "$T/perms" 2>/dev/null || true ;;
@@ -30,7 +38,7 @@ FAKES = {
       show-environment) echo "XDG_CURRENT_DESKTOP=$(cat "$T/desktop")"; echo XDG_SESSION_TYPE=wayland ;;
       show) echo 0 ;;
       is-enabled) [ ! -e "$T/disabled" ] ;;
-      is-active) case "$*" in *watch*) [ -e "$T/watching" ] ;; *) true ;; esac ;;
+      is-active) case "$*" in *watch*) [ -e "$T/watching" ] ;; *) [ ! -e "$T/stopped" ] ;; esac ;;
       restart) case "$*" in *watch*) : > "$T/watching" ;; *) [ -e "$T/broken" ] || echo 47989 > "$T/listening" ;; esac ;;
       disable) rm -f "$T/watching" ;;
       enable) case "$*" in *watch*) ;; *) rm -f "$T/disabled" ;; esac ;;
@@ -55,7 +63,8 @@ class Pc:
         self.conf.parent.mkdir(parents=True)
         self.conf.write_text("upnp = disabled\ncapture = kwin\n")
         self.watch = self.home / ".local/share/jt-ipam-sunshine/jt-ipam-sunshine-watch.sh"
-        self.set(uid="1000", version="2026.914.233613", desktop="KDE", installed="")
+        self.set(uid="1000", version="2026.914.233613", desktop="KDE", installed="",
+                 sink="alsa_output.hdmi", sinks="sink-sunshine-stereo alsa_output.hdmi")
 
     def set(self, **files: str) -> None:
         for k, v in files.items():
@@ -121,12 +130,27 @@ def test_undo_leaves_a_permission_given_by_someone_else(pc) -> None:
 
 
 @pytest.mark.parametrize("version", ["2026.1106.1", "2026.1224.51019", "2027.105.1"])
-def test_fixed_versions_need_no_watch(pc, version) -> None:
-    pc.run()
-    assert pc.watch.exists()
+def test_fixed_versions_keep_the_watch_for_the_sound_only(pc, version) -> None:
     pc.set(version=version)
-    assert "no longer needed" in pc.run().stdout
-    assert not pc.watch.exists()
+    r = pc.run()
+    assert "does not hang" in r.stdout
+    assert pc.watch.exists()
+    assert _watch(pc, WAITING).startswith("0 ")
+    assert "[done]" not in pc.run().stdout
+
+
+def test_a_packaged_sunshine_without_portal_is_never_restarted(pc) -> None:
+    """不是 Flatpak、也不向桌面要畫面的 Sunshine 不會卡住：看守服務只管聲音。"""
+    (pc.t / "installed").unlink()
+    f = pc.bin / "sunshine"
+    f.write_text("#!/bin/bash\necho 'Sunshine version: v2026.914.1'\n")
+    f.chmod(0o755)
+    pc.conf = pc.home / ".config/sunshine/sunshine.conf"
+    pc.conf.parent.mkdir(parents=True)
+    pc.conf.write_text("capture = kms\n")
+    pc.set(sink="sink-sunshine-stereo")
+    assert _watch(pc, WAITING).startswith("0 ")
+    assert _sound(pc)[0] == "set-default-sink alsa_output.hdmi"
 
 
 def test_old_plasma_keeps_kwin(pc, tmp_path) -> None:
@@ -169,19 +193,70 @@ def _watch(pc: Pc, log: str) -> str:
     return f"{pc.restarts() - before} {out}"
 
 
+WAITING = "[t]: Info: [portalgrab] Loaded portal restore token from disk\n"
+FOUND = "[t]: Info: [wayland] Found display [wayland-1]\n"
+ON, OFF = "[t]: Info: CLIENT CONNECTED\n", "[t]: Info: CLIENT DISCONNECTED\n"
+
+
+def _sound(pc: Pc) -> list[str]:
+    f = pc.t / "sound"
+    return f.read_text().splitlines() if f.exists() else []
+
+
 def test_watch_restarts_a_hung_sunshine_but_not_a_working_one(pc) -> None:
-    waiting = "[t]: Info: [portalgrab] Loaded portal restore token from disk\n"
-    found = "[t]: Info: [wayland] Found display [wayland-1]\n"
-    assert _watch(pc, found + waiting + found).startswith("0 ")
-    assert _watch(pc, found + waiting + "[t]: Info: something else\n").startswith("8 ")    # 10 分鐘內最多 8 次
+    assert _watch(pc, FOUND + WAITING + FOUND).startswith("0 ")
+    assert _watch(pc, FOUND + WAITING + "[t]: Info: something else\n").startswith("8 ")    # 10 分鐘內最多 8 次
 
 
-def test_watch_ends_by_itself_after_an_update(pc) -> None:
+def test_watch_stops_restarting_after_an_update(pc) -> None:
     pc.run()
     pc.set(version="2026.1224.51019")
-    r = subprocess.run(["bash", str(pc.watch)], text=True, capture_output=True, env=pc.env, timeout=60, check=False)
-    assert r.returncode == 0
-    assert "does not need the watch" in r.stdout
+    assert _watch(pc, WAITING).startswith("0 ")
+
+
+@pytest.mark.parametrize("log", [FOUND, ON + OFF, WAITING])
+def test_sound_goes_back_to_the_pc_when_nobody_is_connected(pc, log) -> None:
+    """WAITING：反覆重啟到上限、暫停重啟的那 10 分鐘也要把聲音切回來。"""
+    pc.set(sink="sink-sunshine-stereo")
+    _watch(pc, log)
+    # 只搬停在 Sunshine 虛擬裝置上的播放（71），別的裝置上的（72）不動
+    assert _sound(pc) == ["set-default-sink alsa_output.hdmi", "move-sink-input 71 alsa_output.hdmi"]
+
+
+def test_sound_goes_back_when_sunshine_is_stopped(pc) -> None:
+    pc.run()
+    pc.set(sink="sink-sunshine-stereo", stopped="")
+    _watch(pc, ON)
+    assert _sound(pc)[0] == "set-default-sink alsa_output.hdmi"
+
+
+@pytest.mark.parametrize(("log", "sinks"), [
+    (ON, "sink-sunshine-stereo alsa_output.hdmi"),                      # 正在連線：聲音本來就該送到遠端
+    (ON + ON + OFF, "sink-sunshine-stereo alsa_output.hdmi"),           # 兩人連線、走了一個
+    ("[t]: Error: x\n", "sink-sunshine-stereo alsa_output.hdmi"),       # 記錄層級太高，看不出有沒有人連線
+    (FOUND, "sink-sunshine-stereo sink-sunshine-surround51 auto_null"), # 螢幕關著，沒有真的音效裝置
+])
+def test_sound_is_left_alone(pc, log, sinks) -> None:
+    pc.set(sink="sink-sunshine-stereo", sinks=sinks)
+    _watch(pc, log)
+    assert not _sound(pc)
+
+
+@pytest.mark.parametrize(("used", "to"), [("alsa_output.hdmi", "alsa_output.hdmi"), ("alsa_output.headset", "alsa_output.usb")])
+def test_sound_waits_for_a_screen_but_not_for_an_unplugged_headset(pc, used, to) -> None:
+    """螢幕關掉時 HDMI 會消失：等它回來，不改送到另一個裝置。拔掉的耳機不會自己回來，直接用現有的。"""
+    pc.run()
+    pc.set(sink=used)
+    (pc.conf.parent / "sunshine.log").write_text(FOUND)
+    pc.set(sleeps="0", sinks="sink-sunshine-stereo alsa_output.usb")
+    f = pc.bin / "sleep"
+    f.write_text(f.read_text().replace("#!/bin/bash\n", """#!/bin/bash
+c=$(cat "$T/sleeps"); [ "$c" != 3 ] || echo sink-sunshine-stereo > "$T/sink"
+[ "$c" != 20 ] || { [ ! -e "$T/sound" ] || touch "$T/early"; echo sink-sunshine-stereo alsa_output.usb alsa_output.hdmi > "$T/sinks"; }
+"""))
+    subprocess.run(["bash", str(pc.watch)], text=True, capture_output=True, env=pc.env, timeout=60, check=False)
+    assert (pc.t / "early").exists() == (used != "alsa_output.hdmi")
+    assert _sound(pc)[0] == f"set-default-sink {to}"
 
 
 async def test_script_can_be_downloaded(client) -> None:

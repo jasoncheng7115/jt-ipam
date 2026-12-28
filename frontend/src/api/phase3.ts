@@ -792,6 +792,10 @@ export interface DevicePort {
   tagged_vlans?: number[] | null;
   vlan_source?: string | null;
   vlan_seen_at?: string | null;
+  /** 屬於哪張擴充卡的第幾孔；card_slot 例：PCIe3-1 */
+  card_id?: string | null;
+  card_port?: number | null;
+  card_slot?: string | null;
 }
 export interface TraceNode {
   port_id?: string; port_name?: string; port_type?: string;

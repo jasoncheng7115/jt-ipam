@@ -46,6 +46,7 @@ test("四種模式都有縮圖總覽，點縮圖會移動畫面", async ({ page 
     await expect.poll(async () => mini.locator("rect").count(), { message: mode }).toBeGreaterThan(0);
   }
   // 畫面上隱藏的節點縮圖也不畫：只看存取層比只看子網路少（沒有 FDB 連線的都不顯示）
+  await expect.poll(async () => mini.locator("rect").count()).toBeGreaterThan(5);      // 等圖排好再數，切換模式後先出現的是上一張
   const subnetOnly = await mini.locator("rect").count();
   await page.locator(".n-select").nth(1).click();
   await page.locator(".n-base-select-option", { hasText: "只看存取層（FDB）" }).click();

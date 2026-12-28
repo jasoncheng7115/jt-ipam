@@ -1,8 +1,8 @@
 /**
- * 平面圖編輯模式的「未擺放機櫃」托盤要在平面圖**上方**。
+ * 平面圖編輯模式的「未擺放機櫃」要一眼就看得到：桌面在平面圖旁邊、同一個高度。
  *
  * 以前它在平面圖最下面、灰色虛線小按鈕 —— 平面圖一高，托盤就在捲軸外，使用者只會覺得
- * 「平面圖少了一台」，根本不知道還有機櫃等著被放上去。用量的：托盤底邊要在平面圖頂邊之上。
+ * 「平面圖少了一台」，根本不知道還有機櫃等著被放上去。用量的：跟平面圖同一列、頂端對齊、不重疊。
  */
 import { test, expect } from "@playwright/test";
 
@@ -23,7 +23,7 @@ function lum(rgb: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-for (const theme of ["light", "dark"] as const) test(`未擺放托盤在平面圖上方、並顯示數量（${theme}）`, async ({ page }) => {
+for (const theme of ["light", "dark"] as const) test(`未擺放托盤在平面圖旁邊、並顯示數量（${theme}）`, async ({ page }) => {
   await page.goto("/login");
   await page.getByPlaceholder(/帳號|Username/).fill("admin");
   await page.getByPlaceholder(/密碼|Password/).fill(ADMIN_PASS);
@@ -51,12 +51,13 @@ for (const theme of ["light", "dark"] as const) test(`未擺放托盤在平面�
   await expect(plan).toBeVisible();
   const t = (await tray.boundingBox())!;
   const p = (await plan.boundingBox())!;
-  expect(t.y + t.height, `托盤底 ${t.y + t.height} / 平面圖頂 ${p.y}`).toBeLessThanOrEqual(p.y);
+  expect(Math.abs(t.y - p.y), `托盤頂 ${t.y} / 平面圖頂 ${p.y}`).toBeLessThanOrEqual(2);
+  expect(t.x, `托盤左 ${t.x} / 平面圖右 ${p.x + p.width}`).toBeGreaterThanOrEqual(p.x + p.width);
 
   // 對比：文字色 vs 實際畫出來的托盤底色（半透明疊在卡片上 → 用畫面取樣）
   const fg = await tray.locator(".tray-label").evaluate((e) => getComputedStyle(e).color);
   await page.screenshot({ path: `test-results/rack-floorplan-tray-${theme}.png`, fullPage: false });
-  const shot = await page.screenshot({ clip: { x: t.x + t.width - 12, y: t.y + t.height / 2, width: 1, height: 1 } });
+  const shot = await page.screenshot({ clip: { x: t.x + t.width - 12, y: t.y + 6, width: 1, height: 1 } });
   const px = await page.evaluate(async (b64) => {
     const img = new Image(); img.src = `data:image/png;base64,${b64}`; await img.decode();
     const c = document.createElement("canvas"); c.width = c.height = 1;
@@ -68,8 +69,8 @@ for (const theme of ["light", "dark"] as const) test(`未擺放托盤在平面�
   expect(ratio, `文字 ${fg} / 底 ${px}`).toBeGreaterThanOrEqual(4.5);
 
   // 收尾：移除底圖，別影響其他 spec
-  await page.getByRole("button", { name: /取消/ }).first().click();
+  await page.getByTestId("fp-room").click();
   await page.getByRole("button", { name: /移除底圖/ }).click();
   await page.locator(".n-popconfirm__action .n-button--primary-type").click();
-  await expect(page.locator(".plan")).toHaveCount(0);
+  await expect(page.locator("[data-floor-image]")).toHaveCount(0);
 });

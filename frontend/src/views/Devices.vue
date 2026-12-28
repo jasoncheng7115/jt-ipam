@@ -15,6 +15,7 @@ import {
   listDevices, updateDevice, deleteDevice, bulkDeleteDevices, type Device, type DeviceDue, type DeviceLifecycle,
   listLocations, listRacks, type Location, type Rack,
 } from "@/api/basic";
+import { getDeviceModel } from "@/api/deviceModels";
 import {
   DevicesIcon, PlusIcon, EditIcon, UploadIcon, DeleteIcon, RefreshIcon, CancelIcon, EyeIcon, LinkIcon,
   SnmpIcon, GroupIcon, ServiceIcon, ArchiveIcon,
@@ -161,9 +162,23 @@ const lifeFilter = ref<DeviceLifecycle | null>(null);
 const dueFilter = ref<DeviceDue | null>(null);
 const lifeOptions = computed(() => LIFECYCLES.map((v) => ({ label: t(`devices.life_${v}`), value: v })));
 const dueOptions = computed(() => (["soon", "expired", "missing"] as const).map((v) => ({ label: t(`devices.filter_due_${v}`), value: v })));
+/** 型號頁的「裝置數」點進來：/devices?model=<型號代號>。只看這個型號，標籤關掉就回到全部 */
+const modelFilter = ref<{ id: string; name: string } | null>(null);
+async function takeModel(v: unknown) {
+  const id = typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v) ? v : null;
+  modelFilter.value = id ? { id, name: "" } : null;
+  if (!id) return;
+  try { const m = await getDeviceModel(id); if (modelFilter.value?.id === id) modelFilter.value = { id, name: `${m.manufacturer} ${m.model}` }; }
+  catch { /* 型號已經刪掉：清單是空的，標籤仍可關掉 */ }
+}
+function clearModel() {
+  const q = { ...route.query };
+  delete q.model;
+  void router.replace({ query: q });      // 由下面的 watch 重新載入
+}
 const dueOf = (v: unknown): DeviceDue | null => (v === "soon" || v === "expired" || v === "missing" ? v : null);
 function serverFilters() {
-  return { subnetId: subnetFilter.value, lifecycle: lifeFilter.value, due: dueFilter.value };
+  return { subnetId: subnetFilter.value, lifecycle: lifeFilter.value, due: dueFilter.value, modelId: modelFilter.value?.id };
 }
 const subnetOptions = ref<{ label: string; value: string }[]>([]);
 async function loadSubnetOptions() {
@@ -178,7 +193,7 @@ async function loadSubnetOptions() {
 // 自訂欄位也列進「欄位」選單（GitHub issue #62），預設不顯示
 const cf = useCustomFieldColumns("device");
 // 資產欄位預設不顯示；用保固篩選時自動帶出日期（見 cols）
-const ASSET_COLS = ["lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until"];
+const ASSET_COLS = ["lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until", "mgmt_address"];
 const { visibleKeys, setVisible, reset, order, setOrder, orderColumns } = useColumnPrefs(
   "devices",
   // 全部可選欄位 / 預設顯示的欄位。**新增欄位要兩份都加** —— 只加到 catCols 的話，
@@ -347,6 +362,11 @@ const allCols = computed<DataTableColumns<Device>>(() => [
     sorter: (a: Device, b: Device) => (a[k] ?? "9999").localeCompare(b[k] ?? "9999"),
   }, (r: Device) => r[k] ?? "")),
   {
+    title: t("devices.mgmt_address"), key: "mgmt_address", width: 170, ellipsis: { tooltip: true },
+    render: (r) => r.mgmt_address ?? "—",
+    sorter: (a, b) => cmpNatural(a.mgmt_address ?? "", b.mgmt_address ?? ""),
+  },
+  {
     // 釘在右側 + 放得下四顆（連結 IP／檢視／編輯／刪除）：欄位一多表格就橫向溢出，
     // 最後一顆會被推到可視範圍外（實機回報「刪除鈕跑出右邊」）。
     title: t("common.actions"), key: "actions", className: "col-actions",
@@ -399,6 +419,11 @@ watch(() => route.query.due, (v) => {
   dueFilter.value = dueOf(v);
   void refresh();
 });
+watch(() => route.query.model, (v) => {
+  if ((v ?? null) === (modelFilter.value?.id ?? null)) return;
+  void takeModel(v);
+  void refresh();
+});
 function onDueFilter() {
   const q = { ...route.query };
   if (dueFilter.value) q.due = dueFilter.value; else delete q.due;
@@ -412,6 +437,7 @@ onMounted(async () => {
   // 才會走伺服器端搜尋（以前載完才設，只在第一頁裡找）
   if (typeof route.query.q === "string" && route.query.q) filterQ.value = route.query.q;
   dueFilter.value = dueOf(route.query.due);
+  void takeModel(route.query.model);
   await refresh();
   void ensureCustomersLoaded();
   // 從裝置細節頁帶 ?edit=<id> 進來 → 直接開該裝置的編輯
@@ -453,6 +479,9 @@ onMounted(async () => {
                 :placeholder="t('devices.filter_life_all')" @update:value="() => refresh()" />
       <n-select v-model:value="dueFilter" clearable style="width: 180px" :options="dueOptions" data-testid="device-due-filter"
                 :placeholder="t('devices.filter_due_all')" @update:value="onDueFilter" />
+      <n-tag v-if="modelFilter" closable type="success" :bordered="false" data-testid="device-model-filter" @close="clearModel">
+        {{ t("devices.filter_model", { m: modelFilter.name || "…" }) }}
+      </n-tag>
       <!-- 只載入一頁時要明講還有多少沒顯示，不能讓人以為這就是全部 -->
       <n-tag v-if="truncated" size="small" type="warning" :bordered="false">
         {{ t("devices.truncated", { shown: rows.length, total: totalOnServer }) }}

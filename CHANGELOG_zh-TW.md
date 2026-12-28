@@ -4,6 +4,114 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [1.0.36] - 2026-12-28
+
+### 新增
+- **機房平面圖重新設計**（遷移 0280）：沒有底圖也能用，填上房間的寬與深，機櫃就照真實大小與朝向畫出來。
+  - **真實比例**：60 公分地板格線、公尺尺標，拖拉時顯示跟旁邊相距幾公分。底圖改成選用，可以調淡；原本有底圖的平面圖，機櫃位置不變，補上房間尺寸後才改成真實大小。
+  - **一眼看出狀況**：機櫃可以依 U 使用率、電力負載、有沒有問題、類型上色並附圖例；有裝置離線或異常的機櫃一律標出數量。
+  - **找裝置在哪裡**：輸入機櫃或裝置名稱，符合的機櫃亮起來。滑過看重點，點一下看摘要，再按「打開機櫃」。
+  - **編輯更順手**：滾輪與兩指縮放、多選一起移動、對齊、平均分布、排成一列、輸入角度、方向鍵微調、復原與重做。重疊的機櫃會標紅框。
+  - **自動排列**：設定每排幾台與走道寬度，正面對正面一次排好，可以標示冷熱通道，放不下時自動加大房間。
+  - **房間物件**：門、牆、柱子、冷氣、配電盤、UPS、冷熱通道與文字。
+  - **匯出與列印**：PNG、SVG 或直接列印，附標題與圖例。
+  - **手機**：可以縮放、點選看摘要，也能放置、拖拉與旋轉機櫃。
+- **裝置可以記錄擴充卡**（遷移 0277）：裝置詳細資料多了「擴充槽」，看得到每一槽裝了哪張卡、有哪些連接埠、線接到哪裡。安裝、拆下、更換與換槽目前只限管理員。
+  - **選卡**：常用（站台用過的與內建的網路卡、BOSS、SAS、顯示卡）、型號庫，或快速自訂（幾個埠、哪種接頭）。
+  - **套用前先看影響**：會新增、改名、刪除哪些連接埠，有哪些線受影響，看過才套用。
+  - **對應現有的連接埠**：系統已經有的埠可以對應到卡上，保留原本的名稱；同名的自動對應，MAC 連號的列為建議。
+  - **線不會無聲消失**：拆下時接著線的埠與線預設留下，選「連線一起刪除」才刪。換槽與更換時線跟著同一孔走。
+  - **整合同步不會刪掉卡上的埠**：LibreNMS、Hyper-V 與佈線推斷清除舊埠時都會跳過。
+- **設備圖畫出擴充卡**：Dell PowerEdge R640、R740、R750、HPE DL380 Gen10 與 Cisco Catalyst 9300、9200 的插槽依實機重新定位，裝了什麼卡就畫什麼卡，機櫃圖也一樣；滑過插孔會顯示連接埠名稱與對端。
+- **型號可以編輯擴充槽**：自訂型號時一行寫一個插槽，之後就能在裝置上裝卡。
+- **再畫約 3,860 個型號的設備圖**：機架式型號仍依規格自動排版的，從約 2,700 個降到 13 個。桌上型、迷你主機、導軌式設備、排插、不斷電系統、NAS、直立式伺服器、刀鋒模組與主機板也都畫了，只剩約 45 個找不到可用圖片的型號。攝影機、無線基地台、電話與印表機維持外形圖。
+  - **桌上型設備**：TP-Link、Ubiquiti、MikroTik、AVM FRITZ!Box、DrayTek、D-Link、Cisco、Palo Alto、Netgear、Zyxel、Protectli、Peplink、Sophos 等廠牌的路由器、交換器與防火牆，外殼顏色與比例照實機畫。
+  - **Arista、Extreme、Juniper**：依實機正反面重畫，背面看得出風扇模組的顏色（紅、藍、橘標示風向）。
+  - **Cisco**：Catalyst 4500、6500、9400、9600 與 Nexus 7000、7700、9500 機箱，ISR、ASR、Firepower、ASA、ME 系列、工業級 IE 系列、8000 系列與 Meraki MS130。
+  - **伺服器與儲存**：ASUS、AIC、Dell 刀鋒機箱，Infortrend、IBM Storwize、TrueNAS、ASUSTOR、Hitachi VSP、Huawei Dorado、Dell Data Domain、HPE 3PAR。
+  - **網路與資安**：HPE 與 Aruba、Juniper MX 與 PTX、H3C、Edgecore、UfiSpace、Palo Alto、Check Point、SonicWall、Opengear、Lantronix、MikroTik、TRENDnet、Ciena、Nokia、Eltex、FS、Brocade MLXe、Nexcom。
+  - **工業與機箱**：Rockwell、安勤（Avalue）、Chenbro、SilverStone、SEL、Phoenix Contact，以及研華工業電腦。
+  - **電力與遠端管理**：APC、CyberPower、Vertiv、Raritan、Eaton 的排插、切換器與不斷電系統，WTI 與 Avocent 主控台伺服器。
+  - **導軌式與迷你主機**：Moxa、Siemens、Phoenix Contact、PLANET、EtherWAN、Allied Telesis、Rockwell ControlLogix、Shelly、LEX、安勤、浩鑫（Shuttle）。
+  - **直立排插**：Raritan、APC、Server Technology、Panduit、Eaton 等，每個插座都在實際的位置。
+  - **模組與主機板**：刀鋒伺服器，NetApp、HPE、Dell 的儲存控制器，Supermicro 節點與主機板，Raspberry Pi。
+- **電源可抽換的型號也會建立電源埠**：Dell R740、R750，Cisco C9300，HPE DL380 Gen10 等約 1,980 個型號，規格只列電源插槽、沒列電源，以前套用後沒有電源埠可以接線。
+  - **一個插槽一個電源埠**：選型號時可以把數量改成實際裝的顆數。
+  - **已經建立的裝置**：編輯裝置、重新選一次型號再儲存，就會補上電源埠；已經有電源埠的不會多加。
+- **型號庫收錄擴充卡與電源模組**（遷移 0276）：約 2,160 種網路卡、交換器上行模組與電源，跟著型號庫每週更新，給之後的擴充卡功能使用。
+  - **插槽資料更完整**：每個插槽記下種類、位置、全高或半高。改過規格的型號只補插槽，其他規格不動。
+  - **離線更新**：舊版匯出的型號庫檔案仍可匯入；新版匯出的檔案，要先把離線主機升級才能匯入。
+- **型號庫有兩個更新來源**：NetBox 社群的型號庫，加上 GitHub 上的 jt-ipam 專案。
+  - **不必等升級**：jt-ipam 新補的型號與更正，每週檢查時就會收到。
+  - **各自更新**：一個來源連不到，不影響另一個。型號頁列出兩個來源與各自的資料日期。
+- **點設備圖可以放大**：型號頁與型號庫都可以，放大後看得到正面、背面，有前蓋板的也看得到蓋上的樣子。
+- **機櫃名稱對齊機櫃本體**：整排機櫃與儀表板上的名稱置中在機櫃上方，不受左側 U 編號與右側群組標籤影響；裝置頁右上的機櫃縮圖一律縮到整張看得到。
+- **每台裝置的頁面都看得到設備圖**：有連到型號的裝置都顯示正面與背面，有擴充槽的在圖下方列出每一槽。
+- **裝置頁直接開啟遠端管理介面**（遷移 0279）：iDRAC、iLO、XCC、IPMI、Intel vPro 等，點了就在新分頁開啟它的網頁。
+  - **自己填**：編輯裝置的「遠端管理位址」，可以填 IP、主機名稱或網址。獨立的管理網段、jt-ipam 連不到或沒有登錄的位址都可以填。
+  - **自動帶出**：IP 記錄裡看得出是這台的管理介面時一起列出，例如名稱是 `esx01-idrac`、`idrac-服務編號`，或 MAC 與這台的 iDRAC 埠相同。
+  - **其他地方**：裝置清單可以加上這一欄，匯入與匯出也有；IP 變更評估會提醒填了舊位址的裝置。
+- **伺服器可以選硬碟配置**：同一型號有好幾種機箱時（例如 24 × 2.5 吋或 12 × 3.5 吋），在裝置頁的圖上方或編輯視窗選，機櫃圖跟著換。
+- **型號頁的裝置數可以點**：直接列出使用這個型號的裝置。
+- **瀏覽型號庫多了縮圖檢視**：可以在清單與縮圖之間切換，瀏覽器會記住選擇。
+- **指定位置的設備圖寫法**：每個零件可以照實機量到的位置擺放，圓形與大圓角的外殼也畫得出來。
+- **型號庫的每週更新會自動審核**：不需要人工確認，看起來不合理的更新不收，保留原本的資料。
+  - **檢查什麼**：高度、連接埠數、電源、插座、插槽、重量與功率，以及會不會改掉 jt-ipam 查證過的規格。
+  - **看得到原因**：沒通過的列在「裝置 → 型號」上方。型號庫之後改好了，會自動收進來。
+  - **授權**：jt-ipam 自己補的型號與更正以 CC0 釋出。
+- **型號庫再加 26 個儲存設備型號**：NetApp ASA 與 StorageGRID、IBM Storwize 與磁帶機、Hitachi VSP G 與 F 系列、Huawei OceanStor。
+- **型號庫再加約 660 個型號**：Synology 與 QNAP 的機架式與桌上型 NAS、TrueNAS M、R、F、H 系列與擴充櫃、CASwell 與 Deciso 防火牆平台，以及 ATEN、KINAN、Rextron 的 KVM 切換器與機櫃螢幕抽屜。
+- **收錄 2026 年第四季推出的 121 個新型號**，都附設備圖：
+  - **網路與資安**：Zyxel GS1915 v2 系列與 CX3800、MikroTik RB6011 與 CRS306、Ubiquiti 工業級交換器與基地台、Sophos XGS 2380 到 5580、WatchGuard T175、Peplink、Teltonika、DrayTek。
+  - **伺服器與儲存**：HPE DL525 與 DL585a Gen13、Lenovo SR755 與 SC755 V5、DE6500 與 DE6800，Synology PAS3600、QNAP、TerraMaster、Buffalo TeraStation。
+  - **工業電腦**：研華、Cincoze。
+- **補齊 485 個缺漏的型號**，都附設備圖：
+  - **交換器**：D-Link DGS-1510（含 -28X）、1210、3130、3630 與 DXS 系列，Netgear M4250、M4300、M4350，TP-Link Omada，PLANET，Zyxel、MikroTik、Ubiquiti、EnGenius、Edimax 與 HPE Aruba。
+  - **迷你電腦**：Minisforum、GEEKOM、Beelink、GMKtec、ASUS NUC、Intel NUC。
+- **機櫃圖工具列多了兩個設定**，選擇記在自己的瀏覽器，匯出的圖也跟著：
+  - **隱藏群組**：收起機櫃右邊的裝置群組括線與標籤。
+  - **名稱靠左、置中、靠右**：沒選過就照系統設定的全站預設。
+- **滑過擴充槽就知道能裝什麼**：空插槽旁彈出可以裝的卡共幾種、各類型幾種；已經裝卡的，列出那張卡、連接埠與線的對端。
+- **設備圖依實機照片與原廠圖面逐一重畫**：每個零件照量到的位置擺放，正面、背面、顏色與插孔排列都對過。
+  - **網路與資安**：Cisco、Arista、Extreme、Juniper、HPE Aruba、Fortinet、CASwell、Deciso、ShareTech。
+  - **伺服器與儲存**：Dell PowerEdge 與儲存設備、HPE ProLiant、Supermicro、Lenovo ThinkSystem、TrueNAS、Synology、QNAP。
+  - **電力、KVM 與工業電腦**：APC、CyberPower、Eaton、ATEN、KINAN、Shuttle、LEX、研華、安勤。
+  - **路由器與無線**：DrayTek、Ubiquiti、MikroTik、TP-Link、Zyxel、D-Link、LANCOM、TRENDnet、Netgear、Cambium，各型攝影機的外形也逐型核對。
+- **型號帶出規劃用電**：型號頁多了「規劃用電」欄，選型號後自動帶入，不用自己查。
+  - **來源寫清楚**：有原廠標示的最大耗電就用它；沒有的用電源額定推估，畫面會註明。
+  - **自己填的優先**：你改過的數字不會被型號庫更新蓋掉。
+  - **套用到裝置**：原廠數字與自己填的會帶進裝置的規劃用電；推估值不帶，免得當成實際負載。
+- **蓋板看得到這一台真正的硬碟**：Dell 六角框等鏤空的前蓋板，後面顯示的硬碟跟著硬碟配置走，不再是固定的直條。
+- **放大設備圖可以切換硬碟配置**：同一型號有好幾種機箱時，在視窗上方選，正面、背面與蓋板一起換。
+- **每個擴充槽都能在圖上點**：再把約 340 個型號的插槽對到圖上的位置；還標不出位置的插槽，在圖下方列成一排，一樣可以點。
+- **高的設備正面與背面左右並排**：無線基地台、NAS、直立主機、帶天線的路由器放大後不再上下疊出一大片空白，畫面窄時才上下排。
+
+### 修正
+- **滑過機櫃裡的裝置看不到外框**：外框以前被設備圖蓋住，現在畫在最上面，框住整台。
+- **儀表板的機櫃滑過時少了上緣的框線**；窄機櫃的名稱被切掉一個字、底下多出捲軸也一併改好。
+- **網路孔的接點與外框比例**：小尺寸設備圖上的 RJ45 接點不再擠出孔外；DGX Spark 正背面依實機照片重畫。
+- **遠端管理位址填錯時的訊息**：改成說明可以填什麼，不再顯示程式的英文訊息。
+- **Sunshine 連線結束後，Linux PC 一直沒有聲音**：連線開始時螢幕關著，或 Sunshine 中途被重新啟動，它不會把聲音切回來。
+  - **自動切回**：沒有人連線時，PC 上的看守服務把聲音切回原本的裝置；連線中不會更動。
+  - **套用方式**：在 PC 上再執行一次「Sunshine 設定」裡的 Linux 自動設定指令。
+- **型號庫每週更新改成只問型號那個資料夾的清單**：整個上游儲存庫的檔案清單快到 GitHub 一次 7 MB 的上限，超過後每週更新會失敗。以後型號資料夾的清單也太長時，會改成只問有變動的廠牌。
+- **光纖面板**：被動光纖面板與波長濾波器的光纖埠畫成有顏色的耦合器，並對到埠的名稱。
+- **只看過一面的設備圖**：另一面照規格補上還沒畫到的連接埠與電源，也不會重複畫。
+- **插座與電源**：圖上標了名稱的插座依名稱對應；導軌式設備的兩路電源接在同一個端子台時，兩路都對到那個端子台。
+- **有 USB 充電孔的設備**，電源插座能對到圖上的位置。
+- **R640、R750 補上插槽**：型號庫少了 R640 的 NDC 與兩個電源插槽、R750 的 BOSS 插槽，已補上。
+- **型號庫規格更正**：下列型號的上游資料有誤，已對照原廠文件改正。
+  - **高度**：Cisco Catalyst 4503 為 7U、ASA 5585-X 為 2U、IE-4010 為 1U；HPE 外接 LTO 磁帶機是桌上型；Check Point QLS250 與 Certa C400R 為 2U、Adtran Total Access 5000（23 吋）為 9U，APC Back-UPS 450（BN450M）是桌上型；Citrix SDX-14000 為 2U、SEL-2242 機箱為 5U、SEL-451-5 為 3U、MikroTik RB1200 與 Raritan PX2-5205R 為 1U；3Com 3C16792C、Orient SWP-5504POE、Sprinter TX 48 是桌上型，FS IES3110-8TF-R 與 Ericsson GRU0401 是導軌式，Inelt SPI-UPS-33-010 是落地機櫃。
+  - **連接埠**：Cisco ME 3750-24TE、N9348Y2C6D、Meraki MS130-12X，HPE 1920S-48G、S5100-24P-EI，Huawei CE5855-48T4S2Q，Juniper QFX3500，Dell PowerEdge T110，Allied Telesis GS970M/10，D-Link DES-1005C、DES-1008D，Eaton EATS16，APC AP7811B；Buffalo TeraStation TS5420 的 10GbE 是 LAN 3；Alcatel-Lucent OS2260-P24，Allied Telesis 8000GS/48，FS FHU-FPP48FLCSMF，ALLNET ALL95100，Palo Alto PA-410R、PA-455R-5G，TP-Link Archer MR550、TL-WR740N v4，Tenda i29，MikroTik hAP lite、RB750r2、PowerBox Pro，FRITZ!Box 7490、6890 LTE、5530，Cisco IR1101，Allied Telesis IE300-12GT 與 IE340（SFP 排在前面），NetApp FAS2650，HPE Virtual Connect Flex-10/10D 與 FlexFabric-20/40 F8，Supermicro X12SCA-5F、SYS-2028TP-HC1R、SYS-6028TP-HTR，D-Link DIS-M100G-SW，QNAP TS-1685，Dell PowerEdge T310。主控台埠：Infoblox TE-805、TE-1410、TE-1420 是 DB9，Patton SN4170、SN4658 與 Zastava-150 是 RJ-45，UniFi Switch Industrial DIN 8 是 USB-C；APC SMX3000HVNC 補上網路卡。
+  - **電源插座**：Cisco C891F、CSF220，Ericsson R6672，Chatsworth 12816-701，APC Smart-UPS X 1000VA 230V，Aten PE6108、PE8108，SonicWall TZ250，Nexthop AI NH-4010-F、NH-5010-F，Palo Alto PA-540，Qotom Q330G4，TRENDnet TEG-S50g，Wellink WPE-108，Cisco FPR1010，DrayTek Vigor2860，MikroTik RB750r3、RB951G，SNR ERD-2S，Lanner NCA-4025，MSI CX271-S4056-HE。
+  - **插座**：APC BN450M、Bachmann 333.402 都是六個，APC SMT1000 是八個；Raritan PX2-5205R、PX3-5497V、PX3-5516、PX3-5724V，Server Technology PRO3X-C3WG36RL，Panduit P36G18M，Eaton EBAB05 的 C13 與 C19 排列改成實際的順序。
+  - **2026 年 12 月再更正約 300 個型號**：Cisco、Arista、HPE、Dell、Juniper、Fortinet、Ubiquiti、Zyxel、D-Link 等的連接埠數量與種類、主控台接頭與電源插座。
+- **型號的電源欄是「-」**：約 310 個型號的規格沒列電源（例如 CASwell CAR-6011、Dell PowerVault MD3200），已依原廠圖補上電源插座，套用型號後就有電源埠可以接線。
+- **瀏覽型號庫清掉廠牌文字後，清單仍停在那一家**：清掉或改掉左邊的文字，右邊會回到全部廠牌。
+- **正面與背面的設備圖大小不一**：帶天線的路由器等兩面高度不同的型號，現在用同一個比例顯示。
+- **矮的桌上型設備插孔被壓扁**：Ubiquiti ER-X、Netgear GS108、MikroTik hEX 等約 230 張圖，改成實際的比例。
+- **48 埠機種的插孔畫得太小**：Extreme 5320-48P-8XE 與 5320-48T-8XE、Meraki MS390-48P 與 MS390-48UX2、UniFi Switch 48 Gen1 與 48 PoE Gen1 改成正常大小。
+
 ## [1.0.35] - 2026-12-27
 
 ### 新增

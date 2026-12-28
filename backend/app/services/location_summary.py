@@ -228,11 +228,11 @@ async def summary(session: AsyncSession, user: User, sc: Scope) -> dict[str, Any
         "has_floor_plan": bool(loc and loc.floor_plan_path),
         "rack_list": [{"id": str(r.id), "name": r.name,
                        "devices": sum(1 for p in sc.counted if p.rack_id == r.id),
-                       **_rack_power(allocs, r.id)} for r in sc.racks],
+                       **rack_power(allocs, r.id)} for r in sc.racks],
     }
 
 
-def _rack_power(allocs: dict[uuid.UUID, Any], rack_id: uuid.UUID) -> dict[str, Any]:
+def rack_power(allocs: dict[uuid.UUID, Any], rack_id: uuid.UUID) -> dict[str, Any]:
     from app.services.power_summary import totals
     t = totals([a for a in allocs.values() if a.rack_id == rack_id])
     return {"known_total_w": t["known_total_w"], "completeness": t["completeness"]}

@@ -54,7 +54,7 @@ test("比對群組：立即檢查、差異清單", async ({ page }) => {
 test("DNS 紀錄頁：同一組相同的紀錄合併，取消合併逐台列出", async ({ page }) => {
   await login(page);
   await page.goto("/advanced/dns-records?q=corp.example");
-  const rows = page.locator(".n-data-table-tbody tr");
+  const rows = page.locator(".n-data-table-tbody tr").filter({ hasNotText: "in-addr.arpa" });      // 別的樣本有一筆 PTR 指到同一個網域
   await expect(rows).toHaveCount(3, { timeout: 15_000 });
   const www = rows.filter({ hasText: /www\.corp\.example/i });
   await expect(www).toContainText("e2e-ns1");

@@ -77,5 +77,5 @@ test("匯入範本可以下載（含現有裝置、標準欄名）", async ({ pa
   const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("device-import-template-data").click()]);
   expect(dl.suggestedFilename()).toBe("devices-import.csv");
   const text = fs.readFileSync((await dl.path())!, "utf-8").replace(/^﻿/, "");
-  expect(text.split(/\r?\n/)[0]).toBe("name,fqdn,ip,type,vendor,model,serial,location,rack,u_position,u_size,rack_face,unit,description");
+  expect(text.split(/\r?\n/)[0]).toBe("name,fqdn,ip,type,vendor,model,serial,location,rack,u_position,u_size,rack_face,unit,description,lifecycle,asset_tag,purchased_on,warranty_until,support_until,mgmt_address");
 });

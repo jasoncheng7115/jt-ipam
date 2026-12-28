@@ -1,0 +1,1004 @@
+# 上游型號庫寫錯的規格，一行一個型號：slug ; 上游檔案的雜湊 ; 更正 ; 更正 …。寫法見 app/services/device_library_extra.py 的 patch()。
+# 綁定雜湊：上游日後改了那個檔案，就改用上游的，這裡的更正不再套用。每一段開頭寫查證的來源。
+# 授權：CC0 1.0（同 device_models_extra.txt）。Licence: CC0 1.0, as device_models_extra.txt.
+# photo cisco-c9200cx-12p-2x2g / 12t-2x2g front+rear, 8p-2x2g front (device type library elevation images): USB-C console, no RJ-45 console
+cisco-c9200cx-12p-2x2g ; b1064e686ac4119cb4777a4876d63151219ef139 ; - Console ; ~ usb => usb-c
+cisco-c9200cx-12p-2xgh ; 970a312c4330047f5490cb017b18091433950b0b ; - Console ; ~ usb => usb-c
+cisco-c9200cx-12t-2x2g ; 29c861ca512636461f7af430537bf39f2f298ad9 ; - Console ; ~ usb => usb-c
+cisco-c9200cx-8p-2x2g ; 0d0aab705a3a9c736e6b4e1eb832933850b1800d ; - Console ; ~ usb => usb-c
+cisco-c9200cx-8p-2xgh ; 600e0f474ad29b9ba19cbc6586d97ee1713072be ; - Console ; ~ usb => usb-c
+cisco-c9200cx-8p-2xh ; f8c3a7c7c784caf55b524634ea29331dbe615c48 ; - Console ; ~ usb => usb-c
+# photo cisco-c9500-32qc front (device type library elevation images), 100G ports 33-48 are cages 1,3..31; https://data.nag.wiki/Cisco/Datasheets/C9500/C9500_datasheet.pdf
+cisco-c9500-32qc ; a846c13de4968161838d29fb9dfda5c9f26d7924 ; - HundredGigE1/0/{33..48}
+# console is on the supervisor module: https://andovercg.com/datasheets/cisco-Nexus-7000-Series-Hardware-Installation-and-Reference-Guide.pdf fig 1-1
+cisco-n7k-c7004 ; 076293dfc1fb9dbbda076414441f38a863000c60 ; - con{0,1}
+cisco-n7k-c7010 ; e2ffbcbb1a7e3c40a4fc42a2b32d59c24c1e7320 ; - con{0,1}
+# photo cisco-sg300-28p / 28pp front (device type library elevation images), 300 series data sheet: 26 RJ-45 + 2 combo
+cisco-sg300-28mp-k9 ; 69fdad77206147779acb89aa6ac9a4e2fc3cb8f6 ; ~ GigabitEthernet{25..28} => 1000base-t ; + network GigabitEthernet{27,28} (SFP) => 1000base-x-sfp
+# 350 series data sheet (Cisco Standard RJ45 console port); rear photo https://www.unibelus.by/upload/files/1d20e85b-a1a0-11ea-8149-00155d045202.pdf p13 | external adapter with a DC plug, power table of the data sheet
+cisco-sg350-10 ; 3aefa305a25cae68675a86f50605c07a8bc78d06 ; ~ console console => rj-45 ; ~ External PS => dc-terminal
+cisco-sg350-10p-k9 ; f97f43bccf5bcad7937d0e6c29c81f06fbe98952 ; ~ console console => rj-45 ; ~ External PS => dc-terminal
+# 350 series data sheet (Cisco Standard RJ45 console port); rear photo https://www.unibelus.by/upload/files/1d20e85b-a1a0-11ea-8149-00155d045202.pdf p13
+cisco-sg350-28 ; 2b6f5e8065ebec8e9ed915c435c9f2e41688e200 ; ~ console console => rj-45
+cisco-sg350-28mp ; cc01e2d8033adb5c8a3c11a8cd0cb4007fbff7eb ; ~ console console => rj-45
+cisco-sg350-28p ; 106dfc52bb13255c925ffdf77692568fa8326609 ; ~ console console => rj-45
+cisco-sg350-52 ; ff41531d011a9144c4c23ee00fdd20d9d5ccbffa ; ~ console console => rj-45
+cisco-sg350-52mp-k9 ; d21722a54a14b90801b1dc5af83021ed85f742d4 ; ~ console console => rj-45
+cisco-sg350-52p-k9 ; 53c0006cba46c45424772a63562e95aceba465ae ; ~ console console => rj-45
+cisco-sg355-10p-k9 ; 5a99fa3d6589de6153968a0f016a21bd064e9adf ; ~ console console => rj-45
+# photo cisco-sg550xg-24f-k9 rear (device type library elevation images), same series
+cisco-sx550x-16ft ; 720eba5a40c70d0299e70cb257624caaad4abb50 ; ~ console console => rj-45
+# photo cisco-sg300-28p rear (device type library elevation images), 300 series quick start guide p13: DE-9 console on the back | external adapter with a DC plug, power table of the data sheet | 300 series data sheet: ports 9-10 are combo
+cisco-sg300-10 ; d6492d29dfd0a2592a8d628547a64f93a8a6ef6d ; ~ con 0 => de-9 ; ~ External PSU => dc-terminal ; ~ GigabitEthernet{9,10} => 1000base-t ; + network GigabitEthernet{9,10} (SFP) => 1000base-x-sfp
+# photo cisco-sg300-28p rear (device type library elevation images), 300 series quick start guide p13: DE-9 console on the back
+cisco-sg300-28 ; ed2cc2e855f1ea5e8c21ace2c19bd7394dd556ef ; ~ con 0 => de-9
+cisco-sg300-28p ; 5483a273042987d3dfa0f4b12dd8ce15a388daf7 ; ~ con 0 => de-9
+# external adapter with a DC plug, power table of the data sheet
+cisco-cbs350-8p-e-2g ; 666a6fa67def444aaa399857c47bd93aac18f730 ; ~ External PS => dc-terminal
+cisco-sg250-10p-k9 ; e6300cbcc77455aeb34acb48a00ada4d5a5d890f ; ~ External PS => dc-terminal
+cisco-sg300-10pp-k9 ; 02b23ed7126e26abc28aac62cc7b6b4f50ba66ea ; ~ External PS => dc-terminal
+cisco-sg350-10mp-k9 ; 13ca4351b381393e6f86037363e8bb756feac974 ; ~ External PS => dc-terminal
+cisco-c1300-8p-e-2g ; ee6aefc6df846154c8b9efbc9d6d4e7db9a6e1cd ; ~ PSU0 => dc-terminal
+cisco-c1300-8t-e-2g ; 4b4a38bfb6e161fa37f1069c92d4a8b9d27dfece ; ~ PSU0 => dc-terminal
+# Catalyst 3560-C and 2960-C installation guide OL-23803-02 fig 1-10, 1-12: no AC inlet, DC connector of the auxiliary adapter
+cisco-ws-c2960cpd-8pt ; 493bd215380337fcb1a86db42d085ec03fb1ad2b ; ~ PS-1 => dc-terminal
+# Catalyst 3560-C and 2960-C installation guide OL-23803-02 p1-16: no AC inlet, DC connector of the auxiliary adapter; RJ-45 console on the front
+cisco-ws-c2960cpd-8tt-l ; 454344fed0681fbeab3777ac528773dd79124d93 ; ~ PSU0 => dc-terminal ; + console con0 => rj-45
+# https://data.nag.wiki/Cisco/Datasheets/Switch%20Cisco%20WS-C2350-48TD-S.pdf: 4 SFP+ cages
+cisco-ws-c2360-48td-s ; afa711cfa1804cae322de7929c8f7383c47fbaca ; - GigabitEthernet0/{49..52}
+# Catalyst 2950 data sheet fig 4: 2 fixed 10/100/1000BASE-T uplinks
+cisco-ws-c2950t-48-si ; fcdda813d4fba9bbe1c6b7a820d5298fa3bf3641 ; ~ GigabitEthernet0/{1,2} => 1000base-t
+# photo cisco-ws-c2960s-48fpd-l, 2960x-48fpd-l, 2960x-24td-l front (device type library elevation images), https://data.nag.wiki/Cisco/Datasheets/C2960X/2960x.pdf: 2 SFP+ cages, the Gigabit names are the same cages
+cisco-ws-c2960s-48fpd-l ; 9ff5efadc61053374031bb9afc5a2edb3046ba75 ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960s-48td-l ; cd621f1d559ab306a90300a6a2efc854d3b9ec41 ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960x-48fpd-l ; 555836efd2cce9d2c8e094d130248b19d9b8d7e4 ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960x-48lpd-l ; 03602af11c6ddb53a03907c62d0391dccb2abafa ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960x-48td-l ; 6727f6ed3d74d49c9cab09c52389712a9acaf541 ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960xr-48fpd-i ; c991edf73f9b42b2c177d1755fdfbd0a53520e54 ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960xr-48lpd-i ; 264498bff684243fc549b655dd0904600e82553a ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960xr-48td-i ; f0b7557e52aaaaaabc55188d07385958186e91ab ; - GigabitEthernet1/0/{49,50}
+cisco-ws-c2960x-24td-l ; b8b3b0b2895926dc2d15ef43986358935b4a6443 ; - GigabitEthernet1/0/{25,26}
+cisco-ws-c2960xr-24td-i ; dc4fd6f561aaec697175fc43453fac41ee9c33f0 ; - GigabitEthernet1/0/{25,26}
+# photo cisco-ws-c2960s-48ts-l front (device type library elevation images): 4 SFP
+cisco-ws-c2960s-48ts-l ; b9885bf80f6a274ac92b9c0335775f00047092da ; ~ GigabitEthernet1/0/{51,52} => 1000base-x-sfp
+# https://data.nag.wiki/Cisco/Datasheets/3560.pdf: no management port
+cisco-ws-c3560g-24ps ; 2c546e81912c36df60f718cf753412eefb881f37 ; - GigabitEthernet0/0
+cisco-ws-c3560g-48ps ; e07afb9e632430f5794c68e44337003adb2bdf04 ; - GigabitEthernet0/0
+cisco-ws-c3560g-48ts ; 9f310db33a48b9ea38e57e14cc1b7a439b540016 ; - GigabitEthernet0/0
+# photo cisco-ws-c3750e-24pd front+rear (device type library elevation images): 2 X2 slots, Ethernet management port on the rear
+cisco-ws-c3750e-24pd ; feb7333d49ac3f4c18b3e7a24137b19f21ec385b ; - GigabitEthernet1/0/{25..28} ; + network FastEthernet0 => 100base-tx
+# photo cisco-ws-c3750e-48td front (device type library elevation images): 2 X2 slots
+cisco-ws-c3750e-48ts-s ; d458ba8bccdbe42aa65f579037cd158383d44d87 ; - GigabitEthernet1/0/{49..52} ; ~ TenGigabitEthernet1/0/{1,2} => 10gbase-x-x2
+# https://data.nag.wiki/Cisco/Datasheets/C3850/C3850_datasheet.pdf: 36 x 1G and 12 x multigigabit, 48 jacks
+cisco-ws-c3850-12x48u-l ; f25e5f6f72f751414f04a5fed97f9f9d5e5daff3 ; - GigabitEthernet1/0/{37..48} ; > TenGigabitEthernet1/0/{1..12} => TenGigabitEthernet1/0/{37..48}
+# photo cisco-c9300-24s / 48s rear (device type library elevation images): management port next to the console
+cisco-c9300-24s ; 8acffe74ae77c8718c6032d6f6b49e32a8eccfa3 ; + network GigabitEthernet0/0 => 1000base-t
+cisco-c9300-48s ; ab8ad58140852d6d03da243835df352ce80e5d03 ; + network GigabitEthernet0/0 => 1000base-t
+# https://data.nag.wiki/Cisco/Datasheets/C3650/C3650_hig.pdf: management port on the rear
+cisco-ws-c3650-48pd ; 3c1e276f011408e1cba527a3dec3e66f69a5330b ; + network GigabitEthernet0/0 => 1000base-t
+# https://data.nag.wiki/Cisco/Datasheets/C3650/C3650_datasheet.pdf: 4 x 10G SFP+ uplinks
+cisco-ws-c3650-48fq-l ; 2c599f31ba74ded8f5bd2289bcdd0389242bebc8 ; - FortyGigabitEthernet1/1/{1,2} ; + network TenGigabitEthernet1/1/{1..4} => 10gbase-x-sfpp
+cisco-ws-c3650-48pq-l ; 6c5f6c189a0a827bb5868bfb2b98c56af54e07ec ; - FortyGigabitEthernet1/1/{1,2} ; + network TenGigabitEthernet1/1/{1..4} => 10gbase-x-sfpp
+# https://data.nag.wiki/Cisco/Datasheets/C3650/C3650_hig.pdf fig 1-14: one fixed AC inlet
+cisco-ws-c3650-24pdm-e ; 73cceb344554dc526de710ed734e33c0e868b2d3 ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+cisco-ws-c3650-24pdm-l ; 69f488f989d4bbf8f4c51d6b12cf61b314641a1f ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+cisco-ws-c3650-24pdm-s ; 4e898113471b50561cec268152a8e1d50b97e5ef ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+cisco-ws-c3650-48fqm-e ; 74836eb1a6e368c59a8d6e70d999ddf9f9ef39eb ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+cisco-ws-c3650-48fqm-l ; 0b494da3694a91827d2c210b09bf8e8f3bb6002d ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+cisco-ws-c3650-48fqm-s ; e659a2267b332ca1b89814370f9e252bd29b50e5 ; - bay PSU{1,2} ; + power PSU0 => iec-60320-c14
+# photo cisco-ws-c2960x-24psq-l front (device type library elevation images): SFP 25-26, RJ-45 27-28
+cisco-ws-c2960x-24psq-l ; 8cf31f6ff3c74ae640dbba857f9b98212232f095 ; ~ GigabitEthernet1/0/{25,26} => 1000base-x-sfp ; ~ GigabitEthernet1/0/{27,28} => 1000base-t
+# photo cisco-catalyst-6807-xl front (device type library elevation images): C20 inlets
+cisco-catalyst-6807-xl ; 839d23a91f4012ce9599cc81538efbad29eb3a0f ; ~ PS-{1..4} => iec-60320-c20
+# photo cisco-n9k-c93120tx rear (device type library elevation images): 3 fan trays
+cisco-n9k-c93120tx ; c5e9de765ca20cdc1e2c364a73a454a006e1abaa ; + bay Fan 3
+# photo cisco-sg350xg-24t front (device type library elevation images): OOB port
+cisco-sg350xg-24t ; a249fbe3aafb80bd0fbb7aa276d03438664eb474 ; + network oob => 1000base-t
+# 200 series data sheet: ports 17-18 are combo
+cisco-sg200-18 ; 446346542ef68d03d22c3bc83790722c19f399b6 ; ~ GigabitEthernet{17,18} => 1000base-t ; + network GigabitEthernet{17,18} (SFP) => 1000base-x-sfp
+# https://data.nag.wiki/Cisco/Datasheets/IE2000/IE2000.pdf: 2 SFP uplinks
+cisco-ie-2000-4ts-g-b ; 1d8ecdbfdd27c72e25eb7aabdf9dc6eeba9ecaaa ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp
+# https://data.nag.wiki/Cisco/Datasheets/IE3200/IE3200.pdf: 8 RJ-45 and 2 SFP
+cisco-ie-3300-8p2s-e ; c8ed4b0d40f0d11a1b0a6d54c0feba0570c24f75 ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp
+cisco-ie-3300-8t2s-e ; 1e96515c0e64335e0bc5dc0d24916a289b04e739 ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp
+# IE3100 installation guide https://www.xsnet.com.au/cdn/shop/files/ie3100-hw-install-guide.pdf fig 1: ports 1-2 are combo
+cisco-ie-3100-18t2c-e ; 5c6affe2803f12909c535032da87b57a0746eb3c ; + network GigabitEthernet1/{1,2} (SFP) => 1000base-x-sfp
+cisco-ie-3100-8t2c-e ; bf5e8051c6b88be600a442d85fbe9739885aebc4 ; + network GigabitEthernet1/{1,2} (SFP) => 1000base-x-sfp
+cisco-ie-3100-8t2c ; 4e07c879e3228a27c4695f06feed785d78d865de ; ~ GigabitEthernet1/{1,2} => 1000base-t ; + network GigabitEthernet1/{1,2} (SFP) => 1000base-x-sfp
+cisco-ie-3100-18t2c ; b92f0297afc4da7abf1863002ff8de239e5e7582 ; ~ GigabitEthernet1/{1,2} => 1000base-t ; + network GigabitEthernet1/{1,2} (SFP) => 1000base-x-sfp ; + network GigabitEthernet1/{19,20} => 1000base-t
+# same 1.5U chassis as the 3750G-24TS-E; https://data.nag.wiki/Cisco/Datasheets/Cisco%203750_all.pdf
+cisco-ws-c3750g-24ts-s ; 581cdb9835253d5e0ebff3bcd5bd2c6e62dfac88 ; u = 1.5
+# Brocade ICX 6400-EPS1500: https://cdn.blueally.com/netwifistore/datasheets/ds-icx-6430-6450.pdf p.2
+brocade-icx6400-eps1500 ; dae91b45c01c48a4990dd7deb27f7846327640a2 ; ~ PS1 => iec-60320-c20
+# Brocade ICX 6430-24: https://csrc.nist.gov/CSRC/media/projects/cryptographic-module-validation-program/documents/security-policies/140sp2050.pdf Figure 6; datasheet ds-icx-6430-6450.pdf (EPS1500 not supported)
+brocade-icx6430-24 ; fb12e2e7277e413e494cd1a666905bfc8f221426 ; - EPS1
+# Brocade ICX 6450-48P: https://csrc.nist.gov/CSRC/media/projects/cryptographic-module-validation-program/documents/security-policies/140sp2050.pdf Figure 20
+brocade-icx6450-48p ; d050d986b5eaff15666524c54a80f8d9cf82d42f ; + power EPS2 => dc-terminal
+# Brocade ICX 6650-64: https://archive.org/download/manualsonline-id-debdce2c-704d-4684-92fe-744878bb948d/debdce2c-704d-4684-92fe-744878bb948d.pdf
+brocade-icx6650-64 ; 4e590a8005ae17478a9aa3bc3ac8ce455ff6f96a ; - ethernet 1/3/{1..8} ; + network ethernet 1/3/1-4 => 40gbase-x-qsfpp ; + network ethernet 1/3/5-8 => 40gbase-x-qsfpp
+# Brocade ICX 7150-C12P: https://people.ucsc.edu/~warner/Bufs/brocade-icx-7150-ds.pdf
+brocade-icx7150-c12p ; dff184c989df29cb86be333b837a293ea9d031ba ; ~ con0 => rj-45 ; + console con1 => usb-c
+# Extreme Networks BR-SLX-9540-48S: https://documentation.extremenetworks.com/slxos/hw/20.1.1/slx9540/slx9540-installguide.pdf Figure 3
+extreme-networks-br-slx-9540-48s ; 691b40a184b3c402a9b3e0fc72ecd7909f4fbed6 ; ~ Console => usb-mini-b
+# Extreme Networks X460-G2-24x-10GE4: https://documentation.extremenetworks.com/SUMMIT_16/downloads/SummitFamily_HW_Install.pdf
+extreme-networks-x460-g2-24x-10ge4 ; 1be0c0d9d65ef87cab67f45ad3334dc09c4bd7aa ; ~ {1..24} => 1000base-x-sfp
+# Extreme Networks X460-G2-48x-10GE4: https://documentation.extremenetworks.com/SUMMIT_16/downloads/SummitFamily_HW_Install.pdf
+extreme-networks-x460-g2-48x-10ge4 ; c9417aab56a8927dfc116441797430489d135365 ; ~ {1..48} => 1000base-x-sfp
+# Extreme Networks X480-24x: https://documentation.extremenetworks.com/summit-old/downloads/GUID-257B727C-D279-4A8B-97FF-441824920F6C.pdf
+extreme-networks-x480-24x ; af7c370b95890ee480611e3f8439a19210b56efe ; + network XFP {25,26} => 10gbase-x-xfp
+# Extreme Networks X650-24t: https://documentation.extremenetworks.com/summit-old/downloads/GUID-257B727C-D279-4A8B-97FF-441824920F6C.pdf
+extreme-networks-x650-24t ; 54d0feea541d5abc6d899a3e76e9deb0e83eb75d ; ~ {1..24} => 10gbase-t
+# Extreme Networks 5520-12MW-36W: https://documentation.extremenetworks.com/HW_QRG/5520_QuickReference.pdf
+extreme-networks-5520-12mw-36w ; cda50c0fb9f5f93c5edb51491acb52e2e8567eb5 ; ~ {33..36} => 1000base-t
+# Extreme Networks FabricEngine-5520-12MW-36W: https://documentation.extremenetworks.com/HW_QRG/5520_QuickReference.pdf
+extreme-networks-fabricengine-5520-12mw-36w ; 0ff5290f708a8c1bc64926eafe50b1c727f70c76 ; ~ 1/{33..36} => 1000base-t
+# Extreme Networks 7520-48Y-8C: https://documentation.extremenetworks.com/HW_QRG/7520_QuickReference.pdf
+extreme-networks-7520-48y-8c ; 3e79ad56b81bec91ce6a07d6d4898dd504bb1b3f ; - bay Transceiver bay {1..56} ; + network {1..48} => 25gbase-x-sfp28 ; + network {49..56} => 100gbase-x-qsfp28
+# Extreme Networks FabricEngine-7520-48Y-8C: https://documentation.extremenetworks.com/HW_QRG/7520_QuickReference.pdf
+extreme-networks-fabricengine-7520-48y-8c ; 4d174356bfbd6731018ae5d77f69fe71d6c01249 ; - bay 1/{1..56} ; + network 1/{1..48} => 25gbase-x-sfp28 ; + network 1/{49..56} => 100gbase-x-qsfp28
+# Extreme Networks 7520-48Y-8C-FabricEngine: https://documentation.extremenetworks.com/HW_QRG/7520_QuickReference.pdf
+extreme-networks-7520-48y-8c-fabricengine ; ed82db4e3a40b74582545911704e0adbbfa8ca09 ; + network 1/{55,56} => 100gbase-x-qsfp28
+# Arista DCS-7050CX4M-48D8-F: photo in the elevation-images folder of the library (front)
+arista-dcs-7050cx4m-48d8-f ; 262f214026cc6734ef51470819af872a872bc765 ; u = 2 ; + network Ethernet{57,58} => 10gbase-x-sfpp
+# Arista DCS-7280CR2-60-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2-60-f ; ff55daa4626676aa41b2710d4f0466eb705e3c24 ; u = 2
+# Arista DCS-7280CR2-60-DC-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2-60-dc-f ; 5779fddf0f8f002dcbbe5cbe3ca55d180e2d06dc ; u = 2
+# Arista DCS-7280CR2A-60-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2a-60-f ; 8438548a9ede983ff7f6a2d9e4bfad201c589a40 ; u = 2
+# Arista DCS-7280CR2A-60-DC-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2a-60-dc-f ; 84d20467abe71275ec8d7186020d25ee345a060f ; u = 2
+# Arista DCS-7280CR2K-60-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2k-60-f ; 724381b5110a79e931c83a12803dc96a8f05ca09 ; u = 2
+# Arista DCS-7280CR2K-60-DC-F: photo in the elevation-images folder of the library (front, DCS-7280CR2-60 family)
+arista-dcs-7280cr2k-60-dc-f ; b0e58ab52be66cd9b82744eb580cd741a7b81ca4 ; u = 2
+# Arista DCS-7050CX4-24D8-F: photo in the elevation-images folder of the library (front)
+arista-dcs-7050cx4-24d8-f ; efe382ece5927fe63173ac58b091bbc8930b9b9b ; + network Ethernet{33,34} => 10gbase-x-sfpp
+# Arista DCS-7050CX4-24D8-R: photo in the elevation-images folder of the library (front)
+arista-dcs-7050cx4-24d8-r ; 7facd1ba3cf0a66f8a594d0a83f0fece013ccf8f ; + network Ethernet{33,34} => 10gbase-x-sfpp
+# Arista DCS-7050SX-128-F: photo in the elevation-images folder of the library (front)
+arista-dcs-7050sx-128-f ; 18c203cf2a9cec487d8cdc4576bf1a0a0fa30044 ; + network Management2 => 1000base-t
+# Arista DCS-7050SX-128-R: photo in the elevation-images folder of the library (front)
+arista-dcs-7050sx-128-r ; 6f60d08eb9c7b7b35fb61ea82ed538adc443fa30 ; + network Management2 => 1000base-t
+# Arista DCS-7050SX2-128-F: photo in the elevation-images folder of the library (front)
+arista-dcs-7050sx2-128-f ; acdf44ba05929d6449d886fc6e045f8f0ae3630e ; + network Management2 => 1000base-t
+# Arista DCS-7050SX2-128-R: photo in the elevation-images folder of the library (front)
+arista-dcs-7050sx2-128-r ; aa26a5f3a3506110fae0d47224e51b84809cfe57 ; + network Management2 => 1000base-t
+# Arista AWE-5310: photo in the elevation-images folder of the library (front)
+arista-awe-5310 ; 915ac0e205a8a0d568792c0f3ada8d8b9bbc133d ; + network Ethernet1/{3FTW,4FTW} => 10gbase-t
+# Arista DCS-7050S-52-R: https://www.arista.com 7050S data sheet; library entry DCS-7050S-52-F
+arista-dcs-7050s-52-r ; 38df028fcd02276a046d942d17576d31dd6eb4e3 ; ~ Ethernet{49..52} => 10gbase-x-sfpp
+# Nokia 7220 IXR-H4 64QSFPDD 2SFP+: photo in the elevation-images folder of the library (front); the model name also says 64 QSFP-DD
+nokia-7220-ixr-h4-64qsfpdd-2sfpp ; d46a19834688dbdaf4d5945b0818cc07dc3f71bb ; - ethernet-1/{33,34} ; + network ethernet-1/{33..64} => 400gbase-x-qsfpdd ; + network ethernet-1/{65,66} => 10gbase-x-sfpp
+# Edgecore ECS4100-12T: https://cdn.shopify.com/s/files/1/0067/4735/7299/files/ECS4100-12T_ECS4100-12T.pdf (8 ports with 2 combo Gigabit and 2 SFP)
+edgecore-ecs4100-12t ; bbc026bc3f8fdc1d54831760cc99c5cfb4ecc9d5 ; + network eth{9,10} RJ-45 => 1000base-t
+# FS S5860-20SQ: https://img-en.fs.com/file/user_manual/s5860-20sq-switch-quick-start-guide.pdf
+fs-s5860-20sq ; b73e7e6783bf46ba38b7a3a25f04d798d71734a0 ; - Management ; + console Console => rj-45 ; + network Management => 1000base-t
+# Datacom DM1105E-24GP+4XS: Datacom product catalogue (product photos, pages 5, 6 and 20)
+datacom-dm1105e-24gp-plus-4xs ; 9958c9e908851c52b009194fe1562374af5405cc ; ~ Ethernet1/0/{25..28} => 10gbase-x-sfpp
+# HPE Aruba 2930F-24G-4SFP+: no out-of-band management port; devicetype-library elevation-images/HPE/hpe-aruba-2930f-24g-4sfpp.front.png
+hpe-aruba-2930f-24g-4sfpp ; 595546130b69d14d8a1ee6a236389e29b4756b21 ; - Management
+# HPE Aruba 2930F-24G-PoE+-4SFP+: no out-of-band management port; devicetype-library elevation-images/HPE/hpe-aruba-2930f-24g-poep-4sfpp.front.png
+hpe-aruba-2930f-24g-poep-4sfpp ; 77bc36e3bee1c0286cd37dc40b9f6e3a81e2f269 ; - Management
+# HPE Aruba 2930F-48G-4SFP+: no out-of-band management port; devicetype-library elevation-images/HPE/hpe-aruba-2930f-48g-4sfpp.front.png
+hpe-aruba-2930f-48g-4sfpp ; 631d42af211508cc03fa1463d9a110bef33ce680 ; - Management
+# HPE Aruba 2930F-48G-PoE+-4SFP: no out-of-band management port; devicetype-library elevation-images/HPE/hpe-aruba-2930f-48g-poep-4sfp.front.png
+hpe-aruba-2930f-48g-poep-4sfp ; 6063a5bf9b488ee1a6a0dd8e9ccdd6302e5b3c05 ; - Management
+# HPE Aruba 2930F-48G-PoE+-4SFP+: no out-of-band management port; devicetype-library elevation-images/HPE/hpe-aruba-2930f-48g-poep-4sfp.front.png
+hpe-aruba-2930f-48g-poep-4sfpp ; 203b18a22b888a9f8540235bb63fbe1d401543b5 ; - Management
+# HPE Aruba 7008: eight copper ports 0/0/0 to 0/0/7; devicetype-library elevation-images/HPE/hpe-aruba-7008.rear.png
+hpe-aruba-7008 ; bc195c225d94ab1c9bf7916a51dec19235031154 ; - gigabitethernet 0/0/8
+# HPE Aruba 7280: two QSFP+ (0/0/0, 0/0/4) and eight SFP+ (0/0/8 to 0/0/15); devicetype-library elevation-images/HPE/hpe-aruba-7280.front.png
+hpe-aruba-7280 ; 99d456e98a3a6cfc60e2f7a3d54240a03c9559cd ; - gigabitethernet 0/0/{1,2,3,6,7} ; ~ gigabitethernet 0/0/{0,4} => 40gbase-x-qsfpp
+# HPE Aruba IAP-304: no RJ-45 console, only a 4-pin serial header; devicetype-library elevation-images/HPE/hpe-aruba-ap-305.rear.png
+hpe-aruba-iap-304 ; 2386ae2784871c122850ce6ce007dba32714a388 ; - Console
+# HPE Aruba IAP-305: no RJ-45 console, only a 4-pin serial header; devicetype-library elevation-images/HPE/hpe-aruba-ap-305.rear.png
+hpe-aruba-iap-305 ; 46e3765f1f2cf1bad89485f7ba329fde5ba27c46 ; - Console
+# HPE Aruba IAP-315: no RJ-45 console, only a 4-pin serial header; devicetype-library elevation-images/HPE/hpe-aruba-iap-315.front.png
+hpe-aruba-iap-315 ; 9394438fd70b0e7c8f09913a32ef9cef9a6334a5 ; - Console
+# HPE Aruba IAP-515: console is micro USB; two Ethernet ports; devicetype-library elevation-images/HPE/hpe-aruba-iap-515.rear.png
+hpe-aruba-iap-515 ; 6b0976cb9879f824cf43a64ea5de1c77e9719bb5 ; ~ Console => usb-micro-b ; > Port 1 => E0 ; ~ E0 => 2.5gbase-t ; + network E1 => 1000base-t
+# HPE ProLiant DL325 Gen10: serial port only with kit P05045-B21; https://support.hpe.com/hpesc/public/api/document/a00045498enw
+hpe-proliant-dl325-gen10 ; bac4e0935cfd183e6e71a2950047ee3056c82784 ; - Serial
+# HPE ProLiant ML30 Gen9: iLO shares NIC 1, no port of its own; https://support.hpe.com/hpesc/public/api/document/c04834991 p.1-2
+hpe-proliant-ml30-gen9 ; eb08132ae6908130a8c8aa0c4fb93542c85e4984 ; - iLO
+# HPE Alletra 6050: four hot-plug supplies, two per controller; https://support.hpe.com/hpesc/public/api/document/a50002567enw
+hpe-alletra-6050 ; 407705e5ee748289a54615f9ad412df7b313307d ; + bay PSU{1..4}
+# HPE FlexFabric 5700-40XG-2QSFP+: 40 SFP+ ports, no 10GBASE-T; https://support.hpe.com/hpesc/public/api/document/c04406873 p.39 (figure 34)
+hpe-flexfabric-5700-40xg-2qsfpp ; f3116181d387df75ae701602dcbf98a49ec30024 ; - Ten-GigabitEthernet1/0/{0..32} ; + network Ten-GigabitEthernet1/0/{1..32} => 10gbase-x-sfpp
+# HPE FlexFabric 5800-24G: no management Ethernet port; one interface card slot on the rear; https://support.hpe.com/hpesc/public/api/document/c02647821 p.74
+hpe-flexfabric-5800-24g ; 1c444648441c6902e872755a2ffde56f78b55d90 ; - M-GigabitEthernet0/0/0 ; + bay Slot 1
+# HPE ProCurve A5800-24G: no management Ethernet port; one interface card slot on the rear; https://support.hpe.com/hpesc/public/api/document/c02647821 p.74
+hpe-procurve-a5800-24g ; a6dcb5cb393f4e8bfd45cfb539dd69e9e85f78bf ; - M-GigabitEthernet0/0/0 ; + bay Slot 1
+# HPE FlexFabric 5800-48G: no management Ethernet port; one interface card slot on the rear; https://support.hpe.com/hpesc/public/api/document/c02647821 p.69-71
+hpe-flexfabric-5800-48g ; bb7ed8195e4d3b37615b020bbdd6cee9649ca775 ; - M-GigabitEthernet0/0/0 ; + bay Slot 1
+# HPE HP 5120-24G-PoE+ EI: no management Ethernet port; built-in supply plus DC input for a redundant supply; https://support.hpe.com/hpesc/public/api/document/c03580479 p.61-62
+hpe-hp-5120-24g-poep-ei ; 19e60dba7817e6a110558d79301d85873a1dd4e4 ; - M-GigabitEthernet0/0/0 ; - PSU{1,2} ; + power PSU => iec-60320-c14 ; + power RPS => dc-terminal
+# HPE HP 5120-24G-POE-4SFP EI: no management Ethernet port; built-in supply plus DC input for a redundant supply; https://support.hpe.com/hpesc/public/api/document/c03580479 p.61-62
+hpe-hp-5120-24g-poe-4sfp-ei ; b5308fdadbf6c3f13ade9d6f04089d2295107512 ; - M-GigabitEthernet0/0/0 ; - PSU{1,2} ; + power PSU => iec-60320-c14 ; + power RPS => dc-terminal
+# HPE HP 5120-48G-PoE+ EI: no management Ethernet port; built-in supply plus DC input for a redundant supply; https://support.hpe.com/hpesc/public/api/document/c03580479 p.61-62
+hpe-hp-5120-48g-poep-ei ; 0c53d62239f1c9a2ca70dc30863a771dce4a735f ; - M-GigabitEthernet0/0/0 ; - PSU{1,2} ; + power PSU => iec-60320-c14 ; + power RPS => dc-terminal
+# HPE HP 5120-48G-POE-4SFP EI: no management Ethernet port; built-in supply plus DC input for a redundant supply; https://support.hpe.com/hpesc/public/api/document/c03580479 p.61-62
+hpe-hp-5120-48g-poe-4sfp-ei ; e185aca9de4965e1bd5d4b9ee0162848d0a54020 ; - M-GigabitEthernet0/0/0 ; - PSU{1,2} ; + power PSU => iec-60320-c14 ; + power RPS => dc-terminal
+# HPE ProCurve 2650 J4899A: the console port is a DE-9 socket; https://ftp.hp.com/pub/networking/software/j489990001.pdf p.1-6
+hpe-procurve-2650-j4899a ; 13181a8e1ac68711a74dc1e31bb7edaeda23dbec ; ~ Console => de-9
+# HPE ProCurve 2650 J4899B: the console port is a DE-9 socket; https://ftp.hp.com/pub/networking/software/j489990001.pdf p.1-6
+hpe-procurve-2650-j4899b ; ad3ae4fa374fc003a11b6a7660417f00df755a38 ; ~ Console => de-9
+# HPE ProCurve 2650 J4899C: the console port is a DE-9 socket; https://ftp.hp.com/pub/networking/software/j489990001.pdf p.1-6
+hpe-procurve-2650-j4899c ; 557d7190319531e122e2eb4da4d70d5bead9af18 ; ~ Console => de-9
+# HPE ProCurve 2824: the console port is a DE-9 socket; https://ftp.hp.com/pub/networking/software/59903093-Switch_2800-Install-Guide.pdf p.1-3
+hpe-procurve-2824 ; 09adf22254d305399f54a8a6eb8798aa8c0a43c3 ; ~ Console => de-9
+# HPE ProCurve 2848: the console port is a DE-9 socket; https://ftp.hp.com/pub/networking/software/59903093-Switch_2800-Install-Guide.pdf p.1-9
+hpe-procurve-2848 ; 1e7a5f203171da296882c99e23f39a1cdf1b0eff ; ~ Console => de-9
+# HPE ProCurve 2724: no console port; https://ftp.hp.com/pub/networking/software/59903055.pdf p.1-2, 1-5
+hpe-procurve-2724 ; fe6e19dccee1534be534d5f91ec6211927bf29bc ; - Console
+# Cisco Aironet 3800 Getting Started Guide: one Ethernet port and one "AUX / Gigabit Ethernet port"
+cisco-air-ap3802e-b-k9 ; a28bdedc125e8428b5b86bf19a109c49dd6ec52d ; ~ GigabitEthernet1 => 1000base-t ; - GigabitEthernet3 ; + power DC => dc-terminal
+cisco-air-ap3802i-b-k9 ; b682dea90e90f94651fe514eacdf664ec64407f3 ; ~ GigabitEthernet1 => 1000base-t ; - GigabitEthernet3 ; + power DC => dc-terminal
+cisco-air-ap3802i-z-k9 ; c4750bda331f622991ce4e62da63a379e0043bea ; ~ GigabitEthernet1 => 1000base-t ; - GigabitEthernet3 ; + power DC => dc-terminal
+# elevation-images/Cisco/cisco-air-ct5520-k9.rear: four RJ45 only (CIMC, console, SP, RP)
+cisco-air-ct5520-k9 ; 83e87b6351dcc666ee62c346521914fdb64856ad ; - MGMT
+# elevation-images/Cisco/cisco-asa5505.rear: eight RJ45
+cisco-asa5505 ; a247aa761a2914d8fd3a6b9ca7bbace107a67b02 ; - Ethernet1/0
+# elevation-images/Cisco/cisco-asr-920-24sz-m.front (same front): console is USB type A, one management port
+cisco-asr-920-24sz ; 3b50ef23cd23958cc12499329d0873822374d004 ; ~ con0 => usb-a ; + network GigabitEthernet0 => 1000base-t
+# Cisco DNA Center ISE deployment guide: PORT 1 / PORT 2 on the PCIe card are SFP+ (Intel X710-DA2)
+cisco-dn2-hw-apl ; 9e7c1d98745c83c13be860f615823d3725b1150b ; ~ enp94s0f{0..1} => 10gbase-x-sfpp
+# Cisco UCS C220 M4 / C240 M4 spec sheets: two embedded 1 GbE LOM ports (Intel i350)
+cisco-ucs-c220-m4 ; e255fafe2cea98f404f8a5131038f0c2da1f84ac ; ~ enp94s0f{0..1} => 1000base-t
+cisco-ucs-c240-m4s ; 02899ac578a6f2a0de760fc6c41e3a5341f681f4 ; ~ enp94s0f{0..1} => 1000base-t
+# Cisco Catalyst 9124AX hardware installation guide, Hardware Features and Figure 1: GigabitEthernet1 PoE-out, one SFP uplink, no USB on the AXI
+cisco-c9124axi-e ; c1aee3e02b4960f4eb257cdb56b7aac10f438720 ; + network GigabitEthernet1 => 1000base-t ; + network SFP => 1000base-x-sfp ; - usb
+cisco-c9124axe-e ; ac3b976b54e2510b002e65a76f2afe5a3548fda1 ; + network GigabitEthernet1 => 1000base-t ; + network SFP => 1000base-x-sfp
+# documentation.meraki.com installation guides and elevation-images rear photos: round DC jack, external adapter
+cisco-meraki-mx67 ; d4f941e0d82a1d8ff6b3c1d1e945b9ea08a7b523 ; ~ Slot 1 => dc-terminal
+cisco-meraki-mx67c ; f37d29a495386fe568210e9147ad19ec773fd6c6 ; ~ Slot 1 => dc-terminal
+cisco-meraki-mx67w ; 782bfdcb1d61b9d8b6a467181ea8db440231e78b ; ~ Slot 1 => dc-terminal
+cisco-meraki-mx68 ; f9c4b35ed9859c03777db84b97ef5b0ce5766508 ; ~ Slot 1 => dc-terminal
+cisco-meraki-mx68cw ; adeae5d6ec8fc4c7e09f967f2dac9ebe09d44beb ; ~ Slot 1 => dc-terminal
+cisco-meraki-mx68w ; 74c60f489e59f7beba5b8a7a8795f0c236766995 ; ~ Slot 1 => dc-terminal
+# elevation-images rear photos of the ISR 1100 family: DC connector, external adapter
+cisco-isr-1111-4plteea ; b4efafa22f9ed5caaded22d4a8e6f290a94815cd ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteea ; b5c303f4d0eb64dfeac4565186a69c3b5422dffb ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawa ; 804ddc2951b51743b86aac92ff11a2530881112b ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawb ; 477a7927974fcf6daf4d593b5a50a76598d6a73b ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawe ; 06cbeefb8a7b06ee6f34e7caa1fcae79118aebb7 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawf ; b5c26bf147b671f48802a3217eec2f2fce46d5b3 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawh ; 4a34adc54529b72838757c7f9ff5d47007897e13 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawn ; 52baba7ff4aca816f6f2620f5b1fc0ee291bacc4 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawq ; 1177273d26869130c970aa2c7475280b04e3a8c0 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawr ; a05a83cdf59c071cde545f1d091ec9e1dbf0e42c ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8plteeawz ; 2b7605c76ed2954650ffac1aea8044fd86b68dd8 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltela ; 667ec295669ebe94fd022150d0812a6021133a21 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawa ; d7e02709afab5565537d4ef019005ee2ec83350f ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawb ; 4df911d161ee9e8528ded22310c59a78c37b928e ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawe ; a9b62fc9dff1c9c1bd49aa5ffa95c5418c295108 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawf ; 7be46bc6f8edfd503e59a53ac6c91bb833cddfef ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawh ; f1d82ec944d5ee801ea6563458e2c70b28c31ce9 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawn ; e475d5e9edbeca540b775cc7db994d38b4f74003 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawq ; c694172d1695eb6e0cbfabf34e337956b6e64a56 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawr ; 67271ebca507a9b8eed2e6cf5210086f4bfe4bec ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pltelawz ; 1b0bd216397f5a250d2190e778384c09a84f2ea1 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwa ; 54aab5fa8497d195e302545900f8389d15a0c328 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwb ; 230138bbea7bde445f54e16ae64682c3ad0e014b ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwe ; 384a00104df054e30199bb45901a8a9e990dafc5 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwf ; 26b4381fa7f603b7ace1610cbea3e20a4c40a6dd ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwh ; e45c144aa0d5f2d7d1572fb70fc6c43e025bfe08 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwn ; 360c36cae95dcca6410b1e245c43da78a42d6fdf ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwq ; 9c381a747fd7d61697840faee8c493e67f1ee3cb ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwr ; 438aecf36d8ad23b6e0a4168933e942fb173d436 ; ~ PSU0 => dc-terminal
+cisco-isr-1111-8pwz ; 6afd0309b15665f1e365912b5975d9a0ea46891e ; ~ PSU0 => dc-terminal
+# Cisco ISR 1000 hardware installation guide (figures 11, 14): C1161 shares the C1121 chassis with the 4-pin DC connector
+cisco-isr-1161-8p ; 558ae1198a7981850b4b4a3d6961a90dfb783d51 ; ~ PSU0 => dc-terminal
+# same guide, figure 12, and elevation-images/Cisco/cisco-isr-1121-4p.front: micro-USB console only
+cisco-c1121-4pltep ; adf3e038337ce0c7ba8d6104d9395f2ca1a2e003 ; ~ con0 => usb-micro-b
+# ASA 5508-X / 5516-X security policy (csrc.nist.gov 140sp3232), figure 6: eight ports GigabitEthernet 1/1 to 1/8, one management port 1/1
+cisco-asa5516x-k8 ; 5581ff2bc419f45ccca94ccf00a652689e585e65 ; - GigabitEthernet0/0 ; > GigabitEthernet0/{1..8} => GigabitEthernet1/{1..8} ; > Management0/0 => Management1/1 ; ~ Management1/1 => 1000base-t
+# ASA 5506-X hardware installation guide, rear panel figure: 4-pin DC socket, external adapter
+cisco-asa5506-x ; e2a28bcd1ce99235e6622e3dd9abed91ad2bd3a9 ; ~ PS0 => dc-terminal
+# Cisco 800 Series hardware installation guide, figures 1-9, 1-37, 1-43, 1-69, 1-70, 1-82: DC connector on the router, external adapter
+cisco-c881-k9 ; 4d6080ec826630cfdebda920da3ea9114f93cd80 ; ~ PSU0 => dc-terminal
+cisco-c887va-k9 ; 0c19b523043b103e5dc4a06b6eee92aa32bdb6f6 ; ~ PSU0 => dc-terminal
+cisco-isr897va ; c31bae5ba3508ba5788d82ca18d8515092a71a2d ; ~ PSU0 => dc-terminal
+cisco-isr897va-m ; 57892938be49f4a4e74a9a1c46f99a5a29ec6ae0 ; ~ PSU0 => dc-terminal
+cisco-c891fw-a-k9 ; 0110cbbcfc91ea0a9a2fbc2baa380e8e2ad0463e ; ~ PSU0 => dc-terminal
+cisco-c819g-4g-v-k9 ; eeff03785dcb3ae350756c2b0c3a313d3b392288 ; ~ PSU0 => dc-terminal ; + network GigabitEthernet0 => 1000base-t
+# Hardware Installation Guide for vEdge Routers: 100b 12 V DC socket; 100m three-pin C6 inlet; 1000 two DC sockets PWR 0 / PWR 1
+cisco-vedge-100b-ac-k9 ; 5956b4b22d40f90286133feb62cd3b7865c503ae ; ~ PSU-1 => dc-terminal
+cisco-vedge-100m-vz-k9 ; 419e4ed0a8122d675e0c75e6f5b8e74e0006f447 ; ~ PSU-1 => iec-60320-c6
+cisco-vedge-1000-ac-k9 ; ae8dfd9a7d80e6ffccab79bc3318b6a68daa7409 ; ~ PSU-1 => dc-terminal ; + power PSU-2 => dc-terminal
+# Cisco 2600 Series hardware installation guide, figures 1-1 and 1-9: two 10/100 ports, C14 inlet
+cisco-isr2651xm ; a6d32506a878aaa7f8fd0c2b979dc4e8e49df2d2 ; ~ PSU0 => iec-60320-c14 ; + network FastEthernet0/1 => 100base-tx
+# Cisco IR1101 hardware installation guide, figure 4: console is mini-USB, the second RJ45 is a serial port
+# Cisco UCS 6200 Series hardware installation guide, figures 1 and 3: the 6248UP has one expansion slot
+cisco-ucs-fi-6248up ; b6a0cf19c9d2b44e040c106a66dbf0c4c5f57793 ; - Slot 3
+# https://sc1.checkpoint.com/documents/3000/GSG/EN/Content/Topics/GSG_3000/3000-Appliances-Hardware.htm : five ports, MGMT, console; no LOM port
+# front picture of the 3924-905: 8 SFP, MGMT, USB, CONSOLE, two C14 inlets; no timing connectors
+# front picture of the 3931 (door open): CONSOLE, a place marked N/C, ports 1-10
+# front picture of the 5160 (as on the 5142): RJ-45 marked SYNC
+# front and rear pictures of the QFX5100-48S: management ports are em0 (RJ-45) and em1 (SFP) only
+# picture and model name: 48 ports; ge-0/0/28 is missing in the list
+# https://www.juniper.net/us/en/products/switches/qfx-series/qfx5100-ethernet-switch-datasheet.html : 96 SFP+ ports; the list has every port twice (ge- and xe-)
+# https://www.sonicwall.com/support/technical-documentation/docs/sonicos-7-0-0-0-getting_started_tz/Content/tz-back-panel.htm : DC connectors for external supplies
+# front pictures: six network ports
+# front picture: a fourth RJ-45 beside the three 2.5G ports
+# https://sc1.checkpoint.com/documents/Appliances/GSG_3900/EN/Content/Topics-GSG-3920-3950-3980/Appliances-Hardware.htm : figures of front and rear
+# https://sc1.checkpoint.com/documents/5000_GSG/English/92775.htm : five ports and MGMT; the SYNC port exists only from the 5400 on
+# https://sc1.checkpoint.com/documents/15000_23000_GSG/92775.htm and the 16000 guide: a second console (USB)
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V2V3/EN/Content/Topics-V2-V3/Front-Panel.htm : port marked EXT between DMZ and console
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V1R_5G/EN/CP_1595R_GettingStartedGuide.pdf : RJ-45 marked SERIAL
+# https://sc1.checkpoint.com/documents/Appliances/GSG_Maestro/EN/Maestro_GSG/MHO-175-170-140/hw/front_panel_mho175.html : one management port and one console
+# Dell PowerEdge FX2/FX2s owner's manual, back panel figure (dl.dell.com): serial connector on the CMC module is a DE-9
+# Dell PowerEdge R330 owner's manual, back panel figure and technical specifications: two onboard 1 GbE ports
+# Dell PowerEdge R650xs installation manual (2x 1 GbE LOM) and photo of the rear; the serial port is an optional bracket, no connector on the standard rear
+# Dell PowerEdge R450 installation manual, rear view figure (slots 1 and 3 with riser 2c); serial port is an optional bracket
+# Dell PowerEdge R550 installation manual, rear view figure; serial port is an optional bracket
+# Dell installation manuals, rear view figures: the serial port is an optional bracket, no connector on the standard rear
+# Dell PowerEdge R750xs installation manual, rear view figure: slots 1 to 6 only; serial port is an optional bracket
+# Dell PowerEdge R7615 installation manual, rear view figure: eight slots, the library lists each one twice
+# Dell PowerEdge R760 installation manual, rear view figure (rear hot-plug BOSS module)
+# Photo of the rear, labels beside the slots
+# Dell owner's manuals, back panel figures with slot numbers; PSI 2 is a typing error for PSU 2
+# Same chassis as PowerEdge R660 / R650 / R760 (rear view figures): serial port only as an option
+# Photo of the rear: SFP+ cages
+# Dell PowerConnect 7000 series getting started guide, figure 1-7 and the text on the console port (dl.dell.com)
+# Dell S4100-ON series installation guide, figure of the S4148T-ON: 48x 10GBASE-T, 2x QSFP+, 4x QSFP28
+# (port numbers: Pica8 port name table for the S4148T-ON / S4148F-ON; 25, 26, 29, 30 = 100G, 27, 28 = 40G, 31-54 = 10G)
+# Dell PowerSwitch N3000 series getting started guide, rear view figure: two power supply bays
+# 最多 2 顆電源、網路子卡 4 個埠：https://dl.dell.com/topicspdf/poweredge-r940_owners-manual_en-us.pdf
+dell-poweredge-r940 ; 908b1e0309b8406c75b84ccad1095d92da6e370d ; - Power {3,4} ; - 10GbE {5..8}
+# 背面的序列埠是選配的擋板，標準背面沒有這個孔（安裝手冊背面圖）
+# 上游沒列電源、原廠圖或照片上有電源孔的（依核對過的設備圖補上）
+calix-e7-2 ; 378d89d5c192caa9bb7a2d294a72579fda767df0 ; + power DC {1..2} => dc-terminal
+cisco-air-ap1832i-e-k9 ; 8944e46f76ad85828181724cf3513a7908dd7815 ; + power DC => dc-terminal
+cisco-air-ap1852i-e-k9 ; 43084c7587aba8357cce08529b3e5ef6a447dc72 ; + power DC => dc-terminal
+cisco-air-cap2602e-a-k9 ; 734055d55bcb22a581cb792c58838535fa684ad6 ; + power DC => dc-terminal
+cisco-air-cap2602i-a-k9 ; 6980fa2e88de39b4483fd611a50568a9fcc2e1cd ; + power DC => dc-terminal
+cisco-air-cap2602i-b-k9 ; f1e400219e068db9abdda1d21306adf3425ec47b ; + power DC => dc-terminal
+cisco-air-cap3602e-a-k9 ; 0c4325ff2b67e261929b46d7ea2d27198dc83927 ; + power DC => dc-terminal
+cisco-air-cap3602i-a-k9 ; 94a1f141ce23764e6cf602d9f19f87521558633a ; + power DC => dc-terminal
+cisco-air-cap3602i-b-k9 ; 20bcc7586e83494e01e98f766d6b64b76829c565 ; + power DC => dc-terminal
+cisco-air-cap3702e-a-k9 ; 7e9a2da965eab474d03d6d1d97f4fcc7ec7c5607 ; + power DC => dc-terminal
+cisco-air-cap3702e-b-k9 ; e3600d40412e1a0229c6d0cb59bd8d469cef7438 ; + power DC => dc-terminal
+cisco-air-cap3702i-a-k9 ; 23bb2573b981d580907549adf36d69c82a78e4b9 ; + power DC => dc-terminal
+cisco-air-cap3702i-b-k9 ; 633213e8f48324fad9ddbc6556d756aae827877f ; + power DC => dc-terminal
+cisco-air-lap1242ag-a-k9 ; f7aedc3c89dac20566e2de2b7d79ac49c3e07839 ; + power DC => dc-terminal
+cisco-air-lap1242ag-e-k9 ; 3105fabe00913e97db20fa1c0afecbf2e8601d41 ; + power DC => dc-terminal
+cisco-asr-9010-ac-v2 ; 6909ebe4c47a9bd875c809a2750da73a37e85ddd ; + power PSU {1..8} => iec-60320-c20
+cisco-asr-9010-dc-v2 ; 332b31b5e382ca53216566bfe0be4c761cca7707 ; + power DC {1..8} => dc-terminal
+cisco-ie-3400-8p2s ; d432e9154a4186f4e33c0e918971bbcd9b1a6d0c ; + power DC {1..2} => dc-terminal
+cisco-ie-3400-8t2s ; ff61a0b833674f5103d86a8d7e7008c1c8e90cf5 ; + power DC {1..2} => dc-terminal
+cisco-meraki-cw9172 ; b03489190db811113cbedfdbac1ad29c2c555f2d ; + power DC => dc-terminal
+cisco-meraki-mr36h ; 48eae18fef6687a6f43f8894bf59a9e91411c39e ; + power DC => dc-terminal
+datadirect-networks-sfa400x3-controller ; 5faa37930e2152895f6773a8772c84cf704570b5 ; + power PSU 1 => iec-60320-c20
+dell-powerswitch-n2248x-on ; 17a62c43e7cc92ce9fc1c08e6ec8e58adb9a3c9f ; + power PSU {1..2} => iec-60320-c14
+dell-powerswitch-n3248p-on ; bceede8edeb99c5a7681caf11973857a8f313797 ; + power PSU 1 => iec-60320-c14
+dell-powerswitch-s4128f-on ; 2e90bdcdcbb3dd32635e3ba4c0e812e23ce5f0a5 ; + power PSU {1..2} => iec-60320-c14
+dell-powervault-md3200 ; 69f71668c945ee9540e0a7d98714533312617ecb ; + power PSU {1..2} => iec-60320-c14
+dell-powervault-me4024 ; ebe451784661ec95f5b81a23bd64789f48030a16 ; + power PSU {1..2} => iec-60320-c14
+dell-unity-xt-380-controller ; 4b74ba9f4262ec018e447a1ed59eb2af7c626ba2 ; + power PSU 1 => iec-60320-c14
+fortinet-fap-221e ; d6cb957c2497465f02636350f6f1ed081821ebf7 ; + power DC => dc-terminal
+fortinet-fap-231f ; c1c39316080eb76997c8f1b27295cf2ed5d56138 ; + power DC => dc-terminal
+fortinet-fap-233g ; 5336bd7eb151e3d15b1e4435f9a69c5af1ebe8e7 ; + power DC => dc-terminal
+fortinet-fap-241k ; 52c6eacf9301d841c7259777cfcaf60ce7e2adda ; + power DC => dc-terminal
+lenovo-thinksystem-dg5200 ; d8468429b9b47670b54e6e2a07c3ca943856da42 ; + power PSU {1..2} => iec-60320-c14
+lenovo-thinksystem-dm5100f-controller ; f6b76c660824dac311f691e6f62476b51b90f802 ; + power PSU 1 => iec-60320-c14
+netapp-aff-a250-chassis ; 54efc022555f3d81996cb433ac88fc4158d5430c ; + power PSU {1..2} => iec-60320-c14
+netapp-aff-a90-chassis ; 0617fa17dc8659081af2a35828946174fedd6e9e ; + power PSU {1..4} => iec-60320-c14
+netapp-aff-c30-001 ; be569ee981c2ad2af5c7cd338171a26b1c34c946 ; + power PSU 1 => iec-60320-c14
+netapp-aff-c60-001 ; 6004c9f1bb712355b9f2d78cb43c83f599713d71 ; + power PSU 1 => iec-60320-c14
+netapp-aff-c80-chassis ; 8a0b1fba8b5c79686f90c859eaa1f2b5d4fbd15d ; + power PSU {1..4} => iec-60320-c14
+rockwell-automation-1756-l81e ; e25ac36f4bdfe802759e7055fdf642b2eefefba9 ; + power DC => dc-terminal
+rockwell-automation-1756-l81e-nse ; a31170e365547d86e5ce07788a0bb4c1553ae349 ; + power DC => dc-terminal
+rockwell-automation-1756-l81ek ; eeb3dc88d2bce121176247fb1535cda21dda53e3 ; + power DC => dc-terminal
+rockwell-automation-1756-l81ep ; bbf3fc4ff225610701ff12340e40d614001a76fe ; + power DC => dc-terminal
+rockwell-automation-1756-l81es ; 361d54d25697e6c7bd0a398f6aebdc348f762137 ; + power DC => dc-terminal
+rockwell-automation-1756-l81esk ; 2f8fdcb7c802953cf5e6ef33c381a010b781ddd3 ; + power DC => dc-terminal
+rockwell-automation-1756-l82e ; 3e8becdba74d04ddc4b0366ee3421be2dec22dea ; + power DC => dc-terminal
+rockwell-automation-1756-l82e-nse ; 680b2de4fa9b3dd4b5cf55d06e6fced9dd18339c ; + power DC => dc-terminal
+rockwell-automation-1756-l82ek ; 27a88d65806e743c2fe796791f90749ecf31811e ; + power DC => dc-terminal
+rockwell-automation-1756-l82es ; 40a2030ead43639699d3e6b8250dce2db86040fd ; + power DC => dc-terminal
+rockwell-automation-1756-l82esk ; f37ef941e081205da2e6babcc45da06dc0ac04fc ; + power DC => dc-terminal
+rockwell-automation-1756-l83e ; 8346510018d0b4993ea94e1f0134cc6ba984f831 ; + power DC => dc-terminal
+rockwell-automation-1756-l83e-nse ; 391fc5a4758dcd7b1e023aa5bdb00eaf45b8dafa ; + power DC => dc-terminal
+rockwell-automation-1756-l83ek ; 23574a03ac1eb6b75090beec94a8b0e1274fe4f4 ; + power DC => dc-terminal
+rockwell-automation-1756-l83ep ; 2a8657a7fc7f10c94fc32d04698aa5221f89510d ; + power DC => dc-terminal
+rockwell-automation-1756-l83es ; 01117e7cec4ab34eee95ec745ca5043c8ffdd955 ; + power DC => dc-terminal
+rockwell-automation-1756-l83esk ; 3debfae08fab9ba28df8e9578bfd8e6caebc42ea ; + power DC => dc-terminal
+rockwell-automation-1756-l84e ; e734e2b1db8b12a890137e9190999245eda80519 ; + power DC => dc-terminal
+rockwell-automation-1756-l84e-nse ; 896c3d6b104235699ec8b6ad445f535828a22ca1 ; + power DC => dc-terminal
+rockwell-automation-1756-l84ek ; 9bbb3ddca0c0a14eb491b2b0f38702e7c2d47957 ; + power DC => dc-terminal
+rockwell-automation-1756-l84es ; dd40702f319f6791383a3d833ddd38b91123aa49 ; + power DC => dc-terminal
+rockwell-automation-1756-l84esk ; cd3b1603a14d7615ee1d5b44fa926f3c987b75b0 ; + power DC => dc-terminal
+rockwell-automation-1756-l85e ; 24807e4e4311d883404e7445622933563a5b723a ; + power DC => dc-terminal
+rockwell-automation-1756-l85e-nse ; 25d4bdf13a0fe7f7dbac83550e018933656d58ff ; + power DC => dc-terminal
+rockwell-automation-1756-l85ek ; ebdae1d980b74001f7a211e4cac3b656217a079c ; + power DC => dc-terminal
+rockwell-automation-1756-l85ep ; 7b1ee18fa15c511938eca479e674a22937e3a497 ; + power DC => dc-terminal
+sophos-xg-650 ; aae9e04b029dda0cc39aa7661ebb67622880aa6b ; + power PSU {1..2} => iec-60320-c14
+# https://www.dlink.com/ product pictures: DES-1005P and DES-1008C are unmanaged, no console socket on any side
+d-link-des-1005p ; e8b4194fe04ebd4f70b20ecf321c50cecb3e9518 ; - console console
+d-link-des-1008c ; 4ef9e113a3bd669b74b289e17c07068e238abc4d ; - console console
+# elevation photo of the DXS-3400-24TC: 24 RJ-45 (21 to 24 are combo with the four SFP+), the library lists the copper side twice
+d-link-dxs-3400-24tc ; 3333c9babe16d5bd06b15e504dcc44d6862c0045 ; - GigabitEthernet1/0/{21..24}C ; + power PSU {1..2} => iec-60320-c14
+# https://www.dlink.com/ DIR-615 rear picture: DC, five RJ-45, no USB
+d-link-dir-615 ; a8018bc937db4a1f618fb4db19c33a5a5fded621 ; - console usb
+# https://mikrotik.com/product/CCR1009-7G-1C-PC rear picture: one round DC jack
+mikrotik-ccr1009-7g-1c-pc ; 9006389f0e00fa1f983fd3e631f9f560cccd3bc8 ; - power PSU1 ; ~ PSU0 => dc-terminal
+# elevation photo of the CRS309 rear: DB9 serial socket
+mikrotik-crs309-1g-8s-plus-in ; abcee0fc13533870f0db0d578d848af42a67c52e ; ~ serial0 => console/de-9
+# labels on the elevation photo of the Chateau 5G ax: 1 to 4 are 1G, 5 is 2.5G
+mikrotik-chateau-5g-ax ; e4772e7ad5cccf985d212e35233a8fb18482680d ; ~ ETH-1 => 1000base-t ; ~ ETH-5 => 2.5gbase-t
+# https://mikrotik.com/product/netpower_16p : outdoor box for walls and poles, not a rack unit
+mikrotik-crs318-16p-2s-plus-out ; 25e8bcb0eda12d882424ae65f042c1ad7df34747 ; u = 0 ; shape = panel
+# elevation photo of the LANCOM 1783VA-4G rear: no USB socket
+lancom-1783va-4g ; 5f550b54dfb7c275700f5ba73f48e9f2e70a764c ; - console USB
+# elevation photo of the GWN7660E: round ceiling access point
+grandstream-gwn7660e ; 54b319622cd5ddfa716531781977b4d00bf57904 ; shape = ap
+# https://www.omadanetworks.com/us/business-networking/ EAP245 rear picture: two RJ-45, no DC jack (PoE only)
+tp-link-eap245 ; 297590bd380d5429e0bdf7ed02a7f32a3b85b527 ; - power 12VDC
+# https://www.omadanetworks.com/us/business-networking/ EAP725-Wall: uplink on the back plate, four sockets in the bottom edge, PoE only
+tp-link-eap725-wall ; 230cb4e91cd54e7f556f3e255a119d298b32f6eb ; - power PoE ; + network Downlink 3 => 1000base-t
+# https://www.omadanetworks.com/us/business-networking/ ER7206: SFP, five RJ-45 (2 to 6), round 12 V DC jack
+tp-link-er7206 ; 63551a8b3169f5cdec09c89836aba7701547768c ; + network wan/lan6 => 1000base-t ; ~ power power => dc-terminal
+# https://static.tp-link.com/ T1600G series installation guide, front and rear panel: no console socket
+tp-link-t1600g-28ps ; 80f3b5c94453c89444722914beb3c6615d155111 ; - console console
+# https://www.tp-link.com/ CPE210 datasheet: 10/100 RJ-45, not fibre
+tp-link-cpe210-v1-1 ; 1dce1ec9886d60cde5027657100372560ef150dc ; ~ eth{0..1} => 100base-tx
+tp-link-cpe210-v3-0 ; edc25c1ba3e689a2a745eda9bf1f9cba7135ffc0 ; ~ eth0 => 100base-tx
+# https://download.zyxel.com/USG_FLEX_200/user_guide/USG%20FLEX%20200-UG.pdf figures 61 and 67: P1 to P12 RJ-45, P13 and P14 SFP, AC inlet
+zyxel-usg-flex-700 ; 623e523f3be3ab1d8fd780f5a67e3142a4b36538 ; ~ P{1..2} => 1000base-t ; ~ P{13..14} => 1000base-x-sfp ; ~ POWER => iec-60320-c14
+# https://www.trendnet.com/products/unmanaged-switches/16-port/TEG-S16Dg rear picture: IEC C14 inlet with rocker switch
+trendnet-teg-s16dg ; bccde62305bd384da1b2e04c0d52526408a61cb4 ; ~ Power => iec-60320-c14
+# https://www.trendnet.com/products/wifi/wireless-controller/TEW-WLC100 pictures: DC jack, 215 x 130 x 44 mm desktop box
+trendnet-tew-wlc100 ; f94acff8c036a6bbe01ac68ccf6921babec02499 ; ~ Power => dc-terminal ; u = 0 ; shape = desk
+# https://www.trendnet.com/products/wifi/AC-access-points/AC1200/TEW-821DAP rear picture: DC jack
+trendnet-tew-821dap ; 3fc23683821fe162f0645496a218630ef24ddf8f ; ~ Power => dc-terminal
+# https://www.trendnet.com/products/managed-switches/24-port/TK-802R rear picture: DC 9 V jack
+trendnet-tk-802r ; f18b1606aff470562a7435e2266c62d35e942a2e ; ~ Power => dc-terminal
+# https://rs-nc.rohde-schwarz.com/fileadmin/images/products/lc_GS-4554X/GS-4554X-front.png (same pattern for the other models): 48 RJ-45 numbered 1 to 48, port 33 is missing in the library
+lancom-gs-4554x ; e1ce4e2170d484477c791a1044638b937fd8d949 ; + network 1/0/33 => 1000base-t
+lancom-gs-4554xp ; 0659ad23687271690a47a1bea53e0c9897b33c9c ; + network 1/0/33 => 1000base-t
+lancom-gs-4554xup ; 188d32be7c42c44bb3cfac97917ad3537a31ce5b ; + network 1/0/33 => 2.5gbase-t
+lancom-xs-4554yup ; 90278f8241d9a7bafdb89c1b52728bfb5c1b3d8c ; + network 1/0/33 => 2.5gbase-t
+# https://rs-nc.rohde-schwarz.com/fileadmin/images/products/lc_XS-6128QF/XS-6128QF-front.png : port 3 is named like the others
+lancom-xs-6128qf ; f9cbceccbcaf4da6e5ee683d0b8eb83cb0a5b6a9 ; > 10gbase-x-sfpp 1/0/3 => 1/0/3
+# https://rs-nc.rohde-schwarz.com/fileadmin/images/products/lc_ISG-8000/ISG-8000-front.png : two USB-A sockets
+lancom-isg-8000 ; 183202f341259ed6abd50ae817c924015d437d56 ; + console USB1 => usb-a ; + console USB2 => usb-a
+# https://www.lancom-systems.com/fileadmin/download/LC-ISG-4000/DS_ISG-4000_EN.pdf p. 1: USB-A next to COM (same for WLC-1000 and WLC-4100)
+lancom-isg-4000 ; 341f070a9e447289f4716add63d8012912c6a908 ; + console usb => usb-a
+lancom-wlc-1000 ; e16fc77c9b946e26fbd4d60ca6511d506bad1980 ; + console usb => usb-a
+lancom-wlc-4100 ; 53d27621369acdbab2d225ab644a89c87b042965 ; + console usb => usb-a
+mikrotik-rbwapr-2nd-and-r11e-lr8g ; a5ac4c62b11363465f7e3ded84dd0339d977c622 ; + power DC => dc-terminal
+# photo of the C8355-G2 in Cisco Live BRKENT-1938 (2026), slide 56, and port list of the 8300 data sheet (4x SFP+, 4x 5G mGig, 2x GE): one PIM slot only, two external DC inputs. Interface numbers of the added ports follow the drawing in use, not confirmed
+cisco-c8355-g2 ; a6ba6879816cb0e930608b4aec9ba1a88bee1cf1 ; - SM 1 ; ~ GigabitEthernet0/0/{0..3} => 5gbase-t ; + network GigabitEthernet0/0/{4,5} => 1000base-t ; + network TenGigabitEthernet0/0/{6..9} => 10gbase-x-sfpp ; + power PSU0 => dc-terminal ; + power PSU1 => dc-terminal
+# 500-CS hardware installation guide, chapter Installing the 500-CS: the AUI is a DB-15 Ethernet connector (10 Mbit/s), not 100BASE-TX
+cisco-cs-500 ; 7fef40907dac45501782a964a7ed00f33ec220dc ; ~ AUI => other
+# Hardware Installation Guide for the Cisco 4000 Series ISR, figure 1-2: three NIM slots, GE0/0/0 - 0/0/3 (RJ45, two of them combo with SFP) and SFP+ ports TE0/0/4 and TE0/0/5
+cisco-isr4461-x ; 6f8b9ebabf8f1d5e28237f0d170ef198430c194e ; - NIM Slot 4 ; + network TenGigabitEthernet0/0/{4,5} => 10gbase-x-sfpp
+# Cisco 7201 data sheet, figure 2: AUX port below the console port
+cisco-c7201 ; 4f9e081c2431a00f0fa72bd77b15ddb0fef6cfd2 ; + console aux => rj-45
+# Dell PowerEdge FX2/FX2s owner's manual, back panel figure (dl.dell.com): serial connector on the CMC module is a DE-9
+dell-poweredge-fx2 ; ed4f19b3cb05b331c94e4bca10811eb1d9d1ef86 ; ~ CMC-Console => de-9
+# Dell PowerEdge R330 owner's manual, back panel figure and technical specifications: two onboard 1 GbE ports
+dell-poweredge-r330 ; 25afa7c88de9d492f89bb9f0f74412f6fe202c79 ; - Gig-E {3,4}
+# Dell PowerEdge R650xs installation manual (2x 1 GbE LOM) and photo of the rear; the serial port is an optional bracket, no connector on the standard rear
+dell-poweredge-r650xs ; 2a3c538a537719d042ad1b0104fbac3dd089e097 ; - Gig-E {3,4} ; - Optional Rear Serial
+# Dell PowerEdge R450 installation manual, rear view figure (slots 1 and 3 with riser 2c); serial port is an optional bracket
+dell-poweredge-r450 ; c3a81e3225518f8783ac8a326b6ce7d3677495b8 ; - Serial ; + bay PCIe slot 1 ; + bay PCIe slot 3 ; + bay OCP 1 ; + bay BOSS 1
+# Dell PowerEdge R550 installation manual, rear view figure; serial port is an optional bracket
+dell-poweredge-r550 ; cf701385e10b2eaf9a4229800e58fff810faca73 ; - Serial ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 5 ; + bay PCIe slot 6 ; + bay OCP 1 ; + bay BOSS 1
+# Dell installation manuals, rear view figures: the serial port is an optional bracket, no connector on the standard rear
+dell-poweredge-r650 ; c1b28ed58640a585a657b4be1fbcfe8c04086bbf ; - Optional Rear Serial
+dell-poweredge-r6525 ; 0514024fa3ec5bb93ecfc588f51d96c0c099b171 ; - Serial ; + bay BOSS 1
+dell-poweredge-r6615 ; c17b6253b79b59a709fc281b25087dee0b3f8f9a ; - Rear Serial
+dell-poweredge-r6625 ; 0a75b93edf680d2874bb35687f8fc4f088fc7a2d ; - Rear Serial ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3
+dell-poweredge-r7525 ; b5e0089ee357ae6aaf36caed1f997b72227038c2 ; - Serial ; + bay BOSS 1
+dell-poweredge-r760xd2 ; 6293791e2e471ee10228ebf191fde4607392da6e ; - Rear Serial ; + bay BOSS 1
+dell-poweredge-r7625 ; 5e3ea2380a9a81ee3b4bed7f95503325c7a2adb8 ; - Rear Serial ; + bay BOSS 1
+# Dell PowerEdge R750xs installation manual, rear view figure: slots 1 to 6 only; serial port is an optional bracket
+dell-poweredge-r750xs ; faa149a538d098d1a90673606ee1e6e04ac20df8 ; - Rear Serial ; - NUMA 1 - PCIe slot 7 - FH ; - NUMA 1 - PCIe slot 8 - FH
+# Dell PowerEdge R7615 installation manual, rear view figure: eight slots, the library lists each one twice
+dell-poweredge-r7615 ; f7746ebac50a8344a7ffb4bb42c6117094341f7a ; - Rear Serial ; - PCIe slot 1 - FH ; - PCIe slot 2 - FH ; - PCIe slot 3 - LP ; - PCIe slot 4 - FH ; - PCIe slot 5 - FH ; - PCIe slot 6 - LP ; - PCIe slot 7 - FH ; - PCIe slot 8 - FH ; + bay BOSS 1
+# Dell PowerEdge R760 installation manual, rear view figure (rear hot-plug BOSS module)
+dell-poweredge-r760 ; 218cb994a103d679a78054dfaff9503fac3639f2 ; + bay BOSS 1 ; - Rear Serial
+# Photo of the rear, labels beside the slots
+dell-poweredge-r7515 ; 4554bb42f46f85586ac86d05c028f409875a4fd4 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3
+dell-powervault-nx3240 ; 24006446751253ceeca600028dd917786966e399 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 6
+dell-poweredge-r6725 ; 2bd83277b10c129b623b24f76aa16472ff905867 ; + bay PCIe slot 1 ; + bay PCIe slot 2
+dell-poweredge-r7725 ; 825cf10908f9ab703ecec3c439763c3e682b477b ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 5 ; + bay PCIe slot 7 ; + bay PCIe slot 8 ; + bay PCIe slot 9
+# Dell owner's manuals, back panel figures with slot numbers; PSI 2 is a typing error for PSU 2
+dell-poweredge-r540 ; 7fb2ecfce01cefa76f94f4a54ad45b0731176ccf ; > PSI 2 => PSU 2 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+dell-poweredge-r720xd ; 1eda5f9202f6ac0fc3a750452145ebaba52b1a9d ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+dell-poweredge-r340 ; a419904c41318db172f2b21f7c8bb255bebe3038 ; + bay PCIe slot 1 ; + bay PCIe slot 2
+dell-poweredge-r320 ; 37b9d9c12138bf04d547d171f99f641917a04005 ; + bay PCIe slot 1 ; + bay PCIe slot 2
+dell-poweredge-r210-ii ; 3ec716ea1978d5773346adf9a56662e4748eb454 ; + bay PCIe slot 1
+dell-dr4100 ; c6eaa0ebaf9185a6462bce45ed29f73dc15d3fc4 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+dell-poweredge-r730 ; 18f831f0bbf0cdb11dc503cb140d4144d07e537d ; + bay PCIe slot 7
+dell-poweredge-r840 ; 1317cb5510d8b55bd078f549ee7ff938837a76c3 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+dell-poweredge-r740xd2 ; d8abf0da42bdd04bff7cacf4dd66b9174f67df62 ; + bay PCIe slot 2 ; + bay PCIe slot 3
+dell-poweredge-r520 ; 4600a733baf24c56c916d2d1896b7aba4882a1a6 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4
+dell-poweredge-r820 ; d7f9b2caf0a08698f89d69ff086ac224849b5344 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6 ; + bay PCIe slot 7
+dell-poweredge-r710 ; 3da04dac525d7c4b51e5df60ac4a0593387a83d8 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4
+dell-poweredge-r715 ; e4a9fb2fd76d8e9d7542bd741c800a914209e0fe ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+dell-poweredge-r815 ; be0ca196dc8bab87de091143a5c6347ba6e8291e ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+# Same chassis as PowerEdge R660 / R650 / R760 (rear view figures): serial port only as an option
+dell-powerscale-f710 ; 1de5d4dbbcadb7ce8ac37106f69b05bf8e867d7b ; - Console
+dell-vxrail-e660 ; 8092bcc9c395f0ef5bb9d1af116d714824e4af34 ; - Serial ; + bay BOSS 1
+dell-vxrail-e660f ; 70f9d3c92545798a599a14686b669a48ea1e461c ; - Serial ; + bay BOSS 1
+dell-vxrail-vp-760 ; f748d1264edc6664e4f26481e1cdd5f0dce11c2e ; - Serial ; + bay OCP 1 ; + bay BOSS 1 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6 ; + bay PCIe slot 7 ; + bay PCIe slot 8
+# Photo of the rear: SFP+ cages
+dell-powerprotect-dp4400 ; f6fbe62a22a4ad32ca4fd50be1c63b44b6de1e38 ; + bay PCIe slot 3 ; + bay PCIe slot 6 ; ~ 10GbE {1..8} => 10gbase-x-sfpp
+# Dell PowerConnect 7000 series getting started guide, figure 1-7 and the text on the console port (dl.dell.com)
+dell-powerconnect-7048p ; 205422ce54411ac235b317efff83761a58513a87 ; ~ Serial => rj-45
+# Dell S4100-ON series installation guide, figure of the S4148T-ON: 48x 10GBASE-T, 2x QSFP+, 4x QSFP28
+# (port numbers: Pica8 port name table for the S4148T-ON / S4148F-ON; 25, 26, 29, 30 = 100G, 27, 28 = 40G, 31-54 = 10G)
+dell-powerswitch-s4148t-on ; 238dc6025d3b07582920bb33b7d2b97829535145 ; + network Ethernet 1/1/{47,53,54} => 10gbase-t ; ~ Ethernet 1/1/{25,26,29,30} => 100gbase-x-qsfp28 ; ~ Ethernet 1/1/{27,28} => 40gbase-x-qsfpp
+dell-powerswitch-s4148f-on ; 1eabf36d154ec909a9beee85d36e6c9c502a3b44 ; ~ Ethernet 1/{25,26,29,30} => 100gbase-x-qsfp28 ; ~ Ethernet 1/{27,28} => 40gbase-x-qsfpp
+# Dell PowerSwitch N3000 series getting started guide, rear view figure: two power supply bays
+dell-powerswitch-n3048 ; ba448d02e2f6973e1300d4046e9219005c36b013 ; + power PS2 => iec-60320-c14
+# pubs.lenovo.com/sr530/server_rear_view, figure 1
+lenovo-thinksystem-sr530 ; d78d2b9ce73c7c8799ecba33009b25599c846cc6 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3
+# pubs.lenovo.com/sr550/server_rear_view, figure 1
+lenovo-thinksystem-sr550 ; d7d5e55bd430f6005aafaaff615574b91491ac12 ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay PCIe slot 4 ; + bay PCIe slot 5 ; + bay PCIe slot 6
+# pubs.lenovo.com/sr635/server_rear_view, figure 1 and table 1: three slots, OCP 3.0 and a serial port
+lenovo-thinksystem-sr635 ; 84c67c32aff61327c1865f482ae4328028d3be0f ; + bay PCIe slot 1 ; + bay PCIe slot 2 ; + bay PCIe slot 3 ; + bay OCP 1 ; + console Serial => de-9
+# Photo of the rear: IPMI, two USB and VGA only, no serial connector
+supermicro-as-2115hs-tnr ; 8b67753e7f2c289b660806f3a774661078d246d7 ; - Serial
+# www.synology.com product gallery, rear picture marked AC IN: built-in supply with an AC inlet
+synology-rs422-plus ; ef76f38e883fd388dcb02f7e07f5166f02bc95f3 ; ~ External PSU 1 => iec-60320-c14 ; > External PSU 1 => PSU 1
+# HPE ProLiant DL380 Gen5: five expansion slots; slot 3 is missing. HP DL380 G5 Server User Guide 403166-003 p.10 (https://images10.newegg.com/User-Manual/User_Manual_59-105-445.pdf)
+# HPE ProLiant DL380 Gen6: four 1GbE ports (NIC 1-4) and six PCI slots. QuickSpecs DA-13234 p.1 (https://data.nag.wiki/HP/)
+# HPE ProLiant DL360e Gen8: two slots (1 x16, 2 x8 low profile), embedded 4-port 366i, no FlexibleLOM. QuickSpecs DA-14327 p.1, expansion slots table
+# HPE ProLiant DL320e Gen8: slots 1 and 2 missing. QuickSpecs DA-14326 p.1 (rear view)
+# HPE ProLiant DL580 Gen7: four embedded Gigabit NIC ports, no FlexibleLOM. QuickSpecs c04123267 p.1 (rear view, items 5-8)
+# HPE ProLiant-DL120-Gen7: the two slots are numbered 3 (x8) and 4 (x16). QuickSpecs c04284550 p.1 (rear view, items 9 and 10)
+# HPE ProCurve 4208vl-96: eight module slots (J8773A chassis with four 24-port modules). 4200vl installation guide 5991-4715 p.1-2, 1-3
+# HPE ProCurve 2900-48G: no out-of-band management port. Series 2900 installation guide p.1-3, 1-9
+# HPE ProCurve 3500-48G-PoE yl: console DE-9, yl module slot, RPS and EPS inputs on the back. Series 3500yl installation guide p.1-11
+# HPE ProCurve-1910-24G-PoE-365W: DC (RPS) receptacle on the rear. Getting started guide 5998-2236 p.4
+# HPE ProCurve 1810-24G and 1810G-24: web-managed, no console port; front view in the 1810G-24 installation guide p.1-1 (Management: web browser, SNMP)
+# HPE ProCurve 1700-24: 22 10/100 ports and 2 dual-personality 10/100/1000 ports. QuickSpecs DA-12734 p.1, 5
+# HPE ProCurve 2910al-24G: two 10-GbE module bays on the back, same as the 48G. QuickSpecs DA-13280 p.1 ("Four optional 10 GbE ports")
+# H3C S5120-28C-EI and S5120-52C-EI: two expansion slots on the back. S5120-EI installation guide, rear view figures
+# H3C S5120-52C-EI: two expansion slots on the back, the library has only slot 1. S5120-EI installation guide, rear view figure
+# HP 3600-24-PoE+ v2 SI = H3C S3600V2-28TP-PWR-SI: RPS input on the back. H3C S3600V2 installation guide (page 1007254), rear view figure
+# HP 5130-24G-PoE+, 48G and 48G-PoE+ EI = H3C S5130-28S-HPWR-EI, 52S-EI, 52S-PWR-EI: RPS input on the back. https://www.h3c.com/en/d_201904/1165859_294551_0.htm, rear view figures
+# H3C S3100-26T-SI: the two uplinks are 10/100/1000Base-T RJ-45 and there is one console port. H3C S3100 installation manual V1.06 (page 636110), figures 1-9 and 1-10
+# HP 3100-24 EI (JD320A) = H3C S3100-26TP-EI: 24 10/100 ports plus two combo gigabit ports. H3C S3100 installation manual V1.06 (page 636110), figure 1-24
+# HPE FlexFabric 5710 24SFP+: 24 SFP+ ports numbered 1 to 24, there is no port 1/0/0. QuickSpecs DA-16223 p.2, https://shop.vb.net/image/i/1151/431511/HPE%20Networking%20Comware%20Switch%20Series%205710.pdf
+# HPE MSR930 JG511A, JG511B, JG513A, JG665A = H3C MSR 930 family: 12 V DC jack, no IEC inlet. H3C MSR 930 installation guide 6W103, figures 35, 37 and 39 (https://www.h3c.com/en/d_202001/1263335_294551_0.htm)
+# HPE FlexNetwork 7503 = H3C S7503E: the chassis has only MPU, LPU, power module and fan tray slots; console and management ports are on the MPU card, not on the chassis. H3C S7500E installation quick start, figure 2 (https://www.h3c.com/en/d_201706/997223_294551_0.htm)
+# HPE Aruba 1830 24G 2SFP and 48G 4SFP PoE: the uplinks are 1GbE SFP, not SFP+. Data sheet a00119443 p.1 and specifications table, https://lanmarket.ua/upload/iblock/96f/bxz06bavimie06kfgqur3xgdrgkay466.pdf
+# HPE ProLiant DL320 G6: two expansion slots, numbered 5 (low profile) and 4 (full length). QuickSpecs DA-13344 p.1, rear view items 6 and 7
+# https://archive.org/download/manualsonline-id-056821aa-5009-4e33-b25d-4dfb7dc46bed/056821aa-5009-4e33-b25d-4dfb7dc46bed.pdf figure 1 (LAN ports 3 and 4)
+# HPE Apollo 4200 Gen9 (board XL420 Gen9): two NIC sockets, seven PCIe slots, no serial port. QuickSpecs https://support.hpe.com/hpesc/public/api/document/c04616495 p.4
+# HPE ProCurve 2626 (J4900): the console port is a DE-9 on the back. Installation guide p.1-10, "Back of the Switch"
+# HPE OfficeConnect 1920S: web managed only, no console port on any model. Installation and Getting Started Guide p.6, 8, 11: https://gzhls.at/blob/ldb/8/4/a/a/32dbfae2cad94b13b2f3b32b73502090c12c.pdf
+# HPE Brocade 8Gb SAN Switch for HP BladeSystem c-Class QuickSpecs（DA-13084）p.1 圖：對外只有 8 孔；文字「16 internal, 8 external」
+# MSA 2050 User Guide（content.etilize.com/User-Manual/1070756047.pdf）p.15 圖 7：項目 8 SAS expansion port
+# HPE Apollo 2000 System User Guide（support.hpe.com c04604560）p.17–18：Dedicated iLO port、NIC connector 1、2
+# CyberPower ATS PDU user manual p8, specification table (12 outlets, networking: no)
+# CyberPower PDU user manual p8, front panel item F: one shared RJ45 socket "In/ENV"
+# rear photo in elevation-images (12 NEMA 5-20R)
+# front photo in elevation-images (10 openings)
+# front photo in elevation-images (24 drive bays)
+# rear figure of the ACM7000 quick start guide (ftp.opengear.com): 12 V DC barrel jack
+# rear figure of the ACM5000 quick start guide: 12 V DC barrel jack
+# rear photo of the IM4200 quick start guide: two inlets
+# https://www.allied-telesis.co.jp/p-material/datasheet/x550-d.pdf p8 (front drawing: no management port)
+# https://www.allied-telesis.co.jp/p-material/library/1916R/gs950_8.jpg (front and rear photo: no console port)
+# photos on www.nhp.com.au/product/1783BMS06SGA, 1783BMS4S2SGA, 1783BMS20CGN, 1783HMS4S8E4CGN: these ports are SFP cages
+# Back-UPS Pro 1200/1500 230V installation guide p2: rear panel has 5 + 5 IEC C13 sockets; the two "IEC jumpers" are cables in the box
+# https://sc1.checkpoint.com/documents/3000/GSG/EN/Content/Topics/GSG_3000/3000-Appliances-Hardware.htm : five ports, MGMT, console; no LOM port
+# front picture of the 3924-905: 8 SFP, MGMT, USB, CONSOLE, two C14 inlets; no timing connectors
+# front picture of the 3931 (door open): CONSOLE, a place marked N/C, ports 1-10
+# front picture of the 5160 (as on the 5142): RJ-45 marked SYNC
+# front and rear pictures of the QFX5100-48S: management ports are em0 (RJ-45) and em1 (SFP) only
+# picture and model name: 48 ports; ge-0/0/28 is missing in the list
+# https://www.juniper.net/us/en/products/switches/qfx-series/qfx5100-ethernet-switch-datasheet.html : 96 SFP+ ports; the list has every port twice (ge- and xe-)
+# https://www.sonicwall.com/support/technical-documentation/docs/sonicos-7-0-0-0-getting_started_tz/Content/tz-back-panel.htm : DC connectors for external supplies
+# front pictures: six network ports
+# front picture: a fourth RJ-45 beside the three 2.5G ports
+# https://sc1.checkpoint.com/documents/Appliances/GSG_3900/EN/Content/Topics-GSG-3920-3950-3980/Appliances-Hardware.htm : figures of front and rear
+# https://sc1.checkpoint.com/documents/5000_GSG/English/92775.htm : five ports and MGMT; the SYNC port exists only from the 5400 on
+# https://sc1.checkpoint.com/documents/15000_23000_GSG/92775.htm and the 16000 guide: a second console (USB)
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V2V3/EN/Content/Topics-V2-V3/Front-Panel.htm : port marked EXT between DMZ and console
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V1R_5G/EN/CP_1595R_GettingStartedGuide.pdf : RJ-45 marked SERIAL
+# https://sc1.checkpoint.com/documents/Appliances/GSG_Maestro/EN/Maestro_GSG/MHO-175-170-140/hw/front_panel_mho175.html : one management port and one console
+# https://data.nag.wiki/Huawei/Datasheet/S1700/Huawei%20S1700%20Series%20Switches%20Brochure.pdf : photo and port table, no console port
+# https://www.telecomate.com/s5735-l48p4s-a1 : photo shows the console port alone; the ETH port exists only on the models without -A1
+# https://data.nag.wiki/Huawei/Datasheet/S5755-H/CloudEngine%20S5700%20Series%20Switches%20Hardware%20Description%20(V600).pdf pages 1642 and 3847 : "Eth Management port: Not supported"
+# https://futurumgroup.com/wp-content/uploads/documents/EGL2_Huawei_OceanStor_Dorado-9.pdf figure 6 : management, maintenance and serial port, two 100G ports per controller
+# https://www.juniper.net/documentation/us/en/hardware/acx710/topics/topic-map/acx710-chassis.html : DC terminal blocks, the router is DC only
+# SRX100: the power input is a round 12 V socket for an external adapter (networkscreen.com/srx100.asp, SRX110 rear photo shows the same socket)
+# SRX110 rear photo: 12 V DC socket (networkscreen.com/srx110.asp)
+# SRX210: external adapter, no mains socket on the device (SRX210 datasheet)
+# QFX5110-32Q has 32 cages, not 36: 28 QSFP+ and four QSFP28 (photo networkscreen.com/qfx5110-32q.asp, Juniper hardware guide "28 QSFP+ ports and four QSFP28 ports")
+# HPE ProLiant DL380 Gen5: five expansion slots; slot 3 is missing. HP DL380 G5 Server User Guide 403166-003 p.10 (https://images10.newegg.com/User-Manual/User_Manual_59-105-445.pdf)
+# HPE ProLiant DL380 Gen6: four 1GbE ports (NIC 1-4) and six PCI slots. QuickSpecs DA-13234 p.1 (https://data.nag.wiki/HP/)
+# HPE ProLiant DL360e Gen8: two slots (1 x16, 2 x8 low profile), embedded 4-port 366i, no FlexibleLOM. QuickSpecs DA-14327 p.1, expansion slots table
+# HPE ProLiant DL320e Gen8: slots 1 and 2 missing. QuickSpecs DA-14326 p.1 (rear view)
+# HPE ProLiant DL580 Gen7: four embedded Gigabit NIC ports, no FlexibleLOM. QuickSpecs c04123267 p.1 (rear view, items 5-8)
+# HPE ProLiant-DL120-Gen7: the two slots are numbered 3 (x8) and 4 (x16). QuickSpecs c04284550 p.1 (rear view, items 9 and 10)
+# HPE ProCurve 4208vl-96: eight module slots (J8773A chassis with four 24-port modules). 4200vl installation guide 5991-4715 p.1-2, 1-3
+# HPE ProCurve 2900-48G: no out-of-band management port. Series 2900 installation guide p.1-3, 1-9
+# HPE ProCurve 3500-48G-PoE yl: console DE-9, yl module slot, RPS and EPS inputs on the back. Series 3500yl installation guide p.1-11
+# HPE ProCurve-1910-24G-PoE-365W: DC (RPS) receptacle on the rear. Getting started guide 5998-2236 p.4
+# HPE ProCurve 1810-24G and 1810G-24: web-managed, no console port; front view in the 1810G-24 installation guide p.1-1 (Management: web browser, SNMP)
+# HPE ProCurve 1700-24: 22 10/100 ports and 2 dual-personality 10/100/1000 ports. QuickSpecs DA-12734 p.1, 5
+# HPE ProCurve 2910al-24G: two 10-GbE module bays on the back, same as the 48G. QuickSpecs DA-13280 p.1 ("Four optional 10 GbE ports")
+# H3C S5120-28C-EI and S5120-52C-EI: two expansion slots on the back. S5120-EI installation guide, rear view figures
+# H3C S5120-52C-EI: two expansion slots on the back, the library has only slot 1. S5120-EI installation guide, rear view figure
+# HP 3600-24-PoE+ v2 SI = H3C S3600V2-28TP-PWR-SI: RPS input on the back. H3C S3600V2 installation guide (page 1007254), rear view figure
+# HP 5130-24G-PoE+, 48G and 48G-PoE+ EI = H3C S5130-28S-HPWR-EI, 52S-EI, 52S-PWR-EI: RPS input on the back. https://www.h3c.com/en/d_201904/1165859_294551_0.htm, rear view figures
+# H3C S3100-26T-SI: the two uplinks are 10/100/1000Base-T RJ-45 and there is one console port. H3C S3100 installation manual V1.06 (page 636110), figures 1-9 and 1-10
+# HP 3100-24 EI (JD320A) = H3C S3100-26TP-EI: 24 10/100 ports plus two combo gigabit ports. H3C S3100 installation manual V1.06 (page 636110), figure 1-24
+# HPE FlexFabric 5710 24SFP+: 24 SFP+ ports numbered 1 to 24, there is no port 1/0/0. QuickSpecs DA-16223 p.2, https://shop.vb.net/image/i/1151/431511/HPE%20Networking%20Comware%20Switch%20Series%205710.pdf
+# HPE MSR930 JG511A, JG511B, JG513A, JG665A = H3C MSR 930 family: 12 V DC jack, no IEC inlet. H3C MSR 930 installation guide 6W103, figures 35, 37 and 39 (https://www.h3c.com/en/d_202001/1263335_294551_0.htm)
+# HPE FlexNetwork 7503 = H3C S7503E: the chassis has only MPU, LPU, power module and fan tray slots; console and management ports are on the MPU card, not on the chassis. H3C S7500E installation quick start, figure 2 (https://www.h3c.com/en/d_201706/997223_294551_0.htm)
+# HPE Aruba 1830 24G 2SFP and 48G 4SFP PoE: the uplinks are 1GbE SFP, not SFP+. Data sheet a00119443 p.1 and specifications table, https://lanmarket.ua/upload/iblock/96f/bxz06bavimie06kfgqur3xgdrgkay466.pdf
+# HPE ProLiant DL320 G6: two expansion slots, numbered 5 (low profile) and 4 (full length). QuickSpecs DA-13344 p.1, rear view items 6 and 7
+# https://archive.org/download/manualsonline-id-056821aa-5009-4e33-b25d-4dfb7dc46bed/056821aa-5009-4e33-b25d-4dfb7dc46bed.pdf figure 1 (LAN ports 3 and 4)
+# HPE Apollo 4200 Gen9 (board XL420 Gen9): two NIC sockets, seven PCIe slots, no serial port. QuickSpecs https://support.hpe.com/hpesc/public/api/document/c04616495 p.4
+# HPE ProCurve 2626 (J4900): the console port is a DE-9 on the back. Installation guide p.1-10, "Back of the Switch"
+# HPE OfficeConnect 1920S: web managed only, no console port on any model. Installation and Getting Started Guide p.6, 8, 11: https://gzhls.at/blob/ldb/8/4/a/a/32dbfae2cad94b13b2f3b32b73502090c12c.pdf
+# HPE Brocade 8Gb SAN Switch for HP BladeSystem c-Class QuickSpecs（DA-13084）p.1 圖：對外只有 8 孔；文字「16 internal, 8 external」
+# MSA 2050 User Guide（content.etilize.com/User-Manual/1070756047.pdf）p.15 圖 7：項目 8 SAS expansion port
+# HPE Apollo 2000 System User Guide（support.hpe.com c04604560）p.17–18：Dedicated iLO port、NIC connector 1、2
+# 同上
+# photo apc-ap4421 front (device type library elevation images): the network port is the management port of the switch
+apc-ats-ap4421 ; 7869ee5079c9477e1cf0b021deb5c7220afbbe98 ; > eth 1 => Management
+# HPE ProLiant DL380 Gen5: five expansion slots; slot 3 is missing. HP DL380 G5 Server User Guide 403166-003 p.10 (https://images10.newegg.com/User-Manual/User_Manual_59-105-445.pdf)
+hpe-proliant-dl380-gen5 ; 174d1b9ce99e9e3dc400b2123cd6982ee8561ee6 ; + bay PCIe3
+# HPE ProLiant DL380 Gen6: four 1GbE ports (NIC 1-4) and six PCI slots. QuickSpecs DA-13234 p.1 (https://data.nag.wiki/HP/)
+hpe-proliant-dl380-gen6 ; de0b5b037d13b0ce62ed43776de7e4fe1c3aa339 ; + network Gig-E {3,4} => 1000base-t ; + bay PCIe{1..6}
+# HPE ProLiant DL360e Gen8: two slots (1 x16, 2 x8 low profile), embedded 4-port 366i, no FlexibleLOM. QuickSpecs DA-14327 p.1, expansion slots table
+hpe-proliant-dl360e-gen8 ; 07ad06cc4630bc5bddacb5aea96e67f8518d2b66 ; - PCIe3 ; - FlexLOM
+# HPE ProLiant DL320e Gen8: slots 1 and 2 missing. QuickSpecs DA-14326 p.1 (rear view)
+hpe-proliant-dl320e-gen8 ; 5607d7eabe1ea711326655e77f087ed25a41024e ; + bay PCIe{1,2}
+# HPE ProLiant DL580 Gen7: four embedded Gigabit NIC ports, no FlexibleLOM. QuickSpecs c04123267 p.1 (rear view, items 5-8)
+hpe-proliant-dl580-gen7 ; 7208235f9a0acd55737ce8abb9d3d322ead807b7 ; - FlexLOM ; + network Gig-E {1..4} => 1000base-t
+# HPE ProLiant-DL120-Gen7: the two slots are numbered 3 (x8) and 4 (x16). QuickSpecs c04284550 p.1 (rear view, items 9 and 10)
+hpe-proliant-dl120-gen7 ; bc04965e09d4114402f088a1e380a544b2509597 ; > PCIe{1,2} => PCIe{3,4}
+# HPE ProCurve 4208vl-96: eight module slots (J8773A chassis with four 24-port modules). 4200vl installation guide 5991-4715 p.1-2, 1-3
+hpe-procurve-4208vl-96 ; 43516bbcf752269d976afb545253168b70d2d85c ; + bay Slot {E,F,G,H}
+# HPE ProCurve 2900-48G: no out-of-band management port. Series 2900 installation guide p.1-3, 1-9
+hpe-procurve-2900-48g ; 5b125e88511e48f932485012fbf4a3bedecc999f ; - Management
+# HPE ProCurve 3500-48G-PoE yl: console DE-9, yl module slot, RPS and EPS inputs on the back. Series 3500yl installation guide p.1-11
+hpe-procurve-3500-48g-poe-yl ; 9f946da73ca7c84731e2761a8c3b61fa2ff5cac5 ; + console Console => de-9 ; + bay yl module ; + power RPS => dc-terminal ; + power EPS => dc-terminal
+# HPE ProCurve-1910-24G-PoE-365W: DC (RPS) receptacle on the rear. Getting started guide 5998-2236 p.4
+hpe-procurve-1910-24g-poe-365w ; 51d0b17e03c32247f22d1df6e30c77495afae4bb ; + power RPS => dc-terminal
+# HPE ProCurve 1810-24G and 1810G-24: web-managed, no console port; front view in the 1810G-24 installation guide p.1-1 (Management: web browser, SNMP)
+hpe-procurve-1810-24g ; 0c07b156fbc0702ead4329cd6a5badb8c46e0869 ; - Console
+hpe-procurve-1810g-24 ; 9f658723ebb6a1cda1ff3b2d5c3562a2f7bc1448 ; - Console
+# HPE ProCurve 1700-24: 22 10/100 ports and 2 dual-personality 10/100/1000 ports. QuickSpecs DA-12734 p.1, 5
+hpe-procurve-1700-24 ; 3fc03fe8016ce02116a8cc9a5535cf539257bd1c ; ~ {23,24} => 1000base-t
+# HPE ProCurve 2910al-24G: two 10-GbE module bays on the back, same as the 48G. QuickSpecs DA-13280 p.1 ("Four optional 10 GbE ports")
+hpe-procurve-2910al-24g ; 633f214248e7a61e82db3136324110c655ea3331 ; + bay Module Bay {A,B}
+# H3C S5120-28C-EI and S5120-52C-EI: two expansion slots on the back. S5120-EI installation guide, rear view figures
+hpe-s5120-28c-ei ; 73ac6705dcf1e3a76a4496d413531d0a853584f1 ; + bay Slot {1,2}
+# H3C S5120-52C-EI: two expansion slots on the back, the library has only slot 1. S5120-EI installation guide, rear view figure
+hpe-s5120-52c-ei ; 607073c22a1c8cd66b4eef423700bbcd0480c1ab ; + bay Slot 2
+# HP 3600-24-PoE+ v2 SI = H3C S3600V2-28TP-PWR-SI: RPS input on the back. H3C S3600V2 installation guide (page 1007254), rear view figure
+hpe-flexnetwork-3600-24-poep-v2-si ; 34389fd8bb12d1af531afaed07ca979e8688318c ; + power RPS => dc-terminal
+# HP 5130-24G-PoE+, 48G and 48G-PoE+ EI = H3C S5130-28S-HPWR-EI, 52S-EI, 52S-PWR-EI: RPS input on the back. https://www.h3c.com/en/d_201904/1165859_294551_0.htm, rear view figures
+hpe-flexnetwork-5130-24g-poep-4sfpp-ei ; 246042989ef3db475b616c52d96ca51f0a7a669b ; + power RPS => dc-terminal
+hpe-flexnetwork-5130-48g-4sfpp-ei ; 0b49a4a6f48c35dc6e482567c5ac9e25e4cd410c ; + power RPS => dc-terminal
+hpe-flexnetwork-5130-48g-poep-4sfpp-ei ; 525472de11712409fb666b696b0a08b7e177c2d5 ; + power RPS => dc-terminal
+# H3C S3100-26T-SI: the two uplinks are 10/100/1000Base-T RJ-45 and there is one console port. H3C S3100 installation manual V1.06 (page 636110), figures 1-9 and 1-10
+hpe-s3100-26t-si ; 2f6a4f239643a02eb9d4124d68d4e0dcad7104c6 ; ~ GigabitEthernet1/{1,2}/1 => 1000base-t ; - Aux
+# HP 3100-24 EI (JD320A) = H3C S3100-26TP-EI: 24 10/100 ports plus two combo gigabit ports. H3C S3100 installation manual V1.06 (page 636110), figure 1-24
+hpe-hp-3100-24-ei ; a23ae7cb8b76d50638235adcf46ca5c32d33044f ; ~ GigabitEthernet1/0/{1..24} => 100base-tx
+# HPE FlexFabric 5710 24SFP+: 24 SFP+ ports numbered 1 to 24, there is no port 1/0/0. QuickSpecs DA-16223 p.2, https://shop.vb.net/image/i/1151/431511/HPE%20Networking%20Comware%20Switch%20Series%205710.pdf
+hpe-flexfabric-5710-24sfpp-6qsfpp-or-2qsfp28 ; 312ca8efaeac3188f3595c2e7436077e711aafaf ; - Ten-GigabitEthernet1/0/0
+# HPE MSR930 JG511A, JG511B, JG513A, JG665A = H3C MSR 930 family: 12 V DC jack, no IEC inlet. H3C MSR 930 installation guide 6W103, figures 35, 37 and 39 (https://www.h3c.com/en/d_202001/1263335_294551_0.htm)
+hpe-msr930-jg511a ; 5b68060a91ac21f8ffdacea614e2c1ffb8278c6e ; ~ PSU0 => dc-terminal
+hpe-msr930-jg511b ; 4b7b9257bd33c6c67fa1e364638f6a47a871fc6f ; ~ PSU0 => dc-terminal
+hpe-msr930-jg513a ; 6f5b51b21b648533534c5949a3fa636230b971e6 ; ~ PSU0 => dc-terminal
+hpe-msr930-jg665a ; 5afd017460b3b0badf4aab1127a9050b83970a50 ; ~ PSU0 => dc-terminal
+# HPE FlexNetwork 7503 = H3C S7503E: the chassis has only MPU, LPU, power module and fan tray slots; console and management ports are on the MPU card, not on the chassis. H3C S7500E installation quick start, figure 2 (https://www.h3c.com/en/d_201706/997223_294551_0.htm)
+hpe-flexnetwork-7503 ; 7de8d26ffe7419b73742807cfa3de087ee2a70ec ; - Serial ; - out-of-band
+# HPE Aruba 1830 24G 2SFP and 48G 4SFP PoE: the uplinks are 1GbE SFP, not SFP+. Data sheet a00119443 p.1 and specifications table, https://lanmarket.ua/upload/iblock/96f/bxz06bavimie06kfgqur3xgdrgkay466.pdf
+hpe-aruba-1830-24g-2sfp ; 21b329d331106fe05547240d0b88de9402958e13 ; ~ {25,26} => 1000base-x-sfp
+hpe-aruba-1830-48g-4sfp-poe ; aee0f76336345ea9d8e72888ebad79de35e32399 ; ~ {49..52} => 1000base-x-sfp
+# HPE ProLiant DL320 G6: two expansion slots, numbered 5 (low profile) and 4 (full length). QuickSpecs DA-13344 p.1, rear view items 6 and 7
+hpe-proliant-dl320-gen6 ; ea36fe3143309f6aebc4e802d919a410581a7b34 ; - PCIe{1,2,3} ; + bay PCIe5
+# https://archive.org/download/manualsonline-id-056821aa-5009-4e33-b25d-4dfb7dc46bed/056821aa-5009-4e33-b25d-4dfb7dc46bed.pdf figure 1 (LAN ports 3 and 4)
+hpe-d2d-4300 ; 550f47eaaa46ae68ca1cf337cd49621cff67dbbb ; + network LAN3 => 1000base-t ; + network LAN4 => 1000base-t
+# HPE Apollo 4200 Gen9 (board XL420 Gen9): two NIC sockets, seven PCIe slots, no serial port. QuickSpecs https://support.hpe.com/hpesc/public/api/document/c04616495 p.4
+hpe-proliant-xl420-gen9 ; d2f146e884933edc2498e63764b00e3d744a85b4 ; - Serial ; - PCIe{8,9} ; + network NIC1 => 1000base-t ; + network NIC2 => 1000base-t
+# HPE ProCurve 2626 (J4900): the console port is a DE-9 on the back. Installation guide p.1-10, "Back of the Switch"
+hpe-procurve-2626-j4900a ; 53b35b0bbce9c73db90c3fd077bd4f9fadb684d4 ; ~ Console => de-9
+hpe-procurve-2626-j4900b ; 0c58cd0d2ebc7626fa8a1dca9808697daf578a5e ; ~ Console => de-9
+hpe-procurve-2626-j4900c ; 6fbe02a8d62078ce2d0fdf02f62f4c59ef606280 ; ~ Console => de-9
+# HPE OfficeConnect 1920S: web managed only, no console port on any model. Installation and Getting Started Guide p.6, 8, 11: https://gzhls.at/blob/ldb/8/4/a/a/32dbfae2cad94b13b2f3b32b73502090c12c.pdf
+hpe-aruba-1920s-24g ; be4baba29d1fa8bc825d49286fb6d67b359b14c2 ; - console
+# HPE Brocade 8Gb SAN Switch for HP BladeSystem c-Class QuickSpecs（DA-13084）p.1 圖：對外只有 8 孔；文字「16 internal, 8 external」
+hpe-aj821a ; 12955a851663b61eaf6b683aea04e17d04dcb488 ; - port{24..27}
+# MSA 2050 User Guide（content.etilize.com/User-Manual/1070756047.pdf）p.15 圖 7：項目 8 SAS expansion port
+hpe-msa-2050-sas-controller ; aa0bb1173bd7a48a7298845dc5b76a3ac55c4c17 ; + network SAS12g_Expansion => other
+# HPE Apollo 2000 System User Guide（support.hpe.com c04604560）p.17–18：Dedicated iLO port、NIC connector 1、2
+hpe-proliant-xl170r-g9-1u ; 021e30abf68df66fd060af120ce446a23e5ed2e6 ; + network iLO => 1000base-t ; + network NIC 1 => 1000base-t ; + network NIC 2 => 1000base-t
+# 同上
+hpe-proliant-xl170r-g9-2u ; 955a90ce86c07b13255d068c2731c22c7957dc84 ; + network iLO => 1000base-t ; + network NIC 1 => 1000base-t ; + network NIC 2 => 1000base-t
+# https://sc1.checkpoint.com/documents/3000/GSG/EN/Content/Topics/GSG_3000/3000-Appliances-Hardware.htm : five ports, MGMT, console; no LOM port
+check-point-sg3600 ; 16c52a02693545c4abb673dce682c0f5f5cecd14 ; - lom
+# front picture of the 3924-905: 8 SFP, MGMT, USB, CONSOLE, two C14 inlets; no timing connectors
+ciena-3924-905 ; 42e33992d42974c8bbdd295114fadbb09068cb57 ; - 1PPS ; - SYNC
+# front picture of the 3931 (door open): CONSOLE, a place marked N/C, ports 1-10
+ciena-3931 ; b6c48bae6491a2a702a90811df71ca066aaae458 ; - MGMT
+# front picture of the 5160 (as on the 5142): RJ-45 marked SYNC
+ciena-5160 ; 6e7fba09284dcba6026534ca0ec2a5684d23dc54 ; + console SYNC => rj-45
+# front and rear pictures of the QFX5100-48S: management ports are em0 (RJ-45) and em1 (SFP) only
+juniper-qfx5100-48s-3afo ; fae6beaf687f01e5d3689552b9c87b26e6f0caa4 ; - fxp0
+# picture and model name: 48 ports; ge-0/0/28 is missing in the list
+juniper-ex4000-48t ; d652108e8971f9954dbbdcbffbece87fbc88436f ; + network ge-0/0/28 => 1000base-t
+# https://www.juniper.net/us/en/products/switches/qfx-series/qfx5100-ethernet-switch-datasheet.html : 96 SFP+ ports; the list has every port twice (ge- and xe-)
+juniper-qfx5100-96s-8q ; 63cdafe14eeeba5fa6fd0a960c9455ba970b674d ; - ge-0/0/{0..95}
+# https://www.sonicwall.com/support/technical-documentation/docs/sonicos-7-0-0-0-getting_started_tz/Content/tz-back-panel.htm : DC connectors for external supplies
+sonicwall-tz570 ; 337487b9a5836909d4c7b41c2e39d594100507bf ; ~ PSU 1 => dc-terminal ; ~ PSU 2 => dc-terminal
+sonicwall-tz570p ; 0616a6f5e48f59a0c8c6bcde2898e4e54649fb30 ; ~ PSU 1 => dc-terminal ; ~ PSU 2 => dc-terminal
+sonicwall-tz570w ; 9f7120f3401e4fed31b6203340e5d639e757bb61 ; ~ PSU 1 => dc-terminal ; ~ PSU 2 => dc-terminal
+sonicwall-tz670 ; 5c9dbaed712b369521ff8654abf8774b1e5e7473 ; ~ PSU 1 => dc-terminal ; ~ PSU 2 => dc-terminal
+# front pictures: six network ports
+sangoma-pbxact-400 ; 15ea091c493b97344b497d593624ecb9e14f61be ; + network eth5 => 1000base-t
+sangoma-pbxact-400-2ps ; 15b9d6aa8e1f025419170038cf0b23bcc3f8c28d ; + network eth5 => 1000base-t
+sangoma-pbxact-1200 ; 6c863a017892eecdf38b2b9b03d44d126fa3478d ; + network eth5 => 1000base-t
+# front picture: a fourth RJ-45 beside the three 2.5G ports
+netgate-8300-security-gateway ; d08b45aa5e44d25546aa852b0bf91fa9d24e67f7 ; + network IPMI => 1000base-t
+# https://sc1.checkpoint.com/documents/Appliances/GSG_3900/EN/Content/Topics-GSG-3920-3950-3980/Appliances-Hardware.htm : figures of front and rear
+check-point-sg3920 ; 5a2a428d69413a984636a771332eb990b4da8339 ; - ttyS0
+check-point-sg3970 ; 6df4171ed9e8b303c8270658bc61a7368db4c5c1 ; ~ eth25 => 1000base-t ; ~ eth26 => 1000base-t ; + network eth29 => 10gbase-x-sfpp ; + network eth30 => 10gbase-x-sfpp
+check-point-sg3980 ; 53ac05d62abab8b9abf6424123f1ee73a36fa8db ; ~ eth25 => 1000base-t ; ~ eth26 => 1000base-t ; + network eth29 => 10gbase-x-sfpp ; + network eth30 => 10gbase-x-sfpp
+# https://sc1.checkpoint.com/documents/5000_GSG/English/92775.htm : five ports and MGMT; the SYNC port exists only from the 5400 on
+check-point-sg5100 ; fcc37816a58ea654be79010ad2b411d9451f1beb ; - eth6 ; - Sync
+check-point-sg5200 ; 5059db43589b9ac5407394871e26feb7d0f86ef3 ; - eth6 ; - Sync
+# https://sc1.checkpoint.com/documents/15000_23000_GSG/92775.htm and the 16000 guide: a second console (USB)
+check-point-sg15600 ; 4b07b48869d7542687010bf905316510ae1a2f71 ; + console ttyS1 => usb-mini-b
+check-point-sg16200 ; cae0ba5e154755ea1e824d7c9849889f551a317e ; + console ttyS1 => usb-c
+check-point-sg23800 ; f4962bf8caeb0456ca077f276b303f90efc6e4f8 ; + console ttyS1 => usb-mini-b
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V2V3/EN/Content/Topics-V2-V3/Front-Panel.htm : port marked EXT between DMZ and console
+check-point-sg1800 ; 1af8e4738395b46b4c9b40bf32ba31a8e1c864db ; + network EXT => 1000base-t
+# https://sc1.checkpoint.com/documents/Appliances/GSG_V1R_5G/EN/CP_1595R_GettingStartedGuide.pdf : RJ-45 marked SERIAL
+check-point-sg1595r ; 0f7a6a53b9abc331be5e232fc259da21bb0ddf72 ; + console SERIAL => rj-45
+# https://sc1.checkpoint.com/documents/Appliances/GSG_Maestro/EN/Maestro_GSG/MHO-175-170-140/hw/front_panel_mho175.html : one management port and one console
+check-point-mho-175 ; da9359ca561657c7e2360ab907bfa6c0fe80d749 ; - 1
+# https://data.nag.wiki/Huawei/Datasheet/S1700/Huawei%20S1700%20Series%20Switches%20Brochure.pdf : photo and port table, no console port
+huawei-s1720-10gw-2p-e ; 9770b1c5a0a03a7f7b93ffbbfaa91f48811f9651 ; - con 0
+# https://www.telecomate.com/s5735-l48p4s-a1 : photo shows the console port alone; the ETH port exists only on the models without -A1
+huawei-s5735-l48p4s-a1 ; e9710bbc5d04e1d3c2af13ec8956262ce191867c ; - MEth0/0/1
+huawei-s5735-l48p4x-a1 ; 37e715d6d474a5b4678f0bd4460f006a806547b2 ; - MEth0/0/1
+# https://data.nag.wiki/Huawei/Datasheet/S5755-H/CloudEngine%20S5700%20Series%20Switches%20Hardware%20Description%20(V600).pdf pages 1642 and 3847 : "Eth Management port: Not supported"
+huawei-s5735-s48p4xe-v2 ; a4359ade0efd8afdb2de3da77a0f3f7694a3542c ; - MEth0/0/1
+huawei-s5735i-s8u4xn-v2 ; 9dbb11c666b0b0e485b4e0a1efa858f8db9d2e4d ; - MEth0/0/1
+# https://futurumgroup.com/wp-content/uploads/documents/EGL2_Huawei_OceanStor_Dorado-9.pdf figure 6 : management, maintenance and serial port, two 100G ports per controller
+huawei-d5v6-256g-nvme-ctrl ; 223f8254f24c37093cecdd7285cb1f11dbc7a744 ; + console Serial => rj-45
+huawei-d5v6-512g-nvme-ctrl ; 893956ea1a184514fb16650d4b4527c9e721a659 ; - Net ; + console Serial => rj-45
+# https://www.juniper.net/documentation/us/en/hardware/acx710/topics/topic-map/acx710-chassis.html : DC terminal blocks, the router is DC only
+juniper-acx710dc ; 1d39b9e91e463caee45ad729b75809aae6024043 ; ~ powerA => dc-terminal ; ~ powerB => dc-terminal
+# SRX100: the power input is a round 12 V socket for an external adapter (networkscreen.com/srx100.asp, SRX110 rear photo shows the same socket)
+juniper-srx100b ; e06074a3786ef55c1ad225d24221333e3045c2be ; ~ PSU0 => dc-terminal
+juniper-srx100h ; 3bf71fbfcda0bc16c4e41a59e9fd75d3b96f8462 ; ~ PSU0 => dc-terminal
+juniper-srx100h2 ; d65d590846c97c05f9479e02d95a000cdbb582c1 ; ~ PSU0 => dc-terminal
+# SRX110 rear photo: 12 V DC socket (networkscreen.com/srx110.asp)
+juniper-srx110h2-va ; 88c94be57b9bbfe3a61c985f6939d46d0c384e17 ; ~ PSU0 => dc-terminal
+# SRX210: external adapter, no mains socket on the device (SRX210 datasheet)
+juniper-srx210he2 ; e49eb0f5833af75c4e04c77cb0f7f19dc3eddfd9 ; ~ PSU0 => dc-terminal
+# QFX5110-32Q has 32 cages, not 36: 28 QSFP+ and four QSFP28 (photo networkscreen.com/qfx5110-32q.asp, Juniper hardware guide "28 QSFP+ ports and four QSFP28 ports")
+juniper-qfx5110-32q-afi ; 1cd4e1a598cc222447cd244ea187a11d1e58aa49 ; - et-0/0/{32..35} ; ~ et-0/0/{28..31} => 100gbase-x-qsfp28
+juniper-qfx5110-32q-afo ; 48e212d1cde7053af6b20238997518bd4e03db24 ; - et-0/0/{32..35} ; ~ et-0/0/{28..31} => 100gbase-x-qsfp28
+juniper-qfx5110-32q-dc-afi ; 3fda80b9105d9da4fae23b7aa8a5cdf863de2802 ; - et-0/0/{32..35} ; ~ et-0/0/{28..31} => 100gbase-x-qsfp28
+juniper-qfx5110-32q-dc-afo ; d7689464e095ac258a798ee68ec9f6bdb6776217 ; - et-0/0/{32..35} ; ~ et-0/0/{28..31} => 100gbase-x-qsfp28
+# SonicWall TZ and SOHO: external 12 V (P models 54 V) adapter, two-pin DC socket on the back (back panel photos and "36W external" in the TZ series datasheets)
+sonicwall-soho ; 928944b983e48f23175cc13a9d69e41f49f35b5c ; ~ PSU => dc-terminal
+sonicwall-sohow ; 5fb66ce996665c635dfbcb2d4964a2e3e48bd0f6 ; ~ PSU => dc-terminal
+sonicwall-tz270 ; d18ff9d7a7043745c3592b9cbef900c7249d7899 ; ~ PSU => dc-terminal
+sonicwall-tz270w ; ccbc107c9998566b692b23246b7fcd78378cdc70 ; ~ PSU => dc-terminal
+sonicwall-tz300 ; f848e09bdaccf5ace1cc46d86b12e3dbdd06c939 ; ~ PSU => dc-terminal
+sonicwall-tz300p ; 0810fd27db1599dd9630dce3075217ec8942a49f ; ~ PSU => dc-terminal
+sonicwall-tz300w ; c722c4cce552e9653a13f4e701a7f14c74a8ec5c ; ~ PSU => dc-terminal
+sonicwall-tz350 ; 5075de54dd87f0e437307fd2ed4a6d1c9e415347 ; ~ PSU => dc-terminal
+sonicwall-tz350w ; bb575e63f7c3baa483f3d6928822adbc1b22d41b ; ~ PSU => dc-terminal
+sonicwall-tz370 ; 34f14337b230048d1c59f5e6152a0e564e889abf ; ~ PSU => dc-terminal
+sonicwall-tz370w ; 5cc0f05b0500ff3c93938297134ce4ff8b922b41 ; ~ PSU => dc-terminal
+sonicwall-tz400 ; 07720bfc11c6cd424fb5326548b1ab425892e6df ; ~ PSU => dc-terminal
+sonicwall-tz400w ; 24793c5bda00175cbb0288246fb76646d536ffb7 ; ~ PSU => dc-terminal
+sonicwall-tz470 ; d700508b3f7e2b149d1981fb60591f1f83bd7081 ; ~ PSU => dc-terminal
+sonicwall-tz470w ; c700233f1013278f50b0021c55fbcac8c2bca5c0 ; ~ PSU => dc-terminal
+sonicwall-tz500 ; 925370cbfd9a9983ee6ec5e3faf1e8cf4544c893 ; ~ PSU => dc-terminal
+sonicwall-tz500w ; 65245720d3645dde8a6a4913d0551a06a14cb30f ; ~ PSU => dc-terminal
+sonicwall-tz600 ; 9dcf1e991b9cf8dc18d502990d2f0baa83149e6e ; ~ PSU => dc-terminal
+sonicwall-tz600p ; bd1069e7e3177c03d0ec217caf3338b8c8e77c05 ; ~ PSU => dc-terminal
+# M-700 back panel reference page docs.paloaltonetworks.com/hardware/m-300-m-700-appliances-hardware-reference: two 10G RJ-45 (MGT, 1/1), two SFP+ (1/3 left, 1/2 right), two AC supplies
+palo-alto-networks-m-700 ; ac0c740635dd430b6aae988a832791343b08e560 ; - ethernet1/{4,5} ; ~ management => 10gbase-t ; ~ ethernet1/1 => 10gbase-t ; ~ ethernet1/{2,3} => 10gbase-x-sfpp ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14
+# Netgate 7100 desktop: 12 V DC input on the front (photo in docs.netgate.com/pfsense/en/latest/solutions/xg-7100/io-ports.html), no C14
+netgate-7100-security-gateway ; 01b6837fd19559eda9082995ce68d9dcf4ba9adf ; ~ PSU1 => dc-terminal
+# Stormshield installation guide (sns-en-SNrange_installation_guide.pdf): SN-L and SN-XL have two supplies; SN2000 one inlet (2016 guide)
+stormshield-sn-l-series ; d316f4a77419627da13e2745f2408f5510b8d839 ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14 ; > concole0 => console0
+stormshield-sn-xl-series ; 1ab293043f7d13c8976badb8a270da5eb042ee1f ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14
+stormshield-sn2200 ; be8968886c891971daee3345f4e6483d6f38f1af ; + power PS1 => iec-60320-c14 ; + power PS2 => iec-60320-c14
+stormshield-sn2000 ; 070a388833743b62c04df9b3a180f1008cb67ef5 ; + power PS1 => iec-60320-c14
+# F5 4000 Series platform guide, back photo: two supplies
+f5-big-ip-4000s ; 251997a2407fd30d71e2c580e8a1ff9ba1406865 ; + power psu1 => iec-60320-c14 ; + power psu2 => iec-60320-c14
+# Riverbed SteelHead CX installation guide, appliance specifications: console of the xx55 models is a D-sub socket; CX570 and CX770 have a round DC input
+riverbed-cx755 ; e24500ae4da2fe9d693af8a5881cd5d89d1be915 ; ~ Console => console/de-9 ; > LAN_0_1 => LAN0_1
+riverbed-cx1555 ; cc6aca53b7cb5d75179878b64f1b889a2c8d2436 ; ~ Console => console/de-9
+riverbed-cx5055 ; 9bddc6e3fc055d4fabeb55091df4f80d77e87a6d ; ~ Console => console/de-9
+riverbed-cx7055 ; 604a59eb02227ca0bbd055a193544e2ec28e594a ; ~ Console => console/de-9
+riverbed-cx570 ; ff7b05fbbdb81a093ca5dbdb14b99dd6a29fce20 ; ~ PS1 => dc-terminal ; > LAN_0_1 => LAN0_1
+riverbed-cx770 ; a97dd7a91bc8e8615a4f12b1984090f00ddc297c ; ~ PS1 => dc-terminal ; > LAN_0_1 => LAN0_1
+# names misspelled in the upstream model (sockets are labelled LAN0_1, LAN1_0, WAN1_0, console0 in the maker figures)
+riverbed-cx555 ; eef8406f908d819838134e4a8dbd2b55555d7e9e ; > LAN_0_1 => LAN0_1
+riverbed-cx7070 ; bd347c842bae5526a409fb53d841585bc7eaceba ; > LAN0_0 => LAN1_0 ; > WAN0_0 => WAN1_0
+# https://telecomcauliffe.com/wp-content/uploads/2023/09/Ciena_3916_Service_Delivery_Switch_DS.pdf: the interfaces are 2 SFP, 2 RJ-45/SFP, 2 SFP and one console port, the photo shows no management socket
+ciena-3916-900 ; a31a7c58115bae79258ba41708338d077ac72666 ; - MGMT
+ciena-3916-901 ; 3de903f34377aeeaafec4249f818a0167317796f ; - MGMT
+ciena-3916-902 ; 229cea631745c07d7a1dd532a7f989e61c1510a4 ; - MGMT
+ciena-3916-904 ; 55ecdbfd5bfde21b99eab9ae1be961d1b8ad10b0 ; - MGMT
+ciena-3916-906 ; 24e4da3bc86566a98f7fa3952ed8cc55fb3db663 ; - MGMT
+# https://www.loadbalanceworks.com/a10-thunder-6430.asp: photo of the back with two supplies and C14 inlets
+a10-thunder-6430 ; ddbfd3da0ee75cf4313ec301031f635de86f139b ; + power PSU1 => iec-60320-c14 ; + power PSU2 => iec-60320-c14
+# CyberPower ATS PDU user manual p8, specification table (12 outlets, networking: no)
+cyberpower-pdu24004 ; d903f06bc6610e53d6f40b4ddcf84a4019a3cc32 ; - Ethernet ; + outlet Power Outlet 11 => iec-60320-c13 ; + outlet Power Outlet 12 => iec-60320-c13
+# CyberPower PDU user manual p8, front panel item F: one shared RJ45 socket "In/ENV"
+cyberpower-pdu41005 ; 56016c6382d0ffe031b6987688174b0ae70bbed6 ; - Sensor
+cyberpower-pdu81005 ; a300d3205c04ec8cf20b29970d7159b4c787cfdd ; - Sensor
+# rear photo in elevation-images (12 NEMA 5-20R)
+eaton-tripp-lite-pdumh20 ; 1a854f5f9a3a19db0327878d83108e238af66157 ; ~ {9..12} => nema-5-20r
+# front photo in elevation-images (10 openings)
+rackifyus-keystone-panel ; cfc17e15a0027a5fe372f9b98bbe40bc69057dbc ; + bay 9 ; + bay 10
+# front photo in elevation-images (24 drive bays)
+exxact-ts4-185599419 ; 590b23a37c845c4f778c137b19e574da1f2783a4 ; + bay NVME 5 ; + bay NVME 6 ; + bay Drive {1..18}
+# rear figure of the ACM7000 quick start guide (ftp.opengear.com): 12 V DC barrel jack
+opengear-acm7008-2-m ; 4b890c026765c604b1da55271b0a93bcd3224112 ; ~ PS1 => dc-terminal
+# rear figure of the ACM5000 quick start guide: 12 V DC barrel jack
+opengear-acm5003-m-f-e ; 533bb4c66ae89093ac3c3bdd723e2ce2d2887457 ; ~ PS1 => dc-terminal
+# rear photo of the IM4200 quick start guide: two inlets
+opengear-im4248-2 ; fabac88c99608346d791d5513df3ab8b7c047a2b ; + power PS2 => iec-60320-c14
+# https://www.allied-telesis.co.jp/p-material/datasheet/x550-d.pdf p8 (front drawing: no management port)
+allied-telesis-x550-18xsq ; 31c549ea21e2902f516d38eca7aa9c58a1707afb ; - eth0
+# https://www.allied-telesis.co.jp/p-material/library/1916R/gs950_8.jpg (front and rear photo: no console port)
+allied-telesis-gs950-8 ; 676ba0eed6bb0bd5b9e28ccea8edf2d34c1fd512 ; - Console
+# photos on www.nhp.com.au/product/1783BMS06SGA, 1783BMS4S2SGA, 1783BMS20CGN, 1783HMS4S8E4CGN: these ports are SFP cages
+rockwell-automation-1783-bms06sga ; 93ca2b7f67b32bca7b4cbfc9e87fe5f1d21ea647 ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp
+rockwell-automation-1783-bms06sgl ; 415de5e05ef7783f1742eff06ecae57ddc358fad ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp
+rockwell-automation-1783-bms06sa ; 082a2692f3367f221e0bb0467b0729aab2c765d5 ; ~ FastEthernet1/{5,6} => 100base-x-sfp
+rockwell-automation-1783-bms06sl ; 3b4ed1257408615136c11e88922202b96f11e3a7 ; ~ FastEthernet1/{5,6} => 100base-x-sfp
+rockwell-automation-1783-bms4s2sga ; 16cc26987fd5dba694c1c329dee6fb1961fe3de8 ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp ; ~ FastEthernet1/{1..4} => 100base-x-sfp
+rockwell-automation-1783-bms4s2sgl ; e126525780f2400ad473f3a220ecee2615f90896 ; ~ GigabitEthernet1/{1,2} => 1000base-x-sfp ; ~ FastEthernet1/{1..4} => 100base-x-sfp
+rockwell-automation-1783-bms20ca ; d584bee7693be4e2cbfa56e71077991622782a2c ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-bms20cl ; b5695caf62439deee3f44bcec079445f4cdba371 ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-bms20cgl ; 13b5ba91e45a4dbaba6096c3f14482d918148666 ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-bms20cgn ; 6ccf2488b3c3d2ce95fe600ee51eddd5ac6e297c ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-bms20cgp ; 5f7dce6366c8d3b04dbfeb15da5396b4986a9f04 ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-bms20cgpk ; 9c839d8c8b80e95dee502b21f104653674dc0c0d ; ~ FastEthernet1/{17,18} => 100base-x-sfp
+rockwell-automation-1783-hms4s8e4cgn ; 5de2e68f0049fd81f4e0c1db8451f8f46540c438 ; ~ FastEthernet1/{5..8} => 100base-x-sfp
+rockwell-automation-1783-hms8s4cgn ; cbd537654997a5b9ccbcbff0aa67cca4871c0a84 ; ~ FastEthernet1/{5..12} => 100base-x-sfp
+# Back-UPS Pro 1200/1500 230V installation guide p2: rear panel has 5 + 5 IEC C13 sockets; the two "IEC jumpers" are cables in the box
+apc-br1500gi ; 8cb3fd2bf0d58342f27dd086063d77dec395d581 ; - Power Outlet Battery Backup IEC Jumpers 1 ; - Power Outlet Battery Backup IEC Jumpers 2
+# rear photo assets.tripplite.com/2xl-image/pdumh30hvnet-front-2xl.jpg: "Config. Port" is a DE-9 connector
+eaton-pdumh30hvnet ; 9a5bc8e6dd9e5b5046c69c83d8f5b29d197e0430 ; ~ Config => de-9
+# connection drawing of the rear on blackmagicdesign.com/products/atemconstellation/techspecs shows no remote socket on the 2 M/E
+blackmagicdesign-atem-constellation-2-m-e-4k ; 862e660aa4c8b4035974bc1a8da1d7891fecc1b0 ; - REMOTE
+# connection drawing of the rear on blackmagicdesign.com/products/atemconstellation8k/techspecs shows a TALKBACK RJ-45 above CONTROL and 24 SDI outputs
+blackmagicdesign-atem-constellation-8k ; 4bff10ca38a5979196e0c0ae6b379d9f33b1a578 ; + network TALKBACK => 1000base-t ; - SDI-OUTPUT-25 ; - SDI-OUTPUT-26 ; - SDI-OUTPUT-27 ; - SDI-OUTPUT-28 ; - SDI-OUTPUT-29 ; - SDI-OUTPUT-30 ; - SDI-OUTPUT-31 ; - SDI-OUTPUT-32 ; - SDI-OUTPUT-33 ; - SDI-OUTPUT-34 ; - SDI-OUTPUT-35 ; - SDI-OUTPUT-36 ; - SDI-OUTPUT-37 ; - SDI-OUTPUT-38 ; - SDI-OUTPUT-39 ; - SDI-OUTPUT-40
+# connection drawings of the rear on blackmagicdesign.com/products/atemconstellation/techspecs: 10 SDI inputs on the 1 M/E
+blackmagicdesign-atem-constellation-1-m-e-4k ; bfb6e6487453fd75e8dadb21c57ff00e44f1520c ; - SDI-INPUT-11 ; - SDI-INPUT-12
+blackmagicdesign-atem-constellation-1-m-e-hd ; b96c03986e0fd0d0b2a460df94c48c58ca4066dd ; - SDI-INPUT-11 ; - SDI-INPUT-12
+# https://www.cyberworld.hk/wp-content/uploads/2022/07/7130-Connect-S-Series-Datasheet.pdf : 16-port and 48-port models are 1RU
+arista-dcs-7130-16g3s-f ; 1f1bbda90dffc9c07ab1d775ed5cba4716e22854 ; u = 1
+arista-dcs-7130-16g3s-r ; aef11de2076df45695c055588270b5b752d31350 ; u = 1
+arista-dcs-7130-48g3s-f ; ba513981fa515c80ee6f5f8e4e340bebae9fda01 ; u = 1
+arista-dcs-7130-48g3s-r ; f044c5195fe1f65ccd7c8fc45b129365667c0dcc ; u = 1
+# https://andovercg.com/datasheets/arista-7050TX-128_48_Datasheet_S.pdf p1: 32 x 1/10GBASE-T RJ-45 and 4 QSFP+
+arista-dcs-7050tx-48 ; 54d07f0175537f9c8fd27082655b82c483e049e1 ; ~ Ethernet{1..32} => 10gbase-t
+# https://www.cyberworld.hk/wp-content/uploads/2025/08/Arista-7060X6-Series.pdf p1: one RJ-45 management port, one RJ-45 console, 2 SFP+
+arista-dcs-7060x6-64pe ; 073c97253b8f9e8c244c171193b5b2d8649f39c4 ; - Management2 ; ~ SFP{1..2} => 10gbase-x-sfpp
+# https://cdn.blueally.com/dataswitchstore/datasheets/routers/arista-awe-7200r-series-routers.pdf p3: fail-to-wire ports 3 FTW and 4 FTW
+arista-awe-7230r-4tx-4s-f ; a5d8d21fe051ace9921656b8553423d2b8205e08 ; + network Ethernet1/{3FTW,4FTW} => 10gbase-t
+# https://www.cyberworld.hk/wp-content/uploads/2022/07/7388X5-Datasheet.pdf p2 and specification table: 10/100/1000 management ports: 1
+arista-dcs-7388x5 ; 6a5ab4347d5beccdcda0a2528c5a2253bb92f380 ; - Management2
+cisco-ie-3100-8t4s-e ; 079d63e8fd1ec62a1ea40a3d9c37c38dd59098ce ; ~ GigabitEthernet1/{1..4} => 1000base-x-sfp
+cisco-c9136i-e ; c2b16c73c445e239705ccd29fb90bb1a88494942 ; ~ usb => usb-a
+cisco-c9136i-z ; f97e52a4e765d8f36289373852c3ab3be964eea2 ; ~ usb => usb-a
+cisco-air-cap1532e-a-k9 ; e9c14c2db955cd000186dd97d1f8af2cf0670012 ; ~ PS1 => dc-terminal
+# data sheet: Ethernet and power come over the same coaxial pair from the power injector, there is no separate power inlet
+cisco-air-br1310g-a-k9-r ; 24c1e39ae8b411a695d0fbee9d472a91a03757fe ; - power Power
+cisco-air-br1310g-e-k9-r ; 135a1c1a652a6109efabaf99187710a15fa851d6 ; - power Power
+# WS-C2960CG-8TC-L has eight downlinks (data sheet table); the library skips the eighth
+cisco-ws-c2960cg-8tl ; e2699126933ef4fe0e6ee88206ead14ec1820fc6 ; + network GigabitEthernet0/8 => 1000base-t
+# DES-1008A_B1 photos ftp.dlink.ru/pub/Switch/DES-1008A/Image/ : 8 sockets and a power jack, no console
+d-link-des-1008a ; 6193d6411dd4ff983855177e23bb03b876d36bc4 ; - console
+# DES-1016A_1024A_B1_Datasheet_02(W).pdf : 24 x 10/100, internal 100-240 V AC supply (280 x 44 mm case)
+d-link-des-1024a ; 25ad7a3f7c8d0ba76c94cd61e69302562fc1ecce ; ~ {9,10,17,18} => 100base-tx ; ~ PSU_5V1A => iec-60320-c14 ; > PSU_5V1A => PSU
+# DES-1210 manual v4.20 figures 1.1 to 1.4 : no console socket; 08P has a 48 V DC jack, 190 x 38 mm
+d-link-des-1210-08p ; 55d7eb83c50340684a430030c7c8a3352abae313 ; - console ; ~ PSU => dc-terminal
+d-link-des-1210-28 ; 501bfe291c9f1489c5846b3536517021112abc17 ; - console
+# DES-3200 C1 hardware guide figure 1-1 : one copper combo port (9T), 9F, 10F and the RJ-45 console
+d-link-des-3200-10 ; 890eb4e7eccbd2d40bac0f08167a5b21f4489016 ; - 10
+# DES-1228 manual figure 4 : no console socket
+d-link-des-1228 ; bac9502cac80fe373b98ede6c158c51926a93513 ; - console
+# DS-DES-3028_3052_RUS-02.pdf : 2 x 10/100/1000Base-T + 2 combo (copper / SFP)
+d-link-des-3028 ; f880b7076fac44dd6369600e067d68b5c807e1e6 ; ~ {27,28} => 1000base-t
+# DGS-1100 MP/MPP C1 manual figures 2-3, 2-5, 2-7 : no console socket
+d-link-dgs-1100-10mpp ; 1f80d43a7eee50d82a9092d40d74b15c9f62fd05 ; - Console
+d-link-dgs-1100-26mp ; 15f9acded63c71d7625f5849a634afe7d23bd855 ; - Console
+d-link-dgs-1100-26mpp ; ad47abd3dececcdddb6145834dba8254b81261b5 ; - Console
+# GO_SW_16G_24G manual p.13 : external 12 V adapter, DC jack
+d-link-go-sw-24g ; dd01c4c799cc3e7ce2d803d3be2d3319957f92c3 ; ~ PS1 => dc-terminal
+# DIR-815 S1 manual p.15 : no USB socket
+d-link-dir-815 ; f3724e4690d07ec8598f25663ee3c1ae74cef218 ; - usb
+# DSL-2640U RB/U2 manual p.12 : DSL + LAN 1-4, no WAN socket, no USB
+d-link-dsl-2640u ; f023e4cae5a22d0e491111268d58e6def2f2e123 ; > WAN => LAN4 ; - usb
+cisco-air-cap1602e-z-k9 ; 7da240ce68d7ee0aba474ab6aaa720c5f78e2d8c ; + power DC => dc-terminal
+cisco-air-cap2702i-e-k9 ; efdc29c40a5e6c35801effea2db0f0539538276b ; + power DC => dc-terminal
+cisco-meraki-cw9174 ; 6bf0739a5fd7228a5cda3674bd499cf141571ba0 ; + power DC => dc-terminal
+cisco-meraki-mr16 ; 8de2c6f41e1a699c77f7666b97672bfe9494c826 ; + power DC => dc-terminal
+# https://techspecs.ui.com/unifi/physical-security/uvc-ai-pro
+ubiquiti-unifi-protect-ai-pro-white ; 793cf0a599e220377d566d7de52d44c5affa2b77 ; ~ eth0 => 1000base-t
+# https://techspecs.ui.com/unifi/door-access/uvc-g6-entry : powered by PoE+ only, no DC inlet on the device
+ubiquiti-unifi-protect-g6-entry ; 3284a7efca9f2a61ea3fa25a77ca16c63b7563c9 ; - power DC IN
+# https://techspecs.ui.com/unifi/physical-security/uvc-g6-edge-dome
+ubiquiti-unifi-protect-g6-edge-dome ; 866ef43832678ecfb15ee58bde083bad799ccd14 ; ~ eth0 => 1000base-t
+# https://techspecs.ui.com/unifi/physical-security/uvc-g6-edge-turret
+ubiquiti-unifi-protect-g6-edge-turret ; 0816cfee595749c4922e4508d323375ef3aebb03 ; ~ eth0 => 1000base-t
+# https://dl.ui.com/datasheets/edgemax/EdgeRouter_DS.pdf : desktop unit 200 x 90 x 30 mm, power jack 24/48 VDC
+ubiquiti-erpoe-5 ; 7f69a466c10d6ecea3cacad9157bcc01733b35b6 ; - power 48V Power Supply ; + power 24/48VDC => dc-terminal ; u = 0 ; shape = desk
+# https://dl.ui.com/datasheets/edgemax/EdgeRouter_DS.pdf : desktop unit 200 x 90 x 30 mm
+ubiquiti-erlite-3 ; d96c8e82c134e15d4d409e649bfe5cad152ceaac ; u = 0 ; shape = desk
+# https://dl.ui.com/datasheets/edgemax/EdgeSwitch_Lite_DS.pdf : 25 V DC input next to the AC inlet
+ubiquiti-es-24-lite ; 143750da0e33b6943c3405ee71caf2995ff4b445 ; + power 25VDC => dc-terminal
+ubiquiti-es-48-lite ; 16d62799dc64a59fa8aab80f419f3150da93b32a ; + power 25VDC => dc-terminal
+# https://dl.ui.com/datasheets/unifi/UniFi_Security_Gateway_DS.pdf : desktop unit 135 x 135 x 28.3 mm
+ubiquiti-usg ; 26ed0faf9d1fd6cbd37995942aa59842412fbab0 ; u = 0 ; shape = desk
+# https://dl.ui.com/datasheets/unifi/UniFi_Cloud_Key_DS.pdf : stick 21.7 x 43.4 x 121.9 mm
+ubiquiti-uc-ck ; 7c0b82d79839038463353e632ee240acbbcf3bae ; u = 0 ; shape = mini
+# https://techspecs.ui.com/uisp/fiber/uf-olt : one slide-in AC power supply, second bay for an optional DC module
+ubiquiti-uf-olt ; 6c507314c5a275f863383f61c5cd5d0c57faf934 ; + power PSU 1 => iec-60320-c14
+# https://techspecs.ui.com/uisp/wireless/airfiber-5xhd-1 : (2) GbE, PoE in RJ45 ports
+ubiquiti-airfiber-5xhd ; 6e485887ee4338ac82b74efccca6754eafb2c22a ; + network eth1 => 1000base-t
+# https://techspecs.ui.com/uisp/wireless/nsm2 , https://techspecs.ui.com/uisp/wireless/nsm5 : (2) 10/100 MbE RJ45 ports
+ubiquiti-nanostation-m2 ; 323502cab9ddca023fa5711ec38ff084db3679f5 ; ~ eth{0..1} => 100base-tx
+ubiquiti-nanostation-m5 ; e82f52e83373ddbdce1e4bcb58a9dbfef8c15d77 ; ~ eth{0..1} => 100base-tx
+# https://dl.ui.com/datasheets/powerbeam/PowerBeam_DS.pdf : PBE-M2-400 (1) 10/100 Ethernet Port
+ubiquiti-powerbeam-m2-400 ; e2ad50992442d87c607b1d7351aeae09a93ecdd6 ; ~ lan0 => 100base-tx
+# https://dl.ui.com/datasheets/nanobeam/NanoBeam_DS.pdf : NBE-M5-19 (1) 10/100 Ethernet Port, 189 mm, 0.530 kg
+ubiquiti-nbe-m5-19 ; 9c01cbd7c3c25bfe6212866e4d4e9681c2a0408c ; ~ lan0 => 100base-tx ; kg = 0.53
+# https://techspecs.ui.com/uisp/60ghz-wireless/airfiber-60-hd : one GbE RJ45 port and one 10G SFP+ port in the underside
+ubiquiti-airfiber-60-hd ; 78e6ba378da7545211d5b7c0a505f6428706c6a3 ; + network sfp+_0 => 10gbase-x-sfpp
+# https://dl.ui.com/datasheets/unifi/UniFi_AP_DS.pdf : UAP-PRO (2) 10/100/1000 Ethernet Ports
+ubiquiti-uap-pro ; 838368cc65683e43f99bff66798a1b549aa42f4a ; + network eth1 => 1000base-t
+# https://mikrotik.com/product/rbomnitikg_5hacd : specification table: number of DC inputs 1 (PoE in), no DC jack
+mikrotik-omnitik-5 ; 65ff86d3c9b29bc9aa051eaeb8f8d2d11ff33b47 ; - power DC
+# https://static.tp-link.com/res/down/doc/T1500-28PCT_V1_QIG.pdf p7 : 24x 10/100, 4x 1000Mbps RJ45 (25 to 28), 27F and 28F are combo SFP
+tp-link-t1500-28pct-tl-sl2428p ; 5a59d33e67157a58839fd0b92c732a187e020fbf ; > combo25 => eth25 ; > combo26 => eth26 ; + network eth27 => 1000base-t ; + network eth28 => 1000base-t ; > sfp25 => sfp27 ; > sfp26 => sfp28
+# https://static.tp-link.com/7106508378_T2600G_series_IG.pdf p6 p10 : port table, 2 console ports (RJ-45 and micro USB)
+tp-link-t2500g-10mps ; 24ca06da38b27455c50d61f2650011776b09c825 ; + console console => rj-45 ; + console console-usb => usb-micro-b
+# https://www.downloads.netgear.com/files/GDC/M5300/M5300_HIG_EN.pdf p5 : besides the 4 combo SFP there are 2 SFP+ and 2 10GBASE-T combo ports
+netgear-prosafe-gsm7228ps ; 4a5607743636e1056067f1b6dc0494a7881762cb ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp ; + network 10G T 1 => 10gbase-t ; + network 10G T 2 => 10gbase-t
+# https://www.downloads.netgear.com/files/GDC/M5300/M5300_HIG_EN.pdf p5 : besides the 4 combo SFP there are 2 SFP+ and 2 10GBASE-T combo ports
+netgear-prosafe-gsm7228s ; 2c19bea3d37a7931b6a7d011fedf9ee76f7dd7a3 ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp ; + network 10G T 1 => 10gbase-t ; + network 10G T 2 => 10gbase-t
+# https://www.downloads.netgear.com/files/GDC/M5300/M5300_HIG_EN.pdf p5 : besides the 4 combo SFP there are 2 SFP+ and 2 10GBASE-T combo ports
+netgear-prosafe-gsm7252ps ; 954e36fa744c5bfc3802338c697b323599a6e037 ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp ; + network 10G T 1 => 10gbase-t ; + network 10G T 2 => 10gbase-t
+# https://www.downloads.netgear.com/files/GDC/M5300/M5300_HIG_EN.pdf p5 : besides the 4 combo SFP there are 2 SFP+ and 2 10GBASE-T combo ports
+netgear-prosafe-gsm7252s ; 9aca3bf441bc67b8def13de325c2f2249d8cfa5e ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp ; + network 10G T 1 => 10gbase-t ; + network 10G T 2 => 10gbase-t
+# https://docs.rs-online.com/3060/0900766b8142765f.pdf p1 p2 : 2 built-in 10 Gigabit SFP+ ports
+netgear-prosafe-gsm7328sv2 ; edf2802c59b8678cd3da23defa26843dccfe8a03 ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp
+# https://docs.rs-online.com/3060/0900766b8142765f.pdf p1 p2 : 2 built-in 10 Gigabit SFP+ ports
+netgear-prosafe-gsm7352sv2 ; cb4f81e4e18c59e54407ec03e44ea1d120de8b96 ; + network 10G SFP 1 => 10gbase-x-sfpp ; + network 10G SFP 2 => 10gbase-x-sfpp
+# https://www.downloads.netgear.com/files/GDC/M4300/M4300_HIG_EN.pdf p18 p21 : RJ-45 and mini USB console, out-of-band port, half width
+netgear-m4300-12x12f ; 6f97d446b4b6cd9728baa3ea3dcb5017782da29b ; + network OOB => 1000base-t ; + console Console => rj-45 ; + console Console USB => usb-mini-b
+# https://www.storagereview.com/review/dell-poweredge-xr7620-review-acceleration-for-the-edge (port side photo): no serial connector, it is an option
+dell-poweredge-xr7620 ; f5c372ddc2286347f0f122a8b531394b73edf602 ; - Rear Serial
+# HP ProCurve 2520 Installation and Getting Started Guide p. 17: external 48 V adapter with a round jack
+hpe-procurve-2520-8-poe ; 68effa88f7a8902b6078275ee8fb5a14e295c84f ; ~ PS1 => dc-terminal
+hpe-procurve-2520g-8-poe ; 5c983b2068b719e7ebee592bd79463f28a60ca0c ; ~ PS1 => dc-terminal
+# H3C S6850 & S9850 hardware description figure 2-2: the second management port is an SFP cage
+hpe-flexfabric-5945-48sfp28-8qsfp28 ; 58faab3505e408443e48ae9c9e306974b82aaeb4 ; ~ M-GigabitEthernet0/0/1 => 1000base-x-sfp
+# photo of the rear (willjaya.com 5018D-MHR7N4P): no DB9 on the rear or front, COM is a header on the X10SDV board
+supermicro-superserver-5018d-mhr7n4p ; f841a433c4dfdc71e1c267c2093760f1d95dc9f2 ; - Serial
+# photo of the rear (theserverstore.com 1019P-WTR): one DB9 only
+supermicro-sys-1019p-wtr ; 14ee043e11ebe34551c898c5dc5d41bd396c1eed ; - COM2
+# top view of the board (wiredzone.com 10028787): no DB9 at the rear edge, COM1 is a header
+supermicro-mbd-c9x299-pg300 ; cc7ccf4dedec57010c39cc1dedba5473bb41c75c ; - COM1
+# none

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.schemas.base import StrictModel
 
@@ -18,6 +18,9 @@ class LocationBase(StrictModel):
     longitude: Annotated[float | None, Field(ge=-180, le=180)] = None
     description: Annotated[str | None, Field(max_length=1024)] = None
     customer_id: uuid.UUID | None = None   # 所屬單位
+    # 房間寬、深（mm）：平面圖依這個畫成真實比例
+    room_width_mm: Annotated[int | None, Field(ge=1000, le=200_000)] = None
+    room_depth_mm: Annotated[int | None, Field(ge=1000, le=200_000)] = None
 
 
 class LocationCreate(LocationBase):
@@ -31,6 +34,9 @@ class LocationUpdate(StrictModel):
     longitude: Annotated[float | None, Field(ge=-180, le=180)] = None
     description: Annotated[str | None, Field(max_length=1024)] = None
     customer_id: uuid.UUID | None = None
+    # 房間寬、深（mm）：平面圖依這個畫成真實比例
+    room_width_mm: Annotated[int | None, Field(ge=1000, le=200_000)] = None
+    room_depth_mm: Annotated[int | None, Field(ge=1000, le=200_000)] = None
 
 
 class LocationRead(LocationBase):
@@ -134,7 +140,44 @@ class RackPosition(StrictModel):
     pos_h: Annotated[float | None, Field(ge=0.01, le=1)] = None
 
 
+class FloorRoom(StrictModel):
+    """房間大小（mm）；寬與深要一起給。"""
+
+    width_mm: Annotated[int, Field(ge=1000, le=200_000)]
+    depth_mm: Annotated[int, Field(ge=1000, le=200_000)]
+
+
+#: 平面圖上畫得出來的房間物件：門、柱子、牆、冷氣、配電盤、不斷電系統、冷通道、熱通道、文字
+FloorObjectType = Literal["door", "column", "wall", "cooling", "panel", "ups", "cold_aisle", "hot_aisle", "text"]
+MAX_FLOOR_OBJECTS = 200
+
+
+class FloorObject(StrictModel):
+    """一個房間物件。x / y 是中心、w / h 是轉正時的寬與深，都是 0..1（相對房間或底圖）；
+    斜放的牆可以比房間的一邊長，所以大小放寬到 2。"""
+
+    id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
+    type: FloorObjectType
+    x: Annotated[float, Field(ge=0, le=1)]
+    y: Annotated[float, Field(ge=0, le=1)]
+    w: Annotated[float, Field(ge=0.0001, le=2)]
+    h: Annotated[float, Field(ge=0.0001, le=2)]
+    rot: Annotated[int, Field(ge=0, le=359)] = 0
+    label: Annotated[str | None, Field(max_length=64)] = None
+
+
 class RackPositionsUpdate(StrictModel):
     positions: Annotated[list[RackPosition], Field(max_length=500)]
     # 載入時拿到的 /layout revision：跟目前不一致（別人剛存過）→ 409 floorplan_conflict。不帶＝舊用戶端，照常存
     revision: Annotated[str | None, Field(max_length=64)] = None
+    # 以下沒帶＝維持原樣（只存機櫃位置的舊用戶端不會清掉房間與物件）
+    room: FloorRoom | None = None
+    objects: Annotated[list[FloorObject] | None, Field(max_length=MAX_FLOOR_OBJECTS)] = None
+    plan_opacity: Annotated[int | None, Field(ge=0, le=100)] = None
+
+    @field_validator("objects")
+    @classmethod
+    def _unique_ids(cls, v: list[FloorObject] | None) -> list[FloorObject] | None:
+        if v is not None and len({o.id for o in v}) != len(v):
+            raise ValueError("duplicate object id")
+        return v

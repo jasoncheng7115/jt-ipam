@@ -1,0 +1,41 @@
+<script setup lang="ts">
+/** 卡片的每一孔對應到哪個連接埠：用現有的，或由系統新增。MAC 連號的一組可以一次帶入。 */
+import { computed } from "vue";
+import { useI18n } from "vue-i18n";
+import { NButton, NIcon, NSelect } from "naive-ui";
+import type { ExistingPort } from "@/api/deviceCards";
+import { LinkIcon } from "@/icons";
+
+const props = defineProps<{ rows: { no: number; default_name: string; media?: string | null }[]; value: Record<number, string | null>; existing: ExistingPort[]; hints?: ExistingPort[][]; disabled?: boolean }>();
+const emit = defineEmits<{ (e: "update:value", v: Record<number, string | null>): void }>();
+const { t } = useI18n();
+const NEW = "";
+const label = (p: ExistingPort) => [p.name, p.mac_address, p.cabled ? t("cards.cabled") : ""].filter(Boolean).join(" · ");
+/** 每一孔能選的：別的孔已經選走的不列 */
+const options = computed(() => Object.fromEntries(props.rows.map((r) => {
+  const taken = new Set(Object.entries(props.value).filter(([no]) => Number(no) !== r.no).map(([, id]) => id));
+  return [r.no, [{ label: t("cards.port_new", { name: r.default_name }), value: NEW }, ...props.existing.filter((p) => !taken.has(p.id)).map((p) => ({ label: label(p), value: p.id }))]];
+})));
+const set = (no: number, id: string) => emit("update:value", { ...props.value, [no]: id || null });
+const useHint = (g: ExistingPort[]) => emit("update:value", Object.fromEntries(props.rows.map((r, i) => [r.no, g[i]?.id ?? null])));
+</script>
+
+<template>
+  <div class="cpm" data-testid="card-port-map">
+    <div v-for="r in rows" :key="r.no" class="cpm-row">
+      <span class="cpm-no">{{ r.no }}</span>
+      <n-select size="small" filterable :value="value[r.no] ?? NEW" :options="options[r.no]" :disabled="disabled" :data-testid="`card-port-${r.no}`" @update:value="(v: string) => set(r.no, v)" />
+    </div>
+    <div v-for="(g, i) in hints ?? []" :key="i" class="cpm-hint">
+      <n-button size="tiny" :disabled="disabled" data-testid="card-mac-hint" @click="useHint(g)"><template #icon><n-icon><LinkIcon /></n-icon></template>{{ t("cards.mac_hint", { names: g.map((p) => p.name).join(" / ") }) }}</n-button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.cpm { display: grid; gap: 6px; }
+.cpm-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 6px; }
+.cpm-no { text-align: right; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.cpm-hint :deep(.n-button__content) { white-space: normal; text-align: left; }
+.cpm-hint :deep(.n-button) { height: auto; padding: 4px 8px; }
+</style>

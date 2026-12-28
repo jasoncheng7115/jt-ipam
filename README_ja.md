@@ -1,4 +1,4 @@
-# jt-ipam v1.0.35
+# jt-ipam v1.0.36
 
 ### 連携のために作られた IPAM
 
@@ -317,4 +317,4 @@ AGPL-3.0-or-later。商用サポートについては Jason Tools までご連�
 ### 機器図
 
 機器図は、公開されている製品仕様をもとに jt-ipam が独自に描いたイメージ図です。メーカーの画像ではなく、メーカーのロゴも含みません。製品名と商標は各所有者に帰属し、機種の識別のためだけに使用しています。
-高さ、ポート、電源などの仕様は [NetBox コミュニティの型番ライブラリ](https://github.com/netbox-community/devicetype-library)（CC0）によるものです。そこにない一般的な型番は、メーカーが公開している仕様をもとに jt-ipam が追加しています。
+高さ、ポート、電源などの仕様は [NetBox コミュニティの型番ライブラリ](https://github.com/netbox-community/devicetype-library)（CC0）によるものです。そこにない一般的な型番は、メーカーが公開している仕様をもとに [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) が追加しており、これらの型番と修正も CC0 で公開しています。どちらのデータ元も毎週更新します。リアルな図と線画は、すべて jt-ipam プロジェクトが独自に描いたものです。

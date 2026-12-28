@@ -24,7 +24,6 @@ EXEMPT: dict[tuple[str, str], str] = {
     ("Racks.vue", r"pre\.label"): "層架尺寸預設值的選項晶片",
     ("Racks.vue", r"pinnedRoom"): "★／☆ 本身就是圖示",
     ("SubnetDetail.vue", r"stale\.n_days|stale\.never"): "失聯天數的選項晶片",
-    ("RackFloorPlan.vue", r"r\.name"): "平面圖上的機櫃本身",
     ("OpenStackPortsCard.vue", r"p\.vm_name"): "虛擬機名稱連結",
     ("InvestigateModal.vue", r"\.\{\{ f \}\}"): "副檔名篩選晶片",
     ("BmcScreen.vue", r"A[−+]"): "字級 A− / A+",

@@ -179,3 +179,17 @@ async def test_ai_tools_show_it(db_session, admin_user) -> None:
     assert [x["name"] for x in got["devices"]] == [d.name]
     one = await get_device(db_session, user=admin_user, device_id=str(d.id))
     assert (one["lifecycle"], one["asset_tag"], one["warranty_until"]) == ("active", "Z9", d.warranty_until.isoformat())
+
+
+async def test_list_by_model(client, auth_headers, db_session) -> None:
+    """型號頁的裝置數點進來：只列使用這個型號的裝置，總數也要一致。"""
+    from app.models.device_model import DeviceModel
+    m = DeviceModel(manufacturer="Acme", model=f"X-{uuid.uuid4().hex[:6]}", u_height=1, components={})
+    db_session.add(m)
+    await db_session.flush()
+    mine = await _dev(db_session, "with-model", device_model_id=m.id)
+    await _dev(db_session, "without")
+    assert await _names(client, auth_headers, model_id=str(m.id)) == {mine.name}
+    r = await client.get("/api/v1/devices", headers=auth_headers, params={"model_id": str(m.id), "page_size": 1})
+    assert r.json()["total"] == 1
+    assert await _names(client, auth_headers, model_id=str(uuid.uuid4())) == set()

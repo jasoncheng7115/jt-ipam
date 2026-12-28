@@ -27,6 +27,7 @@ from app.models.device import Device
 from app.models.device_model import DeviceLibraryEntry, DeviceModel
 from app.schemas.base import StrictModel
 from app.schemas.device import _VALID_TYPES
+from app.services import device_bays
 from app.services import device_library as lib
 from app.services import device_models as svc
 from app.services.permission import has_any_write, visible_ids, visible_ip_ids
@@ -67,14 +68,31 @@ class PowerSpec(StrictModel):
     max_w: Annotated[int | None, Field(ge=0, le=1_000_000)] = None
 
 
+class BaySpec(StrictModel):
+    """一個插槽。`key` 是這個型號裡不重複的代號（沒給就依名稱產生），`position` 是名稱範本 `{module}` 要填的值。"""
+    key: Annotated[str | None, Field(min_length=1, max_length=32, pattern=r"^[a-z0-9-]+$")] = None
+    name: Annotated[str, Field(min_length=1, max_length=64)]
+    kind: Literal["pcie", "ocp", "boss", "uplink", "psu", "other"] | None = None          # 沒給就依名稱判斷
+    position: Annotated[str | None, Field(max_length=32)] = None
+    side: Literal["front", "rear"] | None = None
+    height: Literal["fh", "lp"] | None = None
+
+
 class Components(StrictModel):
     ports: Annotated[list[PortSpec], Field(max_length=1000)] = []
     power: Annotated[list[PowerSpec], Field(max_length=64)] = []
     outlets: Annotated[list[PowerSpec], Field(max_length=200)] = []
-    # 畫圖用：外形代號（攝影機、基地台……）、插槽名稱、刀鋒槽數
+    # 外形代號（攝影機、基地台……）、插槽（只給名稱時自動判斷代號與種類）、刀鋒槽數
     shape: Annotated[str | None, Field(max_length=24, pattern=r"^[a-z0-9-]+$")] = None
-    bays: Annotated[list[Annotated[str, Field(min_length=1, max_length=64)]] | None, Field(max_length=1000)] = None
+    bays: Annotated[list[Annotated[str, Field(min_length=1, max_length=64)] | BaySpec] | None, Field(max_length=1000)] = None
     blades: Annotated[int | None, Field(ge=0, le=1000)] = None
+
+
+def _stored(c: Components) -> dict[str, Any]:
+    out = c.model_dump(exclude_none=True)
+    if "bays" in out:
+        out["bays"] = device_bays.parse(out["bays"])
+    return out
 
 
 class ModelWrite(StrictModel):
@@ -105,7 +123,7 @@ class ModelPatch(StrictModel):
     notes: Annotated[str | None, Field(max_length=2000)] = None
 
 
-#: 改了這些就不再跟著型號庫更新；類型、規劃用電、備註是站台自己的資料，型號庫沒有
+#: 改了這些就不再跟著型號庫更新；規劃用電自己填了就用自己的（其他規格照樣更新）；類型、備註是站台自己的資料
 _SPEC_FIELDS = {"manufacturer", "model", "part_number", "u_height", "full_depth", "airflow", "weight_kg", "components"}
 
 
@@ -150,14 +168,14 @@ async def search_library(
     manufacturer: Annotated[str | None, Query(max_length=128)] = None,
     u_height: Annotated[float | None, Query(ge=0, le=99)] = None,
     page: Annotated[int, Query(ge=1, le=10_000)] = 1, limit: Annotated[int, Query(ge=1, le=100)] = 30,
-    sort: Literal["manufacturer", "model", "u_height", "ports", "power"] | None = None, desc: bool = False,
+    sort: Literal["manufacturer", "model", "u_height", "ports", "power"] | None = None, desc: bool = False, full: bool = False,
 ) -> dict[str, Any]:
-    """瀏覽或搜尋型號庫（例：`cisco 9300-48p`、`fg-60f`）。`model_id` 是站台已經加入的那一筆。"""
+    """瀏覽或搜尋型號庫（例：`cisco 9300-48p`、`fg-60f`）。`model_id` 是站台已經加入的那一筆；`full` 連埠與插槽的完整規格一起回（縮圖用）。"""
     rows, total = await svc.search_library(session, q, manufacturer=manufacturer, u_height=u_height,
                                            limit=limit, offset=(page - 1) * limit, sort=sort, desc=desc)
     have = {slug: str(i) for slug, i in (await session.execute(
         select(DeviceModel.library_slug, DeviceModel.id).where(in_values(DeviceModel.library_slug, [e.slug for e in rows])))).all()}
-    return {"items": [{**svc.library_view(e), "model_id": have.get(e.slug)} for e in rows],
+    return {"items": [{**svc.library_view(e, full=full), "model_id": have.get(e.slug)} for e in rows],
             "total": total, "page": page, "limit": limit}
 
 
@@ -230,7 +248,7 @@ async def list_models(user: CurrentUser, session: Session, q: Annotated[str, Que
 async def create_model(payload: ModelWrite, user: CurrentUser, request: Request, session: Session) -> dict[str, Any]:
     await require_create(session, user, "device", wildcard_only=True)
     _check_type(payload.device_type)
-    m = DeviceModel(**payload.model_dump(exclude={"components"}), components=payload.components.model_dump(exclude_none=True))
+    m = DeviceModel(**payload.model_dump(exclude={"components"}), components=_stored(payload.components))
     session.add(m)
     await _flush(session, m.manufacturer, m.model)
     await _audit(session, user, request, action="create", object_id=m.id, diff={"after": payload.model_dump(mode="json")})
@@ -340,8 +358,9 @@ async def update_model(model_id: uuid.UUID, payload: ModelPatch, user: CurrentUs
     changes = payload.model_dump(exclude_unset=True, exclude={"components"})
     if payload.components is not None:
         # 沒送外形與插槽的呼叫端（只改連接埠）：照舊留著，不要清掉
-        kept = {k: v for k, v in (m.components or {}).items() if k in ("shape", "bays", "blades") and k not in payload.components.model_fields_set}
-        changes["components"] = {**kept, **payload.components.model_dump(exclude_none=True)}
+        kept = {k: v for k, v in (m.components or {}).items()
+                if k in ("watts", "watts_from") or (k in ("shape", "bays", "blades") and k not in payload.components.model_fields_set)}
+        changes["components"] = {**kept, **_stored(payload.components)}
     for f in ("manufacturer", "model", "u_height"):
         if f in changes and changes[f] is None:
             raise HTTPException(422, detail=ui_detail("field_required", f"{f} is required", field=f))
@@ -369,7 +388,10 @@ async def reset_model(model_id: uuid.UUID, user: CurrentUser, request: Request, 
         raise HTTPException(409, detail=ui_detail("device_model_not_in_library", "Not in the device library"))
     m.customized = False
     m.manufacturer, m.model = e.manufacturer, e.model
-    for k, v in lib._spec(e).items():
+    spec = lib._spec(e)
+    if m.planning_w is not None and m.planning_w != (m.components or {}).get("watts"):
+        spec.pop("planning_w")                                              # 站台自己填的規劃用電留著
+    for k, v in spec.items():
         setattr(m, k, v)
     await _flush(session, m.manufacturer, m.model)
     await _audit(session, user, request, action="update", object_id=m.id, diff={"reset_to_library": m.library_slug})
@@ -436,6 +458,8 @@ class ApplyModel(StrictModel):
     #: 不給＝這台還沒有網路埠時才加
     ports: bool | None = None
     power: bool = True
+    #: 電源埠只加前幾個；不給＝全部（規格沒列電源時，數量是電源插槽數）
+    power_count: Annotated[int | None, Field(ge=0, le=64)] = None
     dry_run: bool = False
 
 
@@ -452,7 +476,7 @@ async def apply_to_device(device_id: uuid.UUID, payload: ApplyModel, user: Curre
         comp = False, False
     try:
         plan = await svc.apply_model(session, dev, m, set_u=payload.set_u, set_names=payload.set_names,
-                                     ports=comp[0], power=comp[1], dry_run=payload.dry_run)
+                                     ports=comp[0], power=comp[1], power_count=payload.power_count, dry_run=payload.dry_run)
     except (svc.ModelError, RackPlacementError) as exc:
         await session.rollback()
         raise _http(exc) from exc

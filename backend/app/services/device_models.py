@@ -3,6 +3,7 @@
 套用的原則是**只補、不蓋**：
 - U 數、廠牌、型號、類型只在空著（或沒填過）時補；已經填了別的值，列出差異，由使用者決定要不要改。
 - 連接埠與電源只新增不存在的名稱，不改、不刪現有的。
+- 規格沒列電源、但有電源插槽的型號（可抽換的電源），一個插槽加一個電源埠。
 - 已經有網路埠的裝置（多半是 LibreNMS 讀來的，名稱跟型號庫不同）預設不再加網路埠，免得變成兩套。
 """
 from __future__ import annotations
@@ -26,8 +27,9 @@ from app.core.config import get_settings
 from app.core.ui_error import UiError
 from app.models.device import Device
 from app.models.device_model import DeviceLibraryEntry, DeviceModel
-from app.models.physical import DevicePort, DevicePowerPort
+from app.models.physical import DevicePort, DevicePowerPort, DevicePowerProfile
 from app.services import device_library as lib
+from app.services.device_bays import power_of
 
 logger = logging.getLogger(__name__)
 
@@ -51,9 +53,11 @@ def library_view(e: DeviceLibraryEntry, *, full: bool = False) -> dict[str, Any]
     out: dict[str, Any] = {
         "slug": e.slug, "manufacturer": e.manufacturer, "model": e.model, "part_number": e.part_number,
         "u_height": float(e.u_height), "full_depth": d.get("full_depth"), "airflow": d.get("airflow"),
-        "weight_kg": d.get("weight_kg"), "ports": len(ports), "power": len(d.get("power") or []),
-        "outlets": len(d.get("outlets") or []),
+        "weight_kg": d.get("weight_kg"), "ports": len(ports), "power": len(power_of(d)),
+        "outlets": len(d.get("outlets") or []), "planning_w": lib.planning_watts(d)[0],
     }
+    if not d.get("power") and out["power"]:
+        out["power_from_slots"] = True
     if full:
         out["components"] = lib.components_of(d, f"{e.manufacturer} {e.model}", float(e.u_height))
     return out
@@ -91,7 +95,9 @@ async def search_library(
         data = DeviceLibraryEntry.data
         col = {"manufacturer": func.lower(DeviceLibraryEntry.manufacturer), "model": func.lower(DeviceLibraryEntry.model),
                "u_height": DeviceLibraryEntry.u_height, "ports": func.jsonb_array_length(func.coalesce(data["ports"], text("'[]'::jsonb"))),
-               "power": func.jsonb_array_length(func.coalesce(data["power"], text("'[]'::jsonb")))}[sort]
+               # 規格沒列電源的，數電源插槽（跟畫面上顯示的數量一致）
+               "power": func.coalesce(func.nullif(func.jsonb_array_length(func.coalesce(data["power"], text("'[]'::jsonb"))), 0),
+                                      func.jsonb_array_length(func.jsonb_path_query_array(data, text("'$.bays[*] ? (@.kind == \"psu\")'::jsonpath"))))}[sort]
         order = [col.desc() if desc else col, *order]
     total = int(await session.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
     rows = (await session.execute(stmt.order_by(*order, DeviceLibraryEntry.slug).offset(offset).limit(limit))).scalars()
@@ -224,11 +230,12 @@ def named_ports(comp: dict[str, Any]) -> list[dict[str, Any]]:
 async def apply_model(
     session: AsyncSession, dev: Device, m: DeviceModel, *,
     set_u: bool | None = None, set_names: bool | None = None, ports: bool | None = None, power: bool = True,
-    dry_run: bool = False,
+    power_count: int | None = None, dry_run: bool = False,
 ) -> dict[str, Any]:
     """把型號套到一台裝置。`dry_run` 只算不寫，跟實際執行走同一段程式。
 
     None＝照預設：U 數與廠牌型號只補空的；網路埠只在這台還沒有網路埠時才加。
+    `power_count`：電源埠只加前幾個（可抽換的電源不一定每槽都有裝）。
     """
     comp = m.components or {}
     have_ports = {n: t for n, t in (await session.execute(
@@ -255,12 +262,18 @@ async def apply_model(
     have_power = set((await session.execute(
         select(DevicePowerPort.name).where(DevicePowerPort.device_id == dev.id))).scalars())
     # 已經有電源的裝置不補：現有的多半叫 PSU1／PSU2，再加型號庫的名稱會變成四顆
-    new_power = [p for p in comp.get("power") or []] if power and not have_power else []
+    all_power = power_of(comp)
+    new_power = all_power[:power_count] if power and not have_power else []
+    # 整台的規劃用電：原廠寫的或站台自己在型號填的才帶；用電源額定估的不帶（額定不是負載）
+    load = bool(m.planning_w) and power and (comp.get("watts_from") != "psu" or m.planning_w != comp.get("watts")) and not await session.scalar(
+        select(DevicePowerProfile.id).where(DevicePowerProfile.device_id == dev.id))
     plan = {
         "device_id": str(dev.id), "device": dev.name, "device_model_id": str(m.id),
         "fields": fields, "ports": [p["name"] for p in new_ports], "power": [p["name"] for p in new_power],
         "network_ports_skipped": bool(has_network and not take_network and any(p.get("type") == "network" for p in lib_ports)),
-        "power_skipped": bool(have_power and comp.get("power")),
+        "power_skipped": bool(have_power and all_power),
+        "planning_w": m.planning_w if load else None,
+        "power_from_slots": bool(all_power and not comp.get("power")),
         "u_differs": [dev.u_size, units] if units is not None and dev.u_size not in (None, units) and "u_size" not in fields else None,
     }
     if dry_run:
@@ -281,6 +294,9 @@ async def apply_model(
             names.add(name)
             session.add(DevicePowerPort(device_id=dev.id, name=name, max_watts=p.get("max_w"),
                                         rating_confirmed_at=now if p.get("max_w") else None))
+    if load:
+        session.add(DevicePowerProfile(device_id=dev.id, planning_input_w=m.planning_w,
+                                       value_basis="vendor_reference" if m.planning_w == comp.get("watts") else "manual_estimate"))
     await session.flush()
     return plan
 

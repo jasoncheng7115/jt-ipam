@@ -60,7 +60,13 @@ from app.models.custom_field import CustomFieldDefinition
 from app.models.customer import Customer
 from app.models.device import Device
 from app.models.device_group import DeviceGroup
-from app.models.device_model import DeviceLibraryEntry, DeviceModel
+from app.models.device_model import (
+    CardModel,
+    DeviceCard,
+    DeviceLibraryEntry,
+    DeviceModel,
+    ModuleLibraryEntry,
+)
 from app.models.dhcp import DHCPExclusion, DHCPPoolRange
 from app.models.dhcp_sighting import DHCPSighting
 from app.models.dhcp_standalone import IscDhcpServer, KeaDhcpServer
@@ -180,6 +186,7 @@ __all__ = [
     "Cable",
     "CableSuggestion",
     "CableTermination",
+    "CardModel",
     "CertAgent",
     "CertDeployNotice",
     "CertPushTarget",
@@ -211,6 +218,7 @@ __all__ = [
     "DNSServer",
     "DNSZone",
     "Device",
+    "DeviceCard",
     "DeviceGroup",
     "DeviceLibraryEntry",
     "DeviceModel",
@@ -270,6 +278,7 @@ __all__ = [
     "MikroTikNeighbor",
     "MikroTikRouter",
     "MikroTikRule",
+    "ModuleLibraryEntry",
     "NATTranslation",
     "Notification",
     "OPNsenseAliasMapping",

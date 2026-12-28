@@ -1,0 +1,312 @@
+# 攝影機的外形：逐廠牌的型號命名規則，查過實品照片（S）、規格頁或經銷商標題（T）、或照同系列推定（N）。
+# 廠牌 | 外形 | 型號的正規表示式（可以有好幾個，用 | 隔開）| 佐證 | 備註。由上而下，先符合的算數。
+# 外形：T 半球、B 槍型、D 圓頂、P 旋轉、F 魚眼、C 立方、X 方型、M 多鏡頭、H 針孔、I 對講機；其他直接寫 shapes.ts 的代號。
+TVT Digital|X|TD-93\d\d|TD-5332|S|
+TVT Digital|B|TD-94|TD-54|TD-95A8|S|
+TVT Digital|T|TD-95\d[045]|TD-55|S|
+TVT Digital|D|TD-95\d[12378]|TD-95A3|TD-8140|S|
+TVT Digital|F|TD-64|S|
+TVT Digital|M|TD-63|TD-65|TD-97|S|
+TVT Digital|P|TD-8|TD-56|S|
+TVT Digital|C|C14|S|
+TVT Digital|I|TD-E|S|
+LILIN|X|^IPG|^P\dG|T|
+LILIN|P|^IPS|^PS[DR]|^PZD|^S[78]|S|
+LILIN|F|^F|S|
+LILIN|H|P3C|S|
+LILIN|T|[A-Z]\d?[RW]4|P[2-6]R65[25]|P3T|LR652|LR302|S|
+LILIN|D|^[PZ]?\w?R3|^P\dR[36]|^Z\w?R[36]|^LR[26]|^SR[26]|^MD|^LD|^IPD|S|
+LILIN|B|[RW]9|R8|^[LIS]?P?R[78]|^IPR|E5R9|S|
+Dahua|M|PDBW\d+-B360|S|four lenses in a flat dome
+Dahua|P|PSDW|S|multi-lens ring above a PTZ
+Dahua|B|PFW\d|S|two or more lenses side by side, bullet body
+Dahua|cam-pos|TPC-(?:A?PT|AEPT)|PTZ1A\w*-?TH|S|pan-tilt positioning system
+Dahua|P|^P\d\w*-(?:\dF-)?PV|^H\d[A-Z]|IPC-WPT|SDT|TPC-A[CE]PT|PICOO-D|S|
+Dahua|B|HY-FT\w*(?:LFP|HFP)|MFW|ITC|ECA|EPC230|SDZW|TPC-A?EBF|TPC-DF\w+-S2|S|
+Dahua|T|HY-FT\w*LD|S|
+Dahua|F|HY-SAV|IPC-EB5541|S|
+Dahua|M|HDW8341X-3D|S|
+Dahua|D|HCBW|S|
+Hikvision|cam-pos|2TD[89]|S|pan-tilt positioning system
+Hikvision|P|2TD55|S|
+Hikvision|C|2CD24[248]3|S|
+Hikvision|T|2CD\dH[2-8]3|2CD1H43|2TD12[12]|S|
+Hikvision|D|2CD2E|S|
+Hikvision|M|2CD6944|S|
+Hikvision|F|2CD6W|S|
+Hikvision|B|2XE6646|S|
+HikMicro|B|HM-TD(?:2[1-6]|2H)|S|
+HikMicro|T|HM-TD12|S|
+HikMicro|C|HM-TD10|S|
+HikMicro|C|HM-TD3|T|the maker calls it a thermography cube camera
+HikMicro|P|HM-TD[5-9]|TX|S|
+HiLook|C|I214W|C320HA|S|
+HiLook|B|I450L|CFW0[246]|S|
+HiLook|P|IPC-P220|S|
+Uniview|T|IPC-H\d|IPC3A|IPC3K|S|
+Uniview|D|IPC35[35]I-FW|S|
+Uniview|M|IPC8544|IPC8645|S|
+Uniview|X|IPC5[46]|HC191|S|
+Uniview|B|PKC|S|
+Uniview|P|Uho-P|N|the same Uho-P series of Uniarch is a pan-tilt
+i-PRO|B|SPW|M-[248]9|S|
+i-PRO|P|M-[24]00-P|S61702|SW598|S|
+i-PRO|F|M-5360|X417[01]|S|
+i-PRO|D|NW502|SW55[89]|U21501|V25|S|
+i-PRO|H|SC11[23]0|SC15300|S|tiny cylinder
+AXIS|D|Q9307|M308[568]|M42|S|
+AXIS|T|M31|S|
+AXIS|F|M304[78]|M30[5-7][78]|S|
+AXIS|P|ExCam XPT|S|
+AXIS|X|P1368|S|
+AXIS|M|Q3819|Q6100|S|
+Kedacom|P|IPC52|IPC98|S|
+Kedacom|X|IPC1|S|
+Kedacom|T|IPC2[14]11|LC211|S|
+Kedacom|D|IPC2\d[34]|IPC2831|S|
+Kedacom|B|IPC2\d5|LC215|IPC820|S|
+Sunell|cam-pos|IPT|S|
+Sunell|H|MNC|S|
+Sunell|B|CHP|IPR\d+\w*KKAC|IPP8086QAS|S|
+Sunell|T|IPP8086MEAC|S|
+Sunell|M|IPP\d+\w*RAR|S|
+Sunell|X|IPC\d+HAN|PMD|TPC\d+VT-M|S|
+Sunell|D|IPV\d+\w?E|S|
+Reolink|P|RLC-823|RLC-81PA|P830|C1 Pro|OMVI|S|
+Reolink|T|RLC-833|RLC-1224|P32|D[58]00|D1200|RP-PCT|S|
+Reolink|B|B1200|RLC-1010|W430|P[34]30|P340|S|
+Reolink|D|RP-PCV|Duo [23]V|S|
+Reolink|M|Elite|S|
+Reolink|desk|Home Hub|S|not a camera
+Longse|X|LBC|S|
+Longse|D|LVDB|S|
+Longse|T|TP2|LIRDCA|S|
+Longse|C|LM[BC]M36|S|
+Longse|B|LBE|LBF|LBP|S|
+NOVUS|I|^NVE-|S|
+NOVUS|H|NV-2ATM|S|
+NOVUS|X|NVIP-4C|S|
+NOVUS|M|4DQ|S|
+NOVUS|C|4Q|S|
+NOVUS|T|VE-\d+P|S|
+Illustra|D|IPS05-R10|S|
+Illustra|M|IP5M-20|S|
+eneo|H|^ISM|S|
+eneo|M|INM-7|S|
+eneo|X|INM-4|S|
+eneo|F|ISD-55|IND-32F0016|S|
+eneo|T|^I[NEP]D-\S*M[TB]|S|
+eneo|B|^I[NEPCT]+B-|^INT|^IPC|S|
+eneo|P|^I[NEP]P|IPP|S|
+D-Link|ap|DAP-|T|not a camera
+D-Link|D|DCS-46\d\dE|S|
+D-Link|T|DCS-4802|F5608[EN]|F5638|S|
+D-Link|F|DCS-4622|DCS-6010|S|
+D-Link|C|DCS-2530|DCS-8302|S|
+D-Link|P|DCS-8525|S|
+Milesight|F|C\d\d74|S|
+Milesight|B|MS-C\d\d6[1-4]|^PMC|^SP1|^TS5|^TS12|S|
+Milesight|P|MS-C\d\d(?:6[67]|[74]1)|S|
+Milesight|D|C\d\d(?:72|73|75|82|83)|S|
+Milesight|M|PM3322|S|
+GeoVision|B|BL|GTMB|UA-B|S|
+GeoVision|T|EBD|GEB|EBFC|REB|TMEB|UA-R|S|
+GeoVision|M|TMS|S|
+GeoVision|D|TDR|PDR|S|
+Arecont Vision|B|CLB|CMB|AV\d+2[56](?!\d)|S|
+Arecont Vision|T|AV\d+4[56](?!\d)|S|
+Arecont Vision|M|AV8[13]|AV12[1-9]\d\d|AV20|AV40|8[56]PM|S|
+Arecont Vision|D|AV\d+5[56](?!\d)|D4|S|
+Arecont Vision|X|AV\d+(?:00|05|10|15|16|30|35|36)(?:PM|DN|LK|AI|v2|$)|S|
+AVYCON|I|^AVC-W?DB|S|doorbell
+AVYCON|X|NMS|S|
+AVYCON|B|NPB|NBM|NP51|S|
+AVYCON|D|NVP|S|
+AVYCON|M|N4M|S|
+AVYCON|F|NF|PNN61F|S|
+AVYCON|P|PNN|S|
+AvertX|B|HD4\d8|B4$|S|
+AvertX|F|HD9112F|S|
+Avtron|B|M\d{3}6\d|SF|FD2020|S|
+Avtron|P|TS|FD(?:25|62)|K7|HM|XD|S|
+Avtron|T|UM|S|
+Avtron|D|[SD]M\d03\d|S|
+Camius|T|IRIS|S|
+Camius|B|SPOT|S|
+Costar|B|CBI|S|
+Digital Watchdog|B|MSB|S|
+ESP|D|VD|S|
+ESP|T|T[BW]$|S|
+ESP|B|B[BGW]$|S|
+Geutebrueck|F|EHC|S|
+Geutebrueck|B|EWPC|ETHC|S|
+Geutebrueck|X|EBC|S|
+Geutebrueck|D|HFD|S|
+Grandstream|T|GSC36[12]0|S|
+Grandstream|B|GSC3615|S|
+Honeywell|T|WE|S|
+Homaxi|B|8MSB|S|
+Homaxi|M|8MS[DT]|S|two lenses (180 degrees)
+Inner Range|B|C8B|S|
+Inner Range|D|C8D|S|
+Inner Range|T|C8T|S|
+Inner Range|P|C5P|S|
+Infinova|X|V[ST]210|S|
+Infinova|F|VPA311|S|
+Infinova|D|VH121|V68|S|
+Infinova|P|\w+231|VT2[34]|VHA431|VPA54|V17|V62|S|
+Infinova|B|VPAE|VP140|VH|VT211|VS351|S|
+KBVision|P|A5W|C4W|S|
+KBVision|M|FAi4014|S|
+KBVision|B|F9008ITN|S|
+IMOU|P|Titan|Cruiser|Ranger|Rex|PS2M|PS70|PU70|DK7|S|
+IMOU|B|PS3|PU5|DK3|Bullet|S|
+IMOU|T|PS8|S|
+IMOU|C|S21|T42|S|
+INSTAR|P|IN-(?:4010|4011|6012|7011|8015|8415|9010|9020|9420)|S|
+INSTAR|D|IN-(?:8003|8403)|S|
+Luminys|T|N5P|S|
+Luminys|M|N9P|S|
+Luminys|D|N3W|S|
+March Networks|M|EL20|S|
+March Networks|F|Evolution|S|
+March Networks|H|VA4 Covert|ATM|S|
+March Networks|D|ME4|SE2(?!.*PTZ)|SE4(?!.*PTZ)|S|
+Moxa|X|VPort P?06|S|
+Oncam|F|.|S|
+PLANET|B|3880|S|
+PLANET|P|HM620|W7100|S|
+PLANET|T|M4[58]80|S|
+OpenEye|F|F12|97512|S|
+OpenEye|M|C99|S|
+OpenEye|P|C8|S|
+QuarkView|B|TA-XM-60[58]|605GP|S|
+QuarkView|T|DM27S|S|
+Techage|B|TA-XM-60[58]|605GP|S|
+Techage|T|DM27S|S|
+Rhombus|F|R360|S|
+Rhombus|H|R150|S|
+Rhombus|D|R410|S|
+Rhombus|B|R5|S|
+Safire|T|IPTT|SF-IPT\d|S|
+Safire|B|IPTB|S|
+Secureye|T|C2XN|C4D-F2|S|
+Secureye|B|C82V|C5B|C2B|S|
+Tenda|B|IT[67]|TC3B|S|
+Tenda|T|IC[67]|TC3T|S|
+Turing|M|X4D|S|
+Ubiquiti|ap|^Bullet M2|T|a radio, not a camera
+Ubiquiti|B|(?:G[45] Pro$|AI Pro|AI LPR)|S|
+Ubiquiti|X|AI DSLR|S|
+Ubiquiti|H|AI Theta|S|
+Ubiquiti|I|G6 (?:Pro )?Entry|S|
+Ubiquiti|M|AI MS|G6 180|S|
+Ubiquiti|F|G6 Pro 360|S|
+Ubiquiti|C|G[35] Flex|G[46] Instant|S|
+Ubiquiti|D|G5 Dome Ultra|S|
+Verint|F|VRT-12|S|
+Verint|B|V3920BTW|S|
+Verint|X|V8080BX|S|
+Verkada|M|^CY|S|
+Verkada|H|CM42-S|S|
+VIGI|F|S655|S|
+VIGI|B|LPR|S|
+VIGI|T|[CS]4\d|S|
+Vicon|F|9360|8360|2012FE|S|
+Vicon|M|W\w*-360|S|
+Vicon|X|V2005BX|V2008-W|S|
+Vicon|D|CNR|S|
+Vikylin|P|VD-SD|DT2A|DT4B|S|
+Vikylin|T|VD-[123](?:DS|T)|VD-\dTM|VK35|VK383|PG2[23]|YC2[23]|S|
+Vikylin|B|VD-2F|S|
+Vikylin|D|VD-2B[ER]|YC31|YC21|PG21|VK1|S|
+Vitek|M|TND16X8|S|
+Vitek|C|TNC|S|
+Vitek|B|TNB|S|
+Vitek|T|TNT|S|
+Vitek|H|PIR|S|
+Vivotek|F|^AF|^MA131|^MA232|T|
+Vivotek|D|^(?:AD|BD|TD|CD)|T|
+Vivotek|P|^(?:AS|BS|TS|IZ|PD)|T|
+Vivotek|T|^TT|T|
+Vivotek|M|^SC|^MS|T|
+Vivotek|B|^IP83|^IP73[36]|T|bullet per dealers (IP8332, IP8361, IP8371E, IP7330, IP7361)
+Vivotek|C|^IP81(?:3|51)?3|^IP813|T|compact cube (IP8130 dealer text); IP8151 stays box
+Motorola Solutions|B|L[56]|S|
+Tiandy|F|C35VN|T|1.4 mm lens
+Tiandy|P|TC-H|TD-H|NH6220|T|
+Tiandy|D|TC-C\d{1,3}[KMP][A-Z]|S|K, M (motor zoom) and P (mini) = dome
+Tiandy|T|TC-C\d{1,3}[XSH][A-Z]|TC-32XN|S|X, H and S (motor zoom) = turret
+Tiandy|B|TC-C\d{2,3}[WQGUTLBFDNRV][A-Z]?\b|S|W Q G U T L R D F B = bullet; J (I5) not seen, left alone
+Bosch|M|NDM-|FLEXIDOME multi|T|
+Bosch|F|^NDS-|^NUC-52|T|panoramic
+Bosch|D|^NCE|^NUE-|^NUV-|^NUC-(?:20|500)|^NDE-|T|corner, micro and fixed domes
+Bosch|C|NPC-|T|
+Bosch|B|NTC-2|T|
+Mobotix|I|^T2[4-6]|S|
+Mobotix|M|^M73|S|two or three modules on one body
+Mobotix|B|VB\dA|S|
+Mobotix|T|VT\dA|S|
+Matrix|T|M[IP]TC|T|
+Matrix|P|PZCR|T|
+Trassir|B|D2[12]\d\d|D2453|L2B|T|spec pages: form factor bullet
+Trassir|T|D8\d{3}|D\dS\d|L2S|T|spec pages: form factor sphere
+Trassir|D|D42\d\dWD|D41\d\dIR1|D3|T|vandal dome
+Trassir|P|D512|T|
+AVTech|P|DGM\d937|T|
+AVTech|B|DGM5757|DGM8757|T|
+Speco Technologies|M|FDMS|LMS|FBMS|T|180 degrees, two or more lenses
+Speco Technologies|T|^O\d+i?[FLVT]*T\d|T|
+Speco Technologies|D|O2562|O2i562|O2605|O2607|O2I60|T|O260x corner mount
+Prama|P|NPZE|N|32x zoom, NPZ = PTZ
+Prama|B|NC\d\d[06]|S|third digit 0 or 6 = bullet
+Prama|D|NC\d\d[17]|S|third digit 1 or 7 = dome
+Prama|T|NC\d\d3|S|third digit 3 = turret
+Edimax|B|IC-9000|IC-9110|T|outdoor
+TrendNet|D|TV-IP343|T|
+TrendNet|B|TV-IP1514|T|
+TrendNet|D|TV-IP252|T|dome with a hand-set pan and tilt
+Sony|F|SNC-HM662|T|
+Sony|M|SNC-WL862|T|
+Dallmeier|B|^DF5\w*-?(?:DN/)?IR|T|IR housing
+Dallmeier|X|^DF5|T|box camera
+Cisco|M|MV84|T|
+Cisco|F|MV[39]3|MV32|T|
+Cisco|B|MV5|MV7[13]?X?\bB|T|MV52 bullet
+Cisco|D|MV12|MV13|MV63|MV2[123]|MV7|MV44|T|
+Pixord|F|PD63[67]|PD73[5-8]|T|
+Pixord|M|PS760D|T|
+Pixord|B|PL|T|
+Urmet|F|1093/185FE|T|
+Urmet|B|1099/20\d|1099/60\d|1093/187|T|
+Urmet|D|1099/30\d|1099/70\d|T|
+Urmet|P|1099/39|T|
+LevelOne|B|FCS-5|T|
+LevelOne|D|FCS-3|T|
+Night Owl|B|-BU|T|
+Swann|B|\dBE?$|MSFB|T|
+DITS Vision|B|-(?:WF\d)?B\dP?|WF\dB|T|
+DITS Vision|D|-D\dP|WF\dD|T|
+Unicam|P|-PT|T|
+Nuvico|F|-FE|T|
+Night Owl|D|-DM|T|
+AVTech|B|DGM\d\d4[36]|DGM\d\d0[36]|N|
+Grundig|D|V[BH]?$|S|last letter V
+Grundig|T|EB?$|S|last letter E
+Grundig|P|[PK]$|S|last letter P or K
+Grundig|F|F$|S|last letter F
+Grundig|M|Q$|S|last letter Q: several lenses; compare the three GU-CI models first
+Grundig|X|M$|S|last letter M: small box
+Grundig|B|T[BHX]?$|S|last letter T
+KBVision|X|2015FRSN|S|
+KBVision|T|[AC]?i?\d{3}2(?:[A-Z]|$)|S|last digit 2 = turret
+KBVision|D|[AC]?i?\d{3}4(?:[A-Z]|$)|S|last digit 4 = dome
+KBVision|P|\d{3}[789](?:[A-Z]|$)|S|last digit 7, 8, 9 = PTZ
+KBVision|B|\d{3}[135](?:[A-Z]|$)|S|last digit 1, 3, 5 = bullet
+EmpireTech|B|B8342|^LPR|T|
+EmpireTech|M|D8241|T|
+EmpireTech|C|C4K-P|N|same body as the Dahua C4K-P
+Montavue|B|^MNBP|T|page title: 180 panoramic bullet camera
+Montavue|T|^MNTP|T|page title: 180 panoramic turret camera
+Ernitec|M|Saturn Ultra|S|four lenses
+Ernitec|B|Deimos|S|

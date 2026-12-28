@@ -129,15 +129,21 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - 資産ライフサイクル（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`、既定 `active`、手動で管理）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。最後の 2 つは期限前に管理者へ通知し、廃止済みの機器は対象外です。
 - ラックイヤー（migration 0274）：`rack_ears`（既定 `true`）は機器にラックイヤーが付いているかを記録し、ラック図の描き方だけに影響します。
 - フロントベゼル（migration 0275）：`front_bezel`（空可）は着脱式のフロントベゼルが付いているかを記録します。空の場合はモデルの既定に従います（標準付属なら付き、オプションなら無し）。ラック図の描き方だけに影響します。
+- ドライブ構成（migration 0278）：`front_layout` と `rear_layout`（空可、例 `12x3.5`）は、同じ型番に複数の筐体がある場合にどれかを記録します。空の場合はモデルの既定に従い、機器図の描き方だけに影響します。
+- リモート管理アドレス（migration 0279）：`mgmt_address`（空可、255 文字まで）は iDRAC、iLO、IPMI、Intel vPro などの IP アドレス、ホスト名、または http / https の URL を人が入力します。IP 記録として登録されている必要はありません。IP 記録から検出したものは読み取り時に求め、保存しません。
 - ラックへの設置：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`。ハーフ U の機器は 1 つの U を分け合います）。
 
 ### 4.2 `locations`（＝データセンター/部屋）と `racks`
-- **Location**：`name`（一意）、`address`、`latitude` / `longitude`、`customer_id`、`floor_plan_path`（アップロードしたフロアプランの下図。拠点はそのまま「部屋」としても扱えます）。
-- **Rack**：`location_id`、`name`、`u_height`（既定 42）、物理寸法の `width_mm` / `depth_mm`（フロアプラン上で実寸に合わせるため）、`seq`（左右の並び順）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、フロアプラン上の配置 `pos_x` / `pos_y`（0〜1 の比率）、`pos_rot`（任意の角度）、`pos_w` / `pos_h`。
+- **Location**：`name`（一意）、`address`、`latitude` / `longitude`、`customer_id`、`floor_plan_path`（アップロードしたフロアプランの下図。拠点はそのまま「部屋」としても扱えます）。フロアプランの項目（migration 0280）：`room_width_mm` / `room_depth_mm`（部屋の幅と奥行。両方あるときだけ縮尺どおりに描画）、`floor_objects`（部屋に置く物の JSON リスト、最大 200 個：`id`、`type`＝`door` / `wall` / `column` / `cooling` / `panel` / `ups` / `cold_aisle` / `hot_aisle` / `text`、中心 `x` / `y` と大きさ `w` / `h` は 0〜1 の比率、`rot`、`label`）、`floor_plan_opacity`（下図の不透明度 0〜100、null は 100）。
+- **Rack**：`location_id`、`name`、`u_height`（既定 42）、物理寸法の `width_mm` / `depth_mm`（フロアプラン上で実寸に合わせるため）、`seq`（左右の並び順）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、フロアプラン上の配置 `pos_x` / `pos_y`（0〜1 の比率）、`pos_rot`（時計回りの角度。0 は正面が図の下向き）、`pos_w` / `pos_h`（描画の大きさ。部屋のサイズがないときだけ使用）。
 - **RackReservation（ラック予約、`rack_reservations`、migration 0269）**：`rack_id`、`u_position`、`u_size`、`rack_face`（null は前後とも占有）、`name`、`device_model_id`、`customer_id`、`planning_w`（予定負荷。空きを探すときに差し引く）、`expires_at`（過ぎると場所を占有しない）、`description`、`created_by`。予約中の U に別の機器は配置できません。
 
 ### 4.2b `device_library` と `device_models`（機器モデル、migration 0269）
-- **device_library**：モデルライブラリの全内容。主キーは `slug`。`path` と `blob_sha`（上流ファイルの git ハッシュ。毎週の更新では異なるものだけをダウンロード）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（ポート、電源、コンセント、奥行き、重量、作図用の外形とスロット）、`front_image` / `rear_image`（現在は使用しない）、`search`。`path` が `jt-ipam/` で始まる行は jt-ipam が追加した型番です。いつでも再ダウンロードできるため、システムエクスポートには含めません。
+- **device_library**：モデルライブラリの全内容。主キーは `slug`。`path` と `blob_sha`（上流ファイルの git ハッシュ。毎週の更新では異なるものだけをダウンロード）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（ポート、電源、コンセント、奥行き、重量、作図用の外形、スロット `bays`）、`front_image` / `rear_image`（現在は使用しない）、`search`。`path` が `jt-ipam/` で始まる行は jt-ipam が追加した型番です。いつでも再ダウンロードできるため、システムエクスポートには含めません。
+- **スロット `bays`**（`device_library.data` と `device_models.components` の中）：スロットごとに `key`（機種内で一意。例：`pcie3`、`psu1`）、`name`、`kind`（`pcie`、`ocp`、`boss`、`uplink`、`psu`、`other`）を持ち、仕様に記載がある場合のみ `position`、`side`（`front` または `rear`）、`height`（`fh` はフルハイト、`lp` はロープロファイル）が付きます。仕様に電源の記載がない場合、モデルの適用時に `psu` スロットから電源ポートを作成します。
+- **module_library**（migration 0276）：同じライブラリの拡張カードと電源モジュール。主キーは `slug`。`path`、`blob_sha`、`manufacturer`、`model`、`part_number`、`kind`（どの種類のスロットに入るか）、`data`（ポート。名前は `{module}` のテンプレートのまま保存。電源、説明、重量）、`search`。更新方法は `device_library` と同じで、システムエクスポートのコアデータには含めません。
+- **card_models**（migration 0277）：このサイトで使った拡張カードの種類。`library_key`（一意。`library:`、`builtin:`、`custom:` のいずれかで、同じ種類は 1 行）、`manufacturer`、`model`、`part_number`、`kind`、`height`（`fh`、`lp`、または空）、`ports`、`customized`、`description`。仕様は取り付け時に複製するため、ライブラリの更新は取り付け済みのカードに影響しません。
+- **device_cards**（migration 0277）：機器に取り付けたカード。`device_id`（機器と一緒に削除）、`bay_key`（型番の `bays` のキー。`(device_id, bay_key)` は一意）、`card_model_id`（使用中の種類は削除できない）、`serial`、`notes`。
 - **device_models**：サイトで選んだ、または自作したモデル。`library_slug`（取得元。自作は null）、`customized`（仕様を編集すると更新に追従しない）、`device_type`、`u_height`、`full_depth`、`airflow`、`weight_kg`、`planning_w`、`components`、`front_image` / `rear_image`（アップロードディレクトリのファイル）、`notes`。`devices.device_model_id` がここを指し、モデルを削除すると空になりますが、機器には影響しません。
 
 ### 4.2c `relay_nodes`・`relay_node_scopes`・`relay_sessions`（中継ノード、migration 0271）
@@ -149,6 +155,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 ### 4.3 配線：`device_ports`、`cables`、`cable_terminations`
 NetBox に近い構成ですが、より簡潔です（種別ごとにテーブルを分けず、多態的な終端テーブル 1 つにまとめています）。
 - **DevicePort**：機器上のポートやインタフェース。`type`（`network`/`front`/`rear`/`console`/`power`）、`peer_port_id`（前面↔背面の貫通。パッチパネルを辿るために使います）、`position`、`mac_address`（そのポート自身の物理 MAC。たとえば LibreNMS の `ifPhysAddress` であり、学習した対向の MAC ではありません）。`(device_id, name)` に一意制約。
+  - 拡張カードのポート（migration 0277）：`card_id` と `card_port`（何番目のポートか。同じカード内で重複しない）。取り付け時に作成したポートの `source_origin` は `card`。`card_id` のあるポートは、連携の同期や整理で削除されません。`type` には `sas`（SAS カードのポート。ネットワークポートではない）もあります。
   - ポートの VLAN 設定（migration 0256。読み取り専用で手動では変更できません）：`vlan_mode`（`access` / `trunk`。PVID しか分からない場合は null）、`pvid`、`untagged_vlans` と `tagged_vlans`（整数配列、GIN インデックス付き）、`vlan_source`（`snmp:<ターゲット>`、`mikrotik:<ルーター>`、`librenms:<インスタンス>`）、`vlan_seen_at`。SNMP 収集（Q-BRIDGE-MIB、または従来の Cisco IOS の VLAN メンバーシップと VTP trunk テーブル）と MikroTik（ブリッジポートの PVID とブリッジ VLAN テーブル）は完全なメンバーシップを報告し、LibreNMS は PVID（`ifVlan`）だけで、完全なメンバーシップを上書きしません。tagged の VLAN があれば `trunk`、なければ `access` です。読み取りの失敗や形式を認識できない場合は何も消さず、完全に読めたときだけ VLAN を報告しなくなったポートを消します。
 - **Cable**：`label`、`type`（`cat6`/`fiber-mm`/`fiber-sm`/`power`）、`color`、`length_m`、`status`（`planned`/`connected`/`decommissioned`）。
 - **CableTermination**：ケーブルの両端。`side`（`A`/`B`）、多態的な `(object_type, object_id)`（機器/パッチパネルのポート/コンセントなど）、`port_label`。ケーブル追跡はこれらと、ポートの `peer_port_id` による貫通を辿ってマルチホップで経路を描きます。

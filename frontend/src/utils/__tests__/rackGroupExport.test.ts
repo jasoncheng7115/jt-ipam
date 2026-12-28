@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { buildRacksDrawio, buildRacksSvg, type ExportDiagram } from "../rackGraphicsExport";
-import { groupColor } from "../rackGroups";
+import { groupColor, hasGroups, withoutGroups } from "../rackGroups";
 
 const grp = { id: "g1", name: "N2048P-stack", kind: "stack", role: null, order: null, total: 3,
   elsewhere: [{ rack_id: "r2", rack_name: "B", count: 1 }], unracked: 0 };
@@ -25,6 +25,14 @@ describe("匯出的裝置群組括線", () => {
     const plain = buildRacksSvg([rack([]), rack([])], 0, "left")!.W;
     const withGroup = buildRacksSvg([rack([sw("a", 10), sw("b", 8)]), rack([])], 0, "left")!.W;
     expect(withGroup).toBeGreaterThan(plain + 100);
+  });
+
+  it("畫面藏起群組時，匯出的圖不畫也不留空間，原本的資料不動", () => {
+    const d = rack([sw("a", 10), sw("b", 8)]), out = withoutGroups(d);
+    expect([hasGroups(d), hasGroups(out), hasGroups(rack([])), hasGroups(null)]).toEqual([true, false, false, false]);
+    const svg = buildRacksSvg([out], 0, "left")!;
+    expect(svg.svg).not.toContain("rack-group");
+    expect(svg.W).toBe(buildRacksSvg([rack([])], 0, "left")!.W);
   });
 
   it("沒有群組就不畫", () => {

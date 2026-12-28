@@ -46,6 +46,7 @@ function reason(t: T, e: ValidationItem): string {
     case "int_parsing":
     case "int_type":
     case "int_from_float": return t("errors.v_integer");
+    case "mgmt_address": return t("errors.v_mgmt_address");
     case "uuid_parsing":
     case "uuid_type":
     case "ip_v4_address":

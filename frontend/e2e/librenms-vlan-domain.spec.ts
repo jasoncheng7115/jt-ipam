@@ -53,6 +53,7 @@ test("選 VLAN domain、只對應既有、清回預設", async ({ page }) => {
   const save1 = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/librenms/instances/"));
   await page.getByRole("button", { name: /儲存/ }).last().click();
   await save1;
+  await expect.poll(() => patches.length).toBeGreaterThan(0);      // 請求送出跟攔截處理是兩件事，等攔截記下來
   expect(patches.at(-1)).toMatchObject({ vlan_domain_id: "00000000-0000-4000-8000-0000000000d1", vlan_create_missing: false });
 
   // 清掉 domain：送 null（改回專用的 LibreNMS domain）
@@ -63,5 +64,5 @@ test("選 VLAN domain、只對應既有、清回預設", async ({ page }) => {
   const save2 = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/librenms/instances/"));
   await page.getByRole("button", { name: /儲存/ }).last().click();
   await save2;
-  expect(patches.at(-1)).toHaveProperty("vlan_domain_id", null);
+  await expect.poll(() => patches.at(-1)).toHaveProperty("vlan_domain_id", null);
 });

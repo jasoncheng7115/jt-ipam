@@ -542,6 +542,16 @@ async def text_hints(ctx: Ctx) -> None:
                 continue
             for a in text_mentions(" ".join(x for x in (r.description, r.cf) if x), targets):
                 _hint(ctx, "device", r.id, r.name, str(a), ("device", r.id))
+        for r in (await ctx.session.execute(text(
+                "SELECT id, name, mgmt_address FROM devices WHERE mgmt_address ILIKE :l LIMIT 200"), {"l": like})).all():
+            if not ctx.can_see("device", r.id) or root.aip not in _hosts_in(r.mgmt_address):
+                continue
+            vis = ("device", r.id)
+            key = ctx.add(Evidence(key=f"device_mgmt:{r.id}", source_type="config", object_type="device", object_id=r.id,
+                                   label=r.name, payload={"mgmt_address": r.mgmt_address}, freshness="current",
+                                   visibility=vis))
+            ctx.find(Finding("config.device_mgmt_address", "device", r.name, [key], subject_id=r.id,
+                             match_kind="exact", params={"address": root.ip_text}, visibility=vis))
 
 
 def _hint(ctx: Ctx, otype: str, oid: Any, label: str, addr: str, vis: tuple[str, Any]) -> None:

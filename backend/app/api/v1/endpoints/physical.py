@@ -571,6 +571,10 @@ class DevicePortRead(StrictModel):
     tagged_vlans: list[int] | None = None
     vlan_source: str | None = None
     vlan_seen_at: datetime | None = None
+    # 屬於哪張擴充卡的第幾孔（0277）；card_slot 是「插槽-孔」，例：PCIe3-1（埠名保留系統上的名稱）
+    card_id: uuid.UUID | None = None
+    card_port: int | None = None
+    card_slot: str | None = None
 
 
 class DevicePortWrite(StrictModel):
@@ -610,6 +614,12 @@ async def list_device_ports(
     for o in out:
         pfx = mac_prefix(o.mac_address)
         o.mac_vendor = vmap.get(pfx) if pfx else None
+    if any(o.card_id for o in out):
+        from app.services.device_cards import slot_names
+        slots = await slot_names(session, device_id)
+        for o in out:
+            if o.card_id in slots:
+                o.card_slot = f"{slots[o.card_id]}-{o.card_port}"
     by_id = {r.id: r for r in out}
     port_ids = list(by_id)
 

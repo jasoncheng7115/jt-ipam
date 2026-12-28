@@ -40,6 +40,19 @@ test("選機房 → 那一間的機櫃都畫出來；改成挑一個機櫃 → �
   await expect.poll(async () => new Set(await card.locator(".rack-wrap").evaluateAll(
     (els) => els.map((e) => getComputedStyle(e).transform))).size, { timeout: 10_000 }).toBe(1);
 
+  // 滑過的外框四邊都在（2px 畫在外面，左右捲動的容器會連上緣一起裁）；名稱不被切掉、縮圖自己不長出捲軸
+  const room = await card.locator(".dr-row").evaluate((row) => {
+    const r = row.getBoundingClientRect();
+    return [...row.querySelectorAll(".dr-diagram")].map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.top - r.top, r.bottom - b.bottom, b.left - r.left); });
+  });
+  expect(Math.min(...room), "外框要留得下").toBeGreaterThanOrEqual(2);
+  expect(await card.locator(".rack-scroll").evaluateAll((els) => els.filter((e) => getComputedStyle(e).overflowX !== "visible").length)).toBe(0);
+  await card.locator(".dr-row").scrollIntoViewIfNeeded();
+  const first = card.locator(".dr-diagram").first();
+  await first.hover({ position: { x: 3, y: 60 } });
+  await expect.poll(() => first.evaluate((e) => getComputedStyle(e).boxShadow)).toContain("0px 0px 0px 2px");
+  await page.screenshot({ path: `${process.env.E2E_SHOT_DIR || "test-results"}/dash-racks.png` });
+
   // 大小可以調（使用者 2026-10-06）：放大後整排一起變大，比例不變
   const scaleOf = async () => card.locator(".rack-wrap").first().evaluate(
     (e) => new DOMMatrix(getComputedStyle(e).transform).a);

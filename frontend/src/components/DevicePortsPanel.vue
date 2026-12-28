@@ -28,9 +28,9 @@ const errCode = (e: unknown): string | undefined => (e as any)?.response?.data?.
 const ports = ref<DevicePort[]>([]);
 const loading = ref(false);
 // 連接埠＝資料/理線/序列；電源不在此（改由電力模組：配電盤→供電迴路→插座→裝置）
-const PORT_TYPES = ["network", "bridge", "bond", "vlan", "front", "rear", "console"];
+const PORT_TYPES = ["network", "bridge", "bond", "vlan", "front", "rear", "console", "sas"];
 const TYPE_TAG: Record<string, "info" | "success" | "warning" | "error" | "default"> = {
-  network: "info", bridge: "warning", bond: "success", vlan: "default",
+  network: "info", bridge: "warning", bond: "success", vlan: "default", sas: "warning",
 };
 const typeOpts = computed(() => PORT_TYPES.map((v) => ({ label: t("ports.type_" + v), value: v })));
 
@@ -351,6 +351,9 @@ function renderPortVlan(r: DevicePort) {
 const cols = computed<DataTableColumns<DevicePort>>(() => [
   { title: t("ports.col_name"), key: "name", minWidth: 120,
     sorter: (a, b) => natCompare(a.name, b.name) },
+  // 屬於擴充卡的才有；整台都沒有就不佔一欄
+  ...(ports.value.some((p) => p.card_slot) ? [{ title: t("ports.col_slot"), key: "card_slot", width: 110,
+    sorter: (a: DevicePort, b: DevicePort) => natCompare(a.card_slot ?? "", b.card_slot ?? ""), render: (r: DevicePort) => r.card_slot ?? "—" }] : []),
   { title: t("ports.col_type"), key: "type", width: 90,
     sorter: (a, b) => t("ports.type_" + a.type).localeCompare(t("ports.type_" + b.type)),
     render: (r) => h(NTag, { size: "small", type: TYPE_TAG[r.type] ?? "info", bordered: false }, () => t("ports.type_" + r.type)) },
@@ -414,6 +417,7 @@ const cols = computed<DataTableColumns<DevicePort>>(() => [
 // （客戶回報 0.5.208）。隔壁的電源埠面板與可用性長條圖本來就有這個 watch。
 watch(() => props.deviceId, () => { void refresh(); });
 onMounted(() => { void refresh(); });
+defineExpose({ refresh });
 </script>
 
 <template>

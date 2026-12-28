@@ -55,6 +55,11 @@ class Device(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     # 有沒有裝機架耳（安裝托架）：機櫃圖正面要不要畫出蓋在孔位上的耳朵
     rack_ears: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true", nullable=False)
     front_bezel: Mapped[bool | None] = mapped_column(Boolean)   # 可拆的前蓋板：True 有裝、False 沒裝、None 照型號預設（隨機附的有、選購的沒有）
+    # 硬碟配置（0278）：同一型號有 24×2.5 吋、12×3.5 吋等不同機箱時，這一台是哪一種；None 照型號預設。代號見 frontend/src/faceplate/layouts.txt
+    front_layout: Mapped[str | None] = mapped_column(String(40))
+    rear_layout: Mapped[str | None] = mapped_column(String(40))
+    # 遠端管理介面（iDRAC、iLO、IPMI、Intel vPro…，0279）：IP、主機名稱或網址，人填；見 services/mgmt_link.py
+    mgmt_address: Mapped[str | None] = mapped_column(String(255))
     description: Mapped[str | None] = mapped_column(Text)
     customer_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),

@@ -24,7 +24,7 @@ function tokens(kind: string, n: number, rows: number, block: number): string {
   return [...out, tail].filter(Boolean).join(" ");
 }
 /** 把一面的欄位換成零件。用掉的孔從 `left` 拿掉 */
-function fill(spec: string, left: Hole[], s: Stock, u: number): string {
+export function fill(spec: string, left: Hole[], s: Stock, u: number): string {
   const take = (ok: (h: Hole) => boolean, max: number) => { const got: Hole[] = []; for (let i = 0; i < left.length && got.length < max;) if (ok(left[i])) got.push(...left.splice(i, 1)); else i++; return got; };
   const put = (list: Hole[], rows: number | undefined, block: number) => {
     const kinds = [...new Set(list.map((h) => h.kind))];

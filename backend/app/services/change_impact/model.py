@@ -120,6 +120,8 @@ RULES: dict[str, Rule] = {
     "virt.k8s_hostname": _r("virt", "change_required", "medium", "review", "explicit", "K8S_HOSTNAME"),
     # 代理會自己回報新位址；綁了固定位址（registerIP）的另有 wazuh_register_ip 要覆核
     "monitoring.wazuh_agent": _r("monitoring", "reference_only", "low", "informational", "explicit", "WAZUH_AGENT"),
+    # 裝置上填的遠端管理位址（iDRAC、iLO、IPMI…）寫著這個位址
+    "config.device_mgmt_address": _r("config", "change_required", "low", "review", "explicit", "DEVICE_MGMT_ADDRESS"),
     "monitoring.librenms_device": _r("monitoring", "change_required", "medium", "review", "explicit", "LIBRENMS_DEVICE"),
     "monitoring.ocs_inventory": _r("monitoring", "reference_only", "info", "informational", "explicit", "OCS_INVENTORY"),
     "monitoring.wazuh_register_ip": _r("monitoring", "potential_disruption", "high", "review", "explicit",

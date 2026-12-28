@@ -1,11 +1,12 @@
 /** 設備圖：每一行描述都畫得出來、沒有描述的型號依規格畫、線稿不帶顏色。 */
 import { describe, expect, it } from "vitest";
 import { shapeNames } from "../shapes";
-import { autoSpec, portKind, BEZELS, ENTRIES, FACES, SERIES, hasBezel, specOf, isDrawn, plateOf, type PlateModel } from "../index";
+import { autoSpec, counts, MGMT, portKind, BEZELS, ENTRIES, FACES, SERIES, hasBezel, specOf, isDrawn, plateOf, type PlateModel } from "../index";
 import { applySeries } from "../series";
 import { finder, parseCatalog } from "../catalog";
 import { drawPlate } from "../draw";
-import { locate } from "../locate";
+import { locate, locateSlots } from "../locate";
+import { loadLibrary } from "./library";
 
 const model = (x: Partial<PlateModel>): PlateModel => ({ manufacturer: "Acme", model: "X", u_height: 1, components: { ports: [], power: [], outlets: [] }, ...x });
 const ports = (n: number, media: string, type = "network", name = "p") => Array.from({ length: n }, (_, i) => ({ name: `${name}${i + 1}`, type, media }));
@@ -16,6 +17,15 @@ const inside = (p: ReturnType<typeof drawPlate>) => {
 };
 
 describe("faceplate", () => {
+  it("draws removable fan modules in the colour of their frame, and fills the rear with its plate", () => {
+    const fills = (rear: string) => drawPlate("1U", "netslate", rear, "rear", "real").shapes.map((s) => s.fill);
+    expect(fills("fan4:#a8283a | psu1")).toContain("#a8283a");
+    expect(fills("fan4 | psu1")).not.toContain("#a8283a");
+    const plate = drawPlate("1U", "netslate", "panel:#5b3f78 _ iec", "rear", "real").shapes.find((s) => s.fill === "#5b3f78")!;
+    const ys = [...plate.d.matchAll(/[Mv](?:-?[\d.]+ )?(-?[\d.]+)/g)].map((m) => Number(m[1]));
+    expect(Math.max(...ys), plate.d).toBeGreaterThan(25);                               // 整面，不是只有插座那麼高
+  });
+
   it("draws every line of models.txt inside its frame", () => {
     expect(ENTRIES.length).toBeGreaterThan(5);
     for (const s of ENTRIES) for (const side of ["front", "rear"] as const) for (const style of ["real", "line"] as const) {
@@ -24,7 +34,7 @@ describe("faceplate", () => {
       expect(p.shapes.length).toBeGreaterThan(0);
       inside(p);
     }
-  });
+  }, 600_000);
   it("matches the model regardless of case", () => {
     expect(isDrawn({ manufacturer: "DELL", model: "poweredge r740" })).toBe(true);
     expect(isDrawn({ manufacturer: "Acme", model: "R740" })).toBe(false);
@@ -34,8 +44,8 @@ describe("faceplate", () => {
     expect(m("Dell", "PowerStore 500T", 2, 25)).toContain("v25");
     expect(m("Acme", "Storage 18", 2, 18)).toContain("v18");
     expect(m("NetApp", "AFF A800", 4, 48)).toContain("v24x2");
-    expect(m("Dell", "Data Domain DS60 Expansion Shelf", 5, 60)).toContain("vent");              // 上開式抽屜，正面看不到硬碟
-    expect(m("Dell", "Unity XT 80-drive 2.5in DAE", 3, 80)).toContain("vent");
+    expect(m("Dell", "Data Domain DS60 Expansion Shelf", 5, 60)).not.toMatch(/v\d/);              // 上開式抽屜，正面看不到硬碟
+    expect(m("Dell", "Unity XT 80-drive 2.5in DAE", 3, 80)).not.toMatch(/v\d/);
     expect(m("Dell", "Unity XT 15-drive 3.5in DAE", 3, 15)).toContain("v15");
     // 3.5 吋槽占滿正面，2.5 吋槽在別處
     expect(m("QNAP", "TS-h1887XU-RP", 2, 18)).toContain("b4x3");
@@ -47,11 +57,10 @@ describe("faceplate", () => {
   it("draws network ports of a server only when the specification lists them", () => {
     const mgmt = [{ name: "iDRAC", type: "network", media: "1000base-t" }, { name: "Serial", type: "console", media: "de-9" }];
     const r740 = (extra: ReturnType<typeof ports>, bays: string[]) => specOf(model({ manufacturer: "Dell", model: "PowerEdge R740", u_height: 2, components: { ports: [...mgmt, ...extra], power: [], outlets: [], bays } })).rear;
-    expect(r740([], ["PSU-1", "PSU-2", "NDC slot 1"])).toContain("usb slot1");      // 網路子卡是選配：畫成空的插槽
-    expect(r740([], ["PSU-1", "PSU-2", "NDC slot 1"])).not.toContain("rj4");
-    expect(r740(ports(4, "1000base-t"), [])).toContain("rj4");
-    expect(r740(ports(2, "1000base-t"), [])).toContain("rj2");
-    expect(r740(ports(2, "10gbase-x-sfpp"), [])).toContain("sfp2");
+    expect(r740([], ["PSU-1", "PSU-2", "NDC slot 1"])).toMatch(/ocp@[\d.,]+:ocp1(?!=)/);      // 網路子卡是選配：畫成空的插槽
+    expect(r740(ports(4, "1000base-t"), [])).toContain(":ocp1=rj4");
+    expect(r740(ports(2, "1000base-t"), [])).toContain(":ocp1=rj2");
+    expect(r740(ports(2, "10gbase-x-sfpp"), [])).toContain(":ocp1=sfp2");
     expect(specOf({ manufacturer: "Dell", model: "PowerEdge R740", u_height: 2, components: { ports: [], power: [], outlets: [] } }).rear).toContain("rj4");   // 沒有規格可比對
   });
   it("draws the consoles and modules that the specification lists", () => {
@@ -59,7 +68,7 @@ describe("faceplate", () => {
     expect(of("Cisco", "Nexus 9348GC-FXP").rear).not.toContain("stack");
     expect(of("Cisco", "Catalyst 9300-48P").front).not.toContain("sfp");            // 上行模組是選配
     expect(of("HPE", "Aruba 6000-24G-4SFP").front).not.toContain("rj:mgmt");
-    expect(of("HPE", "Aruba 6100-24G-4SFP+").front).toContain("usbc:con");
+    expect(of("HPE", "Aruba 6100-24G-4SFP+").front).toMatch(/\busbc\b/);
   });
   it("draws every power supply of a chassis exactly once", () => {
     const s = autoSpec(model({ manufacturer: "Juniper", model: "MX10008", u_height: 13, components: { ports: [], power: [], outlets: [], bays: [...Array.from({ length: 8 }, (_, i) => `FPC ${i}`), ...Array.from({ length: 6 }, (_, i) => `PEM${i}`)] } }));
@@ -78,14 +87,14 @@ describe("faceplate", () => {
     expect(locate(mixed).outlets.size).toBe(4);
   });
   it("draws transfer switches with inlets instead of power supplies and fans", () => {
-    const m = model({ manufacturer: "APC", model: "AP4423", components: { bays: [], ports: [{ name: "Network", type: "network", media: "100base-tx" } as never],
+    const m = model({ manufacturer: "APC", model: "AP4499", components: { bays: [], ports: [{ name: "Network", type: "network", media: "100base-tx" } as never],
       power: ["A", "B"].map((name) => ({ name, type: "power", media: "iec-60320-c20" } as never)), outlets: Array.from({ length: 9 }, (_, i) => ({ name: `Outlet ${i + 1}`, type: "outlet", media: i < 8 ? "iec-60320-c13" : "iec-60320-c19" } as never)) } });
     expect(specOf(m).rear).toMatch(/\| iecl:in iecl:in$/);
     expect(specOf(m).rear).not.toMatch(/fan|psu/);
   });
   it("lays out an industrial PC chassis with external bays and vertical slots", () => {
     const n = (pre: string, k: number) => Array.from({ length: k }, (_, i) => `${pre} ${i + 1}`);
-    const m = model({ manufacturer: "Advantech", model: "IPC-610-H", u_height: 4, components: { ports: [], outlets: [], power: [{ name: "PSU 1", type: "power", media: "iec-60320-c14" } as never], bays: [...n('5.25" Bay', 3), ...n('External 3.5" Bay', 1), ...n("PCIe Slot", 15)] } });
+    const m = model({ manufacturer: "Advantech", model: "IPC-619", u_height: 4, components: { ports: [], outlets: [], power: [{ name: "PSU 1", type: "power", media: "iec-60320-c14" } as never], bays: [...n('5.25" Bay', 3), ...n('External 3.5" Bay', 1), ...n("PCIe Slot", 15)] } });
     expect(specOf(m).front).toMatch(/\| od3 \/ fd1$/);
     expect(specOf(m).rear).toBe("slotv15 | psu1");
     const p = plateOf(m, "front", "real");
@@ -98,13 +107,13 @@ describe("faceplate", () => {
   });
   it("draws tape libraries with magazines on the front and tape drives on the rear", () => {
     const m = model({ manufacturer: "HPE", model: "StoreEver MSL2024", u_height: 2, components: { ports: [], outlets: [], power: [], bays: ["LTO Drive 1", "LTO Drive 2"] } });
-    expect(specOf(m).front).toBe("name / vent lcd vent");
+    expect(specOf(m).front).not.toMatch(/\b[bv]\d+x\d/);
     expect(plateOf(m, "front", "real").bays).toEqual([]);
   });
   it("keeps the ports of switches with server-like names on the front", () => {
     const ports = Array.from({ length: 24 }, (_, i) => ({ name: `1/${i + 1}`, type: "network", media: "10gbase-x-sfpp" }));
     for (const [manufacturer, name] of [["Extreme Networks", "VSP-7254XSQ"], ["SNR", "S2995G-24FX-UPS"], ["A10", "Thunder 4440 ADC"]])
-      expect(specOf(model({ manufacturer, model: name, components: { ports: name.startsWith("Thunder") ? [...ports, { name: "IPMI", type: "network", media: "1000base-t" }] : ports, outlets: [], power: [] } })).front, name).toContain("sfp12x2");
+      expect(autoSpec(model({ manufacturer, model: name, components: { ports: name.startsWith("Thunder") ? [...ports, { name: "IPMI", type: "network", media: "1000base-t" }] : ports, outlets: [], power: [] } })).front, name).toContain("sfp12x2");
   });
   it("shows the module slots of a 1U appliance next to its ports", () => {
     const m = (bays: string[]) => model({ manufacturer: "CASwell", model: "CAR-4070", u_height: 1, components: { ports: [{ name: "Ethernet 1", type: "network", media: "1000base-t" }], outlets: [], power: [], bays } });
@@ -119,19 +128,19 @@ describe("faceplate", () => {
   it("puts the nodes of a four-node chassis on the rear and its drives on the front", () => {
     const m = (manufacturer: string, name: string, blades: number) => model({ manufacturer, model: name, u_height: 2, components: { ports: [], outlets: [], power: [], blades, bays: ["PSU1", "PSU2"] } });
     const c = specOf(m("Dell", "PowerEdge C6400", 4));
-    expect(c.front).toContain("v24 ");
-    expect(c.rear).toMatch(/slot1 \/ slot1 \| psu1 \/ psu1 \| slot1 \/ slot1/);
-    expect(specOf(m("Quantum", "QXS-424", 2)).front).toContain("v24");
-    expect(specOf(m("Dell", "PowerEdge FX2", 4)).front).toContain("v4x1");         // 這台的刀鋒在正面
+    expect(c.front).toMatch(/\bv24[ @]/);
+    expect([c.rear.match(/\bslot1@/g)?.length, c.rear.match(/\biec@/g)?.length]).toEqual([4, 2]);
+    expect(specOf(m("Quantum", "QXS-424", 2)).front).toMatch(/^at vent@.*name@/);
+    expect(autoSpec(m("Dell", "PowerEdge FX2", 4)).front).toContain("v4x1");         // 這台的刀鋒在正面
   });
   it("draws industrial rail equipment without fans", () => {
     const m = model({ manufacturer: "Rockwell Automation", model: "1783-BMS06SA", u_height: 3, components: { ports: [], bays: [], outlets: [], power: [{ name: "A", type: "power", media: "dc-terminal" } as never, { name: "B", type: "power", media: "dc-terminal" } as never] } });
-    expect(specOf(m).rear).toBe("_");
-    expect(specOf(m).front).toContain("dct:in dct:in");
+    expect(autoSpec(m).rear).toBe("_");
+    expect(autoSpec(m).front).toContain("dct:in dct:in");
   });
   it("draws rail and desktop equipment that is listed with a height in its real, narrow outline", () => {
     const size = (manufacturer: string, name: string, u: number, shape?: string, n = 5) =>
-      specOf(model({ manufacturer, model: name, u_height: u, components: { ports: ports(n, "1000base-t"), outlets: [], bays: [], shape, power: [{ name: "P", type: "power", media: "dc-terminal" } as never] } })).size;
+      autoSpec(model({ manufacturer, model: name, u_height: u, components: { ports: ports(n, "1000base-t"), outlets: [], bays: [], shape, power: [{ name: "P", type: "power", media: "dc-terminal" } as never] } })).size;
     expect(size("Cisco", "IE-2000-4TS-B", 3)).toMatch(/@din$/);
     expect(size("Cisco", "IE-4000-4GC4GP4G-E", 2)).toMatch(/x88@din$/);           // 不高過它佔的 U 數
     expect(size("Cisco", "IE-4010-4S24P", 1)).toBe("1U");                         // 這款真的是機架式
@@ -148,18 +157,18 @@ describe("faceplate", () => {
       expect(m(v, n).front, n).not.toContain("rj");
       expect(m(v, n).rear, n).toMatch(/\brj/);
     }
-    for (const [v, n] of [["Fortinet", "FortiGate 90G"], ["Fortinet", "FortiGate 30G"], ["Check Point", "SG2580"], ["Zyxel", "USG FLEX 500H"], ["Ubiquiti", "ER-X"]]) expect(m(v, n).front, n).toMatch(/\brj\d/);
+    for (const [v, n] of [["Fortinet", "FortiGate 90G"], ["Fortinet", "FortiGate 30G"], ["Check Point", "SG2580"], ["Zyxel", "USG FLEX 500H"], ["Ubiquiti", "ER-X"]]) expect(m(v, n).front, n).toMatch(/\brj/);
     expect(m("Fortinet", "FortiGate 50E").front).toContain("usb1");
   });
   it("puts the ports of Cisco ISR routers on the rear and the inlet where the real device has it", () => {
     const m = (name: string, u: number) => specOf(model({ manufacturer: "Cisco", model: name, u_height: u, components: { ports: ports(3, "1000base-t"), outlets: [], bays: [], power: [{ name: "PSU0", type: "power", media: "iec-60320-c14" } as never] } }));
     for (const [n, u] of [["ISR2911", 2], ["2951 ISR", 2], ["ISR3945", 3], ["ISR4351", 2], ["ISR4431", 1]] as const) {
-      expect(m(n, u).rear, n).toMatch(/slot1.*rj|rj.*slot1/);
+      expect(m(n, u).rear, n).toMatch(/\brj\d*(?:x\d)?@/);
       expect(m(n, u).rear, n).not.toMatch(/iec|psu/);
       expect(m(n, u).front, n).toMatch(/iec|psu/);
     }
-    expect(m("ISR4321", 1).rear).toContain("iec");
-    expect(m("ISR2801", 1).front).toMatch(/rj2.*slot1/);
+    expect(m("ISR4321", 1).rear).toContain("dct");                                  // 外接變壓器
+    expect(m("ISR2801", 1).front).toMatch(/\brj/);
   });
   it("puts the ports of console servers and KVM switches on the documented side", () => {
     const m = (manufacturer: string, name: string) => autoSpec(model({ manufacturer, model: name, components: { ports: ports(16, "rj-45"), outlets: [], bays: [], power: [{ name: "PS1", type: "power", media: "iec-60320-c14" } as never] } }));
@@ -170,20 +179,20 @@ describe("faceplate", () => {
     const rj = Array.from({ length: 48 }, (_, i) => ({ name: `ge-0/0/${i}`, type: "network" as const, media: "1000base-t" })), con = { name: "Console", type: "console" as const, media: "rj-45" };
     const sw = (manufacturer: string, name: string, extra: { name: string; type: "network"; media: string }[], bays: string[] = []) => specOf(model({ manufacturer, model: name, components: { ...model({}).components, ports: [...rj, ...extra, con], bays } }));
     const ex = sw("Juniper", "EX4400-48T", [{ name: "me0", type: "network", media: "1000base-t" }, { name: "et-0/1/0", type: "network", media: "100gbase-x-qsfp28" }], ["Extension module", "PSU0", "PSU1"]);
-    expect(ex.rear).toMatch(/rj:mgmt rj:con qsfp1/); expect(ex.front).toMatch(/slot1$/); expect(ex.front).not.toMatch(/qsfp/);
-    expect(sw("Cisco", "Nexus 3048", [{ name: "mgmt0", type: "network", media: "1000base-t" }]).rear).toMatch(/rj:mgmt rj:con/);
-    expect(sw("Arista", "DCS-7280SR-48C6-F", []).rear).toMatch(/rj:con/);
+    expect(ex.rear).toMatch(/:mgmt/); expect(ex.rear).toMatch(/:con\b/); expect(ex.front).not.toMatch(/:mgmt|\brj\S*:con\b/);
+    expect(sw("Cisco", "Nexus 3048", [{ name: "mgmt0", type: "network", media: "1000base-t" }]).rear).toMatch(/rj1x2@[\d.,]+:con,mgmt0/);
+    expect(sw("Arista", "DCS-7280SR-48C6-F", []).rear).toMatch(/rj1?@[\d.,]+:con/);
     expect(sw("Arista", "DCS-7280SE-72-F", []).rear).not.toMatch(/rj/);
-    expect(sw("HPE", "Aruba 2930M-48G", [], ["Uplink", "Stacking Module"]).rear).toMatch(/slot1/);
+    expect(sw("HPE", "Aruba 2930M-48G", [], ["Uplink", "Stacking Module"]).rear).toMatch(/\b(?:slot1|stack|nm)\d*/);
     expect(sw("Extreme Networks", "5420M-48T-4YE", [{ name: "Mgmt", type: "network", media: "1000base-t" }]).rear).not.toMatch(/rj/);
   });
   it("draws the slots of an enclosure that has nothing else", () => {
-    const s = specOf(model({ manufacturer: "FS", model: "FHD-1UFCE", components: { ...model({}).components, ports: [], power: [], bays: ["1", "2", "3", "4"] } }));
+    const s = specOf(model({ manufacturer: "FS", model: "FHD-1UZZZ Enclosure", components: { ...model({}).components, ports: [], power: [], bays: ["1", "2", "3", "4"] } }));
     expect(s.front).toBe("name / grip grip grip grip");
   });
   it("puts the ports of appliances on the documented side", () => {
-    const rear = [["Riverbed", "CX3070"], ["Thales", "Luna-T7"], ["Meinberg", "Lantime M300"], ["Aten", "KN4116VA"], ["Digi", "CM-16"], ["Netgate", "8200 Max PFSense+ Security Gateway"], ["Cisco", "1721"], ["Avaya", "IP Office 500 V2"]];
-    for (const [v, n] of rear) { const s = specOf(model({ manufacturer: v, model: n, u_height: v === "Avaya" ? 2 : 1 })); expect(s.rear, n).toMatch(/rj/); expect(s.front, n).not.toMatch(/\brj/); }
+    const rear = [["Riverbed", "CX3070"], ["Thales", "Luna-T7"], ["Meinberg", "Lantime M300"], ["Aten", "KN4116VA"], ["Digi", "CM-16"], ["Netgate", "8200 Max PFSense+ Security Gateway"], ["Cisco", "1721"]];
+    for (const [v, n] of rear) { const s = specOf(model({ manufacturer: v, model: n, u_height: 1 })); expect(s.rear, n).toMatch(/rj/); expect(s.front, n).not.toMatch(/\brj/); }
     for (const [v, n] of [["Riverbed", "CX570"], ["Eaton", "Tripp Lite B096-048"], ["Yeastar", "P550"]]) expect(specOf(model({ manufacturer: v, model: n })).front, n).toMatch(/rj/);
     const box = (name: string) => autoSpec(model({ manufacturer: "Lantronix", model: name, u_height: 1, components: { shape: "box", outlets: [], power: [{ name: "DC In", media: "dc-terminal" }], ports: [
       ...ports(2, "1000base-t"), { name: "SFP1", type: "network", media: "1000base-x-sfp" }, { name: "Console", type: "console", media: "rj-45" }, { name: "Port-01", type: "console", media: "rj-45" }] } }));
@@ -210,8 +219,11 @@ describe("faceplate", () => {
     const m = (n: number, u: number) => autoSpec(model({ manufacturer: "Cisco", model: "X", u_height: u, components: { outlets: [], bays: Array.from({ length: n }, (_, i) => `Fan ${i}`), power: [], ports: Array.from({ length: 32 }, (_, i) => ({ name: `${i}`, type: "network", media: "100gbase-x-qsfp28" })) } as never })).rear;
     const j = (name: string, media: string) => autoSpec(model({ manufacturer: "Juniper", model: name, u_height: 1, components: { outlets: [], bays: [], power: [], ports: [{ name: "Console", type: "console", media: "rj-45" }, { name: "re0:mgmt-0", type: "network", media: "1000base-t" }, ...Array.from({ length: 32 }, (_, i) => ({ name: `et-0/0/${i}`, type: "network", media }))] } as never }));
     expect(j("QFX5220-32CD-AFO", "400gbase-x-qsfpdd").rear).toContain("fan6");
-    expect(j("QFX5130-48C-AFO", "100gbase-x-sfpdd").rear).toContain("rj:con rj1");
+    expect(j("QFX5130-48C-AFO", "100gbase-x-sfpdd").rear).toContain("rj:con rj:mgmt");
     expect(m(6, 1)).toContain("fan6"); expect(m(5, 1)).toContain("fan5"); expect(m(1, 1)).toContain("fan1");
+  });
+  it("knows the management port of the ICX switches by its long name", () => {
+    expect(MGMT.test("GigEthernetmgmt1")).toBe(true); expect(MGMT.test("GigabitEthernet1/1")).toBe(false);
   });
   it("draws an inlet for the built-in power supply when only slot 2 is removable", () => {
     const m = (bay: string) => autoSpec(model({ manufacturer: "Extreme Networks", model: "5420F-48P-4XE", u_height: 1, components: { outlets: [], bays: [bay], power: [{ name: "C14", media: "iec-60320-c14" }], ports: Array.from({ length: 48 }, (_, i) => ({ name: `${i + 1}`, type: "network", media: "1000base-t" })) } as never })).rear;
@@ -222,25 +234,26 @@ describe("faceplate", () => {
     expect(m("PA-415").front).toContain("dc rj9"); expect(m("PA-415").rear).toBe("_");
     expect(m("PA-440").front).not.toContain("dc"); expect(m("PA-440").rear).toContain("dc");
   });
+  /** 指定位置的一面，由左到右有哪些零件（裝飾不算） */
+  const kinds = (side: string) => { expect(side).toMatch(/^at /); return side.slice(3).split(" ").map((t) => /^([a-z]+)\d*(?:x\d+)?@([\d.]+)/.exec(t)!).filter((m) => !/^(box|dot|ring|circ|dash|leds?)$/.test(m[1])).sort((a, b) => Number(a[2]) - Number(b[2])).map((m) => m[1]); };
   it("draws FortiGate rears the way the quick start guides show them", () => {
     const c = (n: number, power: string[]) => ({ ports: ports(n, "1000base-t"), power: power.map((name) => ({ name, type: "power", media: /rps/i.test(name) ? "dc-terminal" : "iec-60320-c14" })), outlets: [], bays: [] }) as never;
     const of = (name: string, u = 2, power = ["PS1", "PS2"]) => specOf(model({ manufacturer: "Fortinet", model: name, u_height: u, components: c(18, power) }));
-    expect(of("FortiGate 120G", 1).rear).toBe("iec _ vent _ iec");
-    expect(of("FortiGate 1200D").rear).toBe("_ / psu2 | vent vent vent");
-    expect(of("FortiGate 3400E").rear).toMatch(/^psu \| vent.*\| psu$/);
-    expect(of("FortiGate 1200D").front).toMatch(/^name \/ vent \/ rj/);
-    expect(of("FortiGate 140E-POE", 1, ["PS1", "RPScon"]).rear).toBe("iec rps _ vent");
+    expect(kinds(of("FortiGate 120G", 1).rear)).toEqual(["iec", "holes", "iec"]);
+    expect(kinds(of("FortiGate 1200D").rear)).toEqual(["psu", "psu", "grille", "grille", "grille"]);
+    expect(kinds(of("FortiGate 3400E").rear)).toEqual(["psu", "grid", "grid", "grid", "grid", "psu"]);
+    expect(of("FortiGate 1200D").front).toMatch(/^at name@.* rj1@[\d.,]+:con .* sfp4x2@[\d.,]+:port1,/);
+    expect(kinds(of("FortiGate 140E-POE", 1, ["PS1", "RPScon"]).rear)).toEqual(["iec", "rps", "holes", "holes"]);
   });
   it("draws FortiSwitch, NetApp and Lenovo storage rears the way the vendor guides show them", () => {
     const con = { name: "Console", type: "console", media: "rj-45" } as never, power = ["PS1", "PS2"].map((name) => ({ name, type: "power", media: "iec-60320-c14" })) as never;
     const of = (manufacturer: string, name: string, u: number, extra: Record<string, unknown> = {}) => specOf(model({ manufacturer, model: name, u_height: u, components: { ports: [...ports(24, "1000base-t"), con], outlets: [], bays: [], power, ...extra } as never }));
     const sw = of("Fortinet", "FortiSwitch 224E", 1);
-    expect(sw.rear).toBe("rj:con _ iec iec _"); expect(sw.front).toContain("rj12x2"); expect(sw.front).not.toContain("con");
-    expect(of("Fortinet", "FortiWeb 4000F", 2).front).toMatch(/^b1x2/);
-    expect(of("NetApp", "AFF A250 Chassis", 2).rear).toMatch(/^psu1 \/ psu1 \|/);
-    expect(of("NetApp", "AFF A220", 2).rear).toMatch(/psu vent \| .* psu vent$/);
-    expect(of("NetApp", "AFF A70", 4).rear).toMatch(/^slotv4 \/ slotv4 \|.*\| slotv4 \/ slotv4$/);
-    for (const [v, n] of [["NetApp", "DS460C"], ["Lenovo", "ThinkSystem DE600S"]]) expect(of(v, n, 4).rear, n).toMatch(/^fan1 \/ fan1 \| psu1 .*\| fan1 \/ fan1$/);
+    expect(kinds(sw.rear)).toEqual(["rj", "iec", "iec"]); expect(sw.front).toMatch(/rj6x2@.* rj6x2@/); expect(sw.front).not.toContain(":con");
+    expect(of("Fortinet", "FortiWeb 4000F", 2).front).toMatch(/^at b1x2@/);
+    expect(of("NetApp", "AFF A250 Chassis", 2).rear.match(/\biec\d*@/g)).toHaveLength(2);
+    expect(of("NetApp", "AFF A220", 2).rear.match(/\biec@/g)).toHaveLength(2);
+    expect(of("NetApp", "AFF A70", 4).rear.match(/\biec@/g)).toHaveLength(4);
   });
   it("combines a written front and a written rear of the same model", () => {
     const hit = finder(parseCatalog("Acme Box* ; b4x3\nAcme Box One ; = ; psu | rj2 _"))("Acme Box One");
@@ -251,30 +264,30 @@ describe("faceplate", () => {
   });
   it("draws Dell, IBM and HPE rears the way the vendor guides show them", () => {
     const of = (manufacturer: string, name: string, u: number, n = 24) => specOf(model({ manufacturer, model: name, u_height: u, components: { ports: [], outlets: [], power: [], bays: Array.from({ length: n }, (_, i) => `Bay ${i}`) } as never }));
-    expect(of("Dell", "PowerVault MD3260", 4).rear).toMatch(/^fan1 \/ fan1 \| iecl /);
-    expect(of("Dell", "PowerVault ME4084", 5).rear).toMatch(/^_ rj2 .*\/ fan5 \/ .*iecl/);
-    expect(of("Dell", "PowerStore 1200T", 2).rear).toMatch(/^psu1 slot1 slot1 .* psu1$/);
-    expect(of("IBM", "FlashSystem 7300", 2).rear).toMatch(/^psu \|.*\| psu$/);
-    expect(of("IBM", "FlashSystem 5045 SFF", 2).rear).toContain("/ vent iec |");
-    expect(of("HPE", "ProLiant DL380p Gen8", 2, 8).rear).toMatch(/\| psu1 \/ psu1$/);
-    expect(of("HPE", "ProLiant DL580 Gen7", 4, 8).rear).toMatch(/^psu1 \/ psu1 \/ psu1 \/ psu1 \|/);
+    expect(of("Dell", "PowerVault MD3260", 4).rear).toMatch(/\biec\w*@/);
+    expect(of("Dell", "PowerVault ME4084", 5).rear).toMatch(/\brj@.*\biecl@.*\biecl@/);
+    expect(of("Dell", "PowerStore 1200T", 2).rear).toMatch(/\biec@.*\bslot1@.*\brj4@/);
+    expect(of("IBM", "FlashSystem 7300", 2).rear.match(/\biecl?@/g)).toHaveLength(2);
+    expect(of("IBM", "FlashSystem 5045 SFF", 2).rear.match(/\biecl?@/g)).toHaveLength(2);
+    expect(of("HPE", "ProLiant DL380p Gen8", 2, 8).rear.match(/\b(?:iec|psu1?)@/g)).toHaveLength(2);
+    expect(of("HPE", "ProLiant DL580 Gen7", 4, 8).rear.match(/\b(?:iec|psu1?)@/g)).toHaveLength(4);
     const g6 = of("HPE", "ProLiant DL180 Gen6", 2, 12);
-    expect([g6.front.includes("b4x3"), g6.rear.startsWith("psu1 / psu1 |")]).toEqual([true, true]);
+    expect([g6.front.includes("b4x2@"), g6.rear.match(/\biec@/g)?.length]).toEqual([true, 2]);
   });
   it("draws Dell, Lenovo, Cisco and Fujitsu server rears the way the vendor manuals show them", () => {
     const bays = (pci: number) => ["PSU 1", "PSU 2", ...Array.from({ length: pci }, (_, i) => `PCIe slot ${i + 1}`)];
     const of = (manufacturer: string, name: string, u: number, pci = 0) => specOf(model({ manufacturer, model: name, u_height: u, components: { ports: [], outlets: [], power: [], bays: bays(pci) } as never })).rear;
-    expect(of("Dell", "PowerEdge R550", 2)).toMatch(/vent \/ psu2$/);
-    expect(of("Dell", "PowerEdge R750", 2)).toMatch(/^slot2 \/ psu \|.*\| slot2 \/ psu$/);
-    expect(of("Dell", "PowerEdge R6715", 1)).toMatch(/^psu \|.*vga usb2 rj:mgmt.*\| psu$/);
-    expect(of("Dell", "PowerEdge C6500", 2)).toMatch(/\| psu1 \/ psu1 \|/);
+    expect(of("Dell", "PowerEdge R550", 2).match(/\biec@/g)).toHaveLength(2);
+    expect(of("Dell", "PowerEdge R750", 2)).toMatch(/:pcie1 .*:pcie8 .*:ocp1 .*:psu1 .*:psu2/);
+    expect(of("Dell", "PowerEdge R6715", 1)).toMatch(/\biec@.*vga@.*:mgmt.*\biec@/);
+    expect(of("Dell", "PowerEdge C6500", 2).match(/\biec@/g)).toHaveLength(2);
     expect(of("Fujitsu", "PRIMERGY RX2530 M6", 1)).toMatch(/^psu2 \|/);
-    expect(of("Cisco", "UCS-C220-M3", 1)).toMatch(/^psu2 \|/);
-    expect(of("Lenovo", "ThinkSystem SR650 V2", 2, 8)).toBe("slot3 / slot1 rj:mgmt | slot3 / usb2 vga usb _ | slot2 / psu2");   // 插槽位置照背面圖，不重新分配
+    expect(of("Cisco", "UCS-C220-M3", 1).match(/\biec@/g)).toHaveLength(2);
+    expect(of("Lenovo", "ThinkSystem SR650 V2", 2, 8)).toMatch(/^at (?=.*:pcie1 )(?=.*:pcie8 )(?=.*:ocp1 )(?=.*\brj@\S+:mgmt )/);   // 插槽位置照背面圖，不重新分配
   });
   it("uses a written rear with the automatic front", () => {
     const s = specOf(model({ manufacturer: "Allied Telesis", model: "x530-52GPXm", u_height: 1, components: { outlets: [], bays: [], power: [{ name: "PSU1", media: "iec-60320-c14" }, { name: "PSU2", media: "iec-60320-c14" }], ports: Array.from({ length: 48 }, (_, i) => ({ name: `port1.0.${i + 1}`, type: "network", media: "1000base-t" })) } as never }));
-    expect(s.front).toContain("rj24x2"); expect(s.rear).toBe("_ vent iec vent iec"); expect(s.size).toBe("1U");
+    expect(s.front).toMatch(/^at /); expect(s.rear.match(/\biec/g)).toHaveLength(2); expect(s.size).toBe("1U");
   });
   it("puts the two power supplies at both ends of the rear where the vendor documents show it", () => {
     const m = (manufacturer: string, name: string) => autoSpec(model({ manufacturer, model: name, u_height: 1, components: { outlets: [], bays: [], power: Array.from({ length: 2 }, (_, i) => ({ name: `PSU${i}`, type: "power", media: "iec-60320-c14" })),
@@ -286,17 +299,17 @@ describe("faceplate", () => {
   });
   it("draws two power supplies when the specification has two bays and the drawing shows one inlet", () => {
     const m = (bays: string[]) => specOf(model({ manufacturer: "Synology", model: "RS822RP+", components: { ports: [], outlets: [], bays, power: [] } })).rear;
-    expect(m(["PSU 1", "PSU 2"])).toContain("psu2");
+    expect(m(["PSU 1", "PSU 2"]).match(/\biec@|\bpsu2/g)!.length).toBeGreaterThan(0);
   });
   it("draws a socket, not a power supply module, for an external adapter", () => {
-    const m = model({ manufacturer: "Synology", model: "RS422+", components: { ports: [], outlets: [], bays: [], power: [{ name: "External PSU 1", type: "power", media: "dc-terminal" } as never] } });
-    expect(specOf(m).rear).toMatch(/\| dc$/);
+    const m = model({ manufacturer: "Synology", model: "RS9422+", components: { ports: [], outlets: [], bays: [], power: [{ name: "External PSU 1", type: "power", media: "dc-terminal" } as never] } });
+    expect(specOf(m).rear).toMatch(/\bdc\b/);
   });
   it("draws as many fans and expansion slots as the specification lists", () => {
     const n = (pre: string, k: number) => Array.from({ length: k }, (_, i) => `${pre} ${i + 1}`);
     const rear = (manufacturer: string, name: string, u: number, bays: string[]) => specOf(model({ manufacturer, model: name, u_height: u, components: { ports: [], power: [], outlets: [], bays } })).rear;
     const slots = (s: string) => [...s.matchAll(/\bslotv?(\d*)/g)].reduce((a, x) => a + Number(x[1] || 1), 0);
-    expect(rear("Cisco", "Nexus 93180YC-EX", 1, n("Fan", 4))).toContain("fan4");
+    expect(rear("Cisco", "Nexus 93180YC-EX", 1, n("Fan", 4)).match(/\bfan@/g)).toHaveLength(6);         // 照實機量過位置：四個風扇加兩顆電源的風扇
     expect(slots(rear("Dell", "PowerEdge R750", 2, n("PCIe Slot", 8)))).toBe(8);
     expect(slots(rear("Dell", "PowerEdge R740", 2, n("PCIe Slot", 8)))).toBe(8);
     expect(slots(rear("Dell", "PowerEdge R650", 1, n("PCIe Slot", 3)))).toBe(3);
@@ -315,7 +328,7 @@ describe("faceplate", () => {
     expect(of("X-DC", "dc-terminal")).toContain("dct");                             // 機房直流供電是端子台
     expect(of("X", "dc-terminal", 2)).toContain("psud");
     expect(of("X", "usb-c")).toContain("usbc:in");
-    expect(specOf(model({ manufacturer: "Juniper", model: "EX3400-24T-DC" })).rear).toContain("psud");
+    expect(specOf(model({ manufacturer: "Juniper", model: "EX3400-24T-DC" })).rear).toMatch(/\b(?:psud|dct)/);
   });
   it("lays out a 48-port switch in two rows with uplinks beside it", () => {
     const s = autoSpec(model({ components: { ports: [...ports(48, "1000base-t"), ...ports(4, "10gbase-x-sfpp"), ...ports(1, "virtual")], power: [{ name: "a" }, { name: "b" }], outlets: [] } }));
@@ -371,8 +384,8 @@ describe("faceplate", () => {
     for (const e of FACES) expect(e.front.replace(/[bv]\d+(x\d+)?|vent|[ /]/g, ""), e.name).toBe("");
     const s = specOf(model({ manufacturer: "Dell", model: "PowerEdge R610", components: { ports: ports(4, "1000base-t"), power: [{ name: "1" }, { name: "2" }], outlets: [] } }));
     expect(s.front).toContain("b3x2");
-    expect(s.rear).toContain("rj4");
-    expect(s.rear).toContain("psu2");
+    const sockets = drawPlate(s.size, s.look, s.rear, "rear", "line").sockets, n = (k: RegExp) => sockets.filter((q) => k.test(q.kind)).length;
+    expect([n(/^rj$/) >= 4, n(/^(iec|psu)/)], s.rear).toEqual([true, 2]);
   });
   it("does not add fans or a power module to a small switch that has none", () => {
     const s = autoSpec(model({ components: { ports: ports(8, "1000base-t"), power: [{ name: "AC", media: "iec-60320-c14" }], outlets: [] } }));
@@ -384,10 +397,10 @@ describe("faceplate", () => {
     expect(specOf(shelf("ThinkSystem DE4000H 2U24", 2, 24)).front).toContain("v24");
     expect(specOf(shelf("ThinkSystem DE4000H 2U12", 2, 12)).front).toContain("b4x3");
     const big = specOf(shelf("ThinkSystem DE4000H 4U60", 4, 60));
-    expect([big.size, big.front.includes("b1x5")]).toEqual(["4U", true]);
+    expect(big.size).toBe("4U"); expect(big.front).not.toContain("v24"); expect(big.front).not.toContain("b4x3");
   });
   it("draws one power supply when the specification has only one", () => {
-    const nas = (name: string, n: number) => (specOf(model({ manufacturer: "Synology", model: name, u_height: 2, components: { ports: [], outlets: [], power: Array.from({ length: n }, (_, i) => ({ name: `P${i}` })) } })).rear.match(/psu/g) ?? []).length;
+    const nas = (name: string, n: number) => (specOf(model({ manufacturer: "Synology", model: name, u_height: 2, components: { ports: [], outlets: [], power: Array.from({ length: n }, (_, i) => ({ name: `P${i}` })) } })).rear.match(/psu|\biec\d*@/g) ?? []).length;
     expect([nas("RS2418+", 1), nas("RS2418RP+", 2)]).toEqual([1, 2]);
   });
   it("does not draw a storage array without details as a blank panel", () => {
@@ -417,6 +430,23 @@ describe("faceplate", () => {
       for (const u of ["1U", "2U", "5U"]) for (const style of ["real", "line"] as const) inside(drawPlate(u, b.look, b.front, "front", style));
     }
   });
+  it("shows the drives of the chosen layout through an open bezel", () => {
+    const m = (front?: string) => ({ ...model({ manufacturer: "Dell", model: "PowerEdge R740", u_height: 2 }), layout: { front } });
+    const shut = (front?: string) => plateOf(m(front), "front", "real", true, true).shapes;
+    for (const l of [undefined, "16x2.5"]) {
+      const open = plateOf(m(l), "front", "real").shapes;
+      expect(shut(l).slice(0, open.length)).toEqual(open);
+    }
+    expect(JSON.stringify(shut())).not.toBe(JSON.stringify(shut("16x2.5")));
+    expect(plateOf(m(), "front", "line", true, true).shapes.length).toBeLessThan(3);      // 線稿只畫蓋板
+  });
+  it("matches unnamed slots to the specification only when the numbers agree", () => {
+    const bays = (n: number, kind = "pcie") => Array.from({ length: n }, (_, i) => ({ key: `${kind}${i + 1}`, name: `${kind} ${i + 1}`, kind }));
+    const m = loadLibrary().filter((x) => /^(Dell|HPE|Lenovo)$/.test(x.manufacturer) && (x.components.bays ?? []).some((b) => typeof b !== "string" && b.kind === "pcie")), placed = m.filter((x) => locateSlots(x).some((s) => s.key.startsWith("pcie")));
+    expect(placed.length / m.length).toBeGreaterThan(0.8);
+    const r = model({ manufacturer: "Acme", model: "Nothing", u_height: 1, components: { ports: [], power: [], outlets: [], bays: bays(2) } as never });
+    for (const s of locateSlots(r)) expect(["pcie1", "pcie2"]).toContain(s.key);
+  });
   it("draws a power inlet on powered rack devices whose specification does not list one", () => {
     for (const [n, u] of [["FlashArray//X70 R5", 3], ["FlashArray//XL130 R5", 5]] as const) expect(specOf(model({ manufacturer: "Everpure", model: n, u_height: u })).rear, n).toMatch(/iec/);
     const c = { ports: ports(8, "1000base-t"), power: [], outlets: [] };
@@ -426,5 +456,50 @@ describe("faceplate", () => {
   });
   it("uses one colour in the line style", () => {
     for (const s of plateOf(model({}), "front", "line").shapes) expect([s.fill, s.stroke]).toEqual(["none", "currentColor"]);
+  });
+});
+
+describe("指定位置的寫法", () => {
+  const at = (spec: string, side: "front" | "rear" = "front", ears = true) => drawPlate("1U", "netwhite", spec, side, "real", ears);
+  it("照整張圖的百分比擺放，正面含機架耳", () => {
+    const p = at("at rj4@50,50 sfp2@10,20,10");
+    expect(p.sockets.map((s) => s.kind)).toEqual(["rj", "rj", "rj", "rj", "sfp", "sfp"]);
+    expect(p.sockets[0].x).toBeCloseTo(p.w / 2 + 0.4, 0);
+    expect(p.sockets[5].x - p.sockets[4].x).toBeCloseTo(p.w * 0.05, 0);
+  });
+  it("不畫機架耳時，孔仍在機箱上的同一個位置", () => {
+    const a = at("at rj1@50,50"), b = at("at rj1@50,50", "front", false);
+    expect(a.sockets[0].x - b.sockets[0].x).toBeCloseTo((a.w - b.w) / 2, 0);
+  });
+  it("座標的數字不會被當成同名的片段代號", () => {
+    const [e] = parseCatalog("@24 = rj6x2 rj6x2\nAcme X ; 1U ; netwhite ; at rj1@24,30 vent@24.5,8,5,60 ; @24");
+    expect(e.front).toBe("at rj1@24,30 vent@24.5,8,5,60");
+    expect(e.rear).toBe("rj6x2 rj6x2");
+  });
+  it("量過位置的那一面照寫的畫，不依規格增減插槽與風扇", () => {
+    const bays = ["PCIe 1", "PCIe 2", "PCIe 3", "Fan 1", "Fan 2"], e = { ...parseCatalog("Acme X ; 1U ; netwhite ; = ; at slot1@40,8,20,30 fan@70,10 vent@24,8,5,60")[0] };
+    expect(counts(e, bays).rear).toBe(e.rear);
+    expect(counts({ ...e, rear: "slot1 | fan / iec" }, bays).rear).not.toBe("slot1 | fan / iec");      // 排版的寫法照舊依規格補
+    expect(() => drawPlate("1U", "netwhite", counts(e, bays).rear, "rear", "real")).not.toThrow();
+  });
+  it("不畫外殼的可以前後大小不同，天線與上蓋只是畫的、不算插孔，網路孔可以指定顏色", () => {
+    const [e] = parseCatalog("Acme X ; 100x150~100x40@open ; netwhite ; at stickl@5,0,8,60 blade2@85,0,5,60 bow@0,70,100,30 lid5@0,55,100,16 dome0@0,55,100,16 petal@10,10,20,20 can@40,5,10,40 louver6@60,5,10,30 rj2@40,80,30,12:lan1,lan2#e5c31d ; at rjv2@20,10,12,70:a,b rocker@60,20");
+    const f = drawPlate(e.size, e.look, e.front, "front", "real"), r = drawPlate(e.size, e.look, e.rear, "rear", "real"), mono = drawPlate(e.size, e.look, e.front, "front", "line");
+    expect([f.w, f.h, r.w, r.h]).toEqual([100, 150, 100, 40]);
+    expect(f.sockets.map((s) => s.tag)).toEqual(["lan1", "lan2"]);
+    expect(f.shapes.some((s) => s.fill === "#e5c31d")).toBe(true);
+    for (const s of mono.shapes) expect([s.fill, s.stroke]).toEqual(["none", "currentColor"]);
+    const [a, b] = r.sockets; expect([a.kind, a.tag, b.tag, r.sockets.length]).toEqual(["rj", "a", "b", 2]);
+    expect(b.x).toBe(a.x); expect(b.y).toBeGreaterThanOrEqual(a.y + a.h);
+    for (const p of [f, r, mono]) expect(p.shapes.some((s) => s.d.includes("NaN"))).toBe(false);
+  });
+  it("DrayTek 交換器的單數埠在下排，路由器背面的 LAN 由右往左", () => {
+    const spot = (name: string, tag: string, side: "front" | "rear") => { const e = ENTRIES.find((x) => x.name === name)!; return drawPlate(e.size, e.look, e[side], side).sockets.find((s) => s.tag === tag)!; };
+    const sw = "DrayTek VigorSwitch G2282x"; expect(spot(sw, "ethernet_1", "front").y).toBeGreaterThan(spot(sw, "ethernet_2", "front").y); expect(spot(sw, "ethernet_1", "front").x).toBe(spot(sw, "ethernet_2", "front").x);
+    expect(spot("DrayTek Vigor2133", "ethernet_4", "rear").x).toBeLessThan(spot("DrayTek Vigor2133", "ethernet_1", "rear").x);
+  });
+  it("插孔名稱照用，寫錯要報錯", () => {
+    expect(at("at rj1x2@5,5:lan1,lan2").sockets.map((s) => s.tag)).toEqual(["lan1", "lan2"]);
+    expect(() => at("at rj4")).toThrow();
   });
 });

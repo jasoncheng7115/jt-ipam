@@ -41,3 +41,26 @@ async def test_front_bezel_follows_the_model_until_it_is_set():
     assert DeviceCreate(name="a", type="server").front_bezel is None
     assert DeviceUpdate(front_bezel=None).model_dump(exclude_unset=True) == {"front_bezel": None}     # 改回「照型號預設」
     assert "front_bezel" not in DeviceUpdate(name="b").model_dump(exclude_unset=True)
+
+
+async def test_drive_layout_is_kept_per_device(client, auth_headers, db_session):
+    """同一型號有 24×2.5 吋、12×3.5 吋等不同機箱：選的是哪一種記在裝置上，機櫃圖拿得到，清掉就回到型號預設。"""
+    loc = Location(name="layout-room")
+    db_session.add(loc)
+    await db_session.flush()
+    rack = Rack(name="layout-rack", location_id=loc.id, u_height=10)
+    db_session.add(rack)
+    await db_session.commit()
+    r = await client.post("/api/v1/devices", headers=auth_headers, json={
+        "name": "srv", "type": "server", "rack_id": str(rack.id), "u_position": 1, "u_size": 2, "front_layout": "12x3.5"})
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert (d["front_layout"], d["rear_layout"]) == ("12x3.5", None)
+    url = f"/api/v1/devices/{d['id']}"
+    r = await client.patch(url, headers=auth_headers, json={"rear_layout": "4x3.5+2x2.5:NVMe"})
+    assert (r.json()["front_layout"], r.json()["rear_layout"]) == ("12x3.5", "4x3.5+2x2.5:NVMe")
+    out = (await rack_diagram(rack.id, None, db_session)).devices[0]
+    assert (out.front_layout, out.rear_layout) == ("12x3.5", "4x3.5+2x2.5:NVMe")
+    assert (await client.patch(url, headers=auth_headers, json={"front_layout": None})).json()["front_layout"] is None
+    for bad in ("<b>", "x" * 41, ""):
+        assert (await client.patch(url, headers=auth_headers, json={"front_layout": bad})).status_code == 422

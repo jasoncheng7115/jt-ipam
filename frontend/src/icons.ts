@@ -77,6 +77,7 @@ import {
   Hammer,
   Terminal,
   Expand,
+  ViewGrid,
   Reduce,
   NavArrowDown,
   NavArrowRight,
@@ -93,6 +94,7 @@ import {
   User,
   Group,
   Key,
+  Repeat,
   // 整合
   Link,
   Puzzle,
@@ -153,6 +155,8 @@ import {
   WifiOff,
   UserXmark,
   DatabaseBackup,
+  // 機房平面圖
+  AlignBottomBox, AlignHorizontalCenters, AlignHorizontalSpacing, AlignLeftBox, AlignRightBox, AlignTopBox, AlignVerticalCenters, AlignVerticalSpacing, BatteryFull, FireFlame, FrameSelect, Magnet, Minus, Printer, Redo, RulerCombine, SnowFlake, AirConditioner, Square, ViewColumns3, ZoomIn, ZoomOut, MediaImage,
 } from "@iconoir/vue";
 
 // ── 通用 ──
@@ -195,6 +199,7 @@ export const BellIcon = Bell;
 export const UsageIcon = StatsReport;
 export const GridIcon = GridPlus;
 export const ListIcon = List;
+export const GalleryIcon = ViewGrid;               // 縮圖檢視
 export const SelectAllIcon = DoubleCheck;
 
 // ── Customers / 管理單位 ──
@@ -344,6 +349,8 @@ export const DownloadIcon = Download;
 export const UploadIcon = Upload;
 export const NewFolderIcon = FolderPlus;
 export const FilterIcon = Filter;
+export const ReplaceIcon = Repeat;      // 更換（擴充卡）
+export const ExpansionCardIcon = Puzzle;
 export const MoveIcon = ArrowRight;   // 搬移到其他目錄
 export const GoToIcon = ArrowRight;   // AI 對話回答下方的「前往」頁面按鈕
 export const UpLevelIcon = ArrowUp;   // 回上一層目錄
@@ -419,3 +426,38 @@ export const UnauthorizedIcon = UserXmark;
 export const BackupIcon = DatabaseBackup;
 // 裝置群組（堆疊／HA／叢集，2026-11-05）：兩個重疊的形狀＝幾台合成一組
 export const GroupIcon = Union;
+
+// ── 機房平面圖 ──
+/** 順時針轉 90 度：方塊外加一個轉彎的箭頭 */
+export const RotateIcon = () => h("svg", {
+  xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none",
+  stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round",
+}, [h("rect", { x: 3, y: 10, width: 11, height: 11, rx: 1 }), h("path", { d: "M8 4h5a7 7 0 0 1 7 7v2" }), h("path", { d: "M17 10.5l3 3l3-3" })]);
+export const UndoIcon = Undo;
+export const RedoIcon = Redo;
+export const MarqueeIcon = FrameSelect;            // 框選工具
+export const SnapIcon = Magnet;                    // 自動對齊
+export const RoomSizeIcon = RulerCombine;          // 房間尺寸與底圖
+export const FloorImageIcon = MediaImage;
+export const AutoArrangeIcon = GridPlus;
+export const LineUpIcon = ViewColumns3;            // 排成一列
+export const PrintIcon = Printer;
+export const ZoomInIcon = ZoomIn;
+export const ZoomOutIcon = ZoomOut;
+export const AlignLeftIcon = AlignLeftBox;
+export const AlignCenterIcon = AlignHorizontalCenters;
+export const AlignRightIcon = AlignRightBox;
+export const AlignTopIcon = AlignTopBox;
+export const AlignMiddleIcon = AlignVerticalCenters;
+export const AlignBottomIcon = AlignBottomBox;
+export const DistributeHIcon = AlignHorizontalSpacing;
+export const DistributeVIcon = AlignVerticalSpacing;
+/** 房間物件（平面圖）：門用自己畫的（門扇加開門的弧線，跟圖上的樣子一樣） */
+export const FloorDoorIcon = () => h("svg", {
+  xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none",
+  stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round",
+}, [h("path", { d: "M2 5h3M19 5h3M5 5v14" }), h("path", { d: "M5 19A14 14 0 0 0 19 5", "stroke-dasharray": "2.5 2.5" })]);
+export const FLOOR_OBJECT_ICONS = {
+  door: FloorDoorIcon, wall: Minus, column: Square, cooling: AirConditioner, panel: Flash, ups: BatteryFull,
+  cold_aisle: SnowFlake, hot_aisle: FireFlame, text: Text,
+} as const;

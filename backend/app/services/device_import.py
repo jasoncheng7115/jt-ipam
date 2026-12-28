@@ -37,7 +37,7 @@ from app.schemas.device import DeviceCreate, DeviceUpdate
 MAX_ROWS = 5000
 FIELDS = ("name", "fqdn", "ip", "type", "vendor", "model", "serial", "location", "rack",
           "u_position", "u_size", "rack_face", "unit", "description",
-          "lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until")
+          "lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until", "mgmt_address")
 
 # 檔頭 → 欄位。標準欄名＋清單匯出在三種語言下的檔頭（與前端語言檔一致，有守門測試比對）。
 HEADER_ALIASES: dict[str, tuple[str, ...]] = {
@@ -60,6 +60,7 @@ HEADER_ALIASES: dict[str, tuple[str, ...]] = {
     "purchased_on": ("purchased_on", "採購日", "purchase date", "購入日"),
     "warranty_until": ("warranty_until", "保固到期日", "warranty until", "保証期限"),
     "support_until": ("support_until", "停止支援日", "end of support", "サポート終了日"),
+    "mgmt_address": ("mgmt_address", "遠端管理位址", "remote management address", "リモート管理アドレス"),
 }
 # 清單匯出會帶、但不是可以寫回去的欄位（虛實是推算出來的）：認得、略過，不當成「不認得的欄位」
 IGNORED_HEADERS = ("is_virtual", "虛實", "kind", "区分", "id")
@@ -283,7 +284,7 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
             continue
 
         data: dict[str, Any] = {}
-        for key in ("fqdn", "vendor", "model", "serial", "description", "asset_tag"):
+        for key in ("fqdn", "vendor", "model", "serial", "description", "asset_tag", "mgmt_address"):
             v = _cell(values, key)
             if v is not None:
                 data[key] = v
@@ -439,5 +440,6 @@ async def template_csv(session: AsyncSession, *, include_devices: bool) -> str:
                 d.model, d.serial, locs.get(d.location_id) if d.location_id else None,
                 racks.get(d.rack_id) if d.rack_id else None, d.u_position, d.u_size, d.rack_face,
                 custs.get(d.customer_id) if d.customer_id else None, d.description,
-                d.lifecycle, d.asset_tag, d.purchased_on, d.warranty_until, d.support_until)])
+                d.lifecycle, d.asset_tag, d.purchased_on, d.warranty_until, d.support_until,
+                d.mgmt_address)])
     return buf.getvalue()

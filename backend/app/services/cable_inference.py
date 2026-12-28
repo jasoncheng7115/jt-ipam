@@ -209,7 +209,7 @@ async def _load_ports(session: AsyncSession) -> _Ports:
     out = _Ports()
     for row in (await session.execute(select(
             DevicePort.id, DevicePort.device_id, DevicePort.name, DevicePort.type,
-            DevicePort.mac_address, DevicePort.source_origin))).all():
+            DevicePort.mac_address, DevicePort.source_origin).where(DevicePort.type != "sas"))).all():     # SAS 接的是磁碟櫃，不是網路
         out.add(_Port(*row))
     return out
 
@@ -646,7 +646,7 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
     # 自動建的網卡埠：上面已經沒有線就收掉
     used = select(CableTermination.object_id).where(CableTermination.object_type == "device_port")
     orphans = (await session.execute(select(DevicePort.id).where(
-        DevicePort.source_origin == AUTO_PORT_ORIGIN, DevicePort.id.not_in(used)))).scalars().all()
+        DevicePort.source_origin == AUTO_PORT_ORIGIN, DevicePort.card_id.is_(None), DevicePort.id.not_in(used)))).scalars().all()
     for chunk in _chunks(list(orphans)):
         await session.execute(delete(DevicePort).where(in_values(DevicePort.id, chunk)))
     st["ports_removed"] = len(orphans)

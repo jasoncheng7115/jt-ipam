@@ -44,12 +44,12 @@ async def load_patterns(session: AsyncSession) -> list[re.Pattern[str]] | None:
 
 async def prune_pseudo_ports(session: AsyncSession, device_id: uuid.UUID,
                              patterns: list[re.Pattern[str]]) -> int:
-    """清掉先前被拉進來的偽介面。只刪未接線、未做穿透對應的（手動建立或已納入佈線的不動）。"""
+    """清掉先前被拉進來的偽介面。只刪未接線、未做穿透對應、不屬於擴充卡的（手動建立或已納入佈線的不動）。"""
     from app.models.physical import CableTermination, DevicePort
 
     ports = [p for p in (await session.execute(
         select(DevicePort).where(DevicePort.device_id == device_id))).scalars().all()
-        if p.peer_port_id is None and is_pseudo_iface(p.name, None, patterns)]
+        if p.peer_port_id is None and p.card_id is None and is_pseudo_iface(p.name, None, patterns)]
     if not ports:
         return 0
     # 一台 Windows 主機可以累積上萬個偽網卡（issue #47：三萬多個 → 超過 IN 的參數上限）

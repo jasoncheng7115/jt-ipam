@@ -27,6 +27,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
@@ -73,9 +74,14 @@ class DevicePort(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     tagged_vlans: Mapped[list[int] | None] = mapped_column(ARRAY(Integer))
     vlan_source: Mapped[str | None] = mapped_column(String(64))
     vlan_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: 屬於哪張擴充卡的第幾孔（0277）。有 card_id 的埠，各整合的清除一律跳過（services/device_cards.py）；
+    #: 裝卡時新建的埠 source_origin 是 `card`，對應到現有的埠則保留原本的來源與名稱
+    card_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("device_cards.id", ondelete="SET NULL"))
+    card_port: Mapped[int | None] = mapped_column(Integer)
 
     __table_args__ = (
         UniqueConstraint("device_id", "name", name="device_port_unique_name"),
+        Index("uq_device_ports_card_port", "card_id", "card_port", unique=True, postgresql_where=text("card_id IS NOT NULL")),
         Index("ix_device_ports_untagged_vlans", "untagged_vlans", postgresql_using="gin"),
         Index("ix_device_ports_tagged_vlans", "tagged_vlans", postgresql_using="gin"),
     )

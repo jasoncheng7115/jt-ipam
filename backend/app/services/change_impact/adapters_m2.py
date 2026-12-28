@@ -60,7 +60,7 @@ class _Cabling:
         if device_id not in self.ports_of:
             self.ports_of[device_id] = list((await self.ctx.session.execute(text("""
                 SELECT id, name, type, peer_port_id FROM device_ports
-                 WHERE device_id = :d AND type NOT IN ('power', 'console') ORDER BY name
+                 WHERE device_id = :d AND type NOT IN ('power', 'console', 'sas') ORDER BY name
             """), {"d": device_id})).all())
         return self.ports_of[device_id]
 

@@ -3,19 +3,25 @@ import { LONG_OP_TIMEOUT_MS } from "@/api/integrations";
 
 export interface ModelPort { name: string; type: string; media?: string | null; label?: string | null; rear?: string | null }
 export interface ModelPower { name: string; media?: string | null; label?: string | null; max_w?: number | null }
-/** shape（非機架式的外形）、bays（插槽名稱）、blades（刀鋒槽數）只用來畫圖 */
-export interface ModelComponents { ports: ModelPort[]; power: ModelPower[]; outlets: ModelPower[]; shape?: string | null; bays?: string[] | null; blades?: number | null }
+/** 插槽。`key` 在一個型號裡不重複，`position` 是連接埠名稱範本 {module} 的值，`height` 是全高 fh、半高 lp */
+export interface ModelBay { key: string; name: string; kind: "pcie" | "ocp" | "boss" | "uplink" | "psu" | "other"; position?: string; side?: "front" | "rear"; height?: "fh" | "lp" }
+/** shape（非機架式的外形）、blades（刀鋒槽數）只用來畫圖。bays 以前只存名稱 */
+export interface ModelComponents { ports: ModelPort[]; power: ModelPower[]; outlets: ModelPower[]; shape?: string | null; bays?: (string | ModelBay)[] | null; blades?: number | null;
+  /** 整台的規劃用電與來源：spec＝原廠寫的最大耗電、psu＝用電源額定估的 */
+  watts?: number | null; watts_from?: "spec" | "psu" | null }
 
 /** 型號庫的一筆。`components` 只有單筆查詢才有，清單只有數量 */
 export interface LibraryEntry {
   slug: string; manufacturer: string; model: string; part_number: string | null;
   u_height: number; full_depth: boolean | null; airflow: string | null; weight_kg: number | null;
-  ports: number; power: number; outlets: number;
+  ports: number; power: number; outlets: number; planning_w?: number | null;
+  /** 規格沒列電源，`power` 是電源插槽的數量 */
+  power_from_slots?: boolean;
   /** 站台已經加入時，是哪一筆 */
   model_id: string | null;
   components?: ModelComponents;
 }
-export interface LibraryQuery { q?: string; manufacturer?: string | null; u_height?: number | null; page?: number; limit?: number; sort?: string; desc?: boolean }
+export interface LibraryQuery { q?: string; manufacturer?: string | null; u_height?: number | null; page?: number; limit?: number; sort?: string; desc?: boolean; /** 連完整規格一起回（縮圖用） */ full?: boolean }
 export interface LibraryMaker { name: string; models: number; in_use: boolean }
 export interface DeviceModel {
   id: string; manufacturer: string; model: string; part_number: string | null; library_slug: string | null;
@@ -25,14 +31,23 @@ export interface DeviceModel {
 }
 export interface LibraryStatus {
   installed: boolean; models: number; manufacturers: number;
-  commit: string | null; commit_date: string | null; auto_update: boolean; pending: number;
+  modules: number; commit: string | null; commit_date: string | null; auto_update: boolean; pending: number;
   checked_at: string | null; last_ok_at: string | null; updated_at: string | null; error: string | null;
   project_url: string; license: string;
   /** jt-ipam 自己補的型號有幾個 */
   extra?: number;
+  /** 自動審核沒過、保留原本資料的（最多列 300 個）與總數；kept 是上游一次刪掉一大批、我們先留著的數量 */
+  held?: HeldModel[]; held_count?: number; kept?: number;
+  /** 第二個來源：jt-ipam 自己補的型號 */
+  own_url?: string; own_repo?: string; own_date?: string | null; own_error?: string | null;
+}
+export type HeldCode = "height" | "ports" | "power" | "outlets" | "bays" | "weight" | "watts" | "correction";
+export interface HeldModel {
+  slug: string; manufacturer: string; model: string; new: boolean;
+  reasons: { code: HeldCode; old: number | null; new: number | null }[];
 }
 export interface LibraryUpdateResult {
-  status: "updated" | "up_to_date" | "disabled" | "error"; models: number; changed?: number; removed?: number; pending?: number; error?: string;
+  status: "updated" | "up_to_date" | "disabled" | "error"; models: number; changed?: number; removed?: number; pending?: number; held?: number; kept?: number; error?: string;
 }
 export interface Suggestion {
   device_id: string; device: string; vendor: string | null; current_model: string | null; u_size: number | null; in_rack: boolean;
@@ -40,7 +55,7 @@ export interface Suggestion {
 }
 export interface ApplyPlan {
   fields: Record<string, [unknown, unknown]>; u_differs: [number, number] | null;
-  ports: string[]; power: string[]; network_ports_skipped: boolean; power_skipped: boolean; components_need_admin: boolean;
+  ports: string[]; power: string[]; network_ports_skipped: boolean; power_skipped: boolean; power_from_slots: boolean; components_need_admin: boolean;
 }
 export interface ApplyError { device_id: string; device: string | null; code: string; params: Record<string, unknown> }
 

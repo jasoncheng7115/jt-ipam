@@ -7,13 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import re
+from pathlib import Path
 from typing import Any
 
 # 網址與說明裡的字，由明確到籠統
 _WORDS = [(s, re.compile(p)) for s, p in (
     ("intercom", r"door-?bell|intercom|door[-_ ]?station|video-?door"),
     ("cam-ptz", r"ptz|speed[-_ ]?dome|pan[-_ ]?tilt|positioning|[-_ ]pt[-_ ]cam"),
-    ("cam-fisheye", r"fish-?eye|panoram|hemispher"),
+    ("cam-fisheye", r"fish-?eye|hemispher"),
     ("cam-turret", r"turret|eye-?_?ball"),
     ("cam-bullet", r"bullet"),
     ("cam-cube", r"\bcube|[-_/]cube|indoor[-_ ]cam"),
@@ -73,6 +74,20 @@ def _compile(rules: str) -> list[tuple[str, re.Pattern[str]]]:
 
 
 _RULES = {k: _compile(v) for k, v in BRANDS.items()}
+SEEN = Path(__file__).parent.parent / "resources" / "camera_shapes.txt"
+
+
+def _seen() -> dict[str, list[tuple[str, re.Pattern[str]]]]:
+    """對照實品照片整理出來的規則，比上面照字面猜的優先。"""
+    out: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
+    for line in SEEN.read_text(encoding="utf-8").splitlines() if SEEN.is_file() else []:
+        if line and not line.startswith("#"):
+            maker, code, *rx, _proof, _note = line.split("|")
+            out.setdefault(maker.lower(), []).append((_CODE.get(code, code), re.compile("|".join(rx), re.I)))
+    return out
+
+
+_SEEN = _seen()
 # 這些廠牌的單一網路埠設備不是攝影機
 _NOT_CAM = {
     "apc", "eaton", "raritan", "avocent", "panduit", "rittal", "cyberpower", "server technology", "vertiv", "schneider electric", "triton", "legrand", "netio", "bachmann", "powercom", "delta", "bastion", "zpas", "netping", "hw-group", "digital loggers", "zonit",
@@ -83,7 +98,13 @@ _NOT_CAM = {
 }
 
 
+def _by_model(maker: str, model: str) -> str | None:
+    return next((shape for shape, rx in _SEEN.get(maker, ()) if rx.search(model)), None)
+
+
 def _camera(maker: str, model: str, text: str) -> str:
+    if known := _by_model(maker, model):
+        return known
     for shape, rx in _WORDS:
         if rx.search(text):
             return shape
@@ -123,9 +144,17 @@ def boxed(name: str, u_height: float, data: dict[str, Any]) -> bool:
 
 
 def certain(manufacturer: str, model: str) -> str | None:
-    """只看名稱就能確定的外形；確定不了回 None。已經裝好的型號庫也用它更正（device_library._apply_extra）。"""
+    """只看名稱就能確定的外形；確定不了回 None。"""
     name = f"{manufacturer.strip()} {model}".lower()
     return next((shape for shape, rx in _FIRST if rx.search(name)), None)
+
+
+def corrected(manufacturer: str, model: str, old: str | None) -> str | None:
+    """已經裝好的型號庫，照現在的規則應該是哪種外形（device_library._apply_extra）；不必改就回 None。"""
+    new = certain(manufacturer, model)
+    if not new and old and old.startswith(("cam", "intercom")):          # 逐廠牌的規則只看型號，不是攝影機的不能套
+        new = _by_model(manufacturer.strip().lower(), model)
+    return new if new != old else None
 
 
 def shape_of(manufacturer: str, model: str, u_height: float, data: dict[str, Any], comments: str = "", *,
@@ -161,7 +190,7 @@ def shape_of(manufacturer: str, model: str, u_height: float, data: dict[str, Any
 _BLADE = re.compile(r"poweredge|proliant|synergy|ucs|thinksystem|supermicro|bladecenter|-node|controller")
 # 看連接埠之前就能確定的
 _FIRST = [(s, re.compile(p)) for s, p in (
-    ("cam-turret", r"synology tc\d"), ("cam-bullet", r"synology bc\d"),
+    ("intercom", r"^fanvil i6\d"), ("cam-turret", r"synology tc\d"), ("cam-bullet", r"synology bc\d"),
     ("cam-fisheye", r"unifi protect ai 360"), ("cam-ptz", r"^indigovision .*ptz|^hikvision ds-2td6"), ("cam-bullet", r"^indigovision .*bullet"),
     ("cam-dome", r"^indigovision .*dome"), ("cam-box", r"^(?:siqura|tkh security) bc\d"), ("cam", r"^indigovision .*fixed camera|^grundig g[du]-ci-bc"),
     ("board", r"motherboard|\bmbd-|raspberry|banana pi|seeed|^asrock \d|^asus (?:prime|pro ws|tuf|rog)"),
@@ -195,4 +224,4 @@ _OTHER = [(s, re.compile(p)) for s, p in (
 )]
 
 # 規則的指紋：變了就重新更正已經裝好的型號庫
-FIRST_MARK = hashlib.sha256(repr([(s, rx.pattern) for s, rx in _FIRST]).encode()).hexdigest()[:12]
+FIRST_MARK = hashlib.sha256(repr([[(s, rx.pattern) for s, rx in rules] for rules in (_FIRST, *_SEEN.values())]).encode()).hexdigest()[:12]

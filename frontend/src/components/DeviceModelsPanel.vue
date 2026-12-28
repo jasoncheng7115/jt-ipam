@@ -5,6 +5,7 @@
  */
 import { computed, h, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { RouterLink } from "vue-router";
 import {
   NAlert, NButton, NDataTable, NForm, NFormItem, NIcon, NInput, NInputNumber, NModal, NPopconfirm, NSelect,
   NSpace, NSwitch, NTag, NTooltip, NUpload, useMessage, type DataTableColumns, type DataTableRowKey, type UploadFileInfo,
@@ -12,20 +13,22 @@ import {
 import {
   applySuggestions, createDeviceModel, deleteDeviceModel, deleteModelImage, forgetDeviceModel, forgetModelImage, getLibraryStatus, listDeviceModels,
   listSuggestions, resetDeviceModel, setLibraryAutoUpdate, updateDeviceModel, updateLibrary, uploadModelImage, useLibraryModel,
-  type ApplyError, type DeviceModel, type LibraryEntry, type LibraryStatus, type Suggestion,
+  type ApplyError, type DeviceModel, type HeldModel, type LibraryEntry, type LibraryStatus, type Suggestion,
 } from "@/api/deviceModels";
 import DeviceLibraryBrowser from "@/components/DeviceLibraryBrowser.vue";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
-import { formatPorts, formatPower, parsePorts, parsePower } from "@/utils/modelComponents";
+import PlateZoom, { type ZoomModel } from "@/components/PlateZoom.vue";
+import { powerOf } from "@/faceplate/slots";
+import { formatBays, formatPorts, parseBays, formatPower, parsePorts, parsePower } from "@/utils/modelComponents";
 import { apiErrMsg } from "@/api/client";
 import { fmtDate, fmtDateTime } from "@/utils/datetime";
 import { cmpNatural } from "@/utils/sort";
 import { useAuthStore } from "@/stores/auth";
 import { useTablePagination } from "@/composables/useTablePagination";
 import {
-  CancelIcon, CheckIcon, DeleteIcon, EditIcon, PlusIcon, RefreshIcon, RestoreIcon, SaveIcon, SearchIcon, SyncIcon, UploadIcon,
+  CancelIcon, CheckIcon, DeleteIcon, EditIcon, PlusIcon, RefreshIcon, RestoreIcon, SaveIcon, SearchIcon, SyncIcon, UploadIcon, WarnIcon,
 } from "@/icons";
 
 const emit = defineEmits<{ (e: "changed"): void }>();
@@ -64,6 +67,21 @@ async function toggleAuto(v: boolean) {
   finally { savingAuto.value = false; }
 }
 
+const zoom = ref<ZoomModel | null>(null);
+// ── 自動審核沒過的 ──
+const showHeld = ref(false);
+const pgHeld = useTablePagination();
+function heldText(r: HeldModel["reasons"][number]): string {
+  const name = t(`device_models.held_why.${r.code}`);
+  if (r.new == null) return name;
+  return r.old == null ? `${name} ${r.new}` : `${name} ${r.old} → ${r.new}`;
+}
+const heldCols = computed<DataTableColumns<HeldModel>>(() => [
+  { title: t("device_models.held_model"), key: "model", minWidth: 220, sorter: (a, b) => cmpNatural(nameOf(a), nameOf(b)), render: (r) => h("b", null, nameOf(r)) },
+  { title: t("device_models.held_kind"), key: "new", width: 150, render: (r) => t(r.new ? "device_models.held_new" : "device_models.held_changed") },
+  { title: t("device_models.held_reason"), key: "reasons", minWidth: 260, render: (r) => r.reasons.map(heldText).join(t("device_models.held_sep")) },
+]);
+
 // ── 站台的型號 ──
 const rows = ref<DeviceModel[]>([]);
 const loading = ref(false);
@@ -99,7 +117,7 @@ function iconAction(icon: any, label: string, onClick: () => void, type?: any, t
 }
 const cols = computed<DataTableColumns<DeviceModel>>(() => [
   { title: t("device_models.photo"), key: "photo", width: 196,
-    render: (m) => h("div", { style: "width:170px;height:44px;display:flex;align-items:center" }, m.has_front_image
+    render: (m) => h("button", { type: "button", class: "dm-pic", title: t("device_models.zoom"), "aria-label": `${t("device_models.zoom")}: ${nameOf(m)}`, "data-testid": "dm-pic", onClick: () => { zoom.value = m; } }, m.has_front_image
       ? h(ModelPhoto, { modelId: m.id, side: "front", alt: nameOf(m), version: m.updated_at, style: "max-width:100%;max-height:100%" })
       : h(ModelFaceplate, { model: m, side: "front", style: "max-height:100%" })) },
   { title: t("devices.vendor"), key: "manufacturer", width: 150, sorter: (a, b) => cmpNatural(a.manufacturer, b.manufacturer) },
@@ -109,10 +127,16 @@ const cols = computed<DataTableColumns<DeviceModel>>(() => [
   { title: t("device_models.height"), key: "u_height", width: 80, sorter: (a, b) => a.u_height - b.u_height, render: (m) => `${m.u_height}U` },
   { title: t("device_models.ports"), key: "ports", width: 90, align: "right",
     sorter: (a, b) => a.components.ports.length - b.components.ports.length, render: (m) => m.components.ports.length || "—" },
-  { title: t("device_models.power"), key: "power", width: 80, align: "right", render: (m) => m.components.power.length || "—" },
+  { title: t("device_models.power"), key: "power", width: 80, align: "right",
+    sorter: (a, b) => powerOf(a.components).length - powerOf(b.components).length, render: (m) => powerOf(m.components).length || "—" },
+  { title: t("device_models.watts"), key: "planning_w", width: 110, align: "right",
+    sorter: (a, b) => (a.planning_w ?? -1) - (b.planning_w ?? -1), render: (m) => (m.planning_w != null ? `${m.planning_w} W` : "—") },
   { title: t("device_models.weight"), key: "weight_kg", width: 100, align: "right",
     sorter: (a, b) => (a.weight_kg ?? -1) - (b.weight_kg ?? -1), render: (m) => (m.weight_kg != null ? `${m.weight_kg} kg` : "—") },
-  { title: t("device_models.used_by"), key: "device_count", width: 100, align: "right", sorter: (a, b) => a.device_count - b.device_count },
+  { title: t("device_models.used_by"), key: "device_count", width: 100, align: "right", sorter: (a, b) => a.device_count - b.device_count,
+    render: (m) => (m.device_count
+      ? h(RouterLink, { to: { path: "/devices", query: { model: m.id } }, class: "dm-count", title: t("device_models.show_devices"), "data-testid": "dm-devices" }, () => m.device_count)
+      : 0) },
   { title: t("device_models.source"), key: "source", width: 130,
     render: (m) => h(NTag, { size: "small", bordered: false, type: !m.library_slug ? "default" : m.customized ? "warning" : "success" },
       () => t(!m.library_slug ? "device_models.src_custom" : m.customized ? "device_models.src_edited" : "device_models.src_library")) },
@@ -152,15 +176,24 @@ const editing = ref<DeviceModel | null>(null);
 const saving = ref(false);
 const blank = () => ({ manufacturer: "", model: "", part_number: "", device_type: null as string | null, u_height: 1 as number | null,
   depth: null as string | null, weight_kg: null as number | null, planning_w: null as number | null, notes: "",
-  ports: "", power: "", outlets: "" });
+  ports: "", power: "", outlets: "", bays: "" });
 const form = ref(blank());
+/** 規格沒列電源時，套用會照電源插槽建立的電源埠 */
+/** 規劃用電的來源；填的數字跟型號庫不同就提醒不會跟著更新 */
+const wattsHint = computed(() => {
+  const c = editing.value?.components;
+  if (!c?.watts) return "";
+  if (form.value.planning_w !== c.watts) return t("device_models.watts_own", { w: c.watts });
+  return t(c.watts_from === "spec" ? "device_models.watts_spec" : "device_models.watts_psu");
+});
+const slotPower = computed(() => (editing.value ? powerOf({ ...editing.value.components, power: [] }) : []));
 let before = blank();
 function openEdit(m: DeviceModel | null) {
   editing.value = m;
   form.value = m ? {
     manufacturer: m.manufacturer, model: m.model, part_number: m.part_number ?? "", device_type: m.device_type, u_height: m.u_height,
     depth: m.full_depth == null ? null : m.full_depth ? "full" : "half", weight_kg: m.weight_kg, planning_w: m.planning_w,
-    notes: m.notes ?? "", ports: formatPorts(m.components.ports), power: formatPower(m.components.power), outlets: formatPower(m.components.outlets),
+    notes: m.notes ?? "", ports: formatPorts(m.components.ports), power: formatPower(m.components.power), outlets: formatPower(m.components.outlets), bays: formatBays(m.components.bays),
   } : blank();
   before = { ...form.value };
   showEdit.value = true;
@@ -174,12 +207,14 @@ async function save() {
     planning_w: f.planning_w, notes: f.notes.trim() || null,
   };
   // 連接埠文字沒動就不送：型號庫的名稱可能有逗號，讀回來再寫會走樣
-  if (f.ports !== before.ports || f.power !== before.power || f.outlets !== before.outlets) {
-    const parsed = { ports: parsePorts(f.ports), power: parsePower(f.power), outlets: parsePower(f.outlets) };
+  const old = editing.value?.components, same = (k: "ports" | "power" | "outlets" | "bays") => f[k] === before[k];
+  if (!same("ports") || !same("power") || !same("outlets") || !same("bays")) {
+    const parsed = { ports: parsePorts(f.ports), power: parsePower(f.power), outlets: parsePower(f.outlets), bays: parseBays(f.bays, old?.bays) };
     for (const [k, r] of Object.entries(parsed)) {
       if (!r.ok) { msg.error(t("device_models.bad_line", { field: t(`device_models.${k}`), line: r.line }), long); return; }
     }
-    body.components = Object.fromEntries(Object.entries(parsed).map(([k, r]) => [k, r.ok ? r.items : []]));
+    const of = (k: "ports" | "power" | "outlets" | "bays") => (old && same(k) ? old[k] : (parsed[k] as { items: unknown[] }).items);
+    body.components = { ports: of("ports"), power: of("power"), outlets: of("outlets"), ...(same("bays") ? {} : { bays: of("bays") }) };
   }
   saving.value = true;
   try {
@@ -273,10 +308,7 @@ onMounted(() => { void loadStatus(); void refresh(); });
         <b>{{ t("device_models.library") }}</b>
         <span v-if="lib.installed">{{ t("device_models.lib_count", { n: lib.models.toLocaleString(), m: lib.manufacturers.toLocaleString() }) }}</span>
         <span v-else class="dm-bad">{{ t("device_models.lib_missing") }}</span>
-        <span v-if="lib.extra" class="dm-dim">{{ t("device_models.lib_extra", { n: lib.extra.toLocaleString() }) }}</span>
-        <span v-if="lib.commit_date" class="dm-dim">{{ t("device_models.lib_version", { d: fmtDate(lib.commit_date) }) }}</span>
-        <span v-if="lib.checked_at" class="dm-dim">{{ t("device_models.lib_checked", { d: fmtDateTime(lib.checked_at) }) }}</span>
-        <a :href="lib.project_url" target="_blank" rel="noopener" class="dm-link">netbox-community/devicetype-library</a>
+        <span v-if="lib.modules" class="dm-dim" data-testid="dm-lib-cards">{{ t("device_models.lib_modules", { n: lib.modules.toLocaleString() }) }}</span>
       </div>
       <n-space v-if="isAdmin" align="center" :wrap-item="false">
         <span>{{ t("device_models.auto_update") }}</span>
@@ -285,6 +317,20 @@ onMounted(() => { void loadStatus(); void refresh(); });
           <template #icon><n-icon><SyncIcon /></n-icon></template>{{ t("device_models.update_now") }}
         </n-button>
       </n-space>
+      <!-- 來源、日期與宣告併成一行小字 -->
+      <div class="dm-src dm-dim">
+        <span data-testid="dm-sources">{{ t("device_models.lib_sources") }}
+          <a :href="lib.project_url" target="_blank" rel="noopener" class="dm-link" title="netbox-community/devicetype-library">NetBox community</a> {{ lib.commit_date ? fmtDate(lib.commit_date) : "" }}<template v-if="lib.own_url">{{ t("device_models.lib_and") }}<a :href="lib.own_url" target="_blank" rel="noopener" class="dm-link" :title="`${lib.own_repo} ${lib.extra ? t('device_models.lib_extra', { n: lib.extra.toLocaleString() }) : ''}`">jt-ipam</a> {{ lib.own_date ?? "" }}</template></span>
+        <span v-if="lib.checked_at">{{ t("device_models.lib_checked", { d: fmtDateTime(lib.checked_at) }) }}</span>
+        <span data-testid="dm-own-drawings">{{ t("device_models.plate_own") }}</span>
+      </div>
+      <div v-if="lib.held_count || lib.kept" class="dm-held">
+        <n-button v-if="lib.held_count" text size="small" type="warning" data-testid="dm-held" @click="showHeld = true">
+          <template #icon><n-icon><WarnIcon /></n-icon></template>{{ t("device_models.held", { n: lib.held_count.toLocaleString() }) }}
+        </n-button>
+        <span v-if="lib.kept" class="dm-dim">{{ t("device_models.held_kept", { n: lib.kept.toLocaleString() }) }}</span>
+      </div>
+      <div v-if="lib.own_error" class="dm-err">{{ t("device_models.own_failed", { e: lib.own_error }) }}</div>
       <div v-if="lib.error" class="dm-err">{{ t("device_models.update_failed", { e: lib.error }) }}</div>
     </div>
 
@@ -333,16 +379,23 @@ onMounted(() => { void loadStatus(); void refresh(); });
       </div>
       <div class="dm-row">
         <n-form-item :label="t('device_models.weight_kg')"><n-input-number v-model:value="form.weight_kg" :min="0" :max="99999" clearable style="width: 100%" /></n-form-item>
-        <n-form-item :label="t('device_models.planning_w')"><n-input-number v-model:value="form.planning_w" :min="0" :max="1000000" clearable style="width: 100%" /></n-form-item>
+        <n-form-item :label="t('device_models.planning_w')"><n-input-number v-model:value="form.planning_w" :min="0" :max="1000000" clearable style="width: 100%" data-testid="dm-planning-w" />
+          <template v-if="wattsHint" #feedback>{{ wattsHint }}</template></n-form-item>
       </div>
       <n-form-item :label="t('device_models.ports')">
         <n-input v-model:value="form.ports" type="textarea" :rows="5" class="dm-mono" placeholder="GigabitEthernet1/0/[1-48], network, 1000base-t" />
         <template #feedback>{{ t("device_models.ports_hint") }}</template>
       </n-form-item>
-      <div class="dm-row" style="margin-top: 14px">
-        <n-form-item :label="t('device_models.power')"><n-input v-model:value="form.power" type="textarea" :rows="2" class="dm-mono" placeholder="PSU[1-2], 750" /></n-form-item>
+      <div class="dm-row" style="margin: 14px 0 6px; align-items: flex-start">
+        <n-form-item :label="t('device_models.power')"><n-input v-model:value="form.power" type="textarea" :rows="2" class="dm-mono" placeholder="PSU[1-2], 750" />
+          <template v-if="slotPower.length && !form.power.trim()" #feedback><span data-testid="dm-power-slots" :title="slotPower.map((p) => p.name).join(' / ')">{{ t("device_models.power_from_slots", { n: slotPower.length }) }}</span></template>
+        </n-form-item>
         <n-form-item :label="t('device_models.outlets')"><n-input v-model:value="form.outlets" type="textarea" :rows="2" class="dm-mono" placeholder="Outlet [1-8]" /></n-form-item>
       </div>
+      <n-form-item :label="t('device_models.bays')" style="margin-bottom: 14px">
+        <n-input v-model:value="form.bays" type="textarea" :rows="3" class="dm-mono" placeholder="PCIe [1-3], pcie, rear, lp" data-testid="dm-bays" />
+        <template #feedback>{{ t("device_models.bays_hint") }}</template>
+      </n-form-item>
       <n-form-item v-if="editing" :label="t('device_models.photos')">
         <div class="dm-photos">
           <span class="dm-dim" style="flex: 1 0 100%">{{ t("device_models.plate_hint") }} {{ t("device_models.plate_notice") }}</span>
@@ -350,7 +403,7 @@ onMounted(() => { void loadStatus(); void refresh(); });
             <span>{{ s.label }}</span>
             <div class="dm-photo__box">
               <ModelPhoto v-if="s.has" :model-id="editing.id" :side="s.side" :version="editing.updated_at" />
-              <ModelFaceplate v-else :model="editing" :side="s.side" style="max-height: 170px" />
+              <ModelFaceplate v-else :model="editing" :side="s.side" :fit="['100%', '170px']" />
             </div>
             <n-space :size="6">
               <n-upload :show-file-list="false" :default-upload="false" accept="image/png,image/jpeg,image/webp" @change="onPickFile(s.side, $event)">
@@ -368,6 +421,18 @@ onMounted(() => { void loadStatus(); void refresh(); });
     <n-space justify="end">
       <n-button @click="showEdit = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}</n-button>
       <n-button type="primary" :loading="saving" data-testid="dm-save" @click="save"><template #icon><n-icon><SaveIcon /></n-icon></template>{{ t("common.save") }}</n-button>
+    </n-space>
+  </n-modal>
+
+  <plate-zoom :model="zoom" @close="zoom = null" />
+
+  <n-modal v-model:show="showHeld" preset="card" style="width: min(860px, 96vw)">
+    <template #header><span class="dm-title"><n-icon :size="20"><WarnIcon /></n-icon>{{ t("device_models.held_title") }}</span></template>
+    <p class="dm-dim" style="margin: 0 0 10px">{{ t("device_models.held_hint") }}</p>
+    <n-data-table :columns="heldCols" :data="lib?.held ?? []" :bordered="false" size="small" :pagination="pgHeld" :scroll-x="640"
+                  :row-key="(r: HeldModel) => r.slug" data-testid="dm-held-table" />
+    <n-space justify="end" style="margin-top: 12px">
+      <n-button @click="showHeld = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.close") }}</n-button>
     </n-space>
   </n-modal>
 
@@ -395,6 +460,14 @@ onMounted(() => { void loadStatus(); void refresh(); });
 .dm-lib__main { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .dm-dim { font-size: 12px; opacity: .65; }
 .dm-bad { color: #d03050; }
+:deep(.dm-pic) { width: 170px; height: 44px; display: flex; align-items: center; padding: 0; border: 0; background: none; color: inherit; cursor: zoom-in; }
+.dm-src { opacity: 1; }
+.dm-src > span { opacity: .7; }
+.dm-src .dm-link { font-size: inherit; }
+:deep(.dm-count) { color: var(--primary-color, #18a058); font-weight: 600; text-decoration: none; padding: 4px 6px; margin-right: -6px; }
+:deep(.dm-count:hover) { text-decoration: underline; }
+.dm-src { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 2px 18px; align-items: baseline; }
+.dm-held { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .dm-err { flex: 1 0 100%; font-size: 12px; color: #d03050; overflow-wrap: anywhere; }
 .dm-link { font-size: 12px; color: var(--primary-color, #18a058); text-decoration: none; }
 .dm-link:hover { text-decoration: underline; }

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import ipaddress
-import re
 import uuid
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit, urlunsplit
@@ -32,9 +31,7 @@ from app.schemas.device import (
     Lifecycle,
 )
 from app.services.custom_field import CustomFieldError, validate_custom_fields
-
-#: BMC 的主機名稱（同 device_kind_knowledge 的判讀）：關係鏈沒設主要 IP 時排在後面
-_BMC_HOST = re.compile(r"\b(?:idrac|ilo|ipmi|bmc|drac|xcc|imm|cimc|irmc)\b", re.I)
+from app.services.mgmt_link import is_bmc_name, links_for
 
 router = APIRouter(prefix="/devices", tags=["devices"])
 
@@ -342,6 +339,7 @@ async def list_devices(
     location_id: uuid.UUID | None = Query(None),
     rack_id: uuid.UUID | None = Query(None),
     subnet_id: uuid.UUID | None = Query(None),
+    model_id: Annotated[uuid.UUID | None, Query()] = None,
     lifecycle: Annotated[Lifecycle | None, Query()] = None,
     due: Annotated[Literal["soon", "expired", "missing"] | None, Query()] = None,
     q: Annotated[str | None, Query(max_length=128)] = None,
@@ -392,6 +390,8 @@ async def list_devices(
         cstmt = cstmt.where(Device.location_id == location_id)
     if rack_id is not None:
         stmt = stmt.where(Device.rack_id == rack_id); cstmt = cstmt.where(Device.rack_id == rack_id)
+    if model_id is not None:                              # 型號頁的「裝置數」點進來
+        stmt = stmt.where(Device.device_model_id == model_id); cstmt = cstmt.where(Device.device_model_id == model_id)
     if subnet_id is not None:
         # 「這個網段裡有哪些裝置」——「某某網段要停電維護，會影響誰」這種問題的第一步。
         # 用 EXISTS 而非 JOIN：一台裝置在同一個網段可能有多個 IP，JOIN 會讓它重複出現。
@@ -532,7 +532,7 @@ async def get_device_relations(
     if ip is None and linked:
         # 沒設主要 IP：主機名稱像 BMC（iDRAC／iLO／IPMI…）的排後面，其餘照位址排（10-23 客戶：
         # 伺服器的作業系統 IP 與 iDRAC 都連到同一台，以前 limit(1) 沒排序，關係圖抓到 iDRAC）
-        ip = min(linked, key=lambda a: (bool(_BMC_HOST.search(re.sub(r"[-_.]", " ", a.hostname or ""))),
+        ip = min(linked, key=lambda a: (is_bmc_name(a.hostname),
                                         ipaddress.ip_address(str(a.ip).split("/")[0])))
     if ip is not None:
         # 這台所有的 IP（客戶 11-02：一台伺服器常有好幾個網段＋iDRAC 的管理網段）—— 卡片點下去列出來，
@@ -543,7 +543,7 @@ async def get_device_relations(
         if ip.id not in {a.id for a in shown} and (vis is None or ip.subnet_id in vis):
             shown.append(ip)   # 主要 IP 沒有連到本裝置（device_id 是別的）時也列在第一個
         shown.sort(key=lambda a: (a.id != ip.id,
-                                  bool(_BMC_HOST.search(re.sub(r"[-_.]", " ", a.hostname or ""))),
+                                  is_bmc_name(a.hostname),
                                   ipaddress.ip_address(str(a.ip).split("/")[0])))
         cidrs = {sid: str(c) for sid, c in (await session.execute(
             select(Subnet.id, Subnet.cidr).where(Subnet.id.in_({a.subnet_id for a in shown if a.subnet_id})))).all()}  # bounded: subnets of one device's IPs
@@ -600,6 +600,7 @@ async def get_device(
         d.is_virtual = True
     from app.services.device_groups import summaries as _group_summaries
     d.group = (await _group_summaries(session, [obj])).get(obj.id)
+    d.mgmt_links = await links_for(session, _user, obj)
     return d
 
 

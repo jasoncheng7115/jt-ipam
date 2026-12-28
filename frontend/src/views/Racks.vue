@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, ref, watch } from "vue";
+import { computed, h, nextTick, onMounted, ref, watch } from "vue";
 import { WIDTH_PARTS, spanFor, slotFor, posFor, rackDefaults, usesLevels, boardDefault, rackPixelHeight, levelEditOrder, slotNotation, RACK_FLOOR_MM } from "@/utils/rackSlots";
 import { FINISHES } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
@@ -27,8 +27,7 @@ import {
 import { NIcon } from "naive-ui";
 import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, LocationsIcon, PinIcon, CheckIcon, CopyIcon, RestoreIcon, ReservedIcon, SearchIcon, SettingsIcon } from "@/icons";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
-import { exportRacksSvg, exportRacksPng, exportRacksDrawio, type RackNameAlign } from "@/utils/rackGraphicsExport";
-import { getRackNameAlign } from "@/api/basic";
+import { exportRacksSvg, exportRacksPng, exportRacksDrawio } from "@/utils/rackGraphicsExport";
 import { usePinned } from "@/composables/usePinned";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { useRoute, useRouter } from "vue-router";
@@ -36,6 +35,8 @@ import { apiClient, apiErrMsg } from "@/api/client";
 import RackDiagram from "@/components/RackDiagram.vue";
 import RackPowerCard from "@/components/RackPowerCard.vue";
 import RackRoomToolbar from "@/components/RackRoomToolbar.vue";
+import { hasGroups, withoutGroups } from "@/utils/rackGroups";
+import { usePlateStyle } from "@/composables/usePlateStyle";
 import RackSpaceModal from "@/components/RackSpaceModal.vue";
 import RackReservationModal, { type ReservationDraft } from "@/components/RackReservationModal.vue";
 import { listReservations, type Reservation } from "@/api/rackSpace";
@@ -116,8 +117,13 @@ watch(roomZoom, (v) => {
 const mergedHasRear = computed(() =>
   roomDiagrams.value.some((d: any) => (d.devices || []).some((x: any) => x.rack_face === "rear")));
 const roomFocus = ref<RD | null>(null);   // 在平面圖上點選的機櫃 → 顯示其 U 位
+const roomFocusEl = ref<HTMLElement | null>(null);
 async function onRoomRackSelect(rackId: string) {
-  try { roomFocus.value = await getRackDiagram(rackId); }
+  try {
+    roomFocus.value = await getRackDiagram(rackId);
+    await nextTick();                              // 平面圖比較高，U 位圖在下面：捲到看得到
+    roomFocusEl.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   catch (e) { msg.error(apiErrMsg(e)); }
 }
 const rows = ref<Rack[]>([]);
@@ -585,7 +591,6 @@ watch(() => route.query.rack, (v) => {
 });
 
 // 合併卡圖形匯出沿用全域「機櫃名稱對齊」偏好（與 RackDiagram 一致）
-const mergedNameAlign = ref<RackNameAlign>("left");
 
 onMounted(async () => {
   void loadEmbedCfg();
@@ -593,7 +598,6 @@ onMounted(async () => {
   // 不要再套用「預設機房」的整排檢視，否則等於沒帶到。
   const wanted = String(route.query.rack ?? "");
 
-  void getRackNameAlign().then((a) => { mergedNameAlign.value = a as RackNameAlign; });
   // 先 refresh() 把所有機櫃載進 rows（loadRoom 依賴它過濾該機房的機櫃，
   // 否則「機櫃示意圖」會誤判此機房尚無機櫃）。refresh 可能先預設第一個機櫃。
   await refresh();
@@ -810,6 +814,7 @@ const mergedExportOptions = computed(() => [
   { label: "Markdown (.md)", key: "md" },
   { label: t("export.fmt_txt"), key: "txt" },
 ]);
+const { showGroups, nameAlign } = usePlateStyle();
 const { exporting: mergedExporting, run: runMergedExport } = useExportBusy();
 function onMergedExport(key: string) { void runMergedExport(() => doMergedExport(key)); }
 function doMergedExport(key: string) {
@@ -817,14 +822,14 @@ function doMergedExport(key: string) {
     if (!roomDiagrams.value.length) return;
     // 文案（「9 層」「頂」）在這裡翻好再交給匯出器 —— utils 不碰 i18n
     const diags = roomDiagrams.value.map((d: any) => ({
-      ...d, rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"),
+      ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"),
     }));
     const fname = "room-racks";
     // 對齊基準是**像素**（層架的列高是機櫃的好幾倍），匯出器也照像素算
     const al = maxRoomU.value;
-    if (key === "svg") exportRacksSvg(diags, al, mergedNameAlign.value, fname);
-    else if (key === "png") exportRacksPng(diags, al, mergedNameAlign.value, fname);
-    else exportRacksDrawio(diags, al, mergedNameAlign.value, fname);
+    if (key === "svg") exportRacksSvg(diags, al, nameAlign.value, fname);
+    else if (key === "png") exportRacksPng(diags, al, nameAlign.value, fname);
+    else exportRacksDrawio(diags, al, nameAlign.value, fname);
     return;
   }
   if (!["csv", "xlsx", "ods", "md", "txt"].includes(key)) return;
@@ -914,10 +919,11 @@ function doMergedExport(key: string) {
             <span>{{ t("racks.floor_plan") }}</span>
           </n-space>
         </template>
-        <rack-floor-plan :location-id="roomId" :can-edit="isAdmin" @select="onRoomRackSelect" />
+        <rack-floor-plan :location-id="roomId" :can-edit="isAdmin" :title="locations.find((l) => l.id === roomId)?.name" @open="onRoomRackSelect" />
       </n-card>
 
-      <!-- 在平面圖上點選的機櫃 → 顯示其 U 位 -->
+      <!-- 在平面圖上打開的機櫃 → 顯示其 U 位 -->
+      <div ref="roomFocusEl" style="scroll-margin-top: 72px" />
       <n-card v-if="roomFocus" style="margin-bottom: 16px" :bordered="false" content-style="padding:0">
         <n-space justify="end" style="margin-bottom: 6px">
           <n-button size="tiny" quaternary @click="roomFocus = null"><template #icon><n-icon><CancelIcon /></n-icon></template>
@@ -934,17 +940,16 @@ function doMergedExport(key: string) {
           <!-- 合併單卡：所有機櫃排進同一張卡（去各櫃外框，加小標題） -->
           <n-card v-if="mergedView" :title="t('racks.merged_title')">
             <!-- 控制元件放在卡片內文最上方（標題列不放控制元件） -->
-            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos"
+            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos" :has-groups="roomDiagrams.some(hasGroups)"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
             <div class="rack-row">
               <div v-for="d in roomDiagrams" :key="d.rack_id" class="merged-rack">
-                <div class="merged-rack__name">
-                  {{ d.name }}<span class="merged-rack__u">{{ rowsText(d.u_height, (d as any).kind) }}</span>
-                </div>
                 <rack-diagram :diagram="d" :show-legend="false" :editable="isAdmin"
                               :floor-align-to="maxRoomU" :face="mergedFace" :shared-zoom="roomZoom" :controls="false"
                               @measured="onRackMeasured" @update:face="mergedFace = $event"
-                              bare @pick-empty="onPickEmpty" @pick-reservation="onPickReservation" />
+                              bare @pick-empty="onPickEmpty" @pick-reservation="onPickReservation">
+                  <template #name><span class="merged-rack__name" data-testid="merged-rack-name">{{ d.name }}<span class="merged-rack__u">{{ rowsText(d.u_height, (d as any).kind) }}</span></span></template>
+                </rack-diagram>
               </div>
             </div>
             <div class="rack-legend-shared">
@@ -954,7 +959,7 @@ function doMergedExport(key: string) {
           </n-card>
           <!-- 各自一張卡片（預設） -->
           <template v-else>
-            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos"
+            <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos" :has-groups="roomDiagrams.some(hasGroups)"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
             <div class="rack-row">
               <rack-diagram v-for="d in roomDiagrams" :key="d.rack_id" :diagram="d"
@@ -1326,6 +1331,7 @@ function doMergedExport(key: string) {
 /* 合併單卡模式：每櫃一欄（小標題 + bare 機櫃圖），共用外層卡片 */
 .merged-rack { display: flex; flex-direction: column; }
 .merged-rack__name {
+  display: block;
   font-weight: 600;
   font-size: 13px;
   margin-bottom: 6px;

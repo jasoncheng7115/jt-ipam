@@ -17,12 +17,11 @@ function pattern(name: string): RegExp | null {
   return new RegExp(`^${body}$`, "i");
 }
 export function parseCatalog(raw: string): Entry[] {
-  const parts = new Map<string, string>(), fill = (s: string) => s.replace(/@(\w+)/g, (m, k: string) => parts.get(k) ?? m);
-  const out: Entry[] = [];
-  for (const line of raw.split("\n")) {
-    if (!line.trim() || line.startsWith("#")) continue;
-    const def = /^@(\w+) = (.*)$/.exec(line);
-    if (def) { parts.set(def[1], fill(def[2].trim())); continue; }
+  const parts = new Map<string, string>(), fill = (s: string) => s.replace(/(?<!\w)@(\w+)/g, (m, k: string) => parts.get(k) ?? m);
+  const out: Entry[] = [], lines = raw.split("\n").filter((l) => l.trim() && !l.startsWith("#")), DEF = /^@(\w+) = (.*)$/;
+  for (const l of lines) { const def = DEF.exec(l); if (def) parts.set(def[1], fill(def[2].trim())); }      // 片段先收齊：可以寫在用到它的行後面
+  for (const line of lines) {
+    if (DEF.test(line)) continue;
     const col = line.split(" ; ").map((x) => x.trim()), [name, size, look, front, rear] = col.length < 4 ? [col[0], "", "", col[1] === "=" ? "" : col[1], col[2] ?? ""] : col;
     out.push({ name, size, look, front: fill(front), rear: fill(rear ?? ""), match: pattern(name) });
   }

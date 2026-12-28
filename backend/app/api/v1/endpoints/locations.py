@@ -33,6 +33,7 @@ from app.schemas.location import (
     RackRead,
     RackUpdate,
 )
+from app.services import floor_layout
 from app.services.permission import get_object_permission, has_permission
 
 router = APIRouter(tags=["locations"])
@@ -252,10 +253,12 @@ async def update_location(
         raise HTTPException(404, detail="Location not found")
     before = {"name": obj.name, "address": obj.address}
     changes = payload.model_dump(exclude_unset=True)
+    old_room = floor_layout.room_of(obj)
     if changes.get("customer_id") != obj.customer_id:
         await require_visible(session, user, "customer", changes.get("customer_id"), not_found="customer not found")
     for k, v in changes.items():
         setattr(obj, k, v)
+    await floor_layout.keep_absolute(session, obj, old_room)
     await append_audit(
         session,
         actor_user_id=str(user.id),
@@ -378,27 +381,52 @@ async def delete_floorplan(
         await session.commit()
 
 
-async def _layout_revision(session: AsyncSession, location_id: uuid.UUID) -> str:
-    """平面配置目前的版本：底圖＋這個機房每個機櫃的座標算出來（不另存欄位）。兩個入口（機房詳情、機櫃頁）
-    編輯同一份資料，存檔時比對這個值，別人剛存過就不會被靜靜蓋掉（交接包 physical-v1.2 第 10 節）。"""
-    import hashlib
-    import json
-    loc = await session.get(Location, location_id)
-    rows = (await session.execute(
-        select(Rack.id, Rack.pos_x, Rack.pos_y, Rack.pos_rot, Rack.pos_w, Rack.pos_h)
-        .where(Rack.location_id == location_id).order_by(Rack.id))).all()
-    data = [loc.floor_plan_path if loc else None, [[str(r[0]), *[None if v is None else str(v) for v in r[1:]]] for r in rows]]
-    return hashlib.sha256(json.dumps(data).encode()).hexdigest()[:32]
-
-
 @router.get("/locations/{location_id}/layout",
             dependencies=[Depends(require_object_perm("location", "read", path_param="location_id"))])
-async def get_layout_revision(
+async def get_layout(
     location_id: uuid.UUID, session: Annotated[AsyncSession, Depends(get_session)],
-) -> dict[str, str]:
+) -> dict[str, Any]:
+    """平面配置：版本、房間大小、房間物件、底圖透明度（機櫃的座標在 /racks）。"""
+    loc = await session.get(Location, location_id)
+    if loc is None:
+        raise HTTPException(404, detail="Location not found")
+    return {"revision": await floor_layout.revision(session, location_id), "room": floor_layout.room_of(loc),
+            "objects": loc.floor_objects or [], "plan_opacity": loc.floor_plan_opacity,
+            "has_floor_plan": bool(loc.floor_plan_path)}
+
+
+@router.get("/locations/{location_id}/floor-stats",
+            dependencies=[Depends(require_object_perm("location", "read", path_param="location_id"))])
+async def get_floor_stats(
+    location_id: uuid.UUID, user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, Any]:
+    """平面圖上每個機櫃的狀態：使用率、裝置數、規劃電力、離線與異常。只算這個帳號看得到的。"""
+    from app.services import location_summary as ls
     if await session.get(Location, location_id) is None:
         raise HTTPException(404, detail="Location not found")
-    return {"revision": await _layout_revision(session, location_id)}
+    return await floor_layout.stats(session, user, await ls.scope(session, user, location_id))
+
+
+async def _apply_room(session: AsyncSession, location_id: uuid.UUID, payload: RackPositionsUpdate) -> dict[str, Any]:
+    """房間大小、物件、底圖透明度：有帶的才改，回傳實際改了什麼（稽核用；物件只記數量，內容可能上百個）。"""
+    given = payload.model_fields_set & {"room", "objects", "plan_opacity"}
+    loc = await session.get(Location, location_id) if given else None
+    if loc is None:
+        return {}
+    changes: dict[str, Any] = {}
+    if "room" in given:
+        size = (payload.room.width_mm, payload.room.depth_mm) if payload.room else (None, None)
+        if size != (loc.room_width_mm, loc.room_depth_mm):
+            loc.room_width_mm, loc.room_depth_mm = size
+            changes["room_mm"] = list(size)
+    if "objects" in given:
+        objects = [o.model_dump(mode="json") for o in payload.objects or []]
+        if objects != (loc.floor_objects or []):
+            changes["floor_objects"] = [len(loc.floor_objects or []), len(objects)]
+            loc.floor_objects = objects
+    if "plan_opacity" in given and payload.plan_opacity != loc.floor_plan_opacity:
+        loc.floor_plan_opacity = changes["floor_plan_opacity"] = payload.plan_opacity
+    return changes
 
 
 @router.put("/locations/{location_id}/rack-positions",
@@ -412,11 +440,12 @@ async def set_rack_positions(
 ) -> dict[str, Any]:
     """設定此機房內機櫃在平面圖上的座標（0..1）。positions 視為「完整擺放狀態」：
     清單內的設座標，清單外（此機房的其他機櫃）一律清空座標 → 對應前端的「移除擺放」。
-    只動屬於此 location 的機櫃。帶 revision 時先比對：別人剛存過 → 409，不蓋掉。"""
+    只動屬於此 location 的機櫃。帶 revision 時先比對：別人剛存過 → 409，不蓋掉。
+    room、objects、plan_opacity 有帶才改（座標已經是新房間的 0..1，不再換算）。"""
     if payload.revision is not None:
         # 鎖住機房那一列：兩筆存檔排隊，比對才準
         await session.execute(select(Location.id).where(Location.id == location_id).with_for_update())
-        if payload.revision != await _layout_revision(session, location_id):
+        if payload.revision != await floor_layout.revision(session, location_id):
             raise HTTPException(409, detail=ui_detail(
                 "floorplan_conflict", "平面配置剛被別人改過，請重新載入後再調整"))
     racks = {
@@ -439,17 +468,19 @@ async def set_rack_positions(
             r.pos_rot = 0
             r.pos_w, r.pos_h = None, None
             updated += 1
-    if updated:
+    changes: dict[str, Any] = {"rack_positions": updated} if updated else {}
+    changes |= await _apply_room(session, location_id, payload)
+    if changes:
         await append_audit(
             session, actor_user_id=str(user.id),
             actor_ip=request.client.host if request.client else None,
             actor_user_agent=request.headers.get("user-agent"),
             object_type="location", object_id=str(location_id), action="update",
-            diff={"changes": {"rack_positions": updated}},
+            diff={"changes": changes},
             request_id=getattr(request.state, "request_id", None),
         )
         await session.commit()
-    return {"updated": updated, "revision": await _layout_revision(session, location_id)}
+    return {"updated": updated, "revision": await floor_layout.revision(session, location_id)}
 
 
 # ─────────────────── Racks ───────────────────

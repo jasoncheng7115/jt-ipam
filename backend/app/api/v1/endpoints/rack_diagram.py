@@ -90,11 +90,15 @@ class RackDeviceSlot(StrictModel):
     rack_vslot_span: int = RACK_SLOTS
     rack_ears: bool = True
     front_bezel: bool | None = None      # 可拆的前蓋板：None＝照型號預設
+    front_layout: str | None = None      # 硬碟配置：None＝照型號預設
+    rear_layout: str | None = None
     # 裝置群組（堆疊／HA／叢集）：{id, name, kind, role, order, total, elsewhere: [{rack_id, rack_name, count}],
     # unracked}；機櫃圖把同組成員用同色括線標起來，別的機櫃還有成員就標出來
     group: dict[str, Any] | None = None
     # 連了型號：{id, full_depth, front, rear（這一面有沒有上傳照片）}（GET /device-models/{id}/image/front）；畫面用照片代替色塊
     photo: dict[str, Any] | None = None
+    # 裝了哪些擴充卡：[{id, bay_key, kind, height, name, ports: [{type, media}]}]，設備圖把卡畫在插槽裡
+    cards: list[dict[str, Any]] = []
 
 
 class RackReservationSlot(StrictModel):
@@ -248,6 +252,8 @@ async def rack_diagram(
 
     group_info = await _group_info(session, devices, rack_id)
     photos = await _photos(session, devices)
+    from app.services.device_cards import cards_of_many
+    cards = await cards_of_many(session, {d.id for d in devices if d.device_model_id})      # 一次查完整座機櫃
     from app.services.rack_space import reservations_of
     reserved = await reservations_of(session, [rack_id])
     slots: list[RackDeviceSlot] = []
@@ -308,9 +314,10 @@ async def rack_diagram(
                 rack_slot_span=span,
                 rack_vslot=int(getattr(d, "rack_vslot", 0) or 0),
                 rack_vslot_span=int(getattr(d, "rack_vslot_span", RACK_SLOTS) or RACK_SLOTS),
-                rack_ears=d.rack_ears, front_bezel=d.front_bezel,
+                rack_ears=d.rack_ears, front_bezel=d.front_bezel, front_layout=d.front_layout, rear_layout=d.rear_layout,
                 group=group_info.get(d.id),
                 photo=photos.get(d.device_model_id) if d.device_model_id else None,
+                cards=cards.get(d.id, []),
             )
         )
 

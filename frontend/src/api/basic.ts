@@ -117,10 +117,15 @@ export async function deleteVRF(id: string): Promise<void> {
 }
 
 // Device
+/** 遠端管理介面（iDRAC、iLO、IPMI、vPro…）的連結；ip_id 有值＝從 IP 記錄對到的。 */
+export interface DeviceMgmtLink {
+  url: string; text: string; hostname?: string | null; source: "manual" | "ip"; ip_id: string | null;
+  kind: "idrac" | "ilo" | "xcc" | "cimc" | "irmc" | "ipmi" | "amt" | "kvm" | "other";
+}
 export type DeviceLifecycle = "planned" | "active" | "stock" | "retired";
 export type DeviceDue = "soon" | "expired" | "missing";
 export interface DeviceAssetFields {
-  rack_ears?: boolean; front_bezel?: boolean | null; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
+  rack_ears?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
   purchased_on?: string | null; warranty_until?: string | null; support_until?: string | null;
 }
 export interface Device {
@@ -141,7 +146,7 @@ export interface Device {
   /** 裝置型號（/device-models）；null＝沒有連型號 */
   device_model_id?: string | null;
   /** 資產生命週期；日期是 YYYY-MM-DD */
-  rack_ears?: boolean; front_bezel?: boolean | null; lifecycle: DeviceLifecycle; asset_tag: string | null;
+  rack_ears?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; mgmt_links?: DeviceMgmtLink[] | null; lifecycle: DeviceLifecycle; asset_tag: string | null;
   purchased_on: string | null; warranty_until: string | null; support_until: string | null;
   /** 裝置群組（堆疊／HA／叢集）摘要；不在群組裡是 null */
   group?: DeviceGroupSummary | null;
@@ -157,7 +162,7 @@ export interface DeviceGroupSummary {
 }
 export async function listDevices(
   params?: { page?: number; pageSize?: number; q?: string; subnetId?: string | null;
-            lifecycle?: DeviceLifecycle | null; due?: DeviceDue | null },
+            lifecycle?: DeviceLifecycle | null; due?: DeviceDue | null; modelId?: string | null },
 ): Promise<Paginated<Device>> {
   const { data } = await apiClient.get<Paginated<Device>>("/api/v1/devices", {
     params: {
@@ -168,6 +173,7 @@ export async function listDevices(
       q: params?.q || undefined,
       subnet_id: params?.subnetId || undefined,
       lifecycle: params?.lifecycle || undefined, due: params?.due || undefined,
+      model_id: params?.modelId || undefined,
     },
   });
   return data;
@@ -247,6 +253,8 @@ export interface Location {
   address: string | null; latitude: number | null; longitude: number | null;
   description: string | null;
   floor_plan_path: string | null;
+  /** 房間寬、深（mm）：平面圖依這個畫成真實比例；null＝沒設定 */
+  room_width_mm: number | null; room_depth_mm: number | null;
   rack_count?: number; device_count?: number;
   created_at: string; updated_at: string;
 }

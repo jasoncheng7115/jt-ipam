@@ -10,12 +10,15 @@ import DeviceLibraryBrowser from "@/components/DeviceLibraryBrowser.vue";
 import { CheckIcon, ListIcon, SearchIcon } from "@/icons";
 import { browseLibrary, detectDeviceModel, getDeviceModel, listDeviceModels, type DetectFrom, type DetectResult, type DeviceModel, type LibraryEntry } from "@/api/deviceModels";
 import { apiErrMsg } from "@/api/client";
+import { powerOf } from "@/faceplate/slots";
 
 export interface PickedModel {
   /** 站台已有的型號；還沒選用過的只有 slug */
   id: string | null; slug: string | null; manufacturer: string; model: string; part_number: string | null;
   u_height: number; weight_kg: number | null; planning_w: number | null; device_type: string | null;
   ports: number; power: number; outlets: number;
+  /** 電源可抽換、規格只列插槽：`power` 是插槽數，實際裝幾顆由使用者決定 */
+  powerSlots: boolean;
 }
 const props = defineProps<{
   /** 給了就多一個「自動偵測」：依這台設備的整合資料找型號 */
@@ -36,10 +39,11 @@ const keyOf = (m: PickedModel) => (m.id ? `m:${m.id}` : `l:${m.slug}`);
 const fromSite = (m: DeviceModel): PickedModel => ({
   id: m.id, slug: m.library_slug, manufacturer: m.manufacturer, model: m.model, part_number: m.part_number, u_height: m.u_height,
   weight_kg: m.weight_kg, planning_w: m.planning_w, device_type: m.device_type,
-  ports: m.components.ports.length, power: m.components.power.length, outlets: m.components.outlets.length });
+  ports: m.components.ports.length, power: powerOf(m.components).length, outlets: m.components.outlets.length,
+  powerSlots: !m.components.power.length && powerOf(m.components).length > 0 });
 const fromLibrary = (e: LibraryEntry): PickedModel => ({
   id: null, slug: e.slug, manufacturer: e.manufacturer, model: e.model, part_number: e.part_number, u_height: e.u_height,
-  weight_kg: e.weight_kg, planning_w: null, device_type: null, ports: e.ports, power: e.power, outlets: e.outlets });
+  weight_kg: e.weight_kg, planning_w: e.planning_w ?? null, device_type: null, ports: e.ports, power: e.power, outlets: e.outlets, powerSlots: !!e.power_from_slots });
 
 let seq = 0;
 let timer: ReturnType<typeof setTimeout> | null = null;

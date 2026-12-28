@@ -4,6 +4,114 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.36] - 2026-12-28
+
+### Added
+- **Floor plan redesigned** (migration 0280): it no longer needs a background image. Enter the width and depth of the room and racks are drawn at their real size and direction.
+  - **To scale**: a 60 cm floor grid, rulers in metres, and the distance to the neighbours in centimetres while dragging. The background image is optional and its opacity can be set. On existing plans with an image the racks stay where they are, and change to their real size once the room size is filled in.
+  - **See the state at a glance**: colour racks by space used, power load, problems or type, with a legend. Racks with offline devices or alerts always show the number.
+  - **Find a device**: type a rack or device name and the matching racks light up. Point at a rack for the key figures, click it for a summary, then "Open rack".
+  - **Easier editing**: zoom with the wheel or two fingers, move several racks together, align, distribute, line up, type an angle, nudge with the arrow keys, undo and redo. Overlapping racks get a red outline.
+  - **Automatic arrangement**: set the racks per row and the aisle width to place them all front to front, mark cold and hot aisles, and enlarge the room when they do not fit.
+  - **Room objects**: doors, walls, columns, cooling, power panels, UPS units, cold and hot aisles and text.
+  - **Export and print**: PNG, SVG or straight to the printer, with a title and legend.
+  - **Phones**: zoom, tap for the summary, and place, drag and rotate racks.
+- **Devices can record their expansion cards** (migration 0277): the device page has an "Expansion slots" panel with the card in every slot, its ports and where their cables go. Installing, removing, replacing and moving cards is for administrators only for now.
+  - **Choosing a card**: common cards (used at this site, and built-in network, BOSS, SAS and graphics cards), the library, or a quick custom card (number of ports and connector).
+  - **See the effects first**: which ports will be created, renamed or deleted and which cables are affected, before anything is changed.
+  - **Map existing ports**: ports the system already has can be mapped to the card and keep their names. Ports of the same name are mapped automatically, and consecutive MAC addresses are offered as a suggestion.
+  - **Cables never disappear silently**: removing a card keeps connected ports and their cables unless "Delete the cables too" is chosen. When a card is moved or replaced, cables stay with the same socket.
+  - **Integrations do not delete the ports of a card**: LibreNMS, Hyper-V and cable inference skip them when they clear old ports.
+- **Cards in the device drawings**: the slots of the Dell PowerEdge R640, R740 and R750, HPE DL380 Gen10 and Cisco Catalyst 9300 and 9200 were redrawn where they are on the real device, and show the installed cards, in racks too. Point at a socket to see its port and the other end.
+- **Slots can be edited in a model**: write one slot per line for your own models, and cards can then be installed in the devices.
+- **Drawings for about 3,860 more models**: rack models that are still laid out from their specifications drop from about 2,700 to 13. Desktop devices, mini PCs, DIN rail devices, power strips, UPS units, NAS, tower servers, blade modules and mainboards are drawn as well, except for about 45 models without a usable picture. Cameras, access points, phones and printers keep the drawing of their shape.
+  - **Desktop devices**: routers, switches and firewalls of TP-Link, Ubiquiti, MikroTik, AVM FRITZ!Box, DrayTek, D-Link, Cisco, Palo Alto, Netgear, Zyxel, Protectli, Peplink, Sophos and others in the colours and proportions of the real cases.
+  - **Arista, Extreme and Juniper**: front and rear redrawn after the real devices; the rear shows the fan modules in their colour (red, blue or orange marks the airflow).
+  - **Cisco**: the Catalyst 4500, 6500, 9400 and 9600 and Nexus 7000, 7700 and 9500 chassis, ISR, ASR, Firepower, ASA, the ME, industrial IE and 8000 series and Meraki MS130.
+  - **Servers and storage**: ASUS, AIC, Dell blade enclosures, Infortrend, IBM Storwize, TrueNAS, ASUSTOR, Hitachi VSP, Huawei Dorado, Dell Data Domain and HPE 3PAR.
+  - **Network and security**: HPE and Aruba, Juniper MX and PTX, H3C, Edgecore, UfiSpace, Palo Alto, Check Point, SonicWall, Opengear, Lantronix, MikroTik, TRENDnet, Ciena, Nokia, Eltex, FS, Brocade MLXe and Nexcom.
+  - **Industrial and chassis**: Rockwell, Avalue, Chenbro, SilverStone, Schweitzer Engineering Laboratories, Phoenix Contact and Advantech industrial PCs.
+  - **Power and remote management**: power strips, transfer switches and UPS units of APC, CyberPower, Vertiv, Raritan and Eaton, and WTI and Avocent console servers.
+  - **DIN rail and mini PCs**: Moxa, Siemens, Phoenix Contact, PLANET, EtherWAN, Allied Telesis, Rockwell ControlLogix, Shelly, LEX, Avalue and Shuttle.
+  - **Vertical power strips**: Raritan, APC, Server Technology, Panduit, Eaton and others with every outlet in its place.
+  - **Modules and boards**: blade servers, NetApp, HPE and Dell storage controllers, Supermicro nodes and mainboards, Raspberry Pi.
+- **Models with removable power supplies get their power ports**: for about 1,980 models, such as the Dell R740 and R750, Cisco C9300 and HPE DL380 Gen10, the specification lists power supply slots but no power supplies, so applying the model left nothing to attach a power cable to.
+  - **One power port per slot**: when choosing the model you can set the number that is actually fitted.
+  - **Devices that already exist**: edit the device, choose the model again and save to add the power ports. Devices that already have power ports get no extra ones.
+- **The library includes expansion cards and power modules** (migration 0276): about 2,160 network cards, switch uplink modules and power supplies, updated every week with the library. They prepare for the coming expansion card feature.
+  - **More detail about slots**: every slot records its kind, its position and whether it is full height or low profile. Models with an edited specification only get the slots; the rest stays as it is.
+  - **Offline updates**: library files exported by an older version can still be imported. To import a file exported by this version, upgrade the offline host first.
+- **The model library has two update sources**: the NetBox community library, and the jt-ipam project on GitHub.
+  - **No need to wait for an upgrade**: models and corrections newly added by jt-ipam arrive with the weekly check.
+  - **Updated separately**: when one source cannot be reached, the other is still updated. The Models page lists both sources with the date of their data.
+- **Click a device drawing to enlarge it**: on the Models page and in the library. The large view shows front and rear, and the front with its bezel when the model has one.
+- **Rack names line up with the rack**: in the room view and on the dashboard the name is centred over the rack body, regardless of the U numbers on the left and the group labels on the right; the rack thumbnail on a device page is always scaled to fit completely.
+- **Every device page shows the device drawing**: devices linked to a model show front and rear, with the expansion slots listed below when there are any.
+- **Open the remote management interface from the device page** (migration 0279): iDRAC, iLO, XCC, IPMI, Intel vPro and others; one click opens its web page in a new tab.
+  - **Enter it yourself**: "Remote management address" in the device form takes an IP address, a host name or a URL. Separate management networks that jt-ipam cannot reach, and addresses without a record, are fine.
+  - **Found automatically**: IP records that are clearly the management interface of the device are listed too, for example named `esx01-idrac` or `idrac-<service tag>`, or with the MAC address of its iDRAC port.
+  - **Elsewhere**: available as a column of the device list and in import and export; the IP change assessment points out devices that still hold the old address.
+- **Choose the drive bays of a server**: when a model is sold with several chassis (for example 24 × 2.5 in or 12 × 3.5 in), pick one above the drawing on the device page or in the edit window; the rack diagram follows.
+- **The device count on the Models page is a link**: it lists the devices that use the model.
+- **Thumbnail view when browsing the model library**: switch between list and thumbnails; the browser remembers the choice.
+- **Device drawings with measured positions**: each part can be placed where it was measured on the real device, and round or soft-cornered cases can be drawn.
+- **Weekly model library updates are checked automatically**: nobody has to confirm them; an update that looks wrong is not taken and the installed data stays.
+  - **What is checked**: height, number of ports, power supplies, outlets, slots, weight and wattage, and whether a specification verified by jt-ipam would be undone.
+  - **Reasons are shown**: updates that did not pass are listed at the top of Devices → Models. They are taken automatically once the library has repaired them.
+  - **Licence**: the models and corrections added by jt-ipam are released under CC0.
+- **26 more storage models in the library**: NetApp ASA and StorageGRID, IBM Storwize and tape, the Hitachi VSP G and F series and Huawei OceanStor.
+- **About 660 more models in the library**: rack and desktop NAS of Synology and QNAP, the TrueNAS M, R, F and H series and shelves, CASwell and Deciso firewall platforms, and KVM switches and rack console drawers of ATEN, KINAN and Rextron.
+- **121 new models announced in the fourth quarter of 2026**, all with drawings:
+  - **Networking and security**: the Zyxel GS1915 v2 series and CX3800, MikroTik RB6011 and CRS306, Ubiquiti industrial switches and access points, Sophos XGS 2380 to 5580, WatchGuard T175, Peplink, Teltonika and DrayTek.
+  - **Servers and storage**: HPE DL525 and DL585a Gen13, Lenovo SR755 and SC755 V5, DE6500 and DE6800, Synology PAS3600, QNAP, TerraMaster and Buffalo TeraStation.
+  - **Industrial computers**: Advantech and Cincoze.
+- **485 missing models added**, all with drawings:
+  - **Switches**: the D-Link DGS-1510 (including the -28X), 1210, 3130, 3630 and DXS series, Netgear M4250, M4300 and M4350, TP-Link Omada, PLANET, Zyxel, MikroTik, Ubiquiti, EnGenius, Edimax and HPE Aruba.
+  - **Mini computers**: Minisforum, GEEKOM, Beelink, GMKtec, ASUS NUC and Intel NUC.
+- **Two more settings in the rack toolbar**, kept in your own browser and used for exported drawings too:
+  - **Hide groups**: hides the device group brackets and labels on the right of the rack.
+  - **Names on the left, centered or on the right**: until you choose, the site default from the system settings applies.
+- **Point at an expansion slot to see what fits**: an empty slot shows how many kinds of cards fit, in total and by type; an occupied slot shows the card, its ports and where the cables go.
+- **Device drawings redrawn from photos and maker drawings**: every part sits where it was measured, and front, rear, colours and socket order were compared with the real device.
+  - **Network and security**: Cisco, Arista, Extreme, Juniper, HPE Aruba, Fortinet, CASwell, Deciso and ShareTech.
+  - **Servers and storage**: Dell PowerEdge and storage, HPE ProLiant, Supermicro, Lenovo ThinkSystem, TrueNAS, Synology and QNAP.
+  - **Power, KVM and industrial computers**: APC, CyberPower, Eaton, ATEN, KINAN, Shuttle, LEX, Advantech and Avalue.
+  - **Routers and wireless**: DrayTek, Ubiquiti, MikroTik, TP-Link, Zyxel, D-Link, LANCOM, TRENDnet, Netgear and Cambium; the shape of every camera model was checked as well.
+- **Planned power comes with the model**: the models page has a "Planned power" column, and choosing a model fills it in.
+  - **The source is shown**: the maximum power stated by the maker is used; without one it is estimated from the power supply ratings, and the form says so.
+  - **Your own value wins**: a number you changed is not overwritten by library updates.
+  - **On devices**: the maker's figure or your own is copied to the planned power of the device; estimates are not, so they are not taken for a real load.
+- **Open bezels show the drives this device really has**: behind the hexagon bezel of Dell servers and similar ones, the drives follow the chosen drive layout instead of fixed vertical bars.
+- **Drive layout in the large view**: when a model has several chassis, choose one at the top and the front, rear and bezel change together.
+- **Every expansion slot can be clicked in the drawing**: slots of about 340 more models are matched to their position; slots without a known position are listed in a row below the drawing and work the same way.
+- **Front and rear of tall devices side by side**: access points, NAS, tower computers and routers with aerials no longer leave a large empty area in the large view; narrow screens show them one below the other.
+
+### Fixed
+- **No outline when pointing at a device in a rack**: the device drawing covered it. It is now drawn on top and frames the whole device.
+- **The outline of a rack on the dashboard had no top edge**; the cut-off name and the extra scroll bar of narrow racks are fixed as well.
+- **Contacts and frame of network sockets**: the RJ45 contacts stay inside the socket on small devices; the front and rear of the DGX Spark are redrawn from photos.
+- **Message for a wrong remote management address**: it now says what can be entered instead of showing a program message.
+- **A Linux PC stayed silent after a Sunshine connection**: when the screen was off as the connection began, or Sunshine was restarted meanwhile, it did not switch the sound back.
+  - **Switched back automatically**: when nobody is connected, the watch service on the PC gives the sound back to the device used before; during a connection it changes nothing.
+  - **To apply it**: run the Linux setup command from "Sunshine settings" on the PC once more.
+- **The weekly library update asks only for the folder with the models**: the file list of the whole upstream repository is close to the 7 MB that GitHub returns at most, and the weekly update would fail beyond it. If the list of that folder gets too long as well, the update asks only for the makers that changed.
+- **Fibre panels**: the fibre ports of passive panels and wavelength filters are drawn as coloured couplers and matched to the port names.
+- **Devices seen from one side only**: the other side shows the ports and power inlets that are not drawn yet, and draws none of them twice.
+- **Outlets and supplies**: outlets named in a drawing are found by their name, and both supplies of a DIN rail device with a single terminal block are matched to that block.
+- **Devices with a USB charging port**: the power inlet is matched to its place in the drawing.
+- **Slots of the R640 and R750**: the library lacked the NDC and the two power supply slots of the R640 and the BOSS slot of the R750; they were added.
+- **Corrected library specifications**: the upstream data of these models was wrong and now follows the documents of the makers.
+  - **Height**: the Cisco Catalyst 4503 is 7U, the ASA 5585-X 2U and the IE-4010 1U; the HPE external LTO drive is a desktop unit; the Check Point QLS250 and Certa C400R are 2U, the Adtran Total Access 5000 (23-inch) 9U, and the APC Back-UPS 450 (BN450M) a desktop unit; the Citrix SDX-14000 is 2U, the SEL-2242 chassis 5U and the SEL-451-5 3U and the MikroTik RB1200 and Raritan PX2-5205R 1U; the 3Com 3C16792C, Orient SWP-5504POE and Sprinter TX 48 are desktop units, the FS IES3110-8TF-R and Ericsson GRU0401 DIN rail units and the Inelt SPI-UPS-33-010 a free-standing cabinet.
+  - **Ports**: Cisco ME 3750-24TE, N9348Y2C6D and Meraki MS130-12X, HPE 1920S-48G and S5100-24P-EI, Huawei CE5855-48T4S2Q, Juniper QFX3500, Dell PowerEdge T110, Allied Telesis GS970M/10, D-Link DES-1005C and DES-1008D, Eaton EATS16 and APC AP7811B; the 10GbE port of the Buffalo TeraStation TS5420 is LAN 3; Alcatel-Lucent OS2260-P24, Allied Telesis 8000GS/48, FS FHU-FPP48FLCSMF, ALLNET ALL95100, Palo Alto PA-410R and PA-455R-5G, TP-Link Archer MR550 and TL-WR740N v4 Tenda i29, MikroTik hAP lite, RB750r2 and PowerBox Pro and the FRITZ!Box 7490, 6890 LTE and 5530; Cisco IR1101, Allied Telesis IE300-12GT and IE340 (the SFP slots come first), NetApp FAS2650, HPE Virtual Connect Flex-10/10D and FlexFabric-20/40 F8, Supermicro X12SCA-5F, SYS-2028TP-HC1R and SYS-6028TP-HTR, D-Link DIS-M100G-SW, QNAP TS-1685 and Dell PowerEdge T310; the consoles of the Infoblox TE-805, TE-1410 and TE-1420 (DB9), Patton SN4170 and SN4658 and Zastava-150 (RJ-45) and UniFi Switch Industrial DIN 8 (USB-C); the APC SMX3000HVNC has its network card.
+  - **Power inlets**: Cisco C891F and CSF220, Ericsson R6672, Chatsworth 12816-701, APC Smart-UPS X 1000VA 230V and the Aten PE6108 and PE8108, SonicWall TZ250, Nexthop AI NH-4010-F and NH-5010-F, Palo Alto PA-540, Qotom Q330G4, TRENDnet TEG-S50g, Wellink WPE-108, Cisco FPR1010, DrayTek Vigor2860, MikroTik RB750r3 and RB951G, SNR ERD-2S, Lanner NCA-4025 and MSI CX271-S4056-HE.
+  - **Outlets**: APC BN450M and Bachmann 333.402 have six, the APC SMT1000 eight; the C13 and C19 outlets of the Raritan PX2-5205R, PX3-5497V, PX3-5516 and PX3-5724V, Server Technology PRO3X-C3WG36RL, Panduit P36G18M and Eaton EBAB05 are in their real order.
+  - **About 300 more models corrected in December 2026**: number and kind of ports, console connectors and power inlets of Cisco, Arista, HPE, Dell, Juniper, Fortinet, Ubiquiti, Zyxel, D-Link and others.
+- **Models with "-" as power**: the specification of about 310 models, such as the CASwell CAR-6011 and Dell PowerVault MD3200, listed no power supply. The inlets were added from the maker's drawings, so applying the model creates power ports to cable.
+- **The library stayed on one maker after its text was cleared**: clearing or changing the text on the left now returns the list to all makers.
+- **Front and rear drawings of different size**: models whose sides differ in height, such as routers with aerials, are now shown at one scale.
+- **Sockets drawn flattened on low desktop devices**: about 230 drawings, such as the Ubiquiti ER-X, Netgear GS108 and MikroTik hEX, now show them in their real proportions.
+- **Sockets drawn too small on 48-port models**: the Extreme 5320-48P-8XE and 5320-48T-8XE, Meraki MS390-48P and MS390-48UX2, and UniFi Switch 48 Gen1 and 48 PoE Gen1 now show them at normal size.
+
 ## [1.0.35] - 2026-12-27
 
 ### Added

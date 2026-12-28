@@ -87,7 +87,10 @@ const form = ref({
   name: "", address: "", description: "",
   latitude: null as number | null, longitude: null as number | null,
   customer_id: null as string | null,
+  room_w: null as number | null, room_d: null as number | null,   // 公尺
 });
+/** 房間寬深要嘛都填、要嘛都空 */
+const roomOk = computed(() => (form.value.room_w == null) === (form.value.room_d == null));
 const checkedKeys = ref<DataTableRowKey[]>([]);
 const bulkBusy = ref(false);
 
@@ -125,7 +128,7 @@ async function refresh() {
 }
 function openCreate() {
   editing.value = null;
-  form.value = { name: "", address: "", description: "", latitude: null, longitude: null, customer_id: null };
+  form.value = { name: "", address: "", description: "", latitude: null, longitude: null, customer_id: null, room_w: null, room_d: null };
   revokeFp(); fpHas.value = false;
   show.value = true;
 }
@@ -135,6 +138,7 @@ function openEdit(r: Location) {
     name: r.name, address: r.address ?? "", description: r.description ?? "",
     latitude: r.latitude ?? null, longitude: r.longitude ?? null,
     customer_id: (r as any).customer_id ?? null,
+    room_w: r.room_width_mm ? r.room_width_mm / 1000 : null, room_d: r.room_depth_mm ? r.room_depth_mm / 1000 : null,
   };
   void loadFp(r.id);
   show.value = true;
@@ -148,6 +152,8 @@ async function submit() {
       latitude: form.value.latitude,
       longitude: form.value.longitude,
       customer_id: form.value.customer_id ?? null,
+      room_width_mm: form.value.room_w == null ? null : Math.round(form.value.room_w * 1000),
+      room_depth_mm: form.value.room_d == null ? null : Math.round(form.value.room_d * 1000),
     };
     if (editing.value) await updateLocation(editing.value.id, payload);
     else await createLocation(payload);
@@ -311,6 +317,15 @@ onMounted(async () => {
         <n-form-item :label="t('sections.description')">
           <n-input v-model:value="form.description" type="textarea" :rows="2" />
         </n-form-item>
+        <n-form-item style="margin-bottom: 14px" :label="t('locations.room_size')" :validation-status="roomOk ? undefined : 'error'" :feedback="roomOk ? t('locations.room_size_hint') : t('locations.room_size_both')">
+          <n-space :size="10" align="center" :wrap-item="false">
+            <n-input-number v-model:value="form.room_w" :min="1" :max="200" :step="0.6" :precision="2" clearable :placeholder="t('floorplan.room_w')"
+                            style="width: 165px" data-testid="loc-room-w"><template #suffix>m</template></n-input-number>
+            <span>×</span>
+            <n-input-number v-model:value="form.room_d" :min="1" :max="200" :step="0.6" :precision="2" clearable :placeholder="t('floorplan.room_d')"
+                            style="width: 165px" data-testid="loc-room-d"><template #suffix>m</template></n-input-number>
+          </n-space>
+        </n-form-item>
         <n-form-item v-if="editing" :label="t('racks.floor_plan')">
           <div style="width: 100%">
             <input ref="fpInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp"
@@ -342,7 +357,7 @@ onMounted(async () => {
           <template #icon><n-icon><CancelIcon /></n-icon></template>
           {{ t("common.cancel") }}
         </n-button>
-        <n-button type="primary" @click="submit">
+        <n-button type="primary" :disabled="!roomOk" @click="submit">
           <template #icon><n-icon><SaveIcon /></n-icon></template>
           {{ t("common.save") }}
         </n-button>

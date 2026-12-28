@@ -16,8 +16,11 @@
 #   3. Sunshine starts together with the desktop.
 #   4. Sunshine before 2026.1106 can miss the answer from the desktop and then waits forever (fixed upstream in
 #      https://github.com/LizardByte/Sunshine/pull/6044). With such a version a small user service watches for exactly
-#      that and restarts Sunshine. It stops by itself once a fixed version is installed.
-#   5. Sunshine is restarted and its port is tested.
+#      that and restarts Sunshine.
+#   5. During a connection Sunshine sends the sound of the PC to a device of its own. When the screen was off as the
+#      connection began, or Sunshine was restarted, it does not switch back and the PC stays silent. The same service
+#      switches back to the PC's own device when nobody is connected.
+#   6. Sunshine is restarted and its port is tested.
 #
 # It installs no packages, opens no firewall port and does not touch passwords or pairings. Nothing is sent anywhere.
 set -euo pipefail
@@ -82,8 +85,8 @@ remove_watch() {
 write_watch() {
   mkdir -p "$(dirname "$WATCH_BIN")" "$(dirname "$WATCH_UNIT")"
   { printf '#!/usr/bin/env bash\n# Written by jt-ipam-sunshine-pc-setup.sh. Remove it with that script and --undo.\n'
-    printf 'UNIT=%q\nLOG=%q\nPORT=%q\nFIXED=%q\nFLAT=%q\nAPP=%q\n' \
-      "$UNIT" "$(dirname "$CONF")/sunshine.log" "$PORT" "$FIXED" "$flat" "$APP"
+    printf 'UNIT=%q\nLOG=%q\nPORT=%q\nFIXED=%q\nFLAT=%q\nAPP=%q\nHANGS=%q\n' \
+      "$UNIT" "$(dirname "$CONF")/sunshine.log" "$PORT" "$FIXED" "$flat" "$APP" "$hangs"
     cat <<'WATCH_EOF'
 EVERY="${JT_SUN_EVERY:-5}"
 # A session with the desktop starts with "Loaded portal restore token" and goes on with "Found display". When nothing
@@ -100,9 +103,41 @@ fixed() {
   else v="$(sunshine --version 2>/dev/null | grep -oE '[0-9]{4}\.[0-9.]+' | head -n 1)"; fi
   [ -n "$v" ] && [ "$(printf '%s\n%s\n' "$FIXED" "$v" | sort -V | head -n 1)" = "$FIXED" ]
 }
-if fixed; then echo "this Sunshine version does not need the watch"; exit 0; fi
-n=0 before='' restarts=()
+# Nobody is connected: as many connections ended as began. A log without these lines (log level too high) says nothing.
+idle() {
+  systemctl --user is-active -q "$UNIT" || return 0
+  grep -q ': Info: ' "$LOG" 2>/dev/null || return 1
+  [ "$(grep -c 'CLIENT CONNECTED' "$LOG")" -le "$(grep -c 'CLIENT DISCONNECTED' "$LOG")" ]
+}
+# Sunshine's own device is still the default although nobody is connected: back to the device used before.
+real='' quiet=0
+sound() {
+  local now sinks to='' id sink own
+  now="$(LC_ALL=C pactl get-default-sink 2>/dev/null)" || return 0
+  case "$now" in
+    sink-sunshine-*) ;;
+    ''|auto_null|@*) quiet=0; return 0 ;;
+    *) real="$now" quiet=0; return 0 ;;
+  esac
+  if idle; then quiet=$((quiet + 1)); else quiet=0; fi
+  [ "$quiet" -ge 2 ] || return 0                       # a connection that is just starting
+  sinks="$(LC_ALL=C pactl list short sinks 2>/dev/null)" || return 0
+  # An HDMI device is gone while the screen is off: wait for it instead of taking another one. Anything else that is
+  # gone was unplugged: take the first one there is.
+  to="$(awk -v r="$real" '$2 ~ /^(sink-sunshine-|auto_null$)/ {next} $2 == r {hit=r} first == "" {first=$2}
+    END {print (hit != "" ? hit : tolower(r) ~ /hdmi/ ? "" : first)}' <<<"$sinks")"
+  [ -n "$to" ] && pactl set-default-sink "$to" || return 0
+  echo "nobody is connected, the sound goes to $to again"
+  own=" $(awk '$2 ~ /^sink-sunshine-/ {printf "%s ", $1}' <<<"$sinks")"
+  while read -r id sink _; do
+    case "$own" in *" ${sink:-none} "*) pactl move-sink-input "$id" "$to" || true ;; esac
+  done < <(LC_ALL=C pactl list short sink-inputs 2>/dev/null)
+}
+if [ "$HANGS" = 1 ] && fixed; then HANGS=0; echo "this Sunshine version does not hang, only the sound is watched"; fi
+n=0 before='' restarts=() pause=0
 while sleep "$EVERY"; do
+  if command -v pactl >/dev/null 2>&1; then sound; fi
+  [ "$HANGS" = 1 ] && [ "$(date +%s)" -ge "$pause" ] || continue
   systemctl --user is-active -q "$UNIT" || { n=0; continue; }
   now="$(last)"
   if [[ "$now" == *'Loaded portal restore token'* ]]; then
@@ -112,11 +147,11 @@ while sleep "$EVERY"; do
   before="$now"
   [ "$n" -ge 3 ] || continue
   n=0
-  if fixed; then echo "this Sunshine version does not need the watch"; exit 0; fi
+  if fixed; then HANGS=0; echo "this Sunshine version does not hang, only the sound is watched"; continue; fi
   t=$(date +%s); keep=()
   for r in "${restarts[@]}"; do [ $((t - r)) -ge 600 ] || keep+=("$r"); done
   restarts=("${keep[@]}")
-  if [ "${#restarts[@]}" -ge 8 ]; then echo "Sunshine still hangs after 8 restarts, waiting 10 minutes"; sleep 600; continue; fi
+  if [ "${#restarts[@]}" -ge 8 ]; then echo "Sunshine still hangs after 8 restarts, waiting 10 minutes"; pause=$((t + 600)); continue; fi
   restarts+=("$t")
   echo "Sunshine waits for an answer it has missed, restarting it"
   systemctl --user reset-failed "$UNIT"; systemctl --user restart "$UNIT"
@@ -125,7 +160,7 @@ WATCH_EOF
   } > "$WATCH_BIN.new"
   cat > "$WATCH_UNIT.new" <<UNIT_EOF
 [Unit]
-Description=Restart Sunshine when it hangs while asking the desktop for the screen (jt-ipam)
+Description=Restart Sunshine when it hangs and give the sound back to this PC after a connection (jt-ipam)
 After=$UNIT
 
 [Service]
@@ -189,25 +224,27 @@ if [ -w "${JT_SUN_UINPUT:-/dev/uinput}" ]; then ok "keyboard, mouse and gamepad 
 else todo "no access to /dev/uinput, so keyboard, mouse and gamepad will not work; see the Sunshine documentation"; fi
 note "Sunshine runs only while somebody is signed in to the desktop. After a restart it needs automatic sign-in."
 
-# ── 4. Sunshine versions that can hang ──
+# ── 4. Sunshine versions that can hang, and the sound after a connection ──
 ver="$(version || true)"
+hangs=1
 if [ -n "$ver" ] && [ "$(printf '%s\n%s\n' "$FIXED" "$ver" | sort -V | head -n 1)" = "$FIXED" ]; then
-  if [ -e "$WATCH_UNIT" ] && [ "$MODE" != --check ]; then remove_watch; did "the watch service is no longer needed and is removed"
-  else ok "Sunshine $ver does not hang while asking for the screen"; fi
-elif [ "$(conf_value capture)" != portal ] && [ $flat = 0 ]; then ok "Sunshine ${ver:-(unknown version)} does not ask the desktop for the screen"
+  hangs=0; ok "Sunshine $ver does not hang while asking for the screen"
+elif [ "$(conf_value capture)" != portal ] && [ $flat = 0 ]; then
+  hangs=0; ok "Sunshine ${ver:-(unknown version)} does not ask the desktop for the screen"
+fi
+if case ":$desktop:" in *:KDE:*) false ;; *) true ;; esac; then
+  [ $hangs = 0 ] || note "Sunshine ${ver:-(unknown version)} can hang while asking for the screen; restart it when it does, or update to $FIXED or newer"
 elif [ "$MODE" = --check ]; then
-  if systemctl --user is-active -q "$WATCH.service"; then ok "the watch service is running (Sunshine ${ver:-unknown} can hang)"
-  else todo "Sunshine ${ver:-(unknown version)} can hang while asking for the screen, and nothing restarts it"; fi
-elif case ":$desktop:" in *:KDE:*) false ;; *) true ;; esac; then
-  note "Sunshine ${ver:-(unknown version)} can hang while asking for the screen; restart it when it does, or update to $FIXED or newer"
+  if systemctl --user is-active -q "$WATCH.service"; then ok "the watch service is running"
+  else todo "nothing restarts Sunshine when it hangs or gives the sound back to this PC after a connection"; fi
 else
   write_watch
   if cmp -s "$WATCH_BIN.new" "$WATCH_BIN" && cmp -s "$WATCH_UNIT.new" "$WATCH_UNIT" && systemctl --user is-active -q "$WATCH.service"; then
-    rm -f "$WATCH_BIN.new" "$WATCH_UNIT.new"; ok "the watch service is running (Sunshine ${ver:-unknown} can hang)"
+    rm -f "$WATCH_BIN.new" "$WATCH_UNIT.new"; ok "the watch service is running"
   else
     mv -f "$WATCH_BIN.new" "$WATCH_BIN"; mv -f "$WATCH_UNIT.new" "$WATCH_UNIT"
     systemctl --user daemon-reload; systemctl --user enable -q "$WATCH.service"; systemctl --user restart "$WATCH.service"
-    printf '  [done] %s\n' "a watch service restarts Sunshine when it hangs (needed for Sunshine ${ver:-unknown}, fixed in $FIXED)"
+    printf '  [done] %s\n' "a watch service restarts Sunshine when it hangs and gives the sound back to this PC after a connection"
   fi
 fi
 

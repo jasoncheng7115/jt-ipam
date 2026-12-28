@@ -25,6 +25,7 @@ import { resolveRackLocation } from "@/utils/rackLocation";
 import { useIpOptions } from "@/composables/useIpOptions";
 import { EditIcon, PlusIcon, SaveIcon, CancelIcon, RacksIcon } from "@/icons";
 import { useCustomers } from "@/composables/useCustomers";
+import { layoutOptions } from "@/composables/layoutLabel";
 import { apiErrMsg } from "@/api/client";
 
 const props = defineProps<{ show: boolean; device: Device | null }>();
@@ -46,10 +47,13 @@ const isAdmin = computed(() => !!auth.me?.is_admin);
 const modelId = ref<string | null>(null);
 const picked = ref<PickedModel | null>(null);
 const addParts = ref(true);
+/** 電源可抽換的型號：要建立幾個電源埠，預設是插槽數 */
+const psuCount = ref<number | null>(null);
 const hasParts = computed(() => !!picked.value && picked.value.ports + picked.value.power > 0);
 function onPickModel(m: PickedModel | null) {
   const last = picked.value;
   picked.value = m;
+  psuCount.value = m?.powerSlots ? m.power : null;
   modelId.value = m?.id ?? null;
   if (!m) return;
   // 空的才補；上一次從型號帶進來的可以換掉，自己打的不動
@@ -72,14 +76,14 @@ const form = ref<{
   name: string; fqdn: string; type: string; vendor: string; model: string; serial: string;
   description: string; location_id: string | null; rack_id: string | null;
   u_position: number | null; u_size: number | null;
-  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; front_bezel: boolean | null;
+  rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; front_bezel: boolean | null; front_layout: string; rear_layout: string; mgmt_address: string;
   customer_id: string | null; primary_ip_id: string | null;
   lifecycle: DeviceLifecycle; asset_tag: string;
   purchased_on: string | null; warranty_until: string | null; support_until: string | null;
 }>({
   name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
   location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, customer_id: null, primary_ip_id: null, ...emptyAsset(),
+  rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
 });
 function emptyAsset() {
   return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null };
@@ -145,12 +149,16 @@ async function loadLists() {
 }
 
 /** 型號有畫前蓋板才問有沒有裝；設備圖的描述檔很大，要用到時才載入 */
-const bezel = ref<{ included: boolean } | null>(null);
+const bezel = ref<{ included: boolean } | null>(null), layouts = ref<{ side: "front" | "rear"; options: { value: string; label: string }[] }[]>([]);
 watch([modelId, () => props.show], async ([id, show]) => {
-  bezel.value = null;
+  bezel.value = null; layouts.value = [];
   if (!id || !show) return;
   const [m, f] = await Promise.all([cachedDeviceModel(id), import("@/faceplate")]);
-  if (m && modelId.value === id) bezel.value = f.bezelOf(m);
+  if (!m || modelId.value !== id) return;
+  bezel.value = f.bezelOf(m);
+  layouts.value = (["front", "rear"] as const).map((side) => ({ side, options: layoutOptions(f.layoutsOf(m, side), t) })).filter((x) => x.options.length);
+  // 換了型號：這個型號沒有的配置就回到預設，畫面上選的才等於存進去的
+  for (const side of ["front", "rear"] as const) if (!f.layoutsOf(m, side).slice(1).some((x) => x.key === form.value[`${side}_layout`])) form.value[`${side}_layout`] = "";
 });
 const bezelChoice = computed({
   get: () => (form.value.front_bezel === null ? "model" : form.value.front_bezel ? "yes" : "no"),
@@ -169,7 +177,7 @@ function fillForm(d: Device | null) {
       location_id: d.location_id, rack_id: d.rack_id, u_position: d.u_position, u_size: d.u_size,
       rack_face: (d as any).rack_face ?? null,
       rack_slot: (d as any).rack_slot ?? 0,
-      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, front_bezel: d.front_bezel ?? null,
+      rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, front_bezel: d.front_bezel ?? null, front_layout: d.front_layout ?? "", rear_layout: d.rear_layout ?? "", mgmt_address: d.mgmt_address ?? "",
       customer_id: d.customer_id ?? null, primary_ip_id: (d as any).primary_ip_id ?? null,
       lifecycle: d.lifecycle ?? "active", asset_tag: d.asset_tag ?? "", purchased_on: d.purchased_on ?? null,
       warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null,
@@ -183,7 +191,7 @@ function fillForm(d: Device | null) {
     form.value = {
       name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
       location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
-      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, customer_id: null, primary_ip_id: null, ...emptyAsset(),
+      rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
     };
   }
 }
@@ -323,6 +331,7 @@ async function submit() {
       rack_face: form.value.rack_id ? form.value.rack_face : null,
       rack_slot: form.value.rack_id ? slotFor(widthParts.value, widthPos.value) : 0,
       rack_slot_span: form.value.rack_id ? spanFor(widthParts.value) : RACK_SLOTS, rack_ears: form.value.rack_ears, front_bezel: form.value.front_bezel,
+      front_layout: form.value.front_layout || null, rear_layout: form.value.rear_layout || null, mgmt_address: form.value.mgmt_address.trim() || null,
       // 層架才有層內位置；機櫃一律整層佔滿，與改版前行為相同
       rack_vslot: (form.value.rack_id && rackUsesLevels.value)
         ? slotFor(heightParts.value, heightPos.value) : 0,
@@ -336,7 +345,8 @@ async function submit() {
     const dev = props.device ? await updateDevice(props.device.id, payload) : await createDevice(payload);
     if (picked.value && modelId.value && hasParts.value && addParts.value && isAdmin.value) {
       try {
-        const plan = await applyDeviceModel(dev.id, { device_model_id: modelId.value, set_u: false, set_names: false });
+        const plan = await applyDeviceModel(dev.id, { device_model_id: modelId.value, set_u: false, set_names: false,
+          ...(picked.value.powerSlots && psuCount.value != null ? { power_count: psuCount.value } : {}) });
         if (plan.ports.length || plan.power.length) msg.success(t("device_models.parts_added", { p: plan.ports.length, w: plan.power.length }));
         else if (plan.network_ports_skipped || plan.power_skipped) msg.info(t("device_models.parts_kept"));
       } catch (e) {
@@ -373,6 +383,11 @@ async function submit() {
             <span>{{ t("device_models.summary", { u: picked.u_height, p: picked.ports, w: picked.power }) }}{{ picked.weight_kg ? t("device_models.summary_kg", { kg: picked.weight_kg }) : "" }}</span>
             <span v-if="modelUnits && form.u_size && form.u_size !== modelUnits" class="dev-model__warn">{{ t("device_models.u_differs", { now: form.u_size, n: modelUnits }) }}</span>
             <n-checkbox v-if="hasParts && isAdmin" v-model:checked="addParts" size="small" data-testid="device-model-parts">{{ t("device_models.add_parts") }}</n-checkbox>
+            <span v-if="hasParts && isAdmin && picked.powerSlots" class="dev-model__psu">
+              {{ t("device_models.psu_count") }}
+              <n-input-number v-model:value="psuCount" size="tiny" :min="0" :max="picked.power" :disabled="!addParts" style="width: 84px" data-testid="device-model-psu" />
+              <span class="dev-model__dim">{{ t("device_models.psu_count_hint", { n: picked.power }) }}</span>
+            </span>
             <span v-else-if="hasParts">{{ t("device_models.parts_admin_only") }}</span>
           </div>
         </template>
@@ -390,6 +405,9 @@ async function submit() {
         <n-select v-model:value="form.primary_ip_id" :options="ipOptions" filterable clearable
                   remote :loading="ipLoading" @search="onIpSearch"
                   :placeholder="t('common.not_specified')" />
+      </n-form-item>
+      <n-form-item :label="t('devices.mgmt_address')" :feedback="t('devices.mgmt_hint')">
+        <n-input v-model:value="form.mgmt_address" :maxlength="255" :placeholder="t('devices.mgmt_ph')" data-testid="device-mgmt-address" />
       </n-form-item>
 
       <h4 style="margin: 8px 0 4px 0">{{ t("devices.placement_section") }}</h4>
@@ -444,6 +462,9 @@ async function submit() {
         </n-form-item>
         <n-form-item v-if="form.rack_id && !rackUsesLevels && bezel" :label="t('devices.front_bezel')">
           <n-select v-model:value="bezelChoice" :options="bezelOpts" :consistent-menu-width="false" data-testid="device-front-bezel" />
+        </n-form-item>
+        <n-form-item v-for="l in layouts" :key="l.side" :label="t(l.side === 'front' ? 'devices.front_layout' : 'devices.rear_layout')">
+          <n-select v-model:value="form[`${l.side}_layout`]" :options="l.options" :consistent-menu-width="false" :data-testid="`device-${l.side}-layout`" />
         </n-form-item>
         <!-- 層內的上下位置：層架一層放得下疊起來的兩三台，也可以不放滿。
              機櫃沒有這個概念（一台就是佔滿整個 U），所以只在層架類出現。 -->
@@ -525,6 +546,8 @@ async function submit() {
 
 .dev-model { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 0 18px; font-size: 12px; }
 .dev-model__warn { color: #d08a10; }
+.dev-model__psu { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dev-model__dim { opacity: .65; }
 .dev-row { display: flex; gap: 12px; }
 .dev-hint { margin: -14px 0 8px; font-size: 12px; opacity: .65; }
 @media (max-width: 640px) { .dev-dates { flex-direction: column; gap: 0; } }

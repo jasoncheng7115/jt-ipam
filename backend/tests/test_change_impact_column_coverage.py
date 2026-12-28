@@ -41,6 +41,7 @@ COVERED: set[tuple[str, str]] = {
     ("webhook_subscriptions", "target_url"),
     ("scan_agents", "agent_url"),
     ("relay_nodes", "public_url"),
+    ("devices", "mgmt_address"),
     # DHCP
     ("dhcp_reservations", "ip"), ("dhcp_reservations", "hostname"),
     ("dhcp_pool_ranges", "start_ip"), ("dhcp_pool_ranges", "end_ip"),

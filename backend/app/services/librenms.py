@@ -1352,7 +1352,7 @@ async def reconcile_librenms_ports(session: AsyncSession, device_id: uuid.UUID,
 
     1. 認領：清單裡有、但還沒記來源的舊資料 → 記成這台（升級前匯入的埠在這裡被認領）。
     2. 清除：記成這台、清單裡已經沒有的 → 刪掉（網卡拔掉、USB 網卡移除；LibreNMS 已標 deleted，
-       而它的 API 不回傳已刪的埠）。已接線、有穿透對應的埠不動。
+       而它的 API 不回傳已刪的埠）。已接線、有穿透對應、屬於擴充卡的埠不動。
     使用者自己建的埠（沒有來源）與別台 LibreNMS 匯入的埠都不碰。`current` 是空的一律不做
     （讀到 0 個埠多半是讀取出問題，不是真的全拔了）。回傳刪除數。
     """
@@ -1366,8 +1366,8 @@ async def reconcile_librenms_ports(session: AsyncSession, device_id: uuid.UUID,
         if p.name in current:
             if p.source_origin is None:
                 p.source_origin = origin
-        elif p.source_origin == origin and p.peer_port_id is None:
-            gone.append(p)
+        elif p.source_origin == origin and p.peer_port_id is None and p.card_id is None:
+            gone.append(p)                  # 擴充卡的埠不清（0277）：卡還在，埠就在
     if not gone:
         return 0
     ids = [p.id for p in gone]           # 可能是上萬個（issue #47）：用陣列參數
@@ -1411,7 +1411,7 @@ async def sync_device_ports(session: AsyncSession, instance: LibreNMSInstance) -
         from app.core.sqlin import in_values
         for dev_id, name, pmac, pdescr, porigin, ppeer in (await session.execute(
                 select(DevicePort.device_id, DevicePort.name, DevicePort.mac_address, DevicePort.description,
-                       DevicePort.source_origin, DevicePort.peer_port_id)
+                       DevicePort.source_origin, func.coalesce(DevicePort.peer_port_id, DevicePort.card_id))   # 有對應或屬於擴充卡：不清
                 .where(in_values(DevicePort.device_id, {d.jt_ipam_device_id for d in ldevs})))).all():
             have.setdefault(dev_id, {})[name] = (pmac, pdescr, porigin, ppeer)
     # 埠的 PVID（ifVlan，0256）：LibreNMS 只給這個（沒有 tagged、也沒有 trunk 判斷）。只動有回報的裝置，

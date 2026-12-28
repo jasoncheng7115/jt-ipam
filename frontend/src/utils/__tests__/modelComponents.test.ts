@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expandName, formatPorts, parsePorts, parsePower } from "@/utils/modelComponents";
+import { expandName, formatBays, formatPorts, parseBays, parsePorts, parsePower } from "@/utils/modelComponents";
 
 describe("型號的連接埠文字", () => {
   it("範圍展開，保留補零", () => {
@@ -23,5 +23,12 @@ describe("型號的連接埠文字", () => {
     const ports = [{ name: "1", type: "front", media: "8p8c", rear: "1 (rear)" }, { name: "mgmt", type: "network", label: "MGMT" }];
     expect(parsePorts(formatPorts(ports))).toEqual({ ok: true, items: ports });
     expect(parsePower("PSU[1-2], 750")).toEqual({ ok: true, items: [{ name: "PSU1", max_w: 750 }, { name: "PSU2", max_w: 750 }] });
+  });
+  it("擴充槽：名稱沒變的留著代號與位置，寫錯時指出第幾行", () => {
+    const was = [{ key: "pcie1", name: "PCIe 1", kind: "pcie" as const, position: "PCIE1" }, { key: "psu1", name: "PSU-1", kind: "psu" as const }];
+    expect(formatBays([...was, { key: "pcie2", name: "PCIe 2", kind: "pcie", side: "rear", height: "lp" }, "Fan 1"])).toBe("PCIe 1, pcie\nPSU-1, psu\nPCIe 2, pcie, rear, lp\nFan 1");
+    expect(parseBays("PCIe [1-2], pcie, rear, lp\nNDC", was)).toEqual({ ok: true, items: [
+      { name: "PCIe 1", key: "pcie1", position: "PCIE1", kind: "pcie", side: "rear", height: "lp" }, { name: "PCIe 2", kind: "pcie", side: "rear", height: "lp" }, { name: "NDC" }] });
+    expect(parseBays("a\nb, usb")).toEqual({ ok: false, line: 2 }); expect(parseBays("a, pcie, left")).toEqual({ ok: false, line: 1 });
   });
 });

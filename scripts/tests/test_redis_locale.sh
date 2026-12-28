@@ -29,7 +29,7 @@ f="$TMP/redis-server.service.d/jt-ipam-locale.conf"
 out="$(run)"
 [[ -z "$out" ]] && ok "內容一樣就不再回報（升級不會無故重啟）" || bad "第二次不該回報 changed，實得 [$out]"
 grep -q 'ensure_redis_locale_dropin "$REDIS_SVC"' "$SCRIPT" && ok "安裝會放" || bad "安裝沒有呼叫"
-awk '/^cmd_upgrade\(\)/,/^}/' "$SCRIPT" | grep -q 'ensure_redis_locale_dropin "$_kv"' && ok "升級也會放" || bad "升級沒有呼叫"
+awk '/^cmd_upgrade\(\)/,/^}/' "$SCRIPT" | grep 'ensure_redis_locale_dropin "$_kv"' >/dev/null && ok "升級也會放" || bad "升級沒有呼叫"
 
 echo "== $PASS passed, $FAIL failed =="
 [[ $FAIL -eq 0 ]]

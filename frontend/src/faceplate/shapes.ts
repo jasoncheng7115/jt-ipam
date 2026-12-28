@@ -60,15 +60,15 @@ add("cam-turret", 120, 120, (a, w, h, rear) => {
   if (rear) return pigtail(a, w, h);
   a.put(1, WHITE, a.disc(w / 2, h / 2, w * 0.47), EDGE, 0.8); a.put(2, SHADE, a.disc(w / 2, h / 2, w * 0.39), "#b1b6bb", 0.8);
   a.put(3, WHITE, a.disc(w / 2, h / 2, w * 0.34), EDGE, 0.8); a.put(4, DARK, a.disc(w / 2, h / 2, w * 0.25), "#000", 0.6);
-  lens(a, w / 2, h * 0.47, w * 0.12); a.put(5, "#4a1f24", a.disc(w * 0.36, h * 0.6, 3) + a.disc(w * 0.64, h * 0.6, 3), "#1a0c0e", 0.4);
+  lens(a, w / 2, h * 0.44, w * 0.12); a.put(5, "#dfe3e6", a.rect(w * 0.37, h * 0.61, w * 0.26, h * 0.07, 3), "#6d747b", 0.5);
   return null;
 });
 add("cam-ptz", 130, 170, (a, w, h, rear) => {
   if (rear) return pigtail(a, w, h);
   a.put(1, SHADE, a.rect(w * 0.36, 4, w * 0.28, h * 0.2, 4), EDGE, 0.8);
   a.put(2, WHITE, `M${w * 0.16} ${h * 0.5}v${-h * 0.12}q0 ${-h * 0.18} ${w * 0.34} ${-h * 0.18}t${w * 0.34} ${h * 0.18}v${h * 0.12}z`, EDGE, 0.8);
-  a.put(2, DARK, a.disc(w / 2, h * 0.64, w * 0.33), "#000", 0.8); a.put(3, WHITE, a.rect(w * 0.16, h * 0.46, w * 0.68, h * 0.07, 4), EDGE, 0.8);
-  a.put(3, "#2c3035", a.rect(w * 0.36, h * 0.54, w * 0.28, h * 0.28, 8), "#000", 0.6); lens(a, w / 2, h * 0.65, w * 0.12); leds(a, w / 2, h * 0.65, w * 0.24, 8, 2.6);
+  a.put(1, DARK, a.disc(w / 2, h * 0.64, w * 0.33), "#000", 0.8); a.put(6, WHITE, a.rect(w * 0.16, h * 0.45, w * 0.68, h * 0.06, 4), EDGE, 0.8);
+  a.put(3, "#2c3035", a.rect(w * 0.36, h * 0.56, w * 0.28, h * 0.26, 8), "#000", 0.6); lens(a, w / 2, h * 0.67, w * 0.12); leds(a, w / 2, h * 0.67, w * 0.2, 8, 2.4);
   return null;
 });
 add("cam-box", 190, 80, (a, w, h, rear) => {
@@ -80,7 +80,7 @@ add("cam-box", 190, 80, (a, w, h, rear) => {
 }, "", "_ @ports dc");
 add("cam-fisheye", 120, 120, (a, w, h, rear) => {
   if (rear) return pigtail(a, w, h);
-  a.put(1, WHITE, a.disc(w / 2, h / 2, w * 0.47), EDGE, 0.8); a.put(2, DARK, a.disc(w / 2, h / 2, w * 0.24), "#000", 0.8); lens(a, w / 2, h / 2, w * 0.17);
+  a.put(1, WHITE, a.disc(w / 2, h / 2, w * 0.47), EDGE, 0.8); a.put(2, DARK, a.disc(w / 2, h / 2, w * 0.3), "#000", 0.8); lens(a, w / 2, h / 2, w * 0.13);
   a.put(3, "#5a6067", [0, 1, 2].map((i) => a.disc(w / 2 + (i - 1) * 6, h * 0.86, 1)).join("")); a.put(3, "#6be02f", a.disc(w * 0.5, h * 0.16, 1.6));
   return null;
 });
@@ -93,8 +93,19 @@ add("cam-cube", 90, 110, (a, w, h, rear) => {
 }, "", "_ @ports dc _");
 add("cam-multi", 170, 120, (a, w, h, rear) => {
   if (rear) return pigtail(a, w, h);
-  a.put(1, WHITE, a.rect(6, h * 0.14, w - 12, h * 0.72, h * 0.36), EDGE, 0.8); a.put(2, DARK, a.rect(16, h * 0.26, w - 32, h * 0.48, h * 0.24), "#000", 0.6);
-  for (const t of [0.24, 0.41, 0.59, 0.76]) lens(a, w * t, h * 0.5, w * 0.075);
+  a.put(1, DARK, `M${w * 0.09} ${h * 0.36}h${w * 0.82}q0 ${h * 0.52} ${-w * 0.41} ${h * 0.52}t${-w * 0.41} ${-h * 0.52}z`, "#000", 0.8);
+  a.put(2, WHITE, a.rect(w * 0.05, h * 0.1, w * 0.9, h * 0.3, h * 0.12), EDGE, 0.8);
+  for (const [t, y] of [[0.21, 0.54], [0.4, 0.63], [0.6, 0.63], [0.79, 0.54]]) { a.put(3, "#2c3035", a.disc(w * t, h * y, w * 0.085), "#4b5259", 0.6); lens(a, w * t, h * y, w * 0.06); }
+  return null;
+});
+/** 雲台定位式：立柱上的旋轉座，兩側各掛一個機身（可見光與熱像） */
+add("cam-pos", 170, 170, (a, w, h, rear) => {
+  if (rear) return pigtail(a, w, h);
+  a.put(1, SHADE, a.rect(w * 0.2, h * 0.34, w * 0.6, h * 0.09) + a.rect(w * 0.38, h * 0.72, w * 0.24, h * 0.24, 4), EDGE, 0.8); a.put(2, WHITE, a.rect(w * 0.36, h * 0.26, w * 0.28, h * 0.48, 8), EDGE, 0.8);
+  for (const x of [0.04, 0.66]) {
+    a.put(3, WHITE, a.rect(w * x, h * 0.2, w * 0.3, h * 0.36, 7), EDGE, 0.8); a.put(4, DARK, a.rect(w * (x + 0.035), h * 0.24, w * 0.23, h * 0.28, 5), "#000", 0.6);
+    lens(a, w * (x + 0.15), h * 0.38, w * 0.085);
+  }
   return null;
 });
 add("cam-pinhole", 150, 70, (a, w, h, rear) => {
@@ -105,8 +116,8 @@ add("cam-pinhole", 150, 70, (a, w, h, rear) => {
 });
 add("cam", 150, 90, (a, w, h, rear) => {
   if (rear) return pigtail(a, w, h);
-  a.put(1, WHITE, a.rect(w * 0.18, 8, w * 0.64, h - 24, 14), EDGE, 0.8); a.put(1, SHADE, a.rect(w * 0.4, h - 17, w * 0.2, 6) + a.rect(w * 0.28, h - 11, w * 0.44, 7, 3), EDGE, 0.8);
-  a.put(2, DARK, a.disc(w / 2, h * 0.45, h * 0.31), "#000", 0.6); lens(a, w / 2, h * 0.45, h * 0.18); leds(a, w / 2, h * 0.45, h * 0.25, 10, 1.7);
+  a.put(1, WHITE, a.rect(w * 0.1, h * 0.12, w * 0.8, h * 0.76, h * 0.2), EDGE, 0.8);
+  a.put(2, DARK, a.disc(w / 2, h / 2, h * 0.31), "#000", 0.6); lens(a, w / 2, h / 2, h * 0.18); leds(a, w / 2, h / 2, h * 0.25, 10, 1.7);
   return null;
 });
 add("intercom", 110, 210, (a, w, h, rear) => {

@@ -1050,6 +1050,9 @@ async def list_locations(
         "customer_id": str(loc.customer_id) if loc.customer_id else None,
         "customer": custs.get(loc.customer_id),
         "has_floor_plan": bool(loc.floor_plan_path),
+        # 沒設定房間尺寸的不列（省字數）
+        **({"room_width_mm": loc.room_width_mm, "room_depth_mm": loc.room_depth_mm}
+           if loc.room_width_mm and loc.room_depth_mm else {}),
         "description": loc.description,
     } for loc in rows]
     return {"locations": out, "count": len(out), **_page(total, len(out)),
@@ -1057,9 +1060,10 @@ async def list_locations(
 
 
 def _lifecycle(d: Device) -> dict[str, Any]:
-    """資產生命週期；日期與資產編號沒填的不列（多數裝置沒有，省字數）。"""
+    """資產生命週期與遠端管理位址；日期、資產編號、管理位址沒填的不列（多數裝置沒有，省字數）。"""
     dates = {k: getattr(d, k) for k in ("purchased_on", "warranty_until", "support_until")}
     return {"lifecycle": d.lifecycle, **({"asset_tag": d.asset_tag} if d.asset_tag else {}),
+            **({"mgmt_address": d.mgmt_address} if d.mgmt_address else {}),
             **{k: v.isoformat() for k, v in dates.items() if v is not None}}
 
 
@@ -1304,6 +1308,9 @@ async def get_device(
     ports = [{"name": n, "type": t, "mac": m, "description": d,
               "peer_device": peer_devs.get(pd), "peer_port": pn if pd in peer_devs else None}
              for n, t, m, d, pn, pd in port_rows]
+    from app.services.device_cards import card_name, device_cards
+    cards = [{"slot": b["label"], "card": card_name(b["card"]["card"]), "serial": b["card"]["serial"], "notes": b["card"]["notes"],
+              "ports": [p["name"] for p in b["card"]["ports"]]} for b in (await device_cards(session, dev))["bays"] if b["card"]]
     # LibreNMS 與其他整合（與 REST /devices/{id}/librenms、/integrations 同一份資料、同一層權限：裝置可讀）
     from app.api.v1.endpoints.devices import get_device_integrations, get_device_librenms
     librenms = await get_device_librenms(device_id=dev.id, _user=user, session=session)
@@ -1335,7 +1342,7 @@ async def get_device(
                 for o, cidr in ips],
         "vlans": [{"number": n, "name": nm} for n, nm in vlans],
         "ports": ports, "port_count": port_total, "ports_truncated": port_total > len(ports),
-        "power_ports": power_ports,
+        "power_ports": power_ports, "cards": cards,
         # 目前涵蓋這台裝置的維護（維護中不告警）
         "maintenance": await _maintenance(session, "device", dev.id),
         # 上面跑的 VM、接的電路、VPN 通道、向供應商租用（全域資料）
@@ -5545,7 +5552,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "get_device": {
         "fn": get_device,
         "description": (
-            "One device by id or name: every field of the device page, IPs, ports and peers, power ports, VLANs, "
+            "One device by id or name: every field of the device page, IPs, ports and peers, cards, power ports, VLANs, "
             "rack position, LibreNMS / Wazuh / VM / OCS / RustDesk data, hosted_vms, circuits, vpn_tunnels, lease,"
             " maintenance. Name shared: ambiguous=true with candidates; ask, or pass device_id."),
         "parameters": {

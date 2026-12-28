@@ -129,15 +129,21 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 - 資產生命週期（migration 0273）：`lifecycle`（`planned`/`active`/`stock`/`retired`，預設 `active`，由人維護）、`asset_tag`、`purchased_on`、`warranty_until`、`support_until`。後兩個到期前會通知管理員，已除役的不通知。
 - 機架耳（migration 0274）：`rack_ears`（預設 `true`）記錄設備有沒有裝機架耳，只影響機櫃圖的畫法。
 - 前蓋板（migration 0275）：`front_bezel`（可空）記錄可拆的前蓋板有沒有裝；空值照型號預設（隨機附的當作有裝，選購的當作沒裝），只影響機櫃圖的畫法。
+- 硬碟配置（migration 0278）：`front_layout`、`rear_layout`（可空，例如 `12x3.5`）記錄同一型號有好幾種機箱時這一台是哪一種；空值照型號預設，只影響設備圖。
+- 遠端管理位址（migration 0279）：`mgmt_address`（可空，最多 255 字）是人填的 iDRAC、iLO、IPMI、Intel vPro 等介面的 IP、主機名稱或 http / https 網址，不要求已登錄成 IP 記錄。從 IP 記錄對到的管理介面是讀取時推算的，不另外存。
 - 機櫃擺放：`location_id`、`rack_id`、`u_position`、`u_size`、`rack_face`（`front`/`rear`）、`rack_side`（`full`/`left`/`right`；半 U 裝置共用一個 U）。
 
 ### 4.2 `locations`（＝機房）與 `racks`（機櫃）
-- **Location（機房）**：`name`（唯一）、`address`、`latitude`/`longitude`、`customer_id`、`floor_plan_path`（上傳的平面圖底圖；Location 同時當「機房」用）。
-- **Rack（機櫃）**：`location_id`、`name`、`u_height`（預設 42）、實體 `width_mm`/`depth_mm`（平面圖依真實腳印按比例呈現）、`seq`（由左到右排序）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、平面圖位置 `pos_x`/`pos_y`（0..1 比例）、`pos_rot`（任意旋轉角度）、`pos_w`/`pos_h`。
+- **Location（機房）**：`name`（唯一）、`address`、`latitude`/`longitude`、`customer_id`、`floor_plan_path`（上傳的平面圖底圖；Location 同時當「機房」用）。平面圖欄位（遷移 0280）：`room_width_mm`/`room_depth_mm`（房間寬與深，兩個都有才照真實比例畫）、`floor_objects`（房間物件的 JSON 清單，最多 200 個：`id`、`type`＝`door`/`wall`/`column`/`cooling`/`panel`/`ups`/`cold_aisle`/`hot_aisle`/`text`，中心 `x`/`y` 與大小 `w`/`h` 都是 0..1 比例，`rot`、`label`）、`floor_plan_opacity`（底圖不透明度 0..100，空值＝100）。
+- **Rack（機櫃）**：`location_id`、`name`、`u_height`（預設 42）、實體 `width_mm`/`depth_mm`（平面圖依真實腳印按比例呈現）、`seq`（由左到右排序）、`numbering`（`top-down`/`bottom-up`）、`face`（`front`/`rear`）、平面圖位置 `pos_x`/`pos_y`（0..1 比例）、`pos_rot`（順時針角度，0＝正面朝圖的下方）、`pos_w`/`pos_h`（畫出來的大小，只有房間沒設尺寸時才用）。
 - **RackReservation（機櫃預留，`rack_reservations`，migration 0269）**：`rack_id`、`u_position`、`u_size`、`rack_face`（空值＝前後都佔）、`name`、`device_model_id`、`customer_id`、`planning_w`（預計用電，找空位時一起扣掉）、`expires_at`（過了就不再佔位）、`description`、`created_by`。預留中的 U 位不能放別的裝置。
 
 ### 4.2b `device_library` 與 `device_models`（裝置型號，migration 0269）
-- **device_library**：型號庫的完整內容，主鍵 `slug`。`path` 與 `blob_sha`（上游檔案的 git 雜湊，每週更新只下載不同的）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（連接埠、電源、插座、深度、重量、畫圖用的外形與插槽）、`front_image` / `rear_image`（不再使用）、`search`。`path` 開頭是 `jt-ipam/` 的是 jt-ipam 自己補的型號。可以隨時重新下載，所以不在系統匯出裡。
+- **device_library**：型號庫的完整內容，主鍵 `slug`。`path` 與 `blob_sha`（上游檔案的 git 雜湊，每週更新只下載不同的）、`manufacturer`、`model`、`part_number`、`u_height`、`data`（連接埠、電源、插座、深度、重量、畫圖用的外形、插槽 `bays`）、`front_image` / `rear_image`（不再使用）、`search`。`path` 開頭是 `jt-ipam/` 的是 jt-ipam 自己補的型號。可以隨時重新下載，所以不在系統匯出裡。
+- **插槽 `bays`**（在 `device_library.data` 與 `device_models.components` 裡）：每槽一筆 `key`（同一型號內不重複，例如 `pcie3`、`psu1`）、`name`、`kind`（`pcie`、`ocp`、`boss`、`uplink`、`psu`、`other`），規格有寫才有 `position`、`side`（`front` 或 `rear`）、`height`（`fh` 全高、`lp` 半高）。規格沒列電源時，套用型號依 `psu` 插槽建立電源埠。
+- **module_library**（migration 0276）：同一個型號庫的擴充卡與電源模組，主鍵 `slug`。`path`、`blob_sha`、`manufacturer`、`model`、`part_number`、`kind`（裝得進哪一種插槽）、`data`（連接埠，名稱保留 `{module}` 範本；電源、說明、重量）、`search`。更新方式與 `device_library` 相同，也不在系統匯出的核心資料裡。
+- **card_models**（migration 0277）：這個站台用過的擴充卡種類。`library_key`（唯一：`library:` 型號庫、`builtin:` 內建、`custom:` 自訂，同一種卡只有一筆）、`manufacturer`、`model`、`part_number`、`kind`、`height`（`fh`、`lp` 或空值）、`ports`、`customized`、`description`。規格在安裝當下複製一份，型號庫之後更新不影響已經裝好的。
+- **device_cards**（migration 0277）：裝在裝置上的卡。`device_id`（刪除裝置時一起刪）、`bay_key`（型號 `bays` 裡的代號，`(device_id, bay_key)` 唯一）、`card_model_id`（用著的種類不能刪）、`serial`、`notes`。
 - **device_models**：站台選用或自訂的型號。`library_slug`（來源，自訂的是空值）、`customized`（改過規格就不再跟著更新）、`device_type`、`u_height`、`full_depth`、`airflow`、`weight_kg`、`planning_w`、`components`、`front_image` / `rear_image`（上傳目錄裡的檔案）、`notes`。`devices.device_model_id` 指向這裡，刪除型號時清空，不影響裝置。
 
 ### 4.2c `relay_nodes`、`relay_node_scopes`、`relay_sessions`（轉送節點，migration 0271）
@@ -149,6 +155,7 @@ agent.enabled_probes  ∩  subnet.scan_method  −  ip.excluded_probes
 ### 4.3 佈線：`device_ports`、`cables`、`cable_terminations`
 NetBox 風但精簡（一張多型 termination 表，不拆多表）。
 - **DevicePort**：裝置上的連接埠/介面；`type`（`network`/`front`/`rear`/`console`/`power`）、`peer_port_id`（front↔rear 對應，做跳接面板穿透）、`position`、`mac_address`（此埠自身實體 MAC，如 LibreNMS `ifPhysAddress`，非學到的對端 MAC）。`(device_id, name)` 唯一。
+  - 屬於擴充卡的埠（migration 0277）：`card_id` 與 `card_port`（第幾孔，同一張卡不重複）。裝卡時新建的埠 `source_origin` 是 `card`；整合同步與清除都不會刪掉有 `card_id` 的埠。`type` 另有 `sas`（SAS 卡的插孔，不算網路埠）。
   - 埠的 VLAN 設定（migration 0256，唯讀，不能手動改）：`vlan_mode`（`access` / `trunk`；只知道 PVID 時是 null）、`pvid`、`untagged_vlans` 與 `tagged_vlans`（整數陣列，有 GIN 索引）、`vlan_source`（`snmp:<目標>`、`mikrotik:<路由器>` 或 `librenms:<實例>`）、`vlan_seen_at`。SNMP 收集（Q-BRIDGE-MIB，或傳統 Cisco IOS 的 VLAN 成員與 VTP trunk 表）與 MikroTik（bridge 埠的 PVID 與 bridge VLAN 表）回報完整成員；LibreNMS 只有 PVID（`ifVlan`），不會蓋過完整成員。有 tagged VLAN 就是 `trunk`，否則是 `access`。讀取失敗或格式認不出來不清任何資料；完整讀到時才清掉不再回報 VLAN 的埠。
 - **Cable**：`label`、`type`（`cat6`/`fiber-mm`/`fiber-sm`/`power`）、`color`、`length_m`、`status`（`planned`/`connected`/`decommissioned`）。
 - **CableTermination**：纜線兩端；`side`（`A`/`B`）、多型 `(object_type, object_id)`（device / 跳接面板埠 / 插座…）、`port_label`。Cable Trace 沿這些端點加上埠的 `peer_port_id` 連結做多跳穿透。

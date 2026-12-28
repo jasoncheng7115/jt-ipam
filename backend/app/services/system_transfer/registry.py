@@ -49,6 +49,8 @@ CATEGORY: dict[str, str] = {
     "customers": "core",
     "locations": "core",
     "device_models": "core",               # 站台用到的裝置型號（圖片檔不隨匯出檔搬，更新型號庫時自動補抓）
+    "card_models": "core",                 # 站台用到的擴充卡型號，與裝在哪台的哪一槽
+    "device_cards": "core",
     "racks": "core",
     "rack_reservations": "core",
     "sections": "core",
@@ -295,6 +297,7 @@ CATEGORY: dict[str, str] = {
     # Recog 指紋庫：每一列是一整個指紋檔，合併匯入時整檔覆蓋，不會出現兩版混在一起
     "recog_databases": "oui",
     "device_library": "oui",               # 社群裝置型號庫：每一列是一個型號，可重新匯入
+    "module_library": "oui",               # 同一個型號庫的擴充卡與電源模組
     # 中央機密（特別處理；分類僅供 validate 檢查完整性）
     ENCRYPTED_SECRETS_TABLE: "_secrets",
 }

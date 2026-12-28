@@ -79,3 +79,8 @@ export function groupBrackets(devices: GroupDevice[], face: "front" | "rear", th
   }
   return out;
 }
+
+type Grouped = { devices?: { group?: unknown }[] | null };
+export const hasGroups = (d: Grouped | null | undefined): boolean => !!d?.devices?.some((x) => x.group);
+/** 畫面上藏起群組時，匯出的圖也不畫：拿掉群組資料，匯出器就不會留右側的空間 */
+export const withoutGroups = <T extends Grouped>(d: T): T => ({ ...d, devices: d.devices?.map((x) => ({ ...x, group: null })) });

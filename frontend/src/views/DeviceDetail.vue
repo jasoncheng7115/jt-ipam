@@ -23,6 +23,7 @@ import { getDeviceRelations, type RelationNode } from "@/api/relations";
 import RelationChain from "@/components/RelationChain.vue";
 import UptimeBar from "@/components/UptimeBar.vue";
 import RackDiagram from "@/components/RackDiagram.vue";
+import DeviceCardsPanel from "@/components/DeviceCardsPanel.vue";
 import DevicePortsPanel from "@/components/DevicePortsPanel.vue";
 import DevicePowerPortsPanel from "@/components/DevicePowerPortsPanel.vue";
 import DeviceGroupCard from "@/components/DeviceGroupCard.vue";
@@ -34,6 +35,7 @@ import { getRackDiagram } from "@/api/racks";
 type RackDiagramData = Awaited<ReturnType<typeof getRackDiagram>>;
 import IPAddressEditModal from "@/components/IPAddressEditModal.vue";
 import DueDate from "@/components/DueDate.vue";
+import MgmtLinks from "@/components/MgmtLinks.vue";
 import { LIFECYCLE_TAG } from "@/utils/deviceLifecycle";
 import DeviceEditModal from "@/components/DeviceEditModal.vue";
 import LiveStatusDot from "@/components/LiveStatusDot.vue";
@@ -148,6 +150,7 @@ const router = useRouter();
 const msg = useMessage();
 
 const device = ref<Device | null>(null);
+const portsPanel = ref<{ refresh: () => void } | null>(null);
 const editShow = ref(false);
 const relations = ref<RelationNode[]>([]);
 const location = ref<Location | null>(null);
@@ -528,6 +531,7 @@ onMounted(() => {
           <n-descriptions-item :label="t('devices.vendor')">{{ device.vendor ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.model')">{{ device.model ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.serial')">{{ device.serial ?? "—" }}</n-descriptions-item>
+          <n-descriptions-item :label="t('devices.mgmt')" :span="descCols"><MgmtLinks :links="device.mgmt_links" /></n-descriptions-item>
           <n-descriptions-item :label="t('nav.locations')">
             <a v-if="location" href="#" class="entity-link"
                @click.prevent="router.push({ name: 'locations' })">{{ location.name }}</a>
@@ -586,7 +590,10 @@ onMounted(() => {
 
       <DeviceGroupCard v-if="device && device.group" :device-id="device.id" :group="device.group" />
 
-      <DevicePortsPanel v-if="device" :device-id="device.id" :device-name="device.name" :admin="isAdmin" />
+      <DeviceCardsPanel v-if="device" :device-id="device.id" :model-id="device.device_model_id" :admin="isAdmin"
+                        :front-layout="device.front_layout" :rear-layout="device.rear_layout" @changed="portsPanel?.refresh()" />
+
+      <DevicePortsPanel v-if="device" ref="portsPanel" :device-id="device.id" :device-name="device.name" :admin="isAdmin" />
 
       <DevicePowerPortsPanel v-if="device" :device-id="device.id" :device-name="device.name" :admin="isAdmin" />
       <DeviceLeaseCard v-if="device" :device-id="device.id" :admin="isAdmin" />
@@ -950,6 +957,7 @@ onMounted(() => {
 :deep(.n-card) { min-width: 0; }
 :deep(.n-data-table) { max-width: 100%; }
 .dev-head-info { flex: 1 1 420px; min-width: 0; }
-.dev-head-rack { flex: 0 0 auto; max-width: 320px; cursor: pointer; }
-@media (max-width: 900px) { .dev-head-rack { max-width: 100%; flex: 1 1 100%; } }
+/* 寬度固定：縮圖依這個寬度縮到整張放得下 */
+.dev-head-rack { flex: 0 0 320px; min-width: 0; cursor: pointer; }
+@media (max-width: 900px) { .dev-head-rack { flex: 1 1 100%; } }
 </style>

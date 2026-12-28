@@ -58,6 +58,6 @@ test("思考檢查：逐個模型列出有沒有照「關閉思考」做，沒�
   await expect(box).toContainText("對話模型 gemma4:26b：有照「關閉思考」做，0.5 秒回答");
   await expect(box).toContainText("伺服器不收：thinking_budget_tokens（已自動拿掉）");
   await expect(box).toContainText("巡檢模型 audit:14b：仍在先思考（回答是空的，思考內容可能被閘道藏起來，3.1 秒）");
-  await expect(box).toContainText("判讀模型 judge:32b：檢查失敗 —— transport: ConnectError: refused");
+  await expect(box).toContainText("判讀模型 judge:32b：檢查失敗：transport: ConnectError: refused");
   await expect(box).toContainText("ollama_chat/");               // 有模型沒照做 → 排除方法
 });
