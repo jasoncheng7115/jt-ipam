@@ -4,6 +4,16 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [1.0.38] - 2026-12-29
+
+### 新增
+- **IP 異動記錄可以排除 DHCP**：勾選「排除 DHCP」，就不顯示 DHCP 範圍內、目前有租約或固定分配的位址，以及 DHCP 伺服器回報的記錄。API 參數是 `exclude_dhcp`。
+- **擴充卡的「常用」清單加上 40G**：1 埠與 2 埠 QSFP+，PCIe 與 OCP 都有。
+
+### 修正
+- **IP 異動記錄的來源篩選**：以前選 Wazuh、SNMP、Kea 等較晚加入的來源，會列出全部記錄；現在每一種來源都會篩選。
+- **機櫃圖**：層架上與並排的擬真設備圖，上緣與下緣不再多出灰色橫線。
+
 ## [1.0.37] - 2026-12-29
 
 ### 新增

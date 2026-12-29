@@ -3755,6 +3755,12 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   - Pointing at an empty bay counts only accessories that fit; those that do not show on the panel, such as the 25-35-BK, leave the cover as it is
   - After an upgrade the 5.25" bays of existing own models accept accessories and installed cards are still there; export and import keep accessories and the bays they take
   - The rear of the MINI-203B can be set to 1U Flex or PS2; with "Front bezel" off the MICRO-100B shows its 5.25" bays
+- [ ] **IP change log without DHCP** (`tests/test_ip_changes_exclude_dhcp.py`, `e2e/addresses-columns-ipchanges.spec.ts`):
+  - With "Exclude DHCP" ticked, addresses inside DHCP ranges, with a lease or a reservation, and records from Kea / ISC / Windows DHCP are gone and the total goes down; clearing it brings them back
+  - When two units use the same network and only one has a DHCP range, the records of the other stay; the page works when the IP or subnet was deleted
+  - Choosing Wazuh, SNMP and so on leaves only records of that source; a source without records gives an empty list, not everything
+- [ ] **No frame lines around realistic drawings on shelves** (`e2e/side-mount.spec.ts`): with two such devices side by side above the top board there are no grey lines next to them; with outline drawings or pictures off, the coloured blocks keep their upper and lower edge
+- [ ] **40G among the common cards** (`tests/test_device_cards.py`): "Common" lists 1 x and 2 x QSFP+ 40G for PCIe and OCP slots, between 25G and 100G, and installing one creates its ports
 
 ---
 

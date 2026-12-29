@@ -31,11 +31,6 @@ EVENT_TYPES = (
     "edited",           # 其它人為欄位編輯（description/owner/switch_port/note...）
 )
 
-# 來源（與 IPAddress.discovery_source enum 對齊，外加 system）
-CHANGE_SOURCES = (
-    "manual", "scanner", "librenms", "dns", "proxmox", "opnsense", "system",
-)
-
 
 class IPChangeLog(Base, UUIDPrimaryKeyMixin):
     __tablename__ = "ip_change_log"

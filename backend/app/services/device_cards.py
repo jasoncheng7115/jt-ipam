@@ -76,7 +76,8 @@ def _accessories() -> dict[str, dict[str, Any]]:
 def _builtins() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for tag, media, counts in (("rj1g", "1000base-t", (1, 2, 4)), ("rj10g", "10gbase-t", (1, 2, 4)), ("sfpp", "10gbase-x-sfpp", (1, 2, 4)),
-                               ("sfp28", "25gbase-x-sfp28", (1, 2, 4)), ("qsfp28", "100gbase-x-qsfp28", (1, 2))):
+                               ("sfp28", "25gbase-x-sfp28", (1, 2, 4)), ("qsfpp", "40gbase-x-qsfpp", (1, 2)),
+                               ("qsfp28", "100gbase-x-qsfp28", (1, 2))):
         for n in counts:
             out[f"{tag}-{n}"] = {"kind": "pcie", **_net(n, media)}
             out[f"ocp-{tag}-{n}"] = {"kind": "ocp", **_net(n, media)}

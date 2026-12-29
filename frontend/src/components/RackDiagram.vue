@@ -1156,7 +1156,6 @@ function goGroup(id: string) {
 /* 層架上、並排的裝置照實際大小畫，立在層板上、置中 */
 .d-real { position: absolute; left: 0; right: 0; top: calc(-1 * var(--rd-border, 2px)); z-index: 1; display: flex; align-items: flex-end; justify-content: center; pointer-events: none; color: rgba(255, 255, 255, .85); }
 .d-real :deep(img) { max-width: 100%; max-height: 100%; object-fit: contain; object-position: bottom; }
-.u-part.u-occupied.u-real { border-color: transparent; }
 /* 直立裝在側邊走線空間 */
 .sd { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 2px; cursor: pointer; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .sd-plate { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(255, 255, 255, .85); }
@@ -1670,6 +1669,9 @@ function goGroup(id: string) {
 .u-part.u-occupied { color: #fff; font-size: 12px; }
 .u-part.u-occupied.u-top { border-top: 2px solid rgba(0, 0, 0, 0.32); }
 .u-part.u-occupied.u-bottom { border-bottom: 2px solid rgba(0, 0, 0, 0.32); }
+/* 照實際大小畫的裝置不畫外框。要放在上面兩條的後面：權重相同，放前面會被蓋回灰線
+   （頂板上方那一列後面沒有層板，看起來就是設備旁多了一條橫線） */
+.u-part.u-occupied.u-real { border-color: transparent; }
 /* 「跨多 U 中間不要有分隔線」由 partVStyle() 用行內 style 處理 ——
    行內樣式會蓋掉這裡的 CSS，寫在這層是沒有用的。 */
 .u-part.u-gap { color: rgba(127, 127, 127, 0.5); justify-content: center; }

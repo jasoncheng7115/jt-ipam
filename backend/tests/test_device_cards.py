@@ -364,6 +364,12 @@ async def test_the_card_picker_lists_used_built_in_and_library_cards(client, aut
     assert [c["used"] for c in r["used"]] == [1]
     assert {"sfpp-2", "boss-s1", "sas-2", "gpu-fh"} <= {c["builtin"] for c in r["builtin"]}
     assert all(c["kind"] == "pcie" for c in r["builtin"])
+    # 40G 曾經漏在清單外（使用者 2026-12-29）；照速度排在 25G 與 100G 之間
+    keys = [c["builtin"] for c in r["builtin"]]
+    assert keys.index("sfp28-4") < keys.index("qsfpp-1") < keys.index("qsfpp-2") < keys.index("qsfp28-1")
+    ocp = (await client.get("/api/v1/card-models?kind=ocp", headers=auth_headers)).json()
+    assert {"ocp-qsfpp-1", "ocp-qsfpp-2"} <= {c["builtin"] for c in ocp["builtin"]}
+    await _install(client, auth_headers, s, "pcie1", {"builtin": "qsfpp-2"})
     r = (await client.get("/api/v1/card-models?kind=uplink&q=nm-4m", headers=auth_headers)).json()
     assert [c["library"] for c in r["library"]["items"]] == ["cisco-c9300-nm-4m"]
     assert r["library"]["total"] == 1

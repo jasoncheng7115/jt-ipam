@@ -1031,7 +1031,9 @@
     },
     "all_sections": "すべてのセクション",
     "all_subnets": "すべてのサブネット",
-    "all_customers": "すべての組織"
+    "all_customers": "すべての組織",
+    "exclude_dhcp": "DHCP を除外",
+    "exclude_dhcp_hint": "DHCP に関する変更を表示しません：DHCP 範囲内のアドレス、現在リース中または固定割り当てのアドレス、DHCP サーバーが報告した記録が対象です。"
   },
   "scanAgentHelp": {
     "button": "インストール手順",

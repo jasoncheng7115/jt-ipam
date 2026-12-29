@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.38] - 2026-12-29
+
+### Added
+- **IP change log can leave out DHCP**: tick "Exclude DHCP" to hide the changes of addresses inside DHCP ranges, with a current lease or a reservation, and the records reported by DHCP servers. The API parameter is `exclude_dhcp`.
+- **40G in the common expansion cards**: QSFP+ with one or two ports, for PCIe and OCP slots.
+
+### Fixed
+- **Source filter of the IP change log**: choosing Wazuh, SNMP, Kea and other sources beyond the first seven returned every record. All sources filter now.
+- **Rack diagram**: realistic drawings on shelves and side by side no longer show grey lines above and below the device.
+
 ## [1.0.37] - 2026-12-29
 
 ### Added

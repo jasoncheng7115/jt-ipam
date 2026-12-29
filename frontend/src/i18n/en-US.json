@@ -1031,7 +1031,9 @@
     },
     "all_sections": "All sections",
     "all_subnets": "All subnets",
-    "all_customers": "All units"
+    "all_customers": "All units",
+    "exclude_dhcp": "Exclude DHCP",
+    "exclude_dhcp_hint": "Hides changes on DHCP: addresses inside DHCP ranges, addresses with a current lease or a reservation, and records reported by DHCP servers."
   },
   "scanAgentHelp": {
     "button": "Install guide",

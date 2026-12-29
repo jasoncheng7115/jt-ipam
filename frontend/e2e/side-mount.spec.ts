@@ -94,6 +94,12 @@ test("直立 PDU、層架擬真圖、型號選單", async ({ page, request }) =>
     await page.goto(`/racks?rack=${shelf.id}`);
     const real = page.getByTestId("device-real");
     await expect(real.locator("svg")).toBeVisible({ timeout: 20_000 });
+    // 照實際大小畫的裝置沒有外框線（曾經被後面的樣式蓋回上下兩條灰線，使用者 2026-12-29）
+    const edges = await real.first().locator("xpath=ancestor::div[contains(@class,'u-part')][1]").evaluate((e) => {
+      const c = getComputedStyle(e);
+      return [c.borderTopColor, c.borderRightColor, c.borderBottomColor, c.borderLeftColor];
+    });
+    expect(edges).toEqual(Array(4).fill("rgba(0, 0, 0, 0)"));
     await real.locator("xpath=ancestor::div[contains(@class,'u-part')][1]").hover();
     await expect(page.getByTestId("rack-tip-model")).toHaveText(`${mini.manufacturer} ${mini.model}`);
     await expect(page.locator(".rack-tip", { hasText: "Reported Board" })).toBeVisible();

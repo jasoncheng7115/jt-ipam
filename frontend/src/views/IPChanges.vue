@@ -5,7 +5,7 @@
  */
 import { computed, h, onMounted, ref, watch } from "vue";
 import {
-  NButton, NCard, NDataTable, NIcon, NInput, NPagination, NSelect, NSpace, NTag, NText,
+  NButton, NCard, NCheckbox, NDataTable, NIcon, NInput, NPagination, NSelect, NSpace, NTag, NText, NTooltip,
 } from "naive-ui";
 import { IPChangesIcon, RefreshIcon } from "@/icons";
 import type { DataTableColumns } from "naive-ui";
@@ -70,6 +70,8 @@ const source = ref<string | null>(null);
 const sectionId = ref<string | null>(null);
 const subnetId = ref<string | null>(null);
 const customerId = ref<string | null>(null);
+// DHCP 用戶端來來去去，上下線與改名會把真正要看的異動淹掉（使用者 2026-12-29）
+const excludeDhcp = ref(false);
 
 const subnetOptions = ref<{ label: string; value: string; section_id: string }[]>([]);
 const sectionOptions = ref<{ label: string; value: string }[]>([]);
@@ -126,6 +128,7 @@ async function load() {
       section_id: sectionId.value || undefined,
       subnet_id: subnetId.value || undefined,
       customer_id: customerId.value || undefined,
+      exclude_dhcp: excludeDhcp.value || undefined,
       page: page.value,
       page_size: pageSize.value,
       sort: sortField.value || undefined,
@@ -146,7 +149,7 @@ watch(sectionId, () => {
     subnetId.value = null;
   }
 });
-watch([q, eventType, source, sectionId, subnetId, customerId], () => {
+watch([q, eventType, source, sectionId, subnetId, customerId, excludeDhcp], () => {
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => { page.value = 1; load(); }, 300);
 });
@@ -250,6 +253,14 @@ const columns = computed<DataTableColumns<IPChangeLog>>(() => [
         clearable filterable style="width: 170px"
         :placeholder="t('ipChanges.all_customers')"
       />
+      <n-tooltip :style="{ maxWidth: '340px' }">
+        <template #trigger>
+          <n-checkbox v-model:checked="excludeDhcp" data-testid="ipchg-exclude-dhcp">
+            {{ t("ipChanges.exclude_dhcp") }}
+          </n-checkbox>
+        </template>
+        {{ t("ipChanges.exclude_dhcp_hint") }}
+      </n-tooltip>
       <!-- 兩顆動作綁成同一個 flex 子項：換行時要一起換，
            不然會出現「重新整理留在上一行、匯出自己掉到下一行」的破碎排法 -->
       <n-space align="center" :size="8" :wrap-item="false">

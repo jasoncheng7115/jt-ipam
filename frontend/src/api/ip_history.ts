@@ -31,6 +31,7 @@ export interface IPChangeFilter {
   customer_id?: string;
   event_type?: string;
   source?: string;
+  exclude_dhcp?: boolean;        // 排除 DHCP 範圍、租約、固定分配的位址與 DHCP 伺服器回報的記錄
   since?: string;
   until?: string;
   page?: number;
@@ -100,7 +101,7 @@ export async function getAddressSwitchPort(addressId: string): Promise<SwitchPor
   return data;
 }
 
-// 事件類型 / 來源 (與後端 EVENT_TYPES / CHANGE_SOURCES 對齊)
+// 事件類型 (與後端 EVENT_TYPES 對齊)
 export const IP_CHANGE_EVENT_TYPES = [
   "created", "deleted", "hostname_changed", "mac_changed",
   "state_changed", "online", "offline", "arp_changed", "os_changed", "kind_changed", "edited",

@@ -1031,7 +1031,9 @@
     },
     "all_sections": "全部區段",
     "all_subnets": "全部子網路",
-    "all_customers": "全部單位"
+    "all_customers": "全部單位",
+    "exclude_dhcp": "排除 DHCP",
+    "exclude_dhcp_hint": "不顯示 DHCP 的異動：DHCP 範圍內的位址、目前有租約或固定分配的位址，以及 DHCP 伺服器回報的記錄。"
   },
   "scanAgentHelp": {
     "button": "安裝說明",

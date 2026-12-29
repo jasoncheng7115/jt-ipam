@@ -72,3 +72,21 @@ test("IP 異動記錄：IP 點進詳細資料，欄位標題排序送到後端",
   await expect(page).toHaveURL(/\/addresses\/[0-9a-f-]{36}$/);
   await expect(page.getByText(ipText).first()).toBeVisible();
 });
+
+test("IP 異動記錄：排除 DHCP 送到後端，總筆數不會變多，取消後恢復", async ({ page }) => {
+  await login(page);
+  const all = page.waitForResponse((r) => r.url().includes("/api/v1/ip-changes?"));
+  await page.goto("/ip-changes");
+  const before = (await (await all).json()).total as number;
+  const box = page.getByTestId("ipchg-exclude-dhcp");
+  const filtered = page.waitForResponse((r) => r.url().includes("/api/v1/ip-changes?") && r.url().includes("exclude_dhcp=true"));
+  await box.click();
+  const res = await filtered;
+  expect(res.status()).toBe(200);
+  const after = (await res.json()).total as number;
+  expect(after).toBeLessThanOrEqual(before);
+  await expect(page.getByText(new RegExp(`共 ${after} `))).toBeVisible();
+  const again = page.waitForResponse((r) => r.url().includes("/api/v1/ip-changes?") && !r.url().includes("exclude_dhcp"));
+  await box.click();
+  expect((await (await again).json()).total).toBe(before);
+});

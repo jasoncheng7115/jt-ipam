@@ -17,12 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser
 from app.core.db import get_session
 from app.core.sqlin import in_values
-from app.models.ip_change_log import CHANGE_SOURCES, EVENT_TYPES, IPChangeLog
+from app.models.ip_change_log import EVENT_TYPES, IPChangeLog
 from app.models.section import Section
 from app.models.subnet import Subnet
 from app.models.user import User
 from app.schemas.base import Paginated
 from app.schemas.ip_change_log import IPChangeLogRead
+from app.services.dhcp_scope import change_log_not_dhcp
 from app.services.permission import visible_ids
 
 router = APIRouter(prefix="/ip-changes", tags=["ip-changes"])
@@ -39,7 +40,9 @@ async def list_ip_changes(
     customer_id: uuid.UUID | None = Query(None,
         description="該單位的子網路（子網路沒設單位時沿用所屬區段的）"),
     event_type: str | None = Query(None),
-    source: str | None = Query(None),
+    source: str | None = Query(None, max_length=16),
+    exclude_dhcp: bool = Query(False,
+        description="排除 DHCP：DHCP 範圍內、有租約或固定分配的位址，以及 DHCP 伺服器回報的記錄"),
     since: datetime | None = Query(None, description="起始時間（含）"),
     until: datetime | None = Query(None, description="結束時間（含）"),
     page: int = Query(1, ge=1, le=10_000),
@@ -53,6 +56,12 @@ async def list_ip_changes(
 
     # 依 subnet 可見性收斂（None=萬用/admin 看全部；set=只看可見子網；已刪子網的 NULL 只給 admin）
     sub_vis = None if user.is_admin else await visible_ids(session, user=user, object_type="subnet")
+
+    # IP 照位址比較與排序：ip_text 是 host(ip) 快照，先確認長得像位址再轉型，
+    # 萬一有怪資料也不會整個查詢失敗
+    ip_inet = case((IPChangeLog.ip_text.op("~")(r"^[0-9A-Fa-f:.]+(/[0-9]{1,3})?$"),
+                    cast(IPChangeLog.ip_text, INET)), else_=None)
+    not_dhcp = await change_log_not_dhcp(session, ip_inet) if exclude_dhcp else []
 
     def _apply(s: Any) -> Any:
         if sub_vis is not None:
@@ -74,8 +83,11 @@ async def list_ip_changes(
                              Section.customer_id == customer_id)))))
         if event_type in EVENT_TYPES:
             s = s.where(IPChangeLog.event_type == event_type)
-        if source in CHANGE_SOURCES:
+        if source:
+            # 不比對固定清單：整合一直在增加，漏列的來源以前會靜靜回傳全部
             s = s.where(IPChangeLog.source == source)
+        if not_dhcp:
+            s = s.where(*not_dhcp)
         if since is not None:
             s = s.where(IPChangeLog.created_at >= since)
         if until is not None:
@@ -92,11 +104,8 @@ async def list_ip_changes(
             ))
         return s
 
-    # 欄位標題排序（使用者 2026-10-12）：伺服器端分頁，排序也要在伺服器做。IP 照位址大小排
-    #（ip_text 是 host(ip) 快照；先確認長得像位址再轉型，萬一有怪資料也不會整個查詢失敗）；
+    # 欄位標題排序（使用者 2026-10-12）：伺服器端分頁，排序也要在伺服器做。IP 照位址大小排；
     # 沒有值的一律排最後；同值時新的在前
-    ip_inet = case((IPChangeLog.ip_text.op("~")(r"^[0-9A-Fa-f:.]+(/[0-9]{1,3})?$"),
-                    cast(IPChangeLog.ip_text, INET)), else_=None)
     sort_cols: dict[str, Any] = {
         "created_at": IPChangeLog.created_at, "ip": ip_inet, "event_type": IPChangeLog.event_type,
         "field": IPChangeLog.field, "source": IPChangeLog.source,
