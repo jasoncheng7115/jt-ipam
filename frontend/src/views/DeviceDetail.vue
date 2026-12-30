@@ -544,14 +544,14 @@ onMounted(() => {
         </n-space>
         <div class="dev-head-row">
           <div ref="headInfoEl" class="dev-head-info">
-        <n-descriptions ref="deviceDescEl" bordered :column="descCols" size="small" label-placement="left">
+        <n-descriptions ref="deviceDescEl" class="dev-desc" bordered :column="descCols" size="small" label-placement="left">
           <n-descriptions-item :label="t('common.name')">{{ device.name }}</n-descriptions-item>
           <n-descriptions-item :label="t('common.type')">{{ t(`devices.type_${device.type}`) }}</n-descriptions-item>
           <!-- 選了裝置型號就以它為準；整合回報的文字（常是作業系統或主機板名稱）另外標明 -->
           <n-descriptions-item :label="t('devices.vendor')">{{ linkedModel?.manufacturer ?? device.vendor ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.model')">
             <span data-testid="device-model">{{ linkedModel?.model ?? device.model ?? "—" }}</span>
-            <div v-if="reportedModel" style="font-size: 12px; opacity: .6">{{ t("rack_diagram.reported_model") }}{{ t("common.colon") }}{{ reportedModel }}</div>
+            <div v-if="reportedModel" class="dev-reported" :title="t('rack_diagram.reported_model')">{{ t("devices.model_reported", { name: reportedModel }) }}</div>
           </n-descriptions-item>
           <n-descriptions-item :label="t('devices.serial')">{{ device.serial ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.mgmt')" :span="descCols"><MgmtLinks :links="device.mgmt_links" /></n-descriptions-item>
@@ -592,8 +592,8 @@ onMounted(() => {
           <n-descriptions-item :label="t('common.description')" :span="3">
             {{ device.description ?? "—" }}
           </n-descriptions-item>
-          <n-descriptions-item :label="t('common.created_at')">{{ fmtDateTime(device.created_at) }}</n-descriptions-item>
-          <n-descriptions-item :label="t('common.updated_at')" :span="2">{{ fmtDateTime(device.updated_at) }}</n-descriptions-item>
+          <n-descriptions-item :label="t('common.created_at')"><span class="dev-time">{{ fmtDateTime(device.created_at) }}</span></n-descriptions-item>
+          <n-descriptions-item :label="t('common.updated_at')" :span="2"><span class="dev-time">{{ fmtDateTime(device.updated_at) }}</span></n-descriptions-item>
         </n-descriptions>
           </div>
           <!-- 縮圖就只是縮圖：正面／背面、縮放、匯出都留在機櫃頁。點它就過去看完整的。 -->
@@ -616,8 +616,8 @@ onMounted(() => {
 
       <DeviceGroupCard v-if="device && device.group" :device-id="device.id" :group="device.group" />
 
-      <DeviceCardsPanel v-if="device" :device-id="device.id" :model-id="device.device_model_id" :admin="isAdmin"
-                        :front-layout="device.front_layout" :rear-layout="device.rear_layout" @changed="portsPanel?.refresh()" />
+      <DeviceCardsPanel v-if="device" :device-id="device.id" :name="device.name" :model-id="device.device_model_id" :admin="isAdmin"
+                        :front-layout="device.front_layout" :rear-layout="device.rear_layout" :bezel-set="device.front_bezel" @changed="portsPanel?.refresh()" />
 
       <DevicePortsPanel v-if="device" ref="portsPanel" :device-id="device.id" :device-name="device.name" :admin="isAdmin" />
 
@@ -945,6 +945,10 @@ onMounted(() => {
   box-shadow: 0 0 0 2px var(--n-primary-color, #18a058);
   transition: box-shadow .35s ease;
 }
+/* 有兩行的欄位（來源回報的型號）旁邊那格也垂直置中，跟標題對齊；時間不從中間折行 */
+.dev-desc :deep(.n-descriptions-table-content), .dev-desc :deep(.n-descriptions-table-header) { vertical-align: middle !important; }
+.dev-reported { font-size: 12px; line-height: 1.5; opacity: .6; overflow-wrap: anywhere; }
+.dev-time { white-space: nowrap; }
 .int-hint {
   font-size: 12px;
   opacity: .7;

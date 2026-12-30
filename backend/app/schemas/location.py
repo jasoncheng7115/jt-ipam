@@ -90,6 +90,10 @@ class RackCreate(RackBase):
 
 
 class RackUpdate(StrictModel):
+    # 重排各層：由第 1 層起，每一層原本是第幾層（新的一層＝null）；長度＝存檔後的層數。
+    # 裝置與預留跟著原本那一層走。不帶＝裝置的層號不變
+    level_order: Annotated[list[Annotated[int, Field(ge=1, le=99)] | None] | None,
+                           Field(min_length=1, max_length=99)] = None
     name: Annotated[str | None, Field(min_length=1, max_length=64)] = None
     location_id: uuid.UUID | None = None
     u_height: Annotated[int | None, Field(ge=1, le=99)] = None

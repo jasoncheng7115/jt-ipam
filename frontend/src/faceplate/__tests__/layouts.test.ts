@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import raw from "../layouts.txt?raw";
 import { layoutLabel, layoutOptions } from "@/composables/layoutLabel";
-import { layoutsOf, plateOf, type PlateModel } from "../index";
+import { keyOf } from "../catalog";
+import { ENTRIES, layoutsOf, plateOf, type PlateModel } from "../index";
 import { locateDrives } from "../locate";
 
 const none = { ports: [], power: [], outlets: [], bays: [] } as unknown as PlateModel["components"];
@@ -24,12 +25,14 @@ describe("硬碟配置", () => {
     const wrong: string[] = [];
     for (const l of LINES) for (const name of names(l[0]).filter((n) => !n.includes("*"))) {
       const cut = name.startsWith("Hewlett") ? 26 : name.indexOf(" "), m = { manufacturer: name.slice(0, cut), model: name.slice(cut + 1), components: none };
-      for (const u of [1, 2, 3, 4, 5]) {
+      // `=` 是 models.txt 畫的那一種：只看真的有畫的高度，別的高度會退回自動排圖，數量可能湊巧相符（R760 標 24 顆只畫了 16 顆）
+      const size = l[3] === "=" ? /^(\d+)U/.exec(ENTRIES.find((e) => !e.match && keyOf(e.name) === keyOf(name))?.size ?? "") : null, us = size ? [+size[1]] : [1, 2, 3, 4, 5];
+      for (const u of us) {
         const p = { ...m, u_height: u, layout: { [l[1]]: l[2] } };
         if (!plateOf({ ...p, layout: undefined }, "front", "line").bays.length && l[3] === "=") continue;
         const n = l[2].split("+").reduce((a, x) => a + (/^\d+x/.test(x) ? parseInt(x) : 0), 0), got = locateDrives(p).filter((d) => d.side === l[1] && !d.external).length;
         if (got === n) break;
-        if (u === 5) wrong.push(`${name} ${l[1]} ${l[2]}: ${got}`);
+        if (u === us[us.length - 1]) wrong.push(`${name} ${l[1]} ${l[2]}: ${got}`);
       }
     }
     expect(wrong).toEqual([]);

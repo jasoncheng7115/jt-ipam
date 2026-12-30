@@ -580,3 +580,44 @@ describe("指定位置的寫法", () => {
     expect(() => at("at rj4")).toThrow();
   });
 });
+describe("桌上型設備的腳墊", () => {
+  const draw = (look: string, side: "front" | "rear" = "front", style: "real" | "line" = "real") => drawPlate("200x150", look, "name", side, style);
+  const plain = draw("plain"), feet = draw("plain,feet=6.5@10-85@30,foot=#112233"), foot = (p: typeof feet) => p.shapes[0].d.split("z").filter(Boolean).map((d) => Number(/^M([\d.]+)/.exec(d)![1]));
+  it("加在機身下面，整台變高，機身的零件不動", () => {
+    expect([feet.h, feet.w]).toEqual([plain.h + 6.5, plain.w]);
+    expect(feet.shapes.slice(1)).toEqual(plain.shapes);
+    expect([feet.shapes[0].fill, foot(feet)]).toEqual(["#112233", [5, 155]]);
+  });
+  it("背面左右相反；線稿不帶顏色；機架式的不畫", () => {
+    expect(foot(draw("plain,feet=6.5@10-85@30", "rear"))).toEqual([165, 15]);
+    expect(draw("plain,feet=6@10@30", "front", "line").shapes[0]).toMatchObject({ fill: "none", stroke: "currentColor" });
+    expect(drawPlate("1U", "netblack,feet=6@10@30", "name").h).toBe(drawPlate("1U", "netblack", "name").h);
+  });
+  it("lets a part that is written later cover an outline that is written earlier", () => {
+    const fills = (part: string) => drawPlate("4U", "netblack", `at ${part}`, "rear", "real").shapes.map((q) => (q.fill === "#d9dbdd" ? "box" : q.stroke === "#2b2c2e" ? "ring" : ""));
+    const crossed = fills("ring@4,39,36,52:#2b2c2e box@6,69,23,29:#d9dbdd");
+    expect(crossed.indexOf("box")).toBeGreaterThan(crossed.indexOf("ring"));
+    const within = fills("ring@4,10,60,80:#2b2c2e box@10,20,30,30:#d9dbdd");           // 沒有跨過框線的照舊
+    expect(within.indexOf("box")).toBeLessThan(within.indexOf("ring"));
+  });
+  it("draws the knock-out of a serial port and a chamfered plate, upright or lying", () => {
+    for (const part of ["ko@4,8,4,30", "ko@4,8,20,10", "cut20@4,40,36,50:#4b4c4f"]) expect(drawPlate("4U", "netblack", `at ${part}`, "rear", "real").shapes.length).toBeGreaterThan(drawPlate("4U", "netblack", "at _@1,1,1,1", "rear", "real").shapes.length);
+  });
+  it("lets a texture choose its pitch and keeps the usual one for small numbers", () => {
+    const paint = (part: string) => drawPlate("80x155", "netblack", `at ${part}@10,10,80,60:#123456`, "rear", "real").shapes.filter((q) => q.fill === "#123456").map((q) => q.d).join("");
+    const holes = (part: string) => paint(part).split("z").length;
+    for (const kind of ["holes", "grid", "dash"]) { expect(paint(`${kind}9`)).toBe(paint(kind)); expect(holes(`${kind}40`)).toBeGreaterThan(holes(`${kind}80`)); }
+    expect(paint("holes63x2")).not.toBe(paint("holes63"));
+  });
+  it("cuts diagonal stripes off at the edges of their area", () => {
+    const d = drawPlate("80x155", "netblack", "at diag60@25,20,50,40:#123456", "rear", "real").shapes.find((q) => q.fill === "#123456")!.d, n = (d.match(/[\d.]+/g) ?? []).map(Number);
+    n.forEach((v, i) => { expect(v).toBeGreaterThanOrEqual(i % 2 ? 31 : 20); expect(v).toBeLessThanOrEqual(i % 2 ? 93 : 60); });
+    for (const part of ["ramp@10,10,50,30:#123456", "brush@10,10,50,30"]) expect(drawPlate("80x155", "netblack", `at ${part}`, "rear", "real").shapes.length).toBeGreaterThan(1);
+  });
+  it("draws small and four-pin power jacks that still count as the power inlet", () => {
+    const at = (part: string) => drawPlate("80x155", "netblack", `at ${part}@30,20,20,10:in`, "rear", "real").sockets[0];
+    expect(at("dc")).toMatchObject({ kind: "dc", w: 10.8 });
+    expect(at("dc7")).toMatchObject({ kind: "dc", w: 7, tag: "in" });
+    expect(at("din")).toMatchObject({ kind: "dc", tag: "in" });
+  });
+});

@@ -216,6 +216,7 @@ test("SSH 走 guacd：主機金鑰確認、終端機畫面、中文與貼上", a
   await page.keyboard.press("KeyV");
   await page.keyboard.up("Shift"); await page.keyboard.up("Control");
   await expect.poll(() => sent.slice(before).some((m) => m.startsWith("9.clipboard,"))).toBe(true);
+  await expect.poll(() => sent.slice(before).some((m) => m.startsWith("3.key,2.86,1.1"))).toBe(true);   // V 晚一點才送出，等到了再比先後
   const after = sent.slice(before);
   const clipAt = after.findIndex((m) => m.startsWith("9.clipboard,"));
   const vAt = after.findIndex((m) => m.startsWith("3.key,2.86,1.1"));

@@ -4,6 +4,55 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.39] - 2026-12-30
+
+### Added
+- **Supermicro models filled in**: 252 more models, all with realistic drawings.
+  - **Servers**: X11 to X14 and H12 to H14 in 1U, 2U, tower, edge and mini formats, plus GPU servers.
+  - **Multi-node and blade**: BigTwin, GrandTwin, FatTwin, SuperBlade, MicroBlade.
+  - **Storage and chassis**: SSG and ASG series, CSE chassis, JBODs.
+  - **Switches**: SSE series.
+  - **Corrections**: 21 existing drawings follow the photos now, mainly power inlet direction and drive trays.
+- **New model**: Minisforum HM50, with front and rear drawings.
+- **ASRock mini PCs**: 33 models of the DeskMini, DeskMeet, DeskSlim and Jupiter series, all with front and rear drawings.
+- **Printer models filled in**: 1,933 more models of 30 makers, all with realistic drawings.
+  - **Office printers**: laser, ink jet, ink tank, large format and multifunction models of HP, Brother, Epson, Canon, Pantum and Samsung.
+  - **Copiers**: FUJIFILM, Fuji Xerox, Ricoh, Konica Minolta, Canon, Kyocera, Sharp, Toshiba, Xerox, Lexmark, OKI, Riso.
+  - **Label, receipt and card printers**: TSC, GoDEX, Argox, Zebra, SATO, Bixolon, Citizen, Star and others.
+  - A few printers and copiers have no published view of the rear; it is drawn as a plain case without ports.
+- **Device drawings can be exported** as SVG, PNG and draw.io.
+  - Exports of a rack, a shelf or a whole room used to be plain coloured boxes; they now carry the drawings on screen, with drive layouts, expansion cards, bezels and stacking.
+  - The panel drawing on the device page and the zoom window of the model library also have an Export button, with front and rear on one sheet.
+  - In draw.io every device is an object of its own: it can be selected and moved, shows its name and model on hover, and keeps them in its data.
+- **HPE front bezels completed**: from 23 to 109 models, every generation redrawn from photos.
+  - **Servers**: ProLiant Gen8 to Gen12, DL20, DL560, DL580, DX360, DX385, ML350, Apollo 2000 and 4200, SimpliVity 380.
+  - **Storage**: MSA, Nimble, Alletra, Primera, 3PAR 9000 and 20000, StoreOnce. 37 of them showed only the bezel before; taking it off now shows the drives behind.
+- **Stack devices on the same shelf level**: the device form has a new "Stacking" choice for the device it stands on; the position comes from the real size of both.
+  - In the rack picture the upper device stands right on the lower one. When something is already on top, it goes to the right of it.
+  - It can sit on the left, in the centre (default) or on the right, aligned with the real edges of the two devices.
+  - When the stack would be higher than the level it is refused, with the space that is left.
+- **2.5G RJ45 and 1G SFP in the common expansion cards**: 1, 2 or 4 ports each, for PCIe and OCP slots.
+- **Feet of desktop devices**: drawn for more than 250 models (Synology, QNAP, mini PCs and others) and counted in the height on shelves. The outer size of 10 QNAP models follows the maker now.
+- **Take the front bezel off on the device page**: when a device has its bezel fitted, the front picture has a button to take it off or put it back. It changes only the picture, not the setting of the device.
+- **Shelf levels can be dragged into another order**: edit the rack, turn on "Different height per level" and drag the handle on the left, or use the arrow keys. For example, add a tenth level to a shelf with nine and drag it to the bottom.
+  - Devices and reserved space stay on their level, and what stands on top of the shelf stays on top. The list shows which level each one was.
+  - A level with devices on it cannot be dropped; the levels of a device that takes several stay together.
+  - API: `PATCH /racks/{id}` accepts `level_order`.
+- **Where the specifications and drawings are published**: the README and the website now link to the device specifications (CC0 1.0) and device drawings in the GitHub repository.
+
+### Fixed
+- **Exports of wood and wire shelves**: the right post was cut off. PNG exports of rooms with many racks came out blank when they exceeded the browser's size limit; the scale is now reduced automatically.
+- **Drive layouts**: the default layout of Dell R440 and R760 and Lenovo SR650 V2 and V3 was labelled with a different number of drives than the picture shows (R760: 24, drawn 16). The labels are corrected and real 24 x 2.5" and 4 x 3.5" layouts are added.
+- **Shelf pictures**: devices lower than their level floated slightly above the board; all of them stand on it now.
+- **Device page**: the text "common.colon" appeared under the model; times no longer break in the middle.
+- **Upgrade**: on a busy host the backend can take longer to start; the upgrade script no longer reports a failure after 90 seconds. It keeps waiting while the service is running, up to 5 minutes.
+- **Upgrade**: background jobs that run during an upgrade are interrupted, and a weekly one (for example the model library update) then waited another week; they are now run again when the upgrade is done.
+- **Adding a level to a shelf**: changing the number of levels put a device on top of the shelf into the new level; it now stays on top.
+- **Editing a device on a shelf**: a position that is not an even fraction became the full level on saving; it is now kept unless changed.
+- **Expansion cards in upright slots were drawn sideways**: the RJ45, SFP and QSFP sockets now stand upright with the card, with the latch on the side of the circuit board, and sit in the lower half of a full-height bracket as on real cards. This affects every model with vertical slots: desktop cases, tower servers, NAS and industrial PCs.
+- **GeneSys MINI-203B redrawn from photos**: the black block at the top left is gone, the serial port knock-outs are thin outlines, nothing crosses the power supply any more and its inlet faces the right way. MINI-201B, 202B, 204B, 205B and 206B got the same corrections.
+- **Outlines no longer run across the parts in front of them**: about 160 drawings, for example connector plates and labels on printers and storage devices.
+
 ## [1.0.38] - 2026-12-29
 
 ### Added

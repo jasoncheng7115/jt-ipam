@@ -92,7 +92,7 @@ test("群組開關、名稱對齊、滑過的外框、小機櫃圖、插槽提�
     await slot.hover();
     await expect(tip).toContainText("PCIe1");
     await expect(page.getByTestId("slot-tip-total")).toContainText(/可以裝 \d+ 種卡/);
-    await expect(page.getByTestId("slot-tip-rj45")).toContainText("1G 10G");
+    await expect(page.getByTestId("slot-tip-rj45")).toContainText("1G 2.5G 10G");
     const nums = await tip.locator(".st-row b").allInnerTexts();
     expect(nums.reduce((a, x) => a + Number(x), 0)).toBe(Number((await page.getByTestId("slot-tip-total").innerText()).match(/\d+/)![0]));
     await page.screenshot({ path: `${DIR}/slot-tip.png` });

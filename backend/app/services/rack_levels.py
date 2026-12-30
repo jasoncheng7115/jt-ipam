@@ -194,3 +194,51 @@ async def apply_level_op(
     # 就把還沒送出的變更丟掉，行為會隨設定而異。
     await session.flush()
     return plan
+
+
+async def reorder_levels(session: AsyncSession, rack: Rack, order: list[int | None]) -> int:
+    """重排各層，裝置與預留跟著原本那一層走。回傳移動了幾台裝置；不 commit。
+
+    `order[i]`＝重排後第 i+1 層原本是第幾層，None＝新的一層。原本有、清單裡沒有的層就是拿掉的，上面必須是空的。
+    「頂」（層架最上面那片板的上面）不是一層：放在那裡的永遠留在頂上。
+    """
+    old, new = int(rack.u_height or 0), len(order)
+    kept = [o for o in order if o is not None]
+    if len(set(kept)) != len(kept) or any(o > old for o in kept):
+        raise LevelOpError("各層的順序不正確，請重新開啟後再試", code="rack_level_order_invalid")
+    to = {o: i for i, o in enumerate(order, start=1) if o is not None}
+    if placeable_levels(rack.kind, old) > old:
+        to[old + 1] = new + 1
+
+    devices = (await session.execute(select(Device).where(
+        Device.rack_id == rack.id, Device.u_position.is_not(None), Device.side_mount.is_(None),
+    ).order_by(Device.u_position))).scalars().all()
+    items: list[Any] = [*devices, *await _reservations(session, rack.id)]
+    moves: list[tuple[Any, int]] = []
+    gone: list[str] = []
+    split: list[str] = []
+    for it in items:
+        pos, size = int(it.u_position), int(it.u_size or 1)
+        levels = [to.get(p) for p in range(pos, pos + size)]
+        first = levels[0]
+        if first is None or None in levels:
+            gone.append(it.name)
+        elif levels != list(range(first, first + size)):
+            split.append(it.name)
+        elif first != pos:
+            moves.append((it, first))
+    if gone:
+        raise LevelOpError("這一層上還有裝置，請先搬走或刪掉", code="rack_level_blocked",
+                           count=len(gone), names="、".join(gone[:5]))
+    if split:
+        raise LevelOpError("占好幾層的裝置，那幾層要連在一起、順序不變", code="rack_level_split",
+                           names="、".join(split[:5]))
+    for it, pos in moves:
+        it.u_position = pos
+    if not uses_rack_units(rack.kind) and rack.level_heights:
+        mm = [int(h) for h in level_heights_mm(rack.kind, rack.row_height_mm, rack.level_heights, old)]
+        fill = int(rack.row_height_mm or mm[-1])
+        rack.level_heights = [mm[o - 1] if o is not None else fill for o in order]
+    rack.u_height = new
+    await session.flush()
+    return sum(isinstance(it, Device) for it, _ in moves)

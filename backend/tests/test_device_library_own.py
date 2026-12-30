@@ -41,6 +41,20 @@ def test_the_bundled_list_has_a_valid_revision() -> None:
     assert extra.revision(extra.EXTRA.read_bytes())
 
 
+def test_later_port_kinds_are_added_on_comment_lines() -> None:
+    """1.0.38 讀到不認得的埠代碼會整份清單都不收：新種類只能寫在 `#+` 行（舊版當註解略過）。"""
+    base = "Acme ; Printer, Printer 2 ; 0 ; 1xf:LAN ; 1xc14 ; - ; shape=printer\n"
+    docs = extra.parse(base + "#+ Acme ; Printer ; 1xn\n")
+    assert [[p["name"] for p in d["interfaces"]] for d in docs] == [["LAN", "wlan1"], ["LAN"]]
+    assert docs[0]["interfaces"][1]["type"] == "ieee802.11n"
+    with pytest.raises(ValueError, match="line 2: Acme Other is not listed above"):
+        extra.parse(base + "#+ Acme ; Other ; 1xn\n")
+    with pytest.raises(ValueError, match="unknown port"):
+        extra.parse(base + "#+ Acme ; Printer ; 1xzz\n")
+    # MEDIA 是 1.0.38 的代碼，不能再加；新的放 LATER_MEDIA
+    assert set(extra.MEDIA) == set("f g m m5 t s x y q c c2 d o fc8 fc16 fc32 ax ac be".split())
+
+
 async def test_new_models_arrive_without_an_upgrade(gh, db_session, bundled) -> None:  # noqa: F811
     await lib.check_and_update(db_session)
     assert await _own(db_session) == ["jt-acme-box"]

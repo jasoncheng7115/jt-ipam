@@ -1,4 +1,4 @@
-# jt-ipam v1.0.38
+# jt-ipam v1.0.39
 
 ### 為整合而生的 IPAM
 
@@ -336,3 +336,13 @@ AGPL-3.0-or-later｜商業支援請聯繫 Jason Tools。
 
 設備圖由 jt-ipam 依公開的產品規格自行繪製，是示意圖，不是原廠圖片，也不含廠商商標。產品名稱與商標屬於各自的所有者，這裡只用來辨識機型。
 型號的高度、連接埠與電源等規格來自 [NetBox 社群的型號庫](https://github.com/netbox-community/devicetype-library)（CC0）。它沒有的常見型號，由 [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) 依原廠公開的規格補上，這些型號與更正同樣以 CC0 釋出。兩個來源每週都會各自更新。所有擬真圖與線稿均為 jt-ipam 專案自有繪製。
+
+我們補上的規格與自己畫的圖都公開在這個儲存庫，可以直接取用：
+
+| 內容 | 位置 | 授權 |
+|---|---|---|
+| 裝置規格（將近五千個型號：高度、連接埠、電源、插槽） | [`backend/app/resources/device_models_extra.txt`](backend/app/resources/device_models_extra.txt) | CC0 1.0 |
+| 上游規格的更正、原廠公布的耗電 | [`device_model_fixes.txt`](backend/app/resources/device_model_fixes.txt)、[`device_model_power.txt`](backend/app/resources/device_model_power.txt) | CC0 1.0 |
+| 設備圖（正面與背面、硬碟配置、前蓋板） | [`frontend/src/faceplate/`](frontend/src/faceplate)：[`models.txt`](frontend/src/faceplate/models.txt)、[`layouts.txt`](frontend/src/faceplate/layouts.txt)、[`bezels.txt`](frontend/src/faceplate/bezels.txt) | AGPL-3.0-or-later |
+
+設備圖以文字描述，一個機型一行，由 [`draw.ts`](frontend/src/faceplate/draw.ts) 畫成 SVG，寫法在檔案開頭。發現規格或圖與實機不同，歡迎開 [issue](https://github.com/jasoncheng7115/jt-ipam/issues) 告訴我們，附上照片或原廠文件更好。

@@ -4,13 +4,14 @@
  *   尺寸            `2U`（19 吋機架）或 `199x166`（桌上型，寬x高 mm）；`180x180@round` 圓的、`180x180@soft` 大圓角的外殼（無線基地台）；`241x132@open` 不畫外殼，整台用下面的零件組出來，`107x305~45x305@open` 是正面與背面大小不同；`220x44@desk` 是非機架式的外形（shapes.ts）
  *   |  分直欄、/  欄內分列、空白  同一列的零件
  *   會撐滿的零件    b4x2 橫放磁碟（欄x列）　v24 直放磁碟　vent 散熱孔　fan2 風扇　slot3 橫的擴充槽　card8 機箱的橫插卡　grip 提把凹槽　name 型號　_ 空白
- *   固定大小的零件  bar led5 pwr usb usbc（小的 USB 主控台孔）usbv rj4 sfp4 qsfp4 stack2 bnc4（同軸）lc12x2:#2459b8（光纖耦合器，顏色可選，名稱寫在顏色前面 `lc1:network#2459b8`）idc24（110 打線座）rps vga vgav com iec iecl（C19）iece（C8 八字形）iecc（C6 三葉形）nema（美規）nemat（美規 20 A，T 形孔）schuko（歐規）schukod（歐規，斜 45 度）twist（鎖定式）dc（圓孔）dct（直流端子台，可寫 #色）dcv（直立、上方有卡榫的兩針直流插座）lcd disp psu psud（直流電源模組）od3（5.25 吋外接槽）fd1（3.5 吋外接槽）slim1（薄型光碟機）slotv2（直的擴充槽，高度撐滿）
+ *   固定大小的零件  bar led5 pwr usb usbc（小的 USB 主控台孔）usbv rj4 sfp4 qsfp4 stack2 bnc4（同軸）lc12x2:#2459b8（光纖耦合器，顏色可選，名稱寫在顏色前面 `lc1:network#2459b8`）idc24（110 打線座）rps vga vgav com iec iecl（C19）iece（C8 八字形）iecc（C6 三葉形）nema（美規）nemat（美規 20 A，T 形孔）schuko（歐規）schukod（歐規，斜 45 度）twist（鎖定式）dc（圓孔，`dc7` 是直徑 7 mm）din（四針的圓形直流插座）dct（直流端子台，可寫 #色）dcv（直立、上方有卡榫的兩針直流插座）lcd disp psu psud（直流電源模組）od3（5.25 吋外接槽）fd1（3.5 吋外接槽）slim1（薄型光碟機）slotv2（直的擴充槽，高度撐滿）
  *                   rj6x2 是兩列各六個（交換器上下疊的孔比單排的窄一點）
  *                   hdmi dp usbcv（直的 USB-C）usbb（USB-B）esata sas（SFF-8644）btn（圓按鈕）key（鑰匙孔）lcdw（兩側各兩顆按鈕的寬螢幕）lcdr（紅框、按鈕在下方的螢幕）
  *   材質與色塊      foam（金屬泡棉）mesh（大六角網）ribs（橫條紋）ribsv（直條紋）perf（細孔）solid（素面）：數字是佔的比重，後面可接顏色 `mesh4:#8a8f94`；`ribs36`、`ribsv36`（24 以上）是條紋的條數；
  *                   glow2／glowv2（橫的／直的燈條或飾條，數字是厚度 mm，`glow2:#c8d42a`）；slit12 固定寬度的直條細孔（mm）；pad24 固定寬度的素面直條；panel 放在一列的開頭，給那一列墊一塊底板（`panel:#c9b68a`）；
  *                   plateL／plateR 左右兩側帶長孔握把的金屬板；前蓋板用的 lattice（大六角框，看得到後面，`lattice5` 指定五個）gap8／gapu8（上寬／下寬的梯形開口，看得到後面）slats（斜條孔）diam（菱形孔）hexring（發亮的六角框）
  *   外觀            LOOKS 的名稱，後面可以改顏色：`netblack,body=#18191b,ear=#333,top=#c8d42a`（top／bottom 是上緣／下緣的飾條，rear 是背面的顏色），`foam` 整面是金屬泡棉，`cover` 連兩側的耳朵一起蓋住（前蓋板）
+ *                   `feet=6@12-88@30,foot=#17181a` 桌上型設備的腳墊：高 6 mm、中心在寬度的 12 % 與 88 %、每個寬 30 mm；加在尺寸的下面，整台就高 6 mm
  *                   `lids=plain`／`lids=mesh` 是外接槽的蓋板：素面、整片六角孔（沒寫的兩側有卡榫）
  *   零件後面加 `:名稱` 指定插孔接的是哪個埠：`rj:mgmt`、`rj:con` 是管理與主控台埠，其他的寫埠名，`rj1x2:wan1,wan2` 由上到下、由左到右，
  *   同一個孔有兩種叫法用 `+`（`rj:mgmt+eth0`）
@@ -22,6 +23,9 @@
  *             直接開在面板上的散熱孔 `holes`（圓孔交錯）`grid`（方孔）`dash`（短橫縫）`grille`（四角切掉的方孔，後面是風扇）；`leds10x2` 是一片燈號（欄x列）
  *             組外形用的：`soft20`（圓角方塊，數字是圓角占短邊的百分比）`bow`（兩側微凸的前面板）`orb`（比面板高的圓，上下被切掉，寬是直徑）`lid8`（波浪上蓋，數字是紋路條數）`dome8`（單一弧形的上蓋）`trap`（上寬下窄、底下一道邊的機身）`tab`（上平下圓的舌形護蓋）`petal`（四瓣形）`wedge`（左側的弧形銘牌）
  *             `stick`（圓棒天線，`stickl`／`stickr` 往左／往右傾）`slant`、`slant2`（一邊斜的透明窗：右邊往外斜、左邊往內斜）`blade`（扁平天線）；`stick2`、`blade2` 畫在機身前面、`louver20`（上窄下寬的橫條散熱縫）`can`（直立的圓筒）`tri`（三角形燈）`skew40`／`skewl40`（往右下／左下斜的飾條，數字是占寬度的百分比）`cord6`／`cordl6`（固定的電源線，往右下／左下彎，數字是粗細 mm）`up`／`down`（往右上／右下的斜線）`rocker`（翹板開關）
+ *             `ko`（COM 埠的預留敲孔，只有細的外形線，直的橫的照寬高）`cut20`（上方兩角切掉的凸起蓋板，數字是切角占高度的百分比）；`grille0` 是看不到風扇軸心的方孔
+ *             `diag56`（右上斜的條紋，切齊方塊的邊，數字是間距的十分之一 mm）`ramp`（直角在右下的三角形色塊）`brush`（直的髮絲紋，不蓋掉底色）；`grid`、`holes`、`dash` 後面接 26 以上的數字是孔距（十分之一 mm）：`grid40` 每 4 mm 一孔、`holes63x2` 是兩列錯開半格的疏孔（列距是孔距的一半）
+ *             後寫的 `box` 會蓋住先寫的 `ring`，不會被它的線壓過去
  *             `rjv`（轉 90 度的網路孔，側面直排時用）。網路孔、同軸座與美規插座（nema，沒寫是白的）、USB、序列埠與 VGA 可以指定塑膠或金屬的顏色：`rj4@27,50:#e6c21c`、`rj1@18,50:wan1#2459c8`
  *   方向      插孔與插座的名稱後面加一個符號：`rj8^` 上下顛倒、`rj8x2~` 上下兩列時只有下面那一列顛倒（卡榫朝外）、`iec>` 順時針轉 90 度、`iec<` 逆時針轉 90 度；`iec>@70,20,8,60` 的寬高是轉完之後的
  *   機架耳    外觀後面加 `earholes=2`（1U 兩個孔）、`3` 或 `0`；沒寫照高度
@@ -111,14 +115,14 @@ function spun(d: string, cx: number, cy: number, turn: Turn): string {
 /** 固定大小零件的 [寬, 高]（mm，一個）；負數＝撐滿，絕對值是分配時的權重 */
 const SIZE: Record<string, [number, number]> = {
   bar: [5, 26], led: [4, 5], pwr: [9, 9], usb: [14, 6.4], usbc: [9, 3.6], usbv: [6.4, 14], rj: [15.6, 13], sfp: [15, 10], lc: [11, 11], qsfp: [18.6, 10], stack: [24, 11], bnc: [14.2, 11], idc: [14.2, 12], rps: [52, 18], lcd: [46, 26], disp: [24, 24], vga: [26, 9.4], vgav: [9.4, 20],
-  com: [26, 9.4], iec: [28, 21], iecl: [32, 23], iece: [22, 14], iecc: [24, 20], nema: [26, 21], nemat: [26, 21], schuko: [34, 32], schukod: [34, 32], twist: [32, 32], dc: [13, 13], dct: [24, 13], dcv: [6.6, 15.5], psu: [88, 40], psud: [88, 40], slotv: [21, -1], od: [149, 42.5], fd: [103, 26.5], slim: [130, 14],
+  com: [26, 9.4], iec: [28, 21], iecl: [32, 23], iece: [22, 14], iecc: [24, 20], nema: [26, 21], nemat: [26, 21], schuko: [34, 32], schukod: [34, 32], twist: [32, 32], dc: [13, 13], din: [16, 16], dct: [24, 13], dcv: [6.6, 15.5], psu: [88, 40], psud: [88, 40], slotv: [21, -1], od: [149, 42.5], fd: [103, 26.5], slim: [130, 14],
   rjv: [13, 15.6], rocker: [7.4, 15], ocp: [90, 16], boss: [24, 36], nm: [77, -1], stackv: [18.6, 30],
   hdmi: [15, 5.8], dp: [16, 5.8], usbcv: [4.6, 9.6], usbb: [9, 8.4], esata: [15, 5.4], sas: [18.6, 9], btn: [6, 6], key: [9, 9], lcdw: [96, 27], lcdr: [54, 32], hexring: [46, 46], plateL: [23, -1], plateR: [23, -1],
 };
 /** 材質與色塊：會撐滿，數字是權重 */
 const FILL = new Set(["foam", "mesh", "ribs", "ribsv", "perf", "solid", "lattice", "slats", "diam"]);
 /** `:` 後面是顏色、不是插孔名稱的零件 */
-const DECOR = new Set(["box", "dot", "ring", "circ", "hatch", "wave", "holes", "grid", "grille", "dash", "sweep", "leds", "soft", "bow", "orb", "lid", "dome", "petal", "wedge", "stick", "stickl", "stickr", "blade", "louver", "trap", "tab", "tri", "slant", "gap", "gapu", "cord", "cordl", "skew", "skewl", "up", "down", "can"]);
+const DECOR = new Set(["box", "dot", "ring", "circ", "hatch", "wave", "holes", "grid", "grille", "dash", "sweep", "leds", "soft", "bow", "orb", "lid", "dome", "petal", "wedge", "stick", "stickl", "stickr", "blade", "louver", "trap", "tab", "tri", "ko", "cut", "slant", "gap", "gapu", "cord", "cordl", "skew", "skewl", "up", "down", "can", "diag", "ramp", "brush"]);
 /** 上蓋從正面看的輪廓，左半與右半對稱：[占寬度, 占高度]。lid 有兩側與中間三個隆起，dome 只有一個 */
 const LID = [[0, 1], [0.03, 0.5], [0.08, 0.18], [0.15, 0.05], [0.21, 0.1], [0.27, 0.24], [0.33, 0.32], [0.41, 0.2], [0.5, 0.04]], DOME = [[0, 1], [0.05, 0.62], [0.11, 0.24], [0.17, 0.05], [0.33, 0.02], [0.5, 0]];
 const TINTED = new Set(["fan", ...DECOR, ...FILL, "glow", "glowv", "panel", "name", "lcdw", "hexring", "pad"]);
@@ -129,6 +133,8 @@ const SLOTS = new Set(["slot", "slotv", "ocp", "boss", "nm", "od", "fd"]);
 type Turn = "^" | "~" | ">" | "<";
 /** 可以轉方向的零件：數字是「幾個」的插孔與插座 */
 const TURNS = new Set(["rj", "sfp", "qsfp", "usb", "usbc", "usbb", "hdmi", "dp", "esata", "sas", "vga", "com", "iec", "iecl", "iece", "iecc", "nema", "nemat", "schuko", "twist", "dct"]);
+/** 散熱孔後面的數字：26 以上是孔距（十分之一 mm），其他的沒有意義，用原本的孔距 */
+const gap = (it: { n: number; rows: number }, normal: number): number => (it.n >= 26 && it.rows === 1 ? it.n / 10 : normal);
 interface Item { turn?: Turn; slots?: string[]; tags?: string[]; color?: string; kind: string; n: number; rows: number; w: number; h: number }
 
 function parse(full: string): Item {
@@ -155,6 +161,7 @@ function untwisted(tok: string): Item {
   if (kind === "glowv") return { kind, n, rows, w: n, h: -1 };
   if (kind === "slit" || kind === "pad") return { kind, n, rows, w: n, h: -1 };
   if (kind === "w") return { kind, n, rows, w: 0, h: 0 };
+  if (kind === "dc" && n > 3) return { kind, n, rows, w: n + 2, h: n + 2 };
   if (kind === "ocp") return { kind, n: 1, rows, w: m[2] ? n : s[0], h: s[1] };
   if (kind === "panel") return { kind, n, rows, w: 0, h: 1 };
   if (!s) return { kind, n, rows, w: kind === "name" ? -0.6 * n : -1, h: kind === "name" ? 7 : kind === "b" ? -rows : kind === "v" ? -3 : kind === "fan" ? -2 : kind === "card" ? -1.2 * n : -1 };
@@ -214,7 +221,7 @@ const METAL = "#c3c7cb", METAL_EDGE = "#6d7278", HOLE = "#08090a";
 export const PANEL_W = 482.6, CHASSIS_W = 440, HOLE_SPACING = 465.1;
 
 /** `ears`：正面有沒有機架耳。背面看到的只有機箱，一律沒有耳朵 */
-export function drawPlate(size: string, look: string, spec: string, side: "front" | "rear" = "front", style: PlateStyle = "real", ears = true, cards: SlotCard[] = [], behind: Shape[] | null = null): Plate {
+function drawBody(size: string, look: string, spec: string, side: "front" | "rear" = "front", style: PlateStyle = "real", ears = true, cards: SlotCard[] = [], behind: Shape[] | null = null): Plate {
   const mono = style === "line";
   const u = /^(\d+)U$/.exec(size), box = /^(\d+)x(\d+)(?:~(\d+)x(\d+))?(?:@([a-z-]+))?$/.exec(size), c = lookFor(look);
   if ((!u && !box) || !c) throw new Error(`faceplate: ${size} ${look}`);
@@ -257,12 +264,12 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
     return d;
   };
   /** 蜂巢孔 */
-  const hex = (x: number, y: number, ww: number, hh: number, s: number) => {
+  const hex = (x: number, y: number, ww: number, hh: number, s: number, lead = 0.9) => {
     if (mono) return dashes(x, y, ww, hh);
-    const cols = Math.floor(ww / s - 0.5), rows = Math.floor(hh / (s * 0.9)), k = r1(s * 0.4), e = r1(s * 0.23);
+    const cols = Math.floor(ww / s - 0.5), rows = Math.floor(hh / (s * lead)), k = r1(s * (lead < 0.9 ? 0.23 : 0.4)), e = r1(s * (lead < 0.9 ? 0.13 : 0.23));
     let d = "";
     for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
-      const px = x + (ww - cols * s - s / 2) / 2 + i * s + (r % 2 ? s / 2 : 0) + s / 2, py = y + (hh - rows * s * 0.9) / 2 + (r + 0.5) * s * 0.9;
+      const px = x + (ww - cols * s - s / 2) / 2 + i * s + (r % 2 ? s / 2 : 0) + s / 2, py = y + (hh - rows * s * lead) / 2 + (r + 0.5) * s * lead;
       d += `M${r1(px)} ${r1(py - k - 0.1)}l${k} ${e}v${r1(2 * e)}l${-k} ${e}l${-k} ${-e}v${r1(-2 * e)}z`;
     }
     return d;
@@ -344,6 +351,14 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
       }
     }
   };
+  /** 外框線（ring）畫在色塊的上一層。後寫的色塊跨過先寫的框線時往上疊一層，框線才不會壓在它上面；疊在這種色塊裡的也跟著往上 */
+  const frames: number[][] = [], raised: number[][] = [];
+  const level = (x: number, y: number, ww: number, hh: number): number => {
+    const within = ([a, b, p, q]: number[], [e, f, g, h]: number[]) => a >= e - 0.5 && b >= f - 0.5 && a + p <= e + g + 0.5 && b + q <= f + h + 0.5, me = [x, y, ww, hh];
+    const meets = ([a, b, p, q]: number[]) => Math.min(a + p, x + ww) - Math.max(a, x) > 0.5 && Math.min(b + q, y + hh) - Math.max(b, y) > 0.5;
+    if (!raised.some((b) => within(me, b)) && !frames.some((f) => meets(f) && !within(me, f) && !within(f, me))) return 1;
+    raised.push(me); return 2;
+  };
   /** 面：填色、上緣一條淡亮線 */
   const face = (z: number, x: number, y: number, ww: number, hh: number, fill: string, edge: string, r = 1) => {
     put(z, fill, rect(x, y, ww, hh, r), edge, 0.5); put(z + 1, "#ffffff26", rect(x + 1, y + 0.4, ww - 2, 0.8));
@@ -391,7 +406,11 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
 
   const sockets: Socket[] = [], bays: Bay[] = [], slots: Slot[] = [], cardSockets: CardSocket[] = [];
   let groups = 0;
-  /** 裝在槽裡的卡：擋板（實物長度，最長到槽的邊），上面的孔照第幾孔排；直的槽由上往下 */
+  /**
+   * 裝在槽裡的卡：擋板（實物長度，最長到槽的邊），上面的孔照第幾孔排；直的槽由上往下。
+   * 直插的卡從後面看，電路板在左、元件面朝右（主機板平放、插槽在 I/O 擋板右邊），孔跟著卡轉 90 度：網路孔的卡榫與燈號在電路板那一側（左），接點在右。
+   * 網卡的電路板多半是半高的，裝在全高擋板上時孔集中在靠主機板的下半部。
+   */
   const card = (it: SlotCard, bay: string, kind: string, x: number, y: number, ww: number, hh: number) => {
     const up = hh > ww && kind !== "nm", nm = kind === "nm", len = Math.min(up ? hh : ww, nm ? ww : BRACKET), thick = Math.min(up ? ww : hh, nm ? hh : 18.4);
     const X = up ? x + (ww - thick) / 2 : x, Y = up ? y : y + (hh - thick) / 2, W = up ? thick : len, H = up ? len : thick, k = it.ports.map(cardConnector);
@@ -403,15 +422,15 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
       put(4, "#17191c", up ? hex(X + 3, Y + 8, W - 6, H - 14, 4) : hex(X + 8, Y + 2.5, W - 14, H - 5, 4)); return;
     }
     const pad = nm ? 4 : 5, room = (up ? H : W) - pad - 3, two = nm && k.length % 2 === 0 && k.length > (k[0] === "qsfp" ? 2 : 4), step = two ? 2 : 1;
-    const top = nm ? Y + 14 : Y, tall = nm ? H - 16 : H, sum = k.reduce((a, c, i) => (i % step ? a : a + (up ? SIZE[c][1] : SIZE[c][0]) + 1), 0), f = Math.min(1, room / sum);
-    let at = (up ? Y : X) + pad + (nm ? (room - sum * f) / 2 : 0);
+    const top = nm ? Y + 14 : Y, tall = nm ? H - 16 : H, sum = k.reduce((a, c, i) => (i % step ? a : a + SIZE[c][0] + 1), 0), f = Math.min(1, room / sum);
+    let at = (up ? Y : X) + pad + (nm ? (room - sum * f) / 2 : up ? Math.max(0, room - sum * f - (H > 100 ? 13 : 4)) : 0);
     k.forEach((c, i) => {
-      const [sw, sh] = SIZE[c], w1 = sw * (up ? Math.min(1, (W - 1.6) / sw) : f), h1 = up ? sh * f : Math.min(sh, two ? tall / 2 - 1 : tall - 1.6);
+      const [sw, sh] = SIZE[c], w1 = up ? Math.min(sh, W - 1.6) : sw * f, h1 = up ? sw * f : Math.min(sh, two ? tall / 2 - 1 : tall - 1.6);
       const px = up ? X + (W - w1) / 2 : at, py = up ? at : two ? top + (i % 2) * (tall / 2) + (tall / 2 - h1) / 2 : top + (tall - h1) / 2, from = sockets.length;
-      paint({ kind: c, n: 1, rows: 1, w: w1, h: h1 }, px, py, w1, h1);
+      paint({ kind: c, n: 1, rows: 1, w: w1, h: h1, turn: up ? (c === "rj" ? "<" : ">") : undefined }, px, py, w1, h1);
       const made = sockets.splice(from)[0];
       cardSockets.push({ bay, no: i + 1, kind: c, x: made?.x ?? r1(px + 0.4), y: made?.y ?? r1(py), w: made?.w ?? r1(w1 - 0.8), h: made?.h ?? r1(h1) });
-      if (i % step === step - 1) at += ((up ? sh : sw) + 1) * f;
+      if (i % step === step - 1) at += (sw + 1) * f;
     });
   };
   /** 外接槽：先記著位置，全部畫完再畫抽取架（可能占好幾格）。沒寫代號的照種類由上到下編號 */
@@ -553,27 +572,46 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
         put(1, base, rect(x, y, ww, hh, 1), tone(base, 0.6), 0.6); put(2, "#17191c", d); break; }
       case "hexring": { const q = Math.min(ww, fh) / 2 - 2.5, cx = x + ww / 2, cy = fy + fh / 2, col = it.color ?? "#ef6a1f", pts = [0, 1, 2, 3, 4, 5].map((i) => `${i ? "L" : "M"}${r1(cx + Math.cos((i * Math.PI) / 3) * q)} ${r1(cy + Math.sin((i * Math.PI) / 3) * q)}`).join("") + "z";     // 前蓋板正中間發亮的六角框
         put(3, "none", pts, `${col}55`, 6); put(4, "none", pts, col, 2.6); break; }
-      case "box": put(1, it.color ?? c.body, rect(x, y, ww, hh, 1), tone(it.color ?? c.body, 0.62), 0.5); break;
-      case "ring": put(2, "none", rect(x, y, ww, hh, Math.min(ww, hh) * 0.12), it.color ?? c.edge, 1); break;
+      case "box": put(level(x, y, ww, hh), it.color ?? c.body, rect(x, y, ww, hh, 1), tone(it.color ?? c.body, 0.62), 0.5); break;
+      case "ring": frames.push([x, y, ww, hh]); put(2, "none", rect(x, y, ww, hh, Math.min(ww, hh) * 0.12), it.color ?? c.edge, 1); break;
+      case "ko": {                                                                     // D-sub 的預留敲孔：六角形的開口、兩端是螺絲孔，只看得到沖壓的細線
+        const up = hh > ww, l = up ? hh : ww, t = up ? ww : hh, a = l * 0.15, k = t * 0.22, m = t * 0.17, e = l * 0.05, pts = [[a, k], [a + k, 0], [l - a - k, 0], [l - a, k], [l - a, t / 2 - m], [l - e, t / 2 - m], [l, t / 2], [l - e, t / 2 + m], [l - a, t / 2 + m], [l - a, t - k], [l - a - k, t], [a + k, t], [a, t - k], [a, t / 2 + m], [e, t / 2 + m], [0, t / 2], [e, t / 2 - m], [a, t / 2 - m]];
+        put(2, "none", pts.map(([u1, v1], i) => `${i ? "L" : "M"}${r1(x + (up ? v1 : u1))} ${r1(y + (up ? u1 : v1))}`).join("") + "z", it.color ?? tone(c.body, 0.5), 0.5); break; }
+      case "cut": { const q = r1((hh * (it.n > 1 ? it.n : 20)) / 100), base = it.color ?? c.body;                                      // 上方兩角切掉的凸起蓋板
+        put(1, base, `M${r1(x)} ${r1(y + hh)}V${r1(y + q)}L${r1(x + q)} ${r1(y)}H${r1(x + ww - q)}L${r1(x + ww)} ${r1(y + q)}V${r1(y + hh)}z`, tone(base, 0.55), 0.6); put(2, "#ffffff26", rect(x + q, y + 0.5, ww - 2 * q, 0.8)); break; }
       case "circ": put(2, "none", oval(x + ww / 2, y + hh / 2, ww / 2, hh / 2), it.color ?? c.edge, 1); break;
-      case "dot": put(1, it.color ?? c.dark, oval(x + ww / 2, y + hh / 2, ww / 2, hh / 2), tone(it.color ?? c.dark, 0.6), 0.5); break;
+      case "dot": put(level(x, y, ww, hh), it.color ?? c.dark, oval(x + ww / 2, y + hh / 2, ww / 2, hh / 2), tone(it.color ?? c.dark, 0.6), 0.5); break;
       case "hatch": { const lean = hh * 0.7, step = Math.max(3.4, hh * 0.62), k = step * 0.52, cnt = Math.max(1, Math.floor((ww - lean) / step)); let d = ""; for (let i = 0; i < cnt; i++) d += `M${r1(x + i * step)} ${r1(y + hh)}l${r1(lean)} ${r1(-hh)}h${r1(k)}l${r1(-lean)} ${r1(hh)}z`; put(2, it.color ?? c.dark, d); break; }
-      case "holes": put(2, it.color ?? "#1a1c1f", hex(x, y, ww, hh, 4.6)); break;
-      case "grid": put(2, it.color ?? "#1a1c1f", squares(x, y, ww, hh, 5, 1.6)); break;
-      case "dash": { const cols = Math.max(1, Math.round(ww / 8.4)), rows = Math.max(2, Math.round(hh / 4.2)); let d = ""; for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) d += rect(x + ((i + 0.5) * ww) / cols - 2.4, y + ((r + 0.5) * hh) / rows - 0.9, 4.8, 1.8, 0.9); put(2, it.color ?? "#1a1c1f", d); break; }
+      case "holes": put(2, it.color ?? "#1a1c1f", it.n >= 26 && it.rows === 2 ? hex(x, y, ww, hh, it.n / 10, 0.5) : hex(x, y, ww, hh, gap(it, 4.6))); break;
+      case "grid": { const q = gap(it, 0); put(2, it.color ?? "#1a1c1f", squares(x, y, ww, hh, q ? q * 0.66 : 5, q ? q * 0.34 : 1.6)); break; }
+      case "diag": {                                                                   // 45 度的條紋：每一條切齊方塊的四邊
+        const q = gap(it, 5.6) * (mono ? 3 : 1), pt = (u: number, v: number) => `${r1(x + u)} ${r1(y + v)}`, low = (k: number) => pt(k - Math.min(hh, k), Math.min(hh, k)), high = (k: number) => pt(Math.min(ww, k), k - Math.min(ww, k)); let d = "";
+        for (let a = q * 0.5; a < ww + hh; a += q * Math.SQRT2) {
+          const b = Math.min(ww + hh, a + q * 0.68);
+          d += `M${low(a)}L${high(a)}${a < ww && b > ww ? `L${pt(ww, 0)}` : ""}L${high(b)}L${low(b)}${a < hh && b > hh ? `L${pt(0, hh)}` : ""}z`;
+        }
+        put(level(x, y, ww, hh), it.color ?? c.dark, d); break;
+      }
+      case "brush": {                                                                  // 直的髮絲紋：深淺兩種半透明的細線，位置用固定的亂數
+        const d = ["", ""], rnd = (a: number) => { const v = Math.sin(a * 91.7 + 3.1) * 43758.5453; return v - Math.floor(v); }, k = Math.min(160, Math.floor(ww / 0.9));
+        for (let i = 0; i < k; i++) { const from = rnd(i) < 0.5 ? 0 : rnd(i + 500) * 0.5, to = rnd(i + 900) < 0.5 ? 1 : 0.55 + rnd(i + 1300) * 0.45; d[rnd(i + 1700) < 0.5 ? 0 : 1] += rect(x + ((i + 0.2) * ww) / k, y + hh * from, 0.3 + rnd(i + 2100) * 0.4, hh * (to - from)); }
+        const z = level(x, y, ww, hh); put(z, "#ffffff10", d[0]); put(z, "#0000002e", d[1]); break;
+      }
+      case "ramp": put(level(x, y, ww, hh), it.color ?? c.body, `M${r1(x)} ${r1(y + hh)}L${r1(x + ww)} ${r1(y)}V${r1(y + hh)}z`); break;
+      case "dash": { const q = gap(it, 8.4), len = it.n >= 26 ? q * 0.84 : 4.8, tall = it.n >= 26 ? q * 0.3 : 1.8, cols = Math.max(1, Math.round(ww / q)), rows = Math.max(it.n >= 26 ? 1 : 2, Math.round(hh / (q / 2))); let d = ""; for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) d += rect(x + ((i + 0.5) * ww) / cols - len / 2, y + ((r + 0.5) * hh) / rows - tall / 2, len, tall, tall / 2); put(2, it.color ?? "#1a1c1f", d); break; }
       case "grille": {                                                                 // 風扇前面的方孔：四個角切掉，中間看得到風扇軸心
         const cols = Math.max(3, Math.round(ww / 6.6)), rows = Math.max(3, Math.round(hh / 6.6)), a = ww / cols, b = hh / rows; let d = "", hub = "";
         for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
           const u1 = Math.abs((i + 0.5) / cols - 0.5) * 2, v1 = Math.abs((r + 0.5) / rows - 0.5) * 2;
-          if (u1 * u1 + v1 * v1 > 1.32) continue;
-          const one = rect(x + i * a + 0.7, y + r * b + 0.7, a - 1.4, b - 1.4, 0.4); if (u1 * u1 + v1 * v1 < 0.16) hub += one; else d += one;
+          if (u1 * u1 + v1 * v1 > (it.n ? 1.32 : 1.2)) continue;
+          const one = rect(x + i * a + 0.7, y + r * b + 0.7, a - 1.4, b - 1.4, 0.4); if (it.n && u1 * u1 + v1 * v1 < 0.16) hub += one; else d += one;
         }
         put(2, it.color ?? "#1a1c1f", d); put(2, "#6d7278", hub); break;
       }
       case "leds": put(3, it.color ?? "#4fae4a", Array.from({ length: it.n * it.rows }, (_, k) => rect(x + ((k % it.n) + 0.5) * (ww / it.n) - 1.1, y + (Math.floor(k / it.n) + 0.5) * (hh / it.rows) - 1.1, 2.2, 2.2, 0.4)).join("")); break;
       case "sweep": put(1, it.color ?? c.dark, `M${r1(x)} ${r1(y + hh)}c${r1(ww * 0.09)} ${r1(-hh * 0.18)} ${r1(ww * 0.08)} ${r1(-hh)} ${r1(ww * 0.3)} ${r1(-hh)}h${r1(ww * 0.7)}v${r1(hh)}z`); break;
       case "wave": put(1, it.color ?? "#c9cdd1", `M${r1(x)} ${r1(y + hh)}v${r1(-hh * 0.45)}q${r1(ww * 0.03)} ${r1(-hh * 0.5)} ${r1(ww * 0.12)} ${r1(-hh * 0.45)}q${r1(ww * 0.14)} ${r1(hh * 0.12)} ${r1(ww * 0.38)} 0q${r1(ww * 0.24)} ${r1(hh * 0.12)} ${r1(ww * 0.38)} 0q${r1(ww * 0.09)} ${r1(-hh * 0.05)} ${r1(ww * 0.12)} ${r1(hh * 0.45)}v${r1(hh * 0.45)}z`, tone(it.color ?? "#c9cdd1", 0.55), 0.6); break;
-      case "soft": put(1, it.color ?? c.body, rect(x, y, ww, hh, (Math.min(ww, hh) * (it.n > 1 ? it.n : 16)) / 100), tone(it.color ?? c.body, 0.62), 0.6); break;
+      case "soft": put(level(x, y, ww, hh), it.color ?? c.body, rect(x, y, ww, hh, (Math.min(ww, hh) * (it.n > 1 ? it.n : 16)) / 100), tone(it.color ?? c.body, 0.62), 0.6); break;
       case "orb": { const R = ww / 2, k = Math.sqrt(Math.max(0, R * R - (hh * hh) / 4)), X = x + R;                        // 比面板高的圓，上下被面板邊緣切掉（寬是直徑）
         put(1, it.color ?? c.body, `M${r1(X - k)} ${r1(y)}H${r1(X + k)}A${r1(R)} ${r1(R)} 0 0 1 ${r1(X + k)} ${r1(y + hh)}H${r1(X - k)}A${r1(R)} ${r1(R)} 0 0 1 ${r1(X - k)} ${r1(y)}z`); break; }
       case "bow": put(1, it.color ?? c.body, `M${r1(x + ww * 0.024)} ${r1(y)}H${r1(x + ww * 0.976)}Q${r1(x + ww)} ${r1(y + hh * 0.4)} ${r1(x + ww)} ${r1(y + hh * 0.72)}L${r1(x + ww * 0.984)} ${r1(y + hh)}H${r1(x + ww * 0.016)}L${r1(x)} ${r1(y + hh * 0.72)}Q${r1(x)} ${r1(y + hh * 0.4)} ${r1(x + ww * 0.024)} ${r1(y)}z`, tone(it.color ?? c.body, 0.62), 0.6); break;
@@ -662,7 +700,7 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
       case "disp": put(2, "#10131c", rect(x + (ww - fh) / 2, fy, fh, fh, 2), "#4a4f55"); put(3, "none", disc(x + ww / 2, fy + fh / 2, fh * 0.24), "#4d8df0", 1.4); break;
       case "dct": each((px) => { socket("dc", px + 0.4, fy, one - 0.8, fh); terminal(px + 0.4, fy, one - 0.8, fh, it.color); }); break;
       case "dcv": socket("dc", x, fy, ww, fh); put(2, "#17191c", rect(x, fy, ww, fh, 0.8), "#6d7278"); put(3, "#3a3f45", rect(x + 1, fy + 0.8, ww - 2, fh * 0.2, 0.4)); put(3, "#050607", rect(x + 1, fy + fh * 0.32, ww - 2, fh * 0.28, 0.6) + rect(x + 1, fy + fh * 0.65, ww - 2, fh * 0.28, 0.6)); put(4, "#c9cdd1", rect(x + ww / 2 - 0.9, fy + fh * 0.42, 1.8, 1.6) + rect(x + ww / 2 - 0.9, fy + fh * 0.75, 1.8, 1.6)); break;
-      case "dc": socket("dc", x + ww / 2 - 5.4, fy + fh / 2 - 5.4, 10.8, 10.8); put(3, "#060708", disc(x + ww / 2, fy + fh / 2, 5.4), "#858b92", 1.4); put(4, "#c9cdd1", disc(x + ww / 2, fy + fh / 2, 1.4)); break;
+      case "dc": case "din": { const r = it.kind === "din" ? Math.min(ww, fh) / 2 : it.n > 3 ? it.n / 2 : 5.4; socket("dc", x + ww / 2 - r, fy + fh / 2 - r, 2 * r, 2 * r); put(3, "#060708", disc(x + ww / 2, fy + fh / 2, r), "#858b92", Math.min(1.4, r * 0.26)); put(4, "#c9cdd1", it.kind === "din" ? [-1, 1].flatMap((a) => [-1, 1].map((b) => disc(x + ww / 2 + a * r * 0.32, fy + fh / 2 + b * r * 0.32, r * 0.13))).join("") : disc(x + ww / 2, fy + fh / 2, r1(r * 0.26))); break; }
       case "psu": case "psud": each((px) => { const ih = Math.min(21, hh * 0.6), X = px + 1, pw = one - 2; face(1, X, y, pw, hh, "#d2d5d8", METAL_EDGE); put(3, c.latch, rect(X + 1.6, y + hh * 0.28, 5.4, hh * 0.44, 0.8)); socket("psu", X + 8.6, y + (hh - ih) / 2, 26, ih); (it.kind === "psu" ? iec : terminal)(X + 8.6, y + (hh - ih) / 2, 26, ih); fan(X + 37, y, pw - 38, hh, "#9ba1a7"); }); break;
     }
   };
@@ -722,4 +760,16 @@ export function drawPlate(size: string, look: string, spec: string, side: "front
     });
   });
   return { sockets, bays, slots: fill(), cardSockets, w, h, shapes: through(), name };
+}
+
+/** 外觀欄裡腳墊的部分（蓋上前蓋板時，腳墊還是機身的） */
+export const feetOf = (look: string): string => look.split(",").filter((x) => /^(?:feet|foot)=/.test(x)).map((x) => `,${x}`).join("");
+/** 畫一面。桌上型設備有腳墊（`feet=`）的，畫在機身下面並算進高度：疊放、放進層架時才不會少算 */
+export function drawPlate(...a: Parameters<typeof drawBody>): Plate {
+  const p = drawBody(...a), [size, look, , side, style] = a, m = /(?:^|,)feet=([\d.]+)@([\d.]+(?:-[\d.]+)*)@([\d.]+)/.exec(look);
+  if (!m || /U$/.test(size)) return p;
+  const tall = Number(m[1]), wide = Number(m[3]), fill = /(?:^|,)foot=(#[0-9a-f]{3,6})/i.exec(look)?.[1] ?? "#17181a", line = style === "line";
+  // 機身底下多畫 1.5 mm：外殼的底邊有圓角，中間才不會露出縫
+  const d = m[2].split("-").map((v) => { const x = ((side === "rear" ? 100 - Number(v) : Number(v)) / 100) * p.w - wide / 2; return `M${r1(x)} ${r1(p.h - 1.5)}h${r1(wide)}l${r1(-Math.min(2, wide / 6))} ${r1(tall + 1.5)}h${r1(2 * Math.min(2, wide / 6) - wide)}z`; }).join("");
+  return { ...p, h: r1(p.h + tall), shapes: [line ? { d, fill: "none", stroke: "currentColor", sw: 1 } : { d, fill, stroke: tone(fill.length === 4 ? `#${[...fill.slice(1)].map((x) => x + x).join("")}` : fill, 0.6), sw: 0.4 }, ...p.shapes] };
 }

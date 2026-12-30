@@ -10,6 +10,7 @@
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { RACK_SLOTS, usesLevels, rackPixelHeight, slotNotation, boardList } from "@/utils/rackSlots";
+import { alignOf, supportOf } from "@/utils/stacking";
 import { finishColors, normalizeFinish, keyholeTile, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
@@ -28,6 +29,7 @@ import RackNameAlignPicker from "@/components/RackNameAlign.vue";
 import RackNamesToggle from "@/components/RackNamesToggle.vue";
 import { fmtDate } from "@/utils/datetime";
 import { rackTypeFill as colorFor, RACK_DEVICE_TYPES } from "@/utils/rackColors";
+import { rackPictures } from "@/utils/platePictures";
 import { exportRacksDrawio, exportRacksPng, exportRacksSvg,
   type ExportDiagram } from "@/utils/rackGraphicsExport";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
@@ -142,6 +144,29 @@ watch(zoom, (v: number) => {
   try { localStorage.setItem(ZOOM_KEY, String(v)); } catch { /* 忽略 */ }
 }, { flush: "sync" });
 
+/** 照實際大小畫的裝置畫出來多高、多寬：疊在上面的要貼著它，不能照格數懸在半空中（一格就有好幾 mm） */
+const drawnPx = ref<Record<string, { h: number; w: number }>>({});
+function onDrawn(id: string, h: number, w: number) { const had = drawnPx.value[id]; if (had?.h !== h || had?.w !== w) drawnPx.value = { ...drawnPx.value, [id]: { h, w } }; }
+const spotOfPart = (x: DevPart) => ({ id: x.id, h0: x.slot, h1: x.slot + x.span, v0: x.vslot, v1: x.vslot + x.vspan, part: x });
+/** 站在哪一台上面（那台也要是照實際大小畫的、而且已經畫好） */
+function underOf(p: DevPart): DevPart | null {
+  if (!p.vslot || !photosOn.value || props.compact) return null;
+  const u = supportOf(spotOfPart(p), (cells.value.find((c) => c.parts.includes(p))?.parts ?? []).map(spotOfPart))?.part;
+  return u?.real && drawnPx.value[u.id]?.h ? u : null;
+}
+function liftOf(p: DevPart): number | null {
+  if (!p.vslot) return 0;
+  const under = underOf(p), base = under ? liftOf(under) : null;
+  return under && base != null ? base + drawnPx.value[under.id].h : null;
+}
+/** 圖要往旁邊移幾 px：靠左、置中、靠右都對齊下面那台的實際邊緣（格線一格約 20 mm，只照格數會差一點） */
+function shiftOf(p: DevPart): number {
+  const under = underOf(p), how = under && alignOf(spotOfPart(p), spotOfPart(under)), me = drawnPx.value[p.id]?.w;
+  if (!under || !how || !me) return 0;
+  const mid = (x: DevPart) => ((x.slot + x.span / 2) / RACK_SLOTS) * colPx.value, gap = (drawnPx.value[under.id].w - me) / 2;
+  return mid(under) + shiftOf(under) + (how === "left" ? -gap : how === "right" ? gap : 0) - mid(p);
+}
+
 /**
  * 一格裡的垂直定位。**只能在這裡算**：層內疊放要用行內 style 設 bottom/height，
  * 而行內樣式會蓋掉 CSS —— 之前用 CSS 補的「跨多 U 中間不要有分隔線」就是這樣被蓋掉的。
@@ -152,7 +177,8 @@ watch(zoom, (v: number) => {
  */
 function partVStyle(p: DevPart): Record<string, string> {
   if (p.vslot || p.vspan < RACK_SLOTS) {
-    return { top: "auto", bottom: pct(p.vslot), height: pct(p.vspan) };
+    const lift = liftOf(p);
+    return { top: "auto", bottom: lift == null ? pct(p.vslot) : `${lift}px`, height: pct(p.vspan) };
   }
   if (!p.is_bottom && !isShelf.value) {
     return { top: "0", bottom: "auto", height: "calc(100% + 1px)" };
@@ -268,7 +294,8 @@ const kallaxDividers = computed(() => {
 function exportDiagram(): ExportDiagram | null {
   const d = props.diagram as any;
   if (!d) return null;
-  return { ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top") };
+  return { ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"),
+           pictures: rackPictures(wrapEl.value, plateStyle.value === "line"), hideNames: !showNames.value };
 }
 function exportSvg() {
   const d = exportDiagram();
@@ -276,7 +303,7 @@ function exportSvg() {
 }
 function exportPng() {
   const d = exportDiagram();
-  if (d) exportRacksPng([d], 0, nameAlign.value, `rack-${d.name}`);
+  return d ? exportRacksPng([d], 0, nameAlign.value, `rack-${d.name}`) : undefined;
 }
 function exportDrawio() {
   const d = exportDiagram();
@@ -321,9 +348,9 @@ function exportData(fmt: "csv" | "xlsx" | "ods" | "md" | "txt") {
 }
 const { exporting, run: runExport } = useExportBusy();
 function onExport(key: string) { void runExport(() => doExport(key)); }
-function doExport(key: string) {
+function doExport(key: string): unknown {
   if (key === "svg") exportSvg();
-  else if (key === "png") exportPng();
+  else if (key === "png") return exportPng();
   else if (key === "drawio") exportDrawio();
   else if (["csv", "xlsx", "ods", "md", "txt"].includes(key)) exportData(key as any);
 }
@@ -876,7 +903,7 @@ function goGroup(id: string) {
       <div class="rack-zoom"
            :style="{ height: ownPx * effZoom + 'px', width: ownW * effZoom + 'px',
                      marginTop: floorPad * effZoom + 'px', '--rd-fit': String(fitZoom) }">
-       <div ref="wrapEl" class="rack-wrap"
+       <div ref="wrapEl" class="rack-wrap" :data-rack="diagram?.rack_id"
             :style="{ transform: effZoom === 1 ? undefined : `scale(${effZoom})` }">
         <!-- U 編號：機櫃框外左側 gutter -->
         <div class="u-gutter" :style="topPx ? { paddingTop: 6 + topPx + 'px' } : undefined">
@@ -924,7 +951,7 @@ function goGroup(id: string) {
           <!-- 直立裝在側邊走線空間的裝置（長條 PDU）。裝在另一面的淡淡畫在對側，看得出那裡有東西 -->
           <n-tooltip v-for="s in sidePlaced" :key="s.d.device_id" trigger="hover" :delay="60" placement="right">
             <template #trigger>
-              <div class="sd" :class="{ 'is-ghost': s.ghost, 'u-self': highlightId === s.d.device_id, 'sd-hl': isLit(s.d.device_id) }" data-testid="rack-side-device" @click.stop="goDevice(s.d.device_id)"
+              <div class="sd" :data-dev="s.d.device_id" :class="{ 'is-ghost': s.ghost, 'u-self': highlightId === s.d.device_id, 'sd-hl': isLit(s.d.device_id) }" data-testid="rack-side-device" @click.stop="goDevice(s.d.device_id)"
                    :style="{ left: s.x + 'px', top: 4 + s.y + 'px', width: s.w + 'px', height: s.h + 'px', background: s.d.photo && photosOn && !compact ? undefined : colorFor(s.d.type) }"
                    @mouseenter="hoveredId = s.d.device_id" @mouseleave="hoveredId = null">
                 <ModelFaceplate v-if="s.d.photo && photosOn && !compact" class="sd-plate" :model-id="s.d.photo.id" :side="s.ghost ? 'rear' : 'front'" :turn="s.d.side_flip ? 'down' : 'up'" :hide-name="showNames" />
@@ -953,7 +980,7 @@ function goGroup(id: string) {
                          trigger="hover" :delay="60" placement="right">
                 <template #trigger>
                   <div
-                    class="u-part u-occupied"
+                    class="u-part u-occupied" :data-dev="p.id"
                     :class="{ 'u-top': p.is_top, 'u-bottom': p.is_bottom, 'u-cont': !p.is_bottom, 'u-hl': isLit(p.id), 'u-self': !!highlightId && highlightId === p.id, 'u-real': !!p.real && photosOn && !compact }"
                     :style="{ background: p.real && plateStyle === 'real' && !compact ? 'none' : colorFor(p.type), left: pct(p.slot), width: pct(p.span),
                               ...partVStyle(p),
@@ -962,10 +989,10 @@ function goGroup(id: string) {
                     @mouseleave="hoveredId = null"
                     @click.stop="goDevice(p.id)"
                   >
-                    <span v-if="p.is_top && p.real && photosOn && !compact" class="d-real" data-testid="device-real" :style="{ height: (p.vslot || p.vspan < RACK_SLOTS) ? '100%' : p.runPx - p.runBoard + 'px' }">
+                    <span v-if="p.is_top && p.real && photosOn && !compact" class="d-real" data-testid="device-real" :style="{ height: (p.vslot || p.vspan < RACK_SLOTS) ? 'calc(100% + 2 * var(--rd-border, 2px))' : p.runPx - p.runBoard + 'px', transform: p.vslot ? `translateX(${shiftOf(p)}px)` : undefined }">
                       <ModelPhoto v-if="p.uploaded" :model-id="p.photo!" side="front" alt="" />
                       <ModelFaceplate v-else :model-id="p.photo!" :side="p.side" :real="p.real" :turn="p.edge ? 'up' : undefined" :no-ears="p.ears ? undefined : true" hide-name :cards="p.cards" :layout="p.layout"
-                                      :bezel-set="p.bezel" :bezel="bezelShown(p.id)" @bezel="(v: boolean) => onBezel(p.id, v)" />
+                                      :bezel-set="p.bezel" :bezel="bezelShown(p.id)" @bezel="(v: boolean) => onBezel(p.id, v)" @drawn="(px: number, wide: number) => onDrawn(p.id, px, wide)" />
                     </span>
                     <component :is="p.uploaded ? ModelPhoto : ModelFaceplate" v-else-if="p.is_top && p.photo && photosOn && !compact" class="d-photo" :class="{ 'd-eared': p.ears }"
                                :model-id="p.photo" :side="p.side" :no-ears="p.ears ? undefined : true" hide-name stretch :style="{ height: p.runPx - p.runBoard + 'px' }"

@@ -339,8 +339,8 @@ async def test_the_slot_summary_counts_the_cards_that_fit_by_type(client, auth_h
     s = await _dev(db_session)
     full = await get("kind=pcie")
     assert full["total"] == sum(n for n, _ in full["by"].values())
-    assert full["by"]["rj45"] == (6, ["1G", "10G"])
-    assert full["by"]["sfp"] == (6, ["10G", "25G"])
+    assert full["by"]["rj45"] == (9, ["1G", "2.5G", "10G"])
+    assert full["by"]["sfp"] == (9, ["1G", "10G", "25G"])
     assert full["by"]["boot"][0] == full["by"]["sas"][0] == full["by"]["gpu"][0] == 2
     # 半高的插槽裝不下全高的卡：少一種 GPU
     assert (await get("kind=pcie&height=lp"))["total"] == full["total"] - 1
@@ -369,6 +369,11 @@ async def test_the_card_picker_lists_used_built_in_and_library_cards(client, aut
     assert keys.index("sfp28-4") < keys.index("qsfpp-1") < keys.index("qsfpp-2") < keys.index("qsfp28-1")
     ocp = (await client.get("/api/v1/card-models?kind=ocp", headers=auth_headers)).json()
     assert {"ocp-qsfpp-1", "ocp-qsfpp-2"} <= {c["builtin"] for c in ocp["builtin"]}
+    # 2.5G RJ45 與 1G SFP（使用者 2026-12-29）：銅線照速度排、光纖照速度排
+    assert keys.index("rj1g-4") < keys.index("rj2g5-1") < keys.index("rj2g5-4") < keys.index("rj10g-1") < keys.index("sfp-1") < keys.index("sfp-4") < keys.index("sfpp-1")
+    assert {f"ocp-{t}-{n}" for t in ("rj2g5", "sfp") for n in (1, 2, 4)} <= {c["builtin"] for c in ocp["builtin"]}
+    media = {c["builtin"]: {p["media"] for p in c["ports"]} for c in r["builtin"]}
+    assert (media["rj2g5-2"], media["sfp-2"]) == ({"2.5gbase-t"}, {"1000base-x-sfp"})
     await _install(client, auth_headers, s, "pcie1", {"builtin": "qsfpp-2"})
     r = (await client.get("/api/v1/card-models?kind=uplink&q=nm-4m", headers=auth_headers)).json()
     assert [c["library"] for c in r["library"]["items"]] == ["cisco-c9300-nm-4m"]

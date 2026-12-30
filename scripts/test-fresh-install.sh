@@ -44,6 +44,8 @@ FAILED=0
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 pass() { printf '  \033[1;32mPASS\033[0m %s\n' "$*"; }
 fail() { printf '  \033[1;31mFAIL\033[0m %s\n' "$*"; FAILED=$((FAILED + 1)); }
+UNVERIFIED=0
+skip() { printf '  \033[1;33mUNVERIFIED\033[0m %s\n' "$*"; UNVERIFIED=$((UNVERIFIED + 1)); }
 dex()  { docker exec "$NAME" "$@"; }
 
 command -v docker >/dev/null || { echo "docker is required"; exit 1; }
@@ -236,8 +238,14 @@ for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-i
     if [[ "$result" == success ]]; then
         pass "$unit ran successfully"
     else
-        fail "$unit Result=$result"
-        dex journalctl -u "$unit" -n 25 --no-pager || true
+        # GitHub 未登入時同一個對外位址一小時只能問 60 次，同時跑好幾套關卡會用完：這是環境限制不是產品問題，
+        # 記成「未驗證」；同一版至少要有一套真的通過這項（TEST_CHECKLIST 5b）
+        log="$(dex journalctl -u "$unit" -n 25 --no-pager 2>/dev/null || true)"
+        if grep -q 'request limit reached' <<<"$log"; then
+            skip "$unit: GitHub request limit reached on this network"
+        else
+            fail "$unit Result=$result"; printf '%s\n' "$log"
+        fi
     fi
 done
 # Recog is optional, but a host that can reach GitHub must end up with it installed
@@ -382,6 +390,7 @@ if [[ "$FAILED" -eq 0 ]]; then
 else
     printf '\033[1;31m%d check(s) failed on %s.\033[0m\n' "$FAILED" "$IMAGE"
 fi
+if (( UNVERIFIED > 0 )); then echo "$UNVERIFIED check(s) not verified here: they must pass on another system before a release."; fi
 echo "Container kept as '$NAME' for inspection: docker exec -it $NAME bash"
 echo "Remove it with: docker rm -f -v $NAME"
 exit "$FAILED"

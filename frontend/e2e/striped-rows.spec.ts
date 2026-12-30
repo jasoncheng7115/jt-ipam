@@ -21,8 +21,13 @@ async function login(page: Page) {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
 }
 
+/** 底色有漸變：等動畫跑完再量，機器忙的時候才不會量到一半的顏色 */
 const rowBg = (page: Page, n: number) => page.locator(".n-data-table-tbody .n-data-table-tr").nth(n)
-  .locator(".n-data-table-td").first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  .locator(".n-data-table-td").first().evaluate(async (el) => {
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    await Promise.allSettled(el.getAnimations().map((x) => x.finished));
+    return getComputedStyle(el).backgroundColor;
+  });
 
 test("佈景選單打開表格隔行底色：偶數列有底色、重新整理還在、關掉恢復", async ({ page }) => {
   await login(page);

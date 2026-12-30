@@ -582,6 +582,18 @@ async def update_rack(
         await require_visible(session, user, "location", changes["location_id"], not_found="location not found")
         await require_move(session, user, object_type="rack", object_id=obj.id,
                            dest_type="location", dest_id=changes["location_id"])
+    order = changes.pop("level_order", None)
+    moved: dict[str, int] = {}
+    if order is not None:
+        # 先重排（裝置跟著原本那一層走），層數與層高再照送來的值寫；任何一步失敗都整筆不做
+        from app.services.rack_levels import LevelOpError, reorder_levels
+        try:
+            if len(order) != (changes.get("u_height") or obj.u_height):
+                raise LevelOpError("各層的順序與層數不符", code="rack_level_order_invalid")
+            moved["moved_devices"] = await reorder_levels(session, obj, order)
+        except LevelOpError as exc:      # 檢查都在動手之前：丟出來時什麼都還沒改
+            raise HTTPException(status_code=422 if exc.code == "rack_level_order_invalid" else 409,
+                                detail=detail_of(exc, "rack_level_error")) from exc
     # 縮小 U 高前防呆：不可低於既有裝置的最高 U
     if "u_height" in changes and changes["u_height"] < obj.u_height:
         from app.services.rack import RackPlacementError, assert_rack_height_ok
@@ -597,7 +609,7 @@ async def update_rack(
         actor_ip=request.client.host if request.client else None,
         actor_user_agent=request.headers.get("user-agent"),
         object_type="rack", object_id=str(obj.id), action="update",
-        diff={"before": before, "changes": payload.model_dump(exclude_unset=True, mode="json")},
+        diff={"before": before, "changes": {**payload.model_dump(exclude_unset=True, mode="json"), **moved}},
         request_id=getattr(request.state, "request_id", None),
     )
     await session.commit()

@@ -42,6 +42,8 @@ test("瀏覽、一次加入多個、編輯裝置時選用、切換畫法", async
   await lib.getByTestId("dlb-add").click();
   await expect(lib).toBeHidden();
   const table = page.getByTestId("dm-table");
+  const find = page.locator(".n-input", { has: page.locator('input[placeholder="篩選"]') }).locator("input").last();
+  await find.fill("synology");                                         // 型號多的時候這兩款不一定在第一頁
   for (const m of want) await expect(table).toContainText(m);
   await shot(page, "lb-models");
   await page.getByTestId("plate-style").click();

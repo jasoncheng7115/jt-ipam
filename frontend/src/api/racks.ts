@@ -25,6 +25,8 @@ export interface RackDeviceSlot {
   rack_side?: "full" | "left" | "right";
   /** 裝置群組（堆疊／HA／叢集）：機櫃圖用同色括線把同組成員框起來 */
   group?: RackGroupInfo | null;
+  /** 層架同一層裡的上下位置：由層板往上，一層 60 格 */
+  rack_vslot?: number; rack_vslot_span?: number;
   /** 有沒有裝機架耳（安裝托架） */
   rack_ears?: boolean;
   /** 桌上型設備立起來擺：圖轉 90 度 */

@@ -66,6 +66,24 @@ test("前蓋板：預設、裝置設定、整櫃與單台切換", async ({ page,
     await card.getByRole("button", { name: /背面/ }).first().click();
     await page.waitForTimeout(700);
     await card.locator(".rack-scroll").screenshot({ path: `${DIR}/bezel-rear.png` });
+    // 裝置頁：有裝蓋板的才有「拆下／裝上」，只換畫面、不改設定
+    const ids = Object.fromEntries((await get(`/racks/${rack.id}/diagram`)).devices.map((d: { name: string; device_id: string }) => [d.name, d.device_id]));
+    await page.evaluate(() => localStorage.removeItem("jt.rackBezels"));
+    await page.goto(`/devices/${ids["bz-dgx"]}`);
+    const front = page.getByTestId("cards-plate-front"), btn = page.getByTestId("cards-bezel"), face = () => front.getByTestId("faceplate").innerHTML();
+    await expect(btn).toHaveText(/拆下蓋板/, { timeout: 60_000 });
+    const on = await face();
+    await page.getByTestId("device-cards").screenshot({ path: `${DIR}/bezel-device-on.png` });
+    await btn.click();
+    await expect(btn).toHaveText(/裝上蓋板/);
+    expect(await face()).not.toBe(on);
+    await page.getByTestId("device-cards").screenshot({ path: `${DIR}/bezel-device-off.png` });
+    await btn.click();
+    await expect.poll(face).toBe(on);
+    expect((await get(`/devices/${ids["bz-dgx"]}`)).front_bezel ?? null).toBeNull();
+    await page.goto(`/devices/${ids["bz-dell"]}`);
+    await expect(front.getByTestId("faceplate")).toBeVisible({ timeout: 60_000 });
+    await expect(btn).toHaveCount(0);
   } finally {
     await clean();
   }

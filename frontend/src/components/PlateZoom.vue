@@ -6,10 +6,12 @@ import { NButton, NIcon, NModal, NSelect, NSpace } from "naive-ui";
 import { getLibraryEntry } from "@/api/deviceModels";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
+import PlateExportButton from "@/components/PlateExportButton.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import UprightPlate from "@/components/UprightPlate.vue";
 import { layoutLabel } from "@/composables/layoutLabel";
 import { isTall, isUpright, layoutsOf, loadPlates, type PlateModel } from "@/faceplate";
+import { usePlateStyle } from "@/composables/usePlateStyle";
 import { CancelIcon, EyeIcon } from "@/icons";
 
 /** 站台的型號（可能有自己上傳的照片），或型號庫的一筆（清單上沒帶規格時自己去讀） */
@@ -43,6 +45,7 @@ const beside = computed(() => !!spec.value && isTall(spec.value));
 const upright = computed(() => !!spec.value && isUpright(spec.value) && !photo("front") && !photo("rear"));
 const fit = computed<[string, string]>(() => ["100%", beside.value ? "58vh" : "46vh"]);
 const photo = (side: "front" | "rear") => !!shown.value?.id && !!(side === "front" ? shown.value.has_front_image : shown.value.has_rear_image);
+const { plateStyle } = usePlateStyle(), box = ref<HTMLElement | null>(null);
 </script>
 
 <template>
@@ -52,19 +55,20 @@ const photo = (side: "front" | "rear") => !!shown.value?.id && !!(side === "fron
       <label v-for="c in choices" :key="c.side">{{ t(c.side === "front" ? "devices.front_layout" : "devices.rear_layout") }}
         <n-select :value="c.value" :options="c.options" size="small" :consistent-menu-width="false" @update:value="(v: string) => { pick = { ...pick, [c.side]: v }; }" /></label>
     </div>
-    <UprightPlate v-if="spec && upright" :model="spec" :layout="pick" height="68vh" data-testid="plate-zoom" />
+    <div ref="box"><UprightPlate v-if="spec && upright" :model="spec" :layout="pick" height="68vh" data-testid="plate-zoom" />
     <div v-else-if="spec" class="pz" :class="{ beside }" data-testid="plate-zoom">
-      <figure v-if="bezel"><figcaption>{{ t("device_models.face_bezel") }}</figcaption><ModelFaceplate :model="spec" side="front" bezel :fit="fit" :layout="pick" :bezel-set="true" /></figure>
-      <figure v-for="s in (['front', 'rear'] as const)" :key="s">
+      <figure v-if="bezel" :data-face="t('device_models.face_bezel')"><figcaption>{{ t("device_models.face_bezel") }}</figcaption><ModelFaceplate :model="spec" side="front" bezel :fit="fit" :layout="pick" :bezel-set="true" /></figure>
+      <figure v-for="s in (['front', 'rear'] as const)" :key="s" :data-face="t(s === 'front' ? 'racks.face_front' : 'racks.face_rear')">
         <figcaption>{{ t(s === "front" ? "racks.face_front" : "racks.face_rear") }}</figcaption>
         <ModelPhoto v-if="photo(s) && !pick[s]" :model-id="shown!.id!" :side="s" :alt="title" :version="shown!.updated_at" />
         <ModelFaceplate v-else :model="spec" :side="s" :fit="fit" :layout="pick" :bezel-set="true" @bezel="(v: boolean) => { if (v && s === 'front') bezel = true; }" />
       </figure>
     </div>
-    <div v-else>{{ t(failed ? "device_models.zoom_failed" : "common.loading") }}</div>
+    <div v-else>{{ t(failed ? "device_models.zoom_failed" : "common.loading") }}</div></div>
     <p class="pz-note">{{ t("device_models.plate_own") }} {{ t("device_models.plate_notice") }}</p>
     <n-space justify="end">
       <plate-style-picker />
+      <PlateExportButton :from="box" :model="title" :disabled="!spec || plateStyle === 'off'" />
       <n-button data-testid="plate-zoom-close" @click="emit('close')"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.close") }}</n-button>
     </n-space>
   </n-modal>

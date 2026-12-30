@@ -169,6 +169,7 @@ with the real cause hidden in a traceback.
 
 ## 5b. Deploy-script flows (throwaway environment, **never run install on dev/prod**)
 
+- [ ] `UNVERIFIED` in the gate output (GitHub request limit used up on this network) is not a failure, but `jt-ipam-device-library-refresh` must really PASS on at least one system for the same release; if none did, wait for the limit to reset and run one again
 - [ ] **Upgrade data check** (`tests/test_upgrade_verify.py`, `scripts/test-upgrade.sh` with `scripts/upgrade-fixture.sql`): upgrading the previous release that holds the fixture (2 panels, 3 feeds, 9 outlets, 8 cables, cross-room, dual PSU, front and rear on one U, empty label, decommissioned cable, unknown wattage) prints "Upgrade data check passed" with every table matched; the report under `/var/lib/jt-ipam/upgrade-checks/` is 0600; negative cases fail the check: swapped cable ends, an unknown wattage set to 0, a deleted row, a changed permission, a replaced floor-plan file, a dropped column; an already existing problem is listed as "pre" and does not fail, a new one does; on failure the backend and timers stay stopped and the restore steps are printed
 
 Every install problem customers have reported was invisible on an already-working
@@ -3761,6 +3762,41 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   - Choosing Wazuh, SNMP and so on leaves only records of that source; a source without records gives an empty list, not everything
 - [ ] **No frame lines around realistic drawings on shelves** (`e2e/side-mount.spec.ts`): with two such devices side by side above the top board there are no grey lines next to them; with outline drawings or pictures off, the coloured blocks keep their upper and lower edge
 - [ ] **40G among the common cards** (`tests/test_device_cards.py`): "Common" lists 1 x and 2 x QSFP+ 40G for PCIe and OCP slots, between 25G and 100G, and installing one creates its ports
+- [ ] **2.5G RJ45 and 1G SFP among the common cards** (`tests/test_device_cards.py`): "Common" lists 1, 2 and 4 ports for PCIe and OCP slots; 2.5G sits between 1G and 10G RJ45, 1G SFP before SFP+; the totals shown when hovering an empty slot include them
+- [ ] **Alignment of stacked devices** (`e2e/shelf-stacking.spec.ts`, `stacking.test.ts`): "Alignment" appears once a device is chosen under "Stacking", centre by default; left, centre and right follow the real edges of the lower device; with something already there the nearest free place is taken; reopening the form shows the current alignment, and changing other fields keeps the position
+- [ ] **Every device on a shelf stands on the board**: devices that fill the level and those that do not end at the same line; stacked ones touch the device below
+- [ ] **Feet of desktop devices** (`faceplate.test.ts`): `feet=` draws them below the case and counts them in the height, mirrored on the rear, never for rack devices
+- [ ] **All text codes exist** (`keysExist.test.ts`): no page shows a code such as `common.xxx`; the second line of the model on the device page reads "Reported by the source: …"
+- [ ] **Extra lines in the model list** (`tests/test_device_library_own.py`): new port kinds are only allowed on `#+` lines, which installed 1.0.38 sites skip as comments, so their online update keeps working
+- [ ] **Dragging shelf levels** (`tests/test_rack_level_order.py`, `src/utils/__tests__/levelRows.test.ts`, `e2e/rack-level-drag.spec.ts`):
+  - Change a shelf from 9 to 10 levels (by typing), drag the new level to the bottom and save: devices on levels 1-9 are now on 2-10, what stood on top is still on top, heights and reservations follow
+  - Dragging works with a finger on a phone, the arrow keys can be pressed repeatedly, and a long list scrolls when dragging to its edge
+  - Dropping a level with devices, or splitting a device that takes two levels, is refused with their names and changes nothing
+  - Changing only the name or colour moves nothing; editing racks counted in U is unchanged
+- [ ] **Taking the front bezel off on the device page** (`e2e/rack-bezels.spec.ts`):
+  - A device with its bezel fitted (included with the model, or set to "fitted") has "Take off the bezel" above the front picture; it shows the drives and sockets, and pressing again puts the bezel back
+  - No button for devices without a bezel, with an optional one that is not set, or with an uploaded front photo
+  - The bezel setting of the device does not change; read-only users can switch it too
+- [ ] **Stacking devices on the same shelf level** (`src/utils/__tests__/stacking.test.ts`, `e2e/shelf-stacking.spec.ts`):
+  - "Stacking" appears in the device form only when the level holds another device; after choosing one and saving, the two touch in the rack picture and share their left edge
+  - With something already on top it goes to the right of it; too high or no room is refused and changes nothing
+  - Opening the form again shows the right choice; changing only the name keeps the position. "Directly on the shelf" lets you choose width and height again
+  - Devices linked to a model use their real size, others keep their slots; no height limit on top of the shelf; racks counted in U do not have this choice
+- [ ] **HPE front bezels**: on the device page, "Take bezel off" shows the drives for DL380 Gen10 (silver frame), Gen11 (black X shape), Gen9 (silver mesh), MSA 2060, Alletra and Primera, and both states have the same size; ML350 Gen11 stands upright
+- [ ] **Supermicro and HM50 models**: searching the library for SYS-510P-WTR, AS-2125HS-TNR, CSE-846BE1C and HM50 finds them, with a thumbnail, front and rear drawing
+- [ ] **Slow backend start during an upgrade** (`scripts/tests/test_wait_until_serving.sh`): keeps waiting while the service runs, up to 5 minutes; fails at once when the service has stopped
+- [ ] **Printer models**: searching the library for M141w, HL-L2395DW, imageRUNNER, ComColor, ZT410 and TM-T88 finds them, with thumbnails and zoom; on a shelf they have their real size, and a floor-standing copier that does not fit a level is refused with a message
+- [ ] **ASRock mini PCs**: search DeskMini, DeskMeet, DeskSlim and Jupiter in the model library; all 33 have front and rear drawings and stand on a shelf at their real size; the network port of the DeskMeet X600 is 2.5G, that of the X300, B660 and B760 is 1G
+- [ ] **Jobs interrupted by an upgrade**: run `systemctl start --no-block jt-ipam-device-library-refresh` and upgrade right away; the upgrade says that it runs the job again and the service is not failed afterwards; jobs that were not running are not started (`test_upgrade_interrupted_jobs.py`)
+- [ ] **Expansion cards in upright slots**: put a 4-port RJ45 and a 2-port SFP+ card in the rear of a MINI-203B, ML350 and RS4021xs+; the sockets stand upright, latch and lamps to the left, in the lower half of the bracket; horizontal slots (R760) are unchanged; the cable view still ends on the sockets (`cards.test.ts`)
+- [ ] **Layer of outlines**: no line crosses the power supply on the rear of the MINI-203B, the serial knock-outs are thin lines, there is no black block at the top left of the front (`faceplate.test.ts`)
+- [ ] **Exporting device drawings** (`src/utils/__tests__/platePictures.test.ts`)
+  - A rack, a shelf and a whole room (merged and separate view, zoom other than 100%): SVG, PNG and draw.io carry the drawings, in the same place and stacking as on screen; devices without a drawing stay coloured boxes
+  - Hidden names, line style, drawings off, open bezels and the rear face: the export follows the screen; models with an uploaded photo export it too
+  - "Export" on the device page (with installed cards and drive layout) and in the zoom window of the library: flat devices one above the other, towers and long PDUs side by side
+  - Open in draw.io: every device can be selected, shows name and model on hover, and "Edit Data" lists `name` and `model`; names of narrow devices (blades) do not cover the neighbour
+  - The right post of a wood shelf is complete; a PNG of a room with a dozen racks is not blank
+- [ ] **Drive layout names match the drawing** (`src/faceplate/__tests__/layouts.test.ts`): R760 defaults to 16 x 2.5", and 24 x 2.5" shows 24 drives; check R440, SR650 V2 and SR650 V3 the same way
 
 ---
 

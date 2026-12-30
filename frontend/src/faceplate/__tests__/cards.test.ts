@@ -63,6 +63,21 @@ describe("expansion cards in the slots", () => {
     const row = locateCards(lib("Cisco Catalyst 9300-48P"), [card("uplink1", 4, "10gbase-x-sfpp")])["c-uplink1"];
     expect(row[4].y).toBe(row[1].y);
   });
+  it("turns the sockets of a card that stands in an upright slot, latch towards the board, near the motherboard end", () => {
+    const m = { manufacturer: "GeneSys", model: "MINI-203B", u_height: 0, is_full_depth: true, category: null, components: { ports: [], power: [], outlets: [], bays: [] } } as unknown as PlateModel, slots = locateSlots(m), all = [card("pcie1", 2, "10gbase-x-sfpp"), card("pcie2", 4, "1000base-t")];
+    expect(slots.filter((s) => s.key.startsWith("pcie")).every((s) => s.upright)).toBe(true);
+    const at = locateCards(m, all);
+    for (const [id, n] of [["c-pcie1", 2], ["c-pcie2", 4]] as const) {
+      const slot = slots.find((s) => `c-${s.key}` === id)!, spots = Object.values(at[id]);
+      expect(spots).toHaveLength(n);
+      for (const [i, s] of spots.entries()) { expect(s.h, id).toBeGreaterThan(s.w); expect(inside(s, slot), id).toBe(true); if (i) expect(s.y).toBeGreaterThan(spots[i - 1].y); }
+      expect(spots[n - 1].y + spots[n - 1].h).toBeGreaterThan(slot.y + slot.h * 0.7); expect(spots[0].y).toBeGreaterThan(slot.y + slot.h * 0.2);
+    }
+    // 燈號與卡榫在左（電路板那一側）、接點在右
+    const p = plateOf(m, "rear", "real", true, false, [card("pcie2", 1, "1000base-t")]), s = p.cardSockets[0], x = (d: string) => Number(/^M(-?[\d.]+)/.exec(d)![1]);
+    const pins = p.shapes.find((q) => q.stroke === "#c79a3a")!, lamp = p.shapes.find((q) => q.fill === "#e6a21c" && q.d.includes("z"))!;
+    expect(x(pins.d)).toBeGreaterThan(s.x + s.w / 2); expect(x(lamp.d)).toBeLessThan(s.x + s.w / 2);
+  });
   it("leaves the sockets of the model alone, and never mixes card sockets into them", () => {
     const m = lib("Dell PowerEdge R640"), before = [...locate(m).ports];
     expect(before.map(([n]) => n)).toEqual(expect.arrayContaining(["Gig-E 1", "Gig-E 4", "iDRAC9"]));

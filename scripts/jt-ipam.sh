@@ -62,8 +62,10 @@ pkg_hint() {
 #
 # 所以用「連得到」當判準，而且要連**必須經過後端**的路徑。連不到就等，等不到就明講。
 wait_until_serving() {
-    local url="$1" timeout="${2:-90}" waited=0 code
-    while (( waited < timeout )); do
+    local url="$1" timeout="${2:-90}" svc="${3:-}" waited=0 code
+    # 給了服務名稱：時間到了但服務還在跑，表示主機忙、還在啟動，最多等到 300 秒；服務停了就馬上結束
+    while (( waited < timeout )) || { [[ -n "$svc" ]] && (( waited < 300 )) && systemctl is-active --quiet "$svc"; }; do
+        [[ -n "$svc" ]] && (( waited == timeout )) && log "$svc is running but still starting; waiting up to $(( 300 - timeout ))s more"
         code="$(curl -sk -o /dev/null -w '%{http_code}' --max-time 3 "$url" 2>/dev/null || echo 000)"
         # 1xx–4xx 都代表後端答了話（401 未登入是完全正常的答覆）；000 是連不上，5xx 多半是代理拿不到後端
         [[ "$code" =~ ^[1-4] ]] && return 0
@@ -2362,7 +2364,7 @@ EOF
     local _probe_url
     if [[ "$TLS_MODE" == "nginx" ]]; then _probe_url="http://127.0.0.1:${_expect_port}/healthz"
     else _probe_url="https://127.0.0.1:${_expect_port}/healthz"; fi
-    wait_until_serving "$_probe_url" 60 \
+    wait_until_serving "$_probe_url" 60 jt-ipam-backend.service \
         || { warn "NOT ANSWERING on port ${_expect_port} (expected for --tls-mode ${TLS_MODE}) — journalctl -u jt-ipam-backend -n 50"; _fail=1; }
     if [[ "$TLS_MODE" == "nginx" ]]; then
         systemctl is-active --quiet nginx \
@@ -3076,7 +3078,12 @@ cmd_upgrade() {
     install -d -m 0700 -o "$JTIPAM_USER" -g "$JTIPAM_USER" /var/lib/jt-ipam/upgrade-checks "$CHECK_DIR"
     mapfile -t PAUSED_TIMERS < <(systemctl list-units --type=timer --state=active --no-legend --plain 'jt-ipam-*.timer' 2>/dev/null | awk '{print $1}')
     log "Stopping writes for the migration: $SVC ${PAUSED_TIMERS[*]}"
-    for t in "${PAUSED_TIMERS[@]}"; do systemctl stop "$t" "${t%.timer}.service" 2>/dev/null || true; done
+    # a job that runs right now is cut off; a weekly one would then wait for its next turn, so it is run again at the end
+    INTERRUPTED_JOBS=()
+    for t in "${PAUSED_TIMERS[@]}"; do
+        case "$(systemctl is-active "${t%.timer}.service" 2>/dev/null)" in active|activating) INTERRUPTED_JOBS+=("${t%.timer}.service");; esac
+        systemctl stop "$t" "${t%.timer}.service" 2>/dev/null || true
+    done
     systemctl stop "$SVC" 2>/dev/null || true
     uv_cli() { as_user bash -c "cd '$ROOT/backend'; set -a; source '$ENV_FILE'; set +a; .venv/bin/python -m app.cli.upgrade_verify $*"; }
     resume_writes_hint() {
@@ -3176,6 +3183,7 @@ cmd_upgrade() {
     systemctl is-active --quiet "$SVC" || die "$SVC did not come up after restart; check journalctl -u $SVC"
     # background timers paused for the data check
     for t in "${PAUSED_TIMERS[@]}"; do systemctl start "$t" 2>/dev/null || warn "could not restart $t"; done
+    for t in "${INTERRUPTED_JOBS[@]}"; do log "Running $t again (the upgrade had interrupted it)"; systemctl start --no-block "$t" 2>/dev/null || true; done
     local _rdy_tls _rdy_port _rdy_url
     _rdy_tls="$(grep -oP 'BACKEND_TLS_MODE=\K\S+' "$ENV_FILE" 2>/dev/null || echo nginx)"
     if [[ "$_rdy_tls" == "nginx" ]]; then
@@ -3186,10 +3194,10 @@ cmd_upgrade() {
         _rdy_port="$(grep -oP 'BACKEND_BIND_PORT=\K\S+' "$ENV_FILE" 2>/dev/null || echo 8443)"
         _rdy_url="https://127.0.0.1:${_rdy_port}/api/v1/system/version"
     fi
-    if wait_until_serving "$_rdy_url" 90; then
+    if wait_until_serving "$_rdy_url" 90 "$SVC"; then
         log "Backend is answering on ${_rdy_url}"
     else
-        die "$SVC restarted but nothing answers on ${_rdy_url} after 90s; check: journalctl -u $SVC -n 50"
+        die "$SVC restarted but nothing answers on ${_rdy_url}; check: journalctl -u $SVC -n 50"
     fi
     # Existing installs upgraded from a version without the capability drop-in get it here,
     # and either way we read back what the running service actually holds.

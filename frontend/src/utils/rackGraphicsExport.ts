@@ -14,6 +14,7 @@ import { RACK_OTHER_COLOR, rackTypeColor as colorFor } from "@/utils/rackColors"
 import { boardList } from "@/utils/rackSlots";
 import { finishColors, normalizeFinish, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { saveBlob } from "@/utils/saveFile";
+import { drawioObject, pictureSvg, svgToPng, type Picture } from "@/utils/platePictures";
 import { groupBrackets } from "@/utils/rackGroups";
 import { sideBoxes, type SideMount } from "@/utils/sideMount";
 
@@ -25,7 +26,7 @@ export interface ExportDiagram {
   u_height: number;
   devices: any[];
   /** 直立裝在側邊的裝置（長條 PDU）。匯出圖不分正反面，從正面看 */
-  side_devices?: (SideMount & { name: string; type: string })[];
+  side_devices?: (SideMount & { device_id?: string; name: string; type: string; photo?: { name?: string | null } | null })[];
   kind?: string | null;
   numbering?: string | null;
   open_top?: boolean;
@@ -43,6 +44,10 @@ export interface ExportDiagram {
   finish?: string | null;
   render_cols?: number;
   render_divider_px?: number;
+  /** 畫面上的設備圖（裝置 id → 圖，見 platePictures.ts）；沒有圖的裝置照樣畫類型的色塊 */
+  pictures?: Record<string, Picture>;
+  /** 有設備圖的裝置不寫名稱（跟著畫面上的開關） */
+  hideNames?: boolean;
   /** 「20U」或「9 層」；文案在元件那一端翻譯，這裡只負責畫。 */
   rowsLabel?: string;
   /** 開放頂那一列的標籤（預設「頂」）。 */
@@ -214,7 +219,7 @@ function layout(diagrams: ExportDiagram[], alignToPx: number) {
     x += gutter + side * 2 + colW + COL_GAP + groupRailW(d);
     return { d, rackLeft, colW, side, top: headerH + pad + (maxH - heights[i]), h: heights[i] };
   });
-  return { blocks, W: x - COL_GAP + pad, H: headerH + pad * 2 + maxH };
+  return { blocks, W: x - COL_GAP + pad + sideWidth(diagrams[diagrams.length - 1]?.kind), H: headerH + pad * 2 + maxH };
 }
 
 /** 層架的側架寬度（畫面上是 14px 的松木／鍍鉻立柱；機櫃是導軌）。 */
@@ -299,6 +304,18 @@ function postColor(kind: string | null | undefined): string {
   return "#c3c8ce";
 }
 
+/** 沒有設備圖的先畫、有圖的後畫：背面的裝置跟正面同一個位置時，不會用色塊蓋掉圖 */
+function drawOrder(d: ExportDiagram): any[] {
+  return [...(d.devices || [])].sort((a, b) => Number(!!d.pictures?.[a.device_id]) - Number(!!d.pictures?.[b.device_id]));
+}
+/** 設備圖上的名稱：深色底，跟畫面一樣 */
+function nameChip(name: string, p: Picture, x: number, y: number, align: RackNameAlign, turned = false): string {
+  const size = 10, long = turned ? p.h : p.w, wide = [...name].reduce((a, c) => a + (c.charCodeAt(0) > 0xff ? size : size * 0.6), 0) + 8, w = Math.min(wide, long);
+  const cx = x + p.w / 2, cy = y + p.h / 2, left = turned || align === "center" ? cx - w / 2 : align === "right" ? x + p.w - w - 4 : x + 4;
+  const fit = wide > long ? ` textLength="${Math.max(1, w - 6)}" lengthAdjust="spacingAndGlyphs"` : "";
+  return `<g${turned ? ` transform="rotate(-90 ${cx} ${cy})"` : ""}><rect x="${left}" y="${cy - 7}" width="${w}" height="14" rx="3" fill="#14171c" fill-opacity="0.78"/><text x="${left + w / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="bold" fill="#ffffff"${fit}>${esc(name)}</text></g>`;
+}
+
 export function buildRacksSvg(
   diagrams: ExportDiagram[], alignToPx: number, nameAlign: RackNameAlign,
 ): { svg: string; W: number; H: number } | null {
@@ -367,13 +384,28 @@ export function buildRacksSvg(
     }
 
     for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
+      const pic = d.pictures?.[b.d.device_id ?? ""];
+      if (pic) {
+        const px = rackLeft + pic.x, py = top + rows[0].y + pic.y;
+        p.push(pictureSvg(pic, px, py));
+        if (!d.hideNames) p.push(nameChip(b.d.name, pic, px, py, "center", true));
+        continue;
+      }
       const x = rackLeft - sw - side + b.x, y = top + b.y, cx = x + b.w / 2, cy = y + b.h / 2;
       p.push(`<rect class="rack-side-device" x="${x + 1}" y="${y}" width="${b.w - 2}" height="${b.h}" rx="2" fill="${colorFor(b.d.type)}" stroke="rgba(0,0,0,0.35)"/>`);
       if (b.w >= 12) p.push(`<text x="${cx}" y="${cy}" transform="rotate(-90 ${cx} ${cy})" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="bold" fill="#ffffff">${esc(b.d.name)}</text>`);
     }
-    for (const dev of (d.devices || [])) {
+    for (const dev of drawOrder(d)) {
       const b = deviceBox(d, dev, colW);
       if (!b) continue;
+      const pic = d.pictures?.[dev.device_id];
+      if (pic) {
+        const px = rackLeft + pic.x, py = top + rows[0].y + pic.y;
+        if (pic.back) p.push(`<rect x="${px}" y="${py}" width="${pic.w}" height="${pic.h}" fill="${colorFor(dev.type)}"/>`);
+        p.push(pictureSvg(pic, px, py));
+        if (!d.hideNames) p.push(nameChip(dev.name ?? "", pic, px, py, b.w < colW - 1 ? "center" : nameAlign));
+        continue;
+      }
       const x = rackLeft + b.x;
       const y = top + b.y;
       // 「其他」與沒分類的：灰底加斜紋，跟畫面與對外嵌入 SVG（rack_svg.py 的 rd-other）一樣
@@ -510,12 +542,22 @@ export function buildRacksDrawio(
       }
     }
     for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
+      const pic = d.pictures?.[b.d.device_id ?? ""];
+      if (pic) {
+        cells.push(drawioObject(`sd${n++}`, pic, rackLeft + pic.x, top + rows[0].y + pic.y, { label: "", name: b.d.name, type: b.d.type, model: b.d.photo?.name ?? undefined }));
+        continue;
+      }
       cells.push(`<mxCell id="sd${n++}" value="${esc(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;horizontal=0;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side + b.x + 1}" y="${top + b.y}" width="${b.w - 2}" height="${b.h}" as="geometry"/></mxCell>`);
     }
-    for (const dev of (d.devices || [])) {
+    for (const dev of drawOrder(d)) {
       const b = deviceBox(d, dev, colW);
       if (!b) continue;
       const align = b.w < colW - 1 ? "center" : nameAlign;
+      const pic = d.pictures?.[dev.device_id];
+      if (pic) {
+        cells.push(drawioObject(`dev${n++}`, pic, rackLeft + pic.x, top + rows[0].y + pic.y, { label: d.hideNames ? "" : dev.name ?? "", name: dev.name ?? "", type: dev.type, model: dev.photo?.name ?? undefined, back: pic.back ? colorFor(dev.type) : undefined, align }));
+        continue;
+      }
       cells.push(`<mxCell id="dev${n++}" value="${esc(dev.name ?? "")}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(dev.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;align=${align};spacingLeft=6;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="${rackLeft + b.x + 1}" y="${top + b.y + 1}" width="${Math.max(1, b.w - 2)}" height="${Math.max(1, b.h - 2)}" as="geometry"/></mxCell>`);
     }
     for (const f of kallaxOver) f();
@@ -546,25 +588,12 @@ export function exportRacksSvg(
   downloadBlob(new Blob([r.svg], { type: "image/svg+xml" }), `${filename}.svg`);
 }
 
-export function exportRacksPng(
+export async function exportRacksPng(
   diagrams: ExportDiagram[], alignToPx: number, nameAlign: RackNameAlign, filename: string,
-): void {
+): Promise<void> {
   const r = buildRacksSvg(diagrams, alignToPx, nameAlign);
-  if (!r) return;
-  const scale = 2;
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = r.W * scale;
-    canvas.height = r.H * scale;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.scale(scale, scale);
-    ctx.drawImage(img, 0, 0);
-    canvas.toBlob((blob) => { if (blob) downloadBlob(blob, `${filename}.png`); }, "image/png");
-  };
-  img.src = "data:image/svg+xml;base64," +
-    btoa(unescape(encodeURIComponent(r.svg)));
+  const png = r && await svgToPng(r.svg, r.W, r.H);
+  if (png) downloadBlob(png, `${filename}.png`);
 }
 
 export function exportRacksDrawio(

@@ -25,7 +25,7 @@ const frame = computed(() => ({ top: `${at.value.top * 100}%`, height: `${at.val
   <div class="up" :style="{ height }" data-testid="upright-plate">
     <div class="up-map" aria-hidden="true" @pointerdown="go" @pointermove="go"><ModelFaceplate :model="props.model" :layout="props.layout" side="front" :turn="props.turn" hide-name /><i :style="frame" /></div>
     <div ref="box" class="up-box" tabindex="0" @scroll.passive="sync">
-      <figure v-for="s in (['front', 'rear'] as const)" :key="s">
+      <figure v-for="s in (['front', 'rear'] as const)" :key="s" :data-face="t(s === 'front' ? 'racks.face_front' : 'racks.face_rear')">
         <figcaption>{{ t(s === "front" ? "racks.face_front" : "racks.face_rear") }}</figcaption>
         <ModelFaceplate :model="props.model" :layout="props.layout" :side="s" :turn="props.turn" @vue:mounted="sync" />
       </figure>

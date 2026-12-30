@@ -1,4 +1,4 @@
-# jt-ipam v1.0.38
+# jt-ipam v1.0.39
 
 ### An IPAM built for integration
 
@@ -347,3 +347,13 @@ AGPL-3.0-or-later. Commercial support: contact Jason Tools.
 
 Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
 Heights, ports, power supplies and other specifications come from the [NetBox community's device type library](https://github.com/netbox-community/devicetype-library) (CC0). Common models it does not have are added by [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) from the manufacturers' public specifications; these models and corrections are released under CC0 as well. Both sources are updated weekly. All realistic and line drawings are original work of the jt-ipam project.
+
+The specifications we add and the drawings we make are published in this repository:
+
+| Content | Location | Licence |
+|---|---|---|
+| Device specifications (nearly 5,000 models: height, ports, power supplies, slots) | [`backend/app/resources/device_models_extra.txt`](backend/app/resources/device_models_extra.txt) | CC0 1.0 |
+| Corrections to upstream specifications, power draw published by manufacturers | [`device_model_fixes.txt`](backend/app/resources/device_model_fixes.txt), [`device_model_power.txt`](backend/app/resources/device_model_power.txt) | CC0 1.0 |
+| Device drawings (front and rear, drive layouts, bezels) | [`frontend/src/faceplate/`](frontend/src/faceplate): [`models.txt`](frontend/src/faceplate/models.txt), [`layouts.txt`](frontend/src/faceplate/layouts.txt), [`bezels.txt`](frontend/src/faceplate/bezels.txt) | AGPL-3.0-or-later |
+
+A drawing is one line of text per model; [`draw.ts`](frontend/src/faceplate/draw.ts) turns it into SVG, and the notation is explained at the top of that file. If a specification or drawing differs from the real device, please open an [issue](https://github.com/jasoncheng7115/jt-ipam/issues), ideally with a photo or the manufacturer's document.

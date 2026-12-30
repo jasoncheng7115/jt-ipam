@@ -1,4 +1,4 @@
-# jt-ipam v1.0.38
+# jt-ipam v1.0.39
 
 ### 連携のために作られた IPAM
 
@@ -318,3 +318,13 @@ AGPL-3.0-or-later。商用サポートについては Jason Tools までご連�
 
 機器図は、公開されている製品仕様をもとに jt-ipam が独自に描いたイメージ図です。メーカーの画像ではなく、メーカーのロゴも含みません。製品名と商標は各所有者に帰属し、機種の識別のためだけに使用しています。
 高さ、ポート、電源などの仕様は [NetBox コミュニティの型番ライブラリ](https://github.com/netbox-community/devicetype-library)（CC0）によるものです。そこにない一般的な型番は、メーカーが公開している仕様をもとに [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) が追加しており、これらの型番と修正も CC0 で公開しています。どちらのデータ元も毎週更新します。リアルな図と線画は、すべて jt-ipam プロジェクトが独自に描いたものです。
+
+追加した仕様と独自に描いた図は、このリポジトリで公開しています。
+
+| 内容 | 場所 | ライセンス |
+|---|---|---|
+| 機器の仕様（約 5,000 型番：高さ、ポート、電源、スロット） | [`backend/app/resources/device_models_extra.txt`](backend/app/resources/device_models_extra.txt) | CC0 1.0 |
+| 上流の仕様の修正、メーカー公表の消費電力 | [`device_model_fixes.txt`](backend/app/resources/device_model_fixes.txt)、[`device_model_power.txt`](backend/app/resources/device_model_power.txt) | CC0 1.0 |
+| 機器図（前面と背面、ドライブ構成、フロントベゼル） | [`frontend/src/faceplate/`](frontend/src/faceplate)：[`models.txt`](frontend/src/faceplate/models.txt)、[`layouts.txt`](frontend/src/faceplate/layouts.txt)、[`bezels.txt`](frontend/src/faceplate/bezels.txt) | AGPL-3.0-or-later |
+
+図は 1 型番につき 1 行のテキストで記述し、[`draw.ts`](frontend/src/faceplate/draw.ts) が SVG に変換します。書き方はそのファイルの先頭にあります。仕様や図が実機と異なる場合は、[issue](https://github.com/jasoncheng7115/jt-ipam/issues) でお知らせください。写真やメーカーの資料があると助かります。

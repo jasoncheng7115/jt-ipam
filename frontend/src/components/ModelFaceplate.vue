@@ -21,7 +21,7 @@ const props = defineProps<{ model?: PlateModel | null; modelId?: string; side?: 
   turn?: "up" | "down";
   /** 照實際大小畫（層架、並排的裝置）：每 mm 幾 px 與最多多大；放不下就等比縮小 */
   real?: { x: number; y: number; maxW: number; maxH: number } }>();
-const emit = defineEmits<{ (e: "bezel", has: boolean): void; (e: "slot", key: string): void; (e: "hover", key: string | null, at: DOMRect | null): void }>();
+const emit = defineEmits<{ /** 照實際大小畫時，畫出來多高、多寬（px） */ (e: "drawn", px: number, wide: number): void; (e: "bezel", has: boolean): void; (e: "slot", key: string): void; (e: "hover", key: string | null, at: DOMRect | null): void }>();
 const { plateStyle } = usePlateStyle();
 const loaded = ref<PlateModel | null>(null);
 watch(() => props.modelId, async (id) => {
@@ -64,6 +64,7 @@ const fitStyle = computed(() => {
   const { w, h } = faceSizes(spec.value), [, , own] = view.value.split(" ").map(Number), share = Math.min(1, own / w);
   return { width: `${share * 100}%`, maxWidth: `calc(min(${props.fit[0]}, ${props.fit[1]} * ${w / h}) * ${share})`, maxHeight: "none" };
 });
+watch(() => (props.real && fitStyle.value?.height ? [fitStyle.value.height, fitStyle.value.width].map(parseFloat) : [0, 0]), ([px, wide], old) => { if (px !== old?.[0] || wide !== old?.[1]) emit("drawn", px, wide); }, { immediate: true });
 /** 型號規格沒列、只是圖上有畫的外接槽不給滑過（`tips` 有列的才算） */
 const known = computed(() => (plate.value?.slots ?? []).filter((s) => !props.tips || s.key in props.tips || s.key === props.active));
 </script>

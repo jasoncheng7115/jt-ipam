@@ -11,6 +11,8 @@
   以及畫圖用的 `drives=12`、`sff=4`（2.5 吋抽取槽）、`od=3`（5.25 吋外接槽）、`fd=1`（3.5 吋外接槽）、`slim=1`（薄型光碟機）、`pcie=3`、`cards=8`、`fans=4`、`psus=2`、`blades=16`。
 - 開頭是 `#` 的是註解：每一段寫資料來源（原廠規格頁）。
 
+- 開頭是 `#+ ` 的是補充行（見 `parse`）：加上舊版不認得的埠種類，例如 Wi-Fi 4 的 `1xn`。
+
 規格一律照原廠公開的規格頁，查不到的不寫。上游日後有同一個型號時以上游為準。
 """
 from __future__ import annotations
@@ -484,7 +486,7 @@ FIXES: dict[tuple[str, str], dict[str, Any]] = {
 _TOKEN = re.compile(r"^(\d{1,3})x([a-z0-9]+)(?::(.+))?$")
 
 
-def _ports(col: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _ports(col: str, media_of: dict[str, tuple[str, str]] = MEDIA) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     net: list[dict[str, Any]] = []
     con: list[dict[str, Any]] = []
     used: dict[str, int] = {}
@@ -493,15 +495,15 @@ def _ports(col: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
             continue
         m = _TOKEN.match(tok)
         kind = m.group(2) if m else ""
-        if not m or (kind not in MEDIA and kind not in CONSOLE):
+        if not m or (kind not in media_of and kind not in CONSOLE):
             raise ValueError(f"unknown port {tok!r}")
-        media, default = MEDIA.get(kind) or CONSOLE[kind]
+        media, default = media_of.get(kind) or CONSOLE[kind]
         name, n = (m.group(3) or default).replace("_", " "), int(m.group(1))
         if n > 1 and "{}" not in name:
             name += " {}"
         for _ in range(n):
             used[name] = used.get(name, 0) + 1
-            (net if kind in MEDIA else con).append({"name": name.replace("{}", str(used[name])), "type": media})
+            (net if kind in media_of else con).append({"name": name.replace("{}", str(used[name])), "type": media})
     names = [p["name"] for p in net + con]
     if len(set(names)) != len(names):
         raise ValueError("duplicate port names")
@@ -720,13 +722,26 @@ def stamp(raw: bytes, day: str) -> bytes:
     return _REVISION.sub(line + checksum(body).encode(), body, count=1)
 
 
+#: 1.0.38 以前不認得的埠種類，只能寫在 `#+` 行：那些版本讀到不認得的代碼會整份清單都不收，`#` 開頭則當註解略過
+LATER_MEDIA = {"n": ("ieee802.11n", "wlan{}")}
+
+
 def parse(raw: str) -> list[dict[str, Any]]:
+    """`#+ 廠牌 ; 型號[, 型號…] ; 連接埠` 是補充行：幫前面已經寫過的型號加上舊版不認得的埠。"""
     docs: list[dict[str, Any]] = []
     for i, line in enumerate(raw.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
+        if not line.strip() or (line.startswith("#") and not line.startswith("#+ ")):
             continue
         try:
-            docs += parse_line(line)
+            if line.startswith("#+ "):
+                maker, models, ports = (c.strip() for c in line[3:].split(" ; "))
+                for model in (m.strip() for m in models.split(",")):
+                    doc = next((d for d in docs if (d["manufacturer"], d["model"]) == (maker, model)), None)
+                    if doc is None:
+                        raise ValueError(f"{maker} {model} is not listed above")
+                    doc["interfaces"] = [*doc["interfaces"], *_ports(ports, LATER_MEDIA)[0]]
+            else:
+                docs += parse_line(line)
         except ValueError as exc:
             raise ValueError(f"line {i}: {exc}") from exc
     return docs

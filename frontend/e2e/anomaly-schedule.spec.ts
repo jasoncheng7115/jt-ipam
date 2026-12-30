@@ -29,6 +29,7 @@ test("排程設定：開啟、選每隔 N 分鐘、存得住", async ({ page }) 
   await expect(sw).not.toHaveClass(/n-switch--active/);
 
   await sw.click();
+  await expect(sw).toHaveClass(/n-switch--active/);      // 存好之前頻率的選單是停用的
   await dialog.locator(".n-base-selection").first().click();
   await page.locator(".n-base-select-option", { hasText: "每隔 N 分鐘" }).first().click();
 

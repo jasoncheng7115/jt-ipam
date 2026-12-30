@@ -15,6 +15,7 @@ import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
 import SlotTip from "@/components/SlotTip.vue";
 import UprightPlate from "@/components/UprightPlate.vue";
+import PlateExportButton from "@/components/PlateExportButton.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import { useTablePagination } from "@/composables/useTablePagination";
 import { autoSort } from "@/composables/useTableSort";
@@ -22,14 +23,17 @@ import { layoutOptions } from "@/composables/layoutLabel";
 import { isTall, isUpright, layoutsOf } from "@/faceplate";
 import { locateSlots } from "@/faceplate/locate";
 import { usePlateStyle } from "@/composables/usePlateStyle";
-import { DeleteIcon, EditIcon, ExpansionCardIcon, LinkIcon, MoveIcon, PlusIcon, RefreshIcon, ReplaceIcon } from "@/icons";
+import { DeleteIcon, EditIcon, ExpansionCardIcon, EyeIcon, EyeOffIcon, LinkIcon, MoveIcon, PlusIcon, RefreshIcon, ReplaceIcon } from "@/icons";
 
-const props = defineProps<{ deviceId: string; modelId?: string | null; admin: boolean; frontLayout?: string | null; rearLayout?: string | null }>();
+const props = defineProps<{ deviceId: string; /** 匯出檔的標題與檔名 */ name?: string; modelId?: string | null; admin: boolean; frontLayout?: string | null; rearLayout?: string | null; bezelSet?: boolean | null }>();
 const emit = defineEmits<{ (e: "changed"): void }>();
 const { t } = useI18n();
 const msg = useMessage();
 const pg = useTablePagination();
-const { plateStyle } = usePlateStyle();
+const plates = ref<HTMLElement | null>(null);
+const { plateStyle, bezelShown, toggleBezel } = usePlateStyle();
+/** 這一台有裝前蓋板才有得拆；拆下或裝上只換畫面，跟機櫃圖上單獨切換這一台是同一個狀態 */
+const hasCover = ref(false), covered = computed(() => bezelShown(props.deviceId));
 /** 手機：連接埠與按鈕併進卡片那一欄，不必左右捲動 */
 const narrow = useMediaQuery("(max-width: 720px)");
 const bays = ref<DeviceBay[]>([]), loading = ref(false), model = ref<DeviceModel | null>(null);
@@ -125,18 +129,22 @@ defineExpose({ refresh });
     <template #header><CardTitle :icon="ExpansionCardIcon" :text="bays.length ? `${t('cards.title_plate')} (${cards.length} / ${bays.length})` : t('cards.plate')" /></template>
     <n-space align="center" justify="end" style="margin-bottom: 10px">
       <PlateStylePicker v-if="model" />
+      <PlateExportButton v-if="model && plateStyle !== 'off'" size="small" :from="plates" :name="name" :model="`${model.manufacturer} ${model.model}`" />
       <n-button size="small" :loading="loading" @click="refresh"><template #icon><n-icon><RefreshIcon /></n-icon></template>{{ t("common.refresh") }}</n-button>
     </n-space>
-    <div class="dcp-body" :class="{ narrow }">
+    <div ref="plates" class="dcp-body" :class="{ narrow }">
     <UprightPlate v-if="model && upright && plateStyle !== 'off'" :model="model" :layout="layout" height="440px" />
     <div v-else-if="model && plateStyle !== 'off'" class="dcp-plates" :class="{ beside }">
-    <div v-for="s in SIDES" :key="s" class="dcp-plate" :data-testid="`cards-plate-${s}`">
+    <div v-for="s in SIDES" :key="s" class="dcp-plate" :data-face="t(s === 'front' ? 'racks.face_front' : 'racks.face_rear')" :data-testid="`cards-plate-${s}`">
       <span>{{ t(s === "front" ? "racks.face_front" : "racks.face_rear") }}
         <n-select v-if="choices[s].length" size="tiny" class="dcp-layout" :value="layout[s]" :options="choices[s]" :disabled="!admin" :loading="saving" :consistent-menu-width="false"
                   :aria-label="t(s === 'front' ? 'devices.front_layout' : 'devices.rear_layout')" :data-testid="`cards-layout-${s}`" @update:value="(v: string) => setLayout(s, v)" />
+        <n-button v-if="s === 'front' && hasCover && !photo(s)" size="tiny" :title="t('cards.cover_hint')" :aria-pressed="covered" data-testid="cards-bezel" @click="toggleBezel(deviceId)">
+          <template #icon><n-icon><component :is="covered ? EyeOffIcon : EyeIcon" /></n-icon></template>{{ t(covered ? "cards.cover_off" : "cards.cover_on") }}
+        </n-button>
       </span>
       <div v-if="photo(s)" class="dcp-photo"><ModelPhoto :model-id="model!.id" :side="s" :alt="`${model!.manufacturer} ${model!.model}`" :version="model!.updated_at" /></div>
-      <div v-else><ModelFaceplate :model="model" :layout="layout" :side="s" :fit="beside ? ['420px', '320px'] : ['900px', '260px']" :cards="cards" :tips="tips" :active="hover" :clickable="freeKeys" popup @slot="pickKey" @hover="onHover" /></div>
+      <div v-else><ModelFaceplate :model="model" :layout="layout" :side="s" :fit="beside ? ['420px', '320px'] : ['900px', '260px']" :cards="cards" :tips="tips" :active="hover" :clickable="freeKeys" popup :bezel-set="bezelSet" :bezel="covered" @bezel="(v: boolean) => { if (s === 'front') hasCover = v; }" @slot="pickKey" @hover="onHover" /></div>
     </div>
     <div v-if="loose.length" class="dcp-loose" data-testid="cards-loose">
       <span>{{ t("cards.loose") }}</span>
@@ -174,7 +182,7 @@ defineExpose({ refresh });
 .dcp-body { display: flex; flex-direction: column; gap: 14px; }
 .dcp-body > * { min-width: 0; }
 .dcp-body.narrow { flex-direction: column-reverse; }
-.dcp-plate > span { font-size: 12px; opacity: 0.8; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.dcp-plate > span { font-size: 12px; opacity: 0.8; display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 4px; }
 .dcp-photo :deep(img) { max-width: min(900px, 100%); max-height: 260px; }
 .dcp-layout { width: 240px; max-width: 100%; }
 .dcp-plates { display: flex; flex-direction: column; gap: 14px; }
