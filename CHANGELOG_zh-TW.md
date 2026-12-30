@@ -4,6 +4,11 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [Unreleased]
+
+### 安全性
+- 僅開發工具：`minimatch` 升到 11.0.25 以上（GHSA-p9q2-3w37-w9wr）。交付給使用者的網頁不含這個套件。
+
 ## [1.0.39] - 2026-12-30
 
 ### 新增

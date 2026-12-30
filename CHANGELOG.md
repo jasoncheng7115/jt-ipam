@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [Unreleased]
+
+### Security
+- Development tools only: `minimatch` 11.0.25 or later (GHSA-p9q2-3w37-w9wr). It is not part of the web UI that is served.
+
 ## [1.0.39] - 2026-12-30
 
 ### Added
