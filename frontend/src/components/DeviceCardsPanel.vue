@@ -3,7 +3,7 @@
 import { computed, h, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useMediaQuery } from "@vueuse/core";
-import { NAlert, NButton, NCard, NDataTable, NIcon, NSelect, NSpace, NTag, NTooltip, useMessage } from "naive-ui";
+import { NAlert, NButton, NCard, NDataTable, NIcon, NSelect, NSpace, NTag, NTooltip, NUpload, useMessage, type UploadFileInfo } from "naive-ui";
 import { apiErrMsg } from "@/api/client";
 import { updateDevice } from "@/api/basic";
 import { forgetCardFit, isDriveBay, listDeviceCards, type DeviceBay } from "@/api/deviceCards";
@@ -17,13 +17,14 @@ import SlotTip from "@/components/SlotTip.vue";
 import UprightPlate from "@/components/UprightPlate.vue";
 import PlateExportButton from "@/components/PlateExportButton.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
+import { useModelPhoto } from "@/composables/useModelPhoto";
 import { useTablePagination } from "@/composables/useTablePagination";
 import { autoSort } from "@/composables/useTableSort";
 import { layoutOptions } from "@/composables/layoutLabel";
 import { isTall, isUpright, layoutsOf } from "@/faceplate";
 import { locateSlots } from "@/faceplate/locate";
 import { usePlateStyle } from "@/composables/usePlateStyle";
-import { DeleteIcon, EditIcon, ExpansionCardIcon, EyeIcon, EyeOffIcon, LinkIcon, MoveIcon, PlusIcon, RefreshIcon, ReplaceIcon } from "@/icons";
+import { DeleteIcon, EditIcon, ExpansionCardIcon, EyeIcon, EyeOffIcon, LinkIcon, MoveIcon, PlusIcon, RefreshIcon, ReplaceIcon, UndoIcon, UploadIcon } from "@/icons";
 
 const props = defineProps<{ deviceId: string; /** 匯出檔的標題與檔名 */ name?: string; modelId?: string | null; admin: boolean; frontLayout?: string | null; rearLayout?: string | null; bezelSet?: boolean | null }>();
 const emit = defineEmits<{ (e: "changed"): void }>();
@@ -83,6 +84,17 @@ const tips = computed(() => Object.fromEntries(bays.value.map((b) => [b.key, {
 /** 空槽在圖上也能點；清單有同樣的按鈕，圖太小點不準時用清單 */
 const freeKeys = computed(() => (props.admin ? bays.value.filter(usable).map((b) => b.key) : []));
 function pickKey(key: string) { const b = bays.value.find((x) => x.key === key); if (b) pick(b); }
+/** 換成自己的照片，或換回畫的圖。圖跟著型號走，同型號的裝置會一起換；有插槽可以點的那一面不換 */
+const photos = useModelPhoto(), photoBusy = ref<Side | null>(null);
+const canPhoto = (s: Side) => props.admin && !!model.value && !drawn.value.some((x) => x.side === s);
+async function setPhoto(s: Side, file: File | null | undefined) {
+  if (!model.value || file === undefined) return;
+  photoBusy.value = s;
+  try { if (await photos.change(model.value.id, s, file)) { await refresh(); emit("changed"); } }
+  catch (e) { msg.error(apiErrMsg(e)); }
+  finally { photoBusy.value = null; }
+}
+const onPhoto = (s: Side, o: { file: UploadFileInfo }) => setPhoto(s, o.file.file);
 /** 圖上標不出位置的插槽：畫成一排放在圖下面，一樣點得到 */
 const loose = computed(() => (model.value && plateStyle.value !== "off" ? bays.value.filter((b) => !sideOf(b.key)) : []));
 const hover = ref<string | null>(null);
@@ -142,6 +154,10 @@ defineExpose({ refresh });
         <n-button v-if="s === 'front' && hasCover && !photo(s)" size="tiny" :title="t('cards.cover_hint')" :aria-pressed="covered" data-testid="cards-bezel" @click="toggleBezel(deviceId)">
           <template #icon><n-icon><component :is="covered ? EyeOffIcon : EyeIcon" /></n-icon></template>{{ t(covered ? "cards.cover_off" : "cards.cover_on") }}
         </n-button>
+        <n-upload v-if="canPhoto(s)" class="dcp-up" :show-file-list="false" :default-upload="false" accept="image/png,image/jpeg,image/webp" :data-testid="`cards-photo-${s}`" @change="onPhoto(s, $event)">
+          <n-button size="tiny" :loading="photoBusy === s" :disabled="!!photoBusy" :title="t('cards.own_photo_hint')"><template #icon><n-icon><UploadIcon /></n-icon></template>{{ t("cards.own_photo") }}</n-button>
+        </n-upload>
+        <n-button v-if="canPhoto(s) && photo(s)" size="tiny" :disabled="!!photoBusy" :title="t('cards.own_photo_hint')" :data-testid="`cards-photo-reset-${s}`" @click="setPhoto(s, null)"><template #icon><n-icon><UndoIcon /></n-icon></template>{{ t("cards.own_photo_reset") }}</n-button>
       </span>
       <div v-if="photo(s)" class="dcp-photo"><ModelPhoto :model-id="model!.id" :side="s" :alt="`${model!.manufacturer} ${model!.model}`" :version="model!.updated_at" /></div>
       <div v-else><ModelFaceplate :model="model" :layout="layout" :side="s" :fit="beside ? ['420px', '320px'] : ['900px', '260px']" :cards="cards" :tips="tips" :active="hover" :clickable="freeKeys" popup :bezel-set="bezelSet" :bezel="covered" @bezel="(v: boolean) => { if (s === 'front') hasCover = v; }" @slot="pickKey" @hover="onHover" /></div>
@@ -182,8 +198,10 @@ defineExpose({ refresh });
 .dcp-body { display: flex; flex-direction: column; gap: 14px; }
 .dcp-body > * { min-width: 0; }
 .dcp-body.narrow { flex-direction: column-reverse; }
-.dcp-plate > span { font-size: 12px; opacity: 0.8; display: flex; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 4px; }
+.dcp-plate > span { font-size: 12px; opacity: 0.8; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 24px; margin-bottom: 4px; }
 .dcp-photo :deep(img) { max-width: min(900px, 100%); max-height: 260px; }
+.dcp-plates.beside .dcp-photo :deep(img) { max-height: 318px; }      /* 跟畫的圖一樣大 */
+.dcp-up { width: auto; }
 .dcp-layout { width: 240px; max-width: 100%; }
 .dcp-plates { display: flex; flex-direction: column; gap: 14px; }
 .dcp-plates.beside { flex-flow: row wrap; gap: 14px 40px; }

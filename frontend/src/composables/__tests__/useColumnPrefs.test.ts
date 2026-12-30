@@ -57,6 +57,20 @@ describe("useColumnPrefs 欄位順序", () => {
     expect(keysOf(p.orderColumns(COLS))).toEqual(["selection", "ip", "hostname", "mac", "state", "actions"]);
   });
 
+  it("偏好還在讀取時就調整順序與欄位：答案回來不可以蓋掉剛做的修改，其他表照後端的", async () => {
+    let answer!: (v: unknown) => void;
+    get.mockReturnValue(new Promise((ok) => { answer = ok; }));
+    const use = await fresh();
+    const p = use("t_race", ALL, ALL), q = use("t_other", ALL, ALL);
+    p.setOrder(["state", "ip", "hostname", "mac"]);
+    p.setVisible(["ip", "state"]);
+    answer({ data: { table_columns: { t_race: ALL, "t_race:order": ["ip", "hostname", "mac", "state"], "t_other:order": ["mac", "ip", "hostname", "state"] } } });
+    await flush();
+    expect(p.order.value?.[0]).toBe("state");
+    expect(p.visibleKeys.value).toEqual(["ip", "state"]);
+    expect(q.order.value?.[0]).toBe("mac");
+  });
+
   it("setOrder：重排可動的欄位，勾選欄與固定在右邊的操作欄不動；存進本機與後端", async () => {
     const use = await fresh();
     const p = use("t_set", ALL, ALL);

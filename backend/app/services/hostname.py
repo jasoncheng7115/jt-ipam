@@ -34,10 +34,6 @@ _P = Precedence(key=HOSTNAME_KEY, sources=tuple(HOSTNAME_SOURCES),
                 default_order=tuple(DEFAULT_ORDER))
 
 
-def _bust() -> None:
-    _P.bust()
-
-
 async def _load(session: AsyncSession) -> tuple[list[str], list[str]]:
     return await _P.load(session)
 

@@ -3,6 +3,8 @@
  * （services/device_shape.py），這裡畫輪廓，並回傳中間可以放零件（插孔、燈、型號）的範圍；零件的描述在 SPEC。
  * 攝影機的「背面」畫安裝底座與接線尾端：網路孔在尾線上，不在機身上。
  */
+import { bagPaths, BAG_SIZE, SEAL, seam } from "./bag";
+
 export interface Art {
   put: (z: number, fill: string, d: string, stroke?: string, sw?: number) => void;
   rect: (x: number, y: number, w: number, h: number, r?: number) => string;
@@ -204,6 +206,40 @@ add("phone", 200, 190, (a, w, h, rear) => {
   a.put(3, "#5a6067", Array.from({ length: 12 }, (_, i) => a.rect(68 + (i % 3) * 26, 92 + Math.floor(i / 3) * 19, 20, 12, 3)).join("") + [0, 1, 2, 3].map((i) => a.rect(152, 92 + i * 19, 28, 12, 3)).join(""));
   return null;
 }, "", "_ @ports _ dc");
+
+/** 零食包（放在機器上祈求平安的那一種）：自己設計的綠色包裝，不仿任何品牌，也不寫字。想換成真的那一包，請使用者自己上傳照片 */
+const BAG = { body: "#2f9e4d", side: "#23803b", seal: "#278c43", line: "#1b6a30", cream: "#fdf6dc", puff: "#f3c65a", crust: "#c98d25" };
+add("snack", ...BAG_SIZE.snack, (a, w, h, rear) => {
+  const s = SEAL, { body, seals } = bagPaths("snack", w, h), puffs: [number, number, number][] = [[0.39, 0.5, 9], [0.53, 0.45, 10], [0.63, 0.54, 8.5], [0.47, 0.58, 10], [0.58, 0.64, 7.5], [0.37, 0.61, 7]];
+  a.put(1, BAG.body, body, BAG.line, 1);
+  a.put(2, BAG.seal, seals, BAG.line, 0.8);
+  a.put(3, "none", [5, 8.5, 12].map((y) => a.line(9, y, w - 18, 0) + a.line(9, h - y, w - 18, 0)).join(""), BAG.side, 1);
+  a.put(3, BAG.side, `M${w - 14} ${s}q9 ${h * 0.4} 0 ${h - 2 * s}h7q9 ${-h * 0.45} 0 ${-(h - 2 * s)}z`);                                                    // 右邊的陰影、左邊的亮面與封口下的皺摺
+  a.put(3, "#ffffff3d", `M13 ${s + 6}q-7 ${h * 0.38} 0 ${h - 2 * s - 12}h7q-6 ${-h * 0.4} 0 ${-(h - 2 * s - 12)}z`);
+  a.put(4, "none", [0.22, 0.4, 0.62, 0.8].map((t, i) => `M${w * t} ${s + 1}q${i % 2 ? 3 : -3} 7 0 ${12 + (i % 3) * 3}M${w * (1 - t)} ${h - s - 1}q${i % 2 ? -3 : 3} -7 0 ${-12 - (i % 3) * 3}`).join(""), BAG.side, 1.6);
+  if (rear) {
+    a.put(4, BAG.seal, a.rect(w * 0.46, s, w * 0.08, h - 2 * s), BAG.line, 0.7);                                                                             // 背面中間的直封口與成分欄（不寫字）
+    a.put(5, BAG.cream, a.rect(w * 0.13, h * 0.36, w * 0.28, h * 0.36, 2) + a.rect(w * 0.59, h * 0.6, w * 0.27, h * 0.12, 2), BAG.line, 0.7);
+    a.put(6, "none", Array.from({ length: 8 }, (_, i) => a.line(w * 0.16, h * (0.4 + i * 0.04), w * (i % 3 === 2 ? 0.14 : 0.22), 0)).join(""), "#8a9a86", 1.2);
+    a.put(6, "#2b2f33", [0, 3, 5, 9, 11, 15, 18, 20, 24, 27, 31].map((x, i) => a.rect(w * 0.615 + x, h * 0.62, i % 3 ? 1.2 : 2, h * 0.08)).join(""));
+    return null;
+  }
+  a.put(5, BAG.cream, `M${w * 0.5} ${h * 0.36}C${w * 0.86} ${h * 0.34} ${w * 0.9} ${h * 0.5} ${w * 0.84} ${h * 0.62}S${w * 0.62} ${h * 0.77} ${w * 0.46} ${h * 0.75}S${w * 0.1} ${h * 0.68} ${w * 0.14} ${h * 0.53}S${w * 0.3} ${h * 0.37} ${w * 0.5} ${h * 0.36}z`, "#d9cfa6", 1);
+  puffs.forEach(([x, y, r], i) => { a.put(6 + (i % 2) * 2, BAG.puff, a.disc(w * x, h * y, r), BAG.crust, 1); a.put(7 + (i % 2) * 2, "#fff3c4", a.disc(w * x - r * 0.3, h * y - r * 0.35, r * 0.28)); });
+  a.put(5, "#8bd45f", a.rect(w * 0.2, h * 0.2, w * 0.6, h * 0.055, 5) + a.rect(w * 0.3, h * 0.275, w * 0.4, h * 0.03, 3));                                    // 該寫品名的地方只留色塊
+  return null;
+}, "", "");
+/** 同一包平放：從封口那一端看過去，兩面往中間收，中間一條封口 */
+add("snack-flat", ...BAG_SIZE["snack-flat"], (a, w, h, rear) => {
+  const m = seam(h), { body, seals } = bagPaths("snack-flat", w, h, rear);
+  a.put(1, BAG.body, body, BAG.line, 1);
+  a.put(2, "#ffffff3d", `M${w * 0.16} ${h * 0.24}Q${w * 0.24} ${h * 0.1} ${w * 0.38} ${h * 0.1}H${w * 0.6}q-${w * 0.2} ${h * 0.05} -${w * 0.42} ${h * 0.18}z`);
+  a.put(2, BAG.side, `M${w * 0.14} ${h * 0.82}H${w * 0.86}Q${w * 0.8} ${h - 2} ${w * 0.72} ${h - 2}H${w * 0.28}Q${w * 0.2} ${h - 2} ${w * 0.14} ${h * 0.82}z`);
+  a.put(3, "none", [0.14, 0.24, 0.35, 0.47, 0.58, 0.69, 0.79, 0.88].map((t, i) => `M${w * t} ${m - 4}q${(0.5 - t) * 12} -5 ${(0.5 - t) * 16} ${-8 - (i % 3) * 2}M${w * t} ${m + 4}q${(0.5 - t) * 9} 3 ${(0.5 - t) * 12} ${6 + (i % 2) * 2}`).join(""), BAG.side, 1.4);
+  a.put(4, BAG.seal, seals, BAG.line, 0.8);
+  a.put(5, "none", a.line(5, m - 1.4, w - 10, 0) + a.line(5, m + 1.2, w - 10, 0), BAG.side, 0.9);
+  return null;
+}, "", "");
 
 export const shapeNames = Object.keys(SHAPES);
 export const shapeOf = (name: string) => SHAPES[name];

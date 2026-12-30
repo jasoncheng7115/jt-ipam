@@ -1,4 +1,4 @@
-# revision: 2026-12-30.2 1ffc25b02e1c8da7
+# revision: 2026-12-30.4 f19a8b64b61a7cc1
 # jt-ipam 自己補的型號：社群型號庫沒有的常見型號。寫法見 app/services/device_library_extra.py。
 # 規格照原廠公開的規格頁；每一段開頭寫資料來源。
 # 授權：這個檔案的型號資料與 device_library_extra.py 的 FIXES 以 CC0 1.0 釋出（公眾領域），其餘程式碼是 AGPL-3.0-or-later。
@@ -2224,6 +2224,14 @@ Generic ; Keyboard Drawer 1U ; 1 ; - ; - ; -
 Generic ; Blanking Panel 3U ; 3 ; - ; - ; - ; half
 Generic ; Cable Management Panel 1U with Rings ; 1 ; - ; - ; - ; half
 Generic ; Brush Panel 1U ; 1 ; - ; - ; - ; half
+# A bag of snacks people put on their equipment for good luck, in the three usual weights. Our own design, no brand.
+# No published measurements: the 52g bag is an ordinary small bag, the others are scaled by weight
+Generic ; Green Snack Bag 40g ; 0 ; - ; - ; - ; shape=desk half
+Generic ; Green Snack Bag 40g (Lying Flat) ; 0 ; - ; - ; - ; shape=desk half
+Generic ; Green Snack Bag 52g ; 0 ; - ; - ; - ; shape=desk half
+Generic ; Green Snack Bag 52g (Lying Flat) ; 0 ; - ; - ; - ; shape=desk half
+Generic ; Green Snack Bag 80g ; 0 ; - ; - ; - ; shape=desk half
+Generic ; Green Snack Bag 80g (Lying Flat) ; 0 ; - ; - ; - ; shape=desk half
 # QNAP desktop models: the maker's specification pages https://www.qnap.com/en/product/<model>/specs/hardware ; socket order from the back pictures of the same pages (USB, Thunderbolt and SAS sockets left out)
 QNAP ; HS-210 ; 0 ; 1xg:LAN_{} ; 1xdc:60 ; - ; drives=2 w=1.56 shape=nas
 QNAP ; HS-251 ; 0 ; 2xg:LAN_{} ; 1xdc:60 ; - ; drives=2 w=1.56 shape=nas

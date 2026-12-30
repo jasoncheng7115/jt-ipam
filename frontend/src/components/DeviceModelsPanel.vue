@@ -11,14 +11,15 @@ import {
   NSpace, NSwitch, NTag, NTooltip, NUpload, useMessage, type DataTableColumns, type DataTableRowKey, type UploadFileInfo,
 } from "naive-ui";
 import {
-  applySuggestions, createDeviceModel, deleteDeviceModel, deleteModelImage, forgetDeviceModel, forgetModelImage, getLibraryStatus, listDeviceModels,
-  listSuggestions, resetDeviceModel, setLibraryAutoUpdate, updateDeviceModel, updateLibrary, uploadModelImage, useLibraryModel,
+  applySuggestions, createDeviceModel, deleteDeviceModel, forgetDeviceModel, getLibraryStatus, listDeviceModels,
+  listSuggestions, resetDeviceModel, setLibraryAutoUpdate, updateDeviceModel, updateLibrary, useLibraryModel,
   type ApplyError, type DeviceModel, type HeldModel, type LibraryEntry, type LibraryStatus, type Suggestion,
 } from "@/api/deviceModels";
 import DeviceLibraryBrowser from "@/components/DeviceLibraryBrowser.vue";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import PlateStylePicker from "@/components/PlateStylePicker.vue";
 import ModelPhoto from "@/components/ModelPhoto.vue";
+import { useModelPhoto } from "@/composables/useModelPhoto";
 import PlateZoom, { type ZoomModel } from "@/components/PlateZoom.vue";
 import { powerOf } from "@/faceplate/slots";
 import { formatBays, formatPorts, parseBays, formatPower, parsePorts, parsePower } from "@/utils/modelComponents";
@@ -234,15 +235,14 @@ async function doReset() {
   catch (e) { msg.error(apiErrMsg(e), long); }
   finally { resetting.value = false; }
 }
-const imgBusy = ref<string | null>(null);
+const imgBusy = ref<string | null>(null), photos = useModelPhoto();
 async function changeImage(side: "front" | "rear", file: File | null) {
   if (!editing.value) return;
   imgBusy.value = side;
   try {
     const id = editing.value.id;
-    if (file) editing.value = await uploadModelImage(id, side, file);
-    else { await deleteModelImage(id, side); editing.value = { ...editing.value, [`has_${side}_image`]: false, updated_at: new Date().toISOString() }; }
-    forgetModelImage(id);
+    if (!await photos.change(id, side, file)) return;
+    editing.value = { ...editing.value, [`has_${side}_image`]: !!file, updated_at: new Date().toISOString() };
     await refresh();
     emit("changed");
   } catch (e) { msg.error(apiErrMsg(e), long); }

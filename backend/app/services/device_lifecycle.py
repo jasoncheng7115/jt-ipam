@@ -1,6 +1,6 @@
-"""裝置的資產生命週期：保固與停止支援到期前提醒管理員。
+"""裝置的資產生命週期：保固、停止支援與更換期限到期前提醒管理員。
 
-門檻 90／30／7 天與到期當天各一次，同一個日期的同一個門檻只提醒一次，所以排程每輪都可以呼叫。
+門檻 90／30／7 天（要更換的東西從 30 天起）與到期當天各一次，同一個日期的同一個門檻只提醒一次，所以排程每輪都可以呼叫。
 同一批採購的設備常常同一天到期，所以每一輪合成**一則**通知（列出幾台與最近的幾個名稱），不是一台一則。
 已除役的不提醒；早就過期的（匯入舊資料時很多）也不補發，在裝置清單用「已過期」篩選看。
 
@@ -21,16 +21,17 @@ THRESHOLDS = (90, 30, 7, 0)
 SOON_DAYS = THRESHOLDS[0]
 EVENT = "device.lifecycle"
 STATE_KEY = "device_lifecycle_notified"
-KINDS = ("warranty_until", "support_until")
+#: 欄位 → 幾天前開始提醒。要更換的東西（電池、零食包）本來就放不久，三個月前就提醒太早
+KINDS = {"warranty_until": SOON_DAYS, "support_until": SOON_DAYS, "expires_on": 30}
 #: 通知裡最多列幾個名稱
 _NAMES = 5
 
 
 def due_condition(due: str, today: date) -> ColumnElement[bool]:
     """裝置清單的篩選條件（soon／expired／missing），都不含已除役。"""
-    cols = (Device.warranty_until, Device.support_until)
+    cols = {getattr(Device, k): days for k, days in KINDS.items()}
     if due == "soon":
-        cond = or_(*(c.between(today, today + timedelta(days=SOON_DAYS)) for c in cols))
+        cond = or_(*(c.between(today, today + timedelta(days=days)) for c, days in cols.items()))
     elif due == "expired":
         cond = or_(*(c < today for c in cols))
     else:
@@ -38,10 +39,10 @@ def due_condition(due: str, today: date) -> ColumnElement[bool]:
     return and_(cond, Device.lifecycle != "retired")
 
 
-def bucket(until: date, today: date) -> int | None:
-    """落在哪個門檻；還沒到 90 天內、或已經過期超過一天回 None。"""
+def bucket(until: date, today: date, soon: int = SOON_DAYS) -> int | None:
+    """落在哪個門檻；還沒到 `soon` 天內、或已經過期超過一天回 None。"""
     days = (until - today).days
-    if days > SOON_DAYS or days < -1:
+    if days > soon or days < -1:
         return None
     return min(t for t in THRESHOLDS if days <= t)
 
@@ -61,7 +62,7 @@ async def _state(session: AsyncSession) -> tuple[Any, dict[str, int]]:
 
 
 async def check_device_lifecycle(session: AsyncSession, *, today: date | None = None) -> dict[str, int]:
-    """提醒即將到期的保固與停止支援。回傳 {checked, notified}（notified＝這次提醒了幾個日期）。"""
+    """提醒即將到期的保固、停止支援與更換期限。回傳 {checked, notified}（notified＝這次提醒了幾個日期）。"""
     from app.models.system_setting import SystemSetting
     from app.models.user import User
     from app.services.domains import today as local_today
@@ -73,20 +74,19 @@ async def check_device_lifecycle(session: AsyncSession, *, today: date | None = 
     if not notify_wanted(ch):
         return {"checked": 0, "notified": 0}
     today = today or local_today()
-    window = (today - timedelta(days=1), today + timedelta(days=SOON_DAYS))
     rows = (await session.execute(
-        select(Device.id, Device.name, Device.warranty_until, Device.support_until)
+        select(Device.id, Device.name, *(getattr(Device, k) for k in KINDS))
         .where(Device.lifecycle != "retired",
-               or_(Device.warranty_until.between(*window), Device.support_until.between(*window)))
+               or_(*(getattr(Device, k).between(today - timedelta(days=1), today + timedelta(days=days)) for k, days in KINDS.items())))
         .order_by(Device.name))).all()
 
     row, state = await _state(session)
     live: dict[str, int] = {}
     new: list[Due] = []
     for r in rows:
-        for kind in KINDS:
+        for kind, soon in KINDS.items():
             until = getattr(r, kind)
-            b = bucket(until, today) if until is not None else None
+            b = bucket(until, today, soon) if until is not None else None
             if b is None:
                 continue
             key = f"{r.id}:{kind}:{until.isoformat()}"
@@ -99,7 +99,7 @@ async def check_device_lifecycle(session: AsyncSession, *, today: date | None = 
         listed = "、".join(names[:_NAMES]) + (" …" if len(names) > _NAMES else "")
         first = new[0]
         params = {"count": len(names), "names": listed, "date": first.until.isoformat(), "days": first.days}
-        title = f"{len(names)} 台裝置的保固或支援即將到期"
+        title = f"{len(names)} 台裝置的保固、支援或更換期限即將到期"
         body = f"{listed}。最早的在 {params['date']}（剩 {first.days} 天）。"
         link = "/devices?due=soon"
         admins = list((await session.execute(

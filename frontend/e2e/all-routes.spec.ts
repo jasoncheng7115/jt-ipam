@@ -128,6 +128,10 @@ test("每一條路由都打得開，且沒有 JS 例外或失敗的 API 請求",
     const overflow = await page.evaluate(() =>
       Math.round(document.documentElement.scrollWidth - document.documentElement.clientWidth));
     if (overflow > 4) problems.push(`[版面] ${path}｜橫向溢出 ${overflow}px`);
+    // 畫面上刻意顯示的代碼（通知事件的 <code>、稽核記錄的物件類型與動作）不是未翻譯的鍵
+    for (const code of await page.locator("code, .n-data-table .n-tag, pre").allInnerTexts()) {
+      if (code.trim().length > 4) body = body.split(code.trim()).join(" ");
+    }
     // 未翻譯的 i18n 鍵會直接以 `區塊.鍵` 的形式露在畫面上
     for (const m of body.matchAll(/\b([a-zA-Z_]+)\.([a-zA-Z_][a-zA-Z0-9_.]{2,})\b(?![a-zA-Z0-9./:@-])/g)) {
       if (!ns.has(m[1])) continue;

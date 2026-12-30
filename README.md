@@ -1,4 +1,4 @@
-# jt-ipam v1.0.39
+# jt-ipam v1.0.40
 
 ### An IPAM built for integration
 
@@ -345,7 +345,7 @@ AGPL-3.0-or-later. Commercial support: contact Jason Tools.
 
 ### Device drawings
 
-Device drawings are made by jt-ipam itself from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+Device drawings are made by jt-ipam itself with public product specifications and product photos as reference. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
 Heights, ports, power supplies and other specifications come from the [NetBox community's device type library](https://github.com/netbox-community/devicetype-library) (CC0). Common models it does not have are added by [jt-ipam](https://github.com/jasoncheng7115/jt-ipam) from the manufacturers' public specifications; these models and corrections are released under CC0 as well. Both sources are updated weekly. All realistic and line drawings are original work of the jt-ipam project.
 
 The specifications we add and the drawings we make are published in this repository:

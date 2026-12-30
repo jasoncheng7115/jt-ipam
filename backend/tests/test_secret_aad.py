@@ -92,8 +92,6 @@ async def test_geoip_key_is_bound_and_cannot_be_moved(db_session) -> None:
     row = await db_session.get(SystemSetting, "geoip")
     row.value = {**row.value, **{k: v for k, v in _legacy("ABC-123").items() if k != "account_id"}}
     await db_session.flush()
-    from app.services import system_config
-    system_config._bust() if hasattr(system_config, "_bust") else None
     _acct, key2 = await get_geoip_creds(db_session)
     assert key2 is None
 

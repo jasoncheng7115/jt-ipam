@@ -990,7 +990,7 @@ async def list_racks(
                  # 橫向：起始格與跨幾格（整列＝0/60）；層內上下：同一套 60 格
                  "rack_slot": hs, "rack_slot_span": hsp,
                  "rack_vslot": vs, "rack_vslot_span": vsp,
-                 # 直立裝在側邊（長條 PDU）：不佔 U 位
+                 # 直立裝在側邊（長條 PDU）或放在櫃頂（top）：不佔 U 位
                  **({"side_mount": sm} if sm else {})}
                 for (n, t, pos, sz, f, hs, hsp, vs, vsp, sm) in devs
             ],
@@ -1062,15 +1062,17 @@ async def list_locations(
 
 
 def _side_mount(d: Any) -> dict[str, Any]:
-    """直立裝在機櫃側邊的（長條 PDU）：不佔 U 位，沒有 u_position 不代表沒放好。佔 U 位的不列。"""
+    """直立裝在機櫃側邊（長條 PDU）或放在櫃頂的：不佔 U 位，沒有 u_position 不代表沒放好。佔 U 位的不列。"""
+    if d.side_mount == "top":            # 放在機櫃頂端：左右位置用橫向格位
+        return {"side_mount": {"side": "top", "seen_from": d.rack_face or "front", "rack_slot": d.rack_slot, "rack_slot_span": d.rack_slot_span}}
     return {"side_mount": {"side": d.side_mount, "seen_from": d.rack_face or "rear", "column": d.side_col, "bottom_u": d.side_u,
                            "length_u": d.side_len}} if d.side_mount else {}
 
 
 def _lifecycle(d: Device) -> dict[str, Any]:
     """資產生命週期與遠端管理位址；日期、資產編號、管理位址沒填的不列（多數裝置沒有，省字數）。"""
-    dates = {k: getattr(d, k) for k in ("purchased_on", "warranty_until", "support_until")}
-    return {"lifecycle": d.lifecycle, **({"asset_tag": d.asset_tag} if d.asset_tag else {}),
+    dates = {k: getattr(d, k) for k in ("purchased_on", "warranty_until", "support_until", "expires_on")}
+    return {"lifecycle": d.lifecycle, **({"replace_months": d.replace_months} if d.replace_months else {}), **({"asset_tag": d.asset_tag} if d.asset_tag else {}),
             **({"mgmt_address": d.mgmt_address} if d.mgmt_address else {}),
             **{k: v.isoformat() for k, v in dates.items() if v is not None}}
 
@@ -5555,7 +5557,7 @@ TOOLS: dict[str, dict[str, Any]] = {
                 "rack_id": {"type": "string"},
                 "group": {"type": "string", "description": "device group (stack/HA) name; * = every grouped device"},
                 "lifecycle": {"type": "string", "enum": ["planned", "active", "stock", "retired"]},
-                "due": {"type": "string", "enum": ["soon", "expired", "missing"], "description": "warranty / support end"},
+                "due": {"type": "string", "enum": ["soon", "expired", "missing"], "description": "warranty, support or expiry date"},
             },
         },
     },

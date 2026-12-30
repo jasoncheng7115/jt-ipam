@@ -2,7 +2,7 @@
 
 同一個屬性可能有好幾個來源在講話（主機名稱有 14 個、MAC 有 9 個），誰說了算由使用者
 排序決定。這件事原本在五個模組裡各寫了一份 —— 主機名稱、MAC、OS、裝置名稱、型號 ——
-共 661 行，形狀幾乎一樣：設定鍵、來源清單、預設順序、停用清單、60 秒快取、
+共 661 行，形狀幾乎一樣：設定鍵、來源清單、預設順序、停用清單、快取、
 排序正規化。差異只在「拿到順序之後怎麼解析」。
 
 所以把相同的那一半收斂到這裡，五個模組只留下各自真正不同的解析邏輯。
@@ -16,23 +16,13 @@
 
 from __future__ import annotations
 
-import time
 import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.system_setting import SystemSetting
-
-_TTL_SEC = 60.0
-
-#: key → (載入時間, order, disabled)
-_cache: dict[str, tuple[float, list[str], list[str]]] = {}
-
-
-def bust_all() -> None:
-    """測試用：清掉所有快取。"""
-    _cache.clear()
+from app.services import settings_cache
 
 
 @dataclass(frozen=True)
@@ -75,15 +65,14 @@ class Precedence:
 
     # ── 讀寫 ──────────────────────────────────────────────────
     async def load(self, session: AsyncSession) -> tuple[list[str], list[str]]:
-        now = time.monotonic()
-        cached = _cache.get(self.key)
-        if cached and now - cached[0] < _TTL_SEC:
-            return cached[1], cached[2]
+        cached: tuple[list[str], list[str]] | None = settings_cache.get(session, self.key)
+        if cached is not None:
+            return cached
         row = await session.get(SystemSetting, self.key)
         val = row.value if row and isinstance(row.value, dict) else {}
         order = self.sanitize_order(val.get("order"))
         disabled = self.sanitize_disabled(val.get("disabled"))
-        _cache[self.key] = (now, order, disabled)
+        settings_cache.put(session, self.key, (order, disabled))
         return order, disabled
 
     async def get_order(self, session: AsyncSession) -> list[str]:
@@ -113,11 +102,8 @@ class Precedence:
         flag_modified(row, "value")
         if commit:
             await session.commit()
-        self.bust()
+        settings_cache.drop(session, self.key)
         return clean_order, clean_disabled
-
-    def bust(self) -> None:
-        _cache.pop(self.key, None)
 
     # ── 解析 ──────────────────────────────────────────────────
     def rank(self, order: list[str], source: str | None) -> int:

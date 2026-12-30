@@ -538,7 +538,7 @@ Heights, ports and power supplies of devices come from the
 Common models it does not have are added by the [jt-ipam project](https://github.com/jasoncheng7115/jt-ipam). Both sources are on GitHub and each is updated by the weekly
 check; when one cannot be reached, the other is still updated.
 
-- All realistic and line drawings are original work of the jt-ipam project, made from public product specifications. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
+- All realistic and line drawings are original work of the jt-ipam project, made with public product specifications and product photos as reference. They are illustrations, not manufacturer images, and contain no vendor logos. Product names and trademarks belong to their owners and are used only to identify the models.
 - Every update is checked automatically; nobody has to confirm it. When the height, number of ports, power supplies, outlets, weight or wattage becomes implausible, or a specification verified by jt-ipam would be undone, the installed data is kept and the model is listed at the top of the Models page.
 - The models and corrections added by jt-ipam are released under CC0 as well and can be used freely.
 - `jt-ipam.sh install` and `upgrade` import a bundled copy; no Internet access is needed.

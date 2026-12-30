@@ -10,7 +10,7 @@ import {
   useMessage, type DataTableColumns,
 } from "naive-ui";
 import { ArrowLeft as ArrowLeftIcon } from "@iconoir/vue";
-import { DevicesIcon, RefreshIcon, EditIcon, DeleteIcon, TopologyIcon, AddressesIcon, LibreNMSIcon, WazuhIcon, VirtualizationIcon, SubnetsIcon, LinkIcon , DhcpServerIcon, OpenNewWindowIcon, RustDeskIcon, ChangeImpactIcon, CancelIcon, CheckIcon, LockIcon } from "@/icons";
+import { DevicesIcon, RefreshIcon, EditIcon, DeleteIcon, TopologyIcon, AddressesIcon, LibreNMSIcon, WazuhIcon, VirtualizationIcon, SubnetsIcon, LinkIcon , DhcpServerIcon, OpenNewWindowIcon, RustDeskIcon, ChangeImpactIcon, CancelIcon, CheckIcon, LockIcon, ReplaceIcon } from "@/icons";
 import ChangeImpactWizard from "@/components/ChangeImpactWizard.vue";
 import MaintenanceQuickButton from "@/components/MaintenanceQuickButton.vue";
 import type { ScenarioType } from "@/api/changeImpact";
@@ -36,7 +36,8 @@ type RackDiagramData = Awaited<ReturnType<typeof getRackDiagram>>;
 import IPAddressEditModal from "@/components/IPAddressEditModal.vue";
 import DueDate from "@/components/DueDate.vue";
 import MgmtLinks from "@/components/MgmtLinks.vue";
-import { LIFECYCLE_TAG } from "@/utils/deviceLifecycle";
+import ReplacedModal from "@/components/ReplacedModal.vue";
+import { EXPIRY_SOON_DAYS, LIFECYCLE_TAG } from "@/utils/deviceLifecycle";
 import DeviceEditModal from "@/components/DeviceEditModal.vue";
 import LiveStatusDot from "@/components/LiveStatusDot.vue";
 import type { IPAddress } from "@/types";
@@ -158,6 +159,7 @@ const msg = useMessage();
 const device = ref<Device | null>(null);
 const portsPanel = ref<{ refresh: () => void } | null>(null);
 const editShow = ref(false);
+const showReplaced = ref(false);
 const relations = ref<RelationNode[]>([]);
 const location = ref<Location | null>(null);
 const rack = ref<Rack | null>(null);
@@ -566,7 +568,7 @@ onMounted(() => {
                  ? t("racks.rows_levels", { n: rack.u_height }) : rack.u_height + "U" }})</a>
             <span v-else>—</span>
           </n-descriptions-item>
-          <n-descriptions-item v-if="device.side_mount" :label="t('devices.side_name')" :span="2">{{ sideText(device as unknown as SideMount, t) }}</n-descriptions-item>
+          <n-descriptions-item v-if="device.side_mount" :label="t(device.side_mount === 'top' ? 'devices.mount_mode' : 'devices.side_name')" :span="2">{{ sideText(device as unknown as SideMount, t) }}</n-descriptions-item>
           <template v-else>
             <n-descriptions-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">{{ device.u_position ?? "—" }}</n-descriptions-item>
             <n-descriptions-item :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">{{ device.u_size ?? "—" }}</n-descriptions-item>
@@ -582,6 +584,11 @@ onMounted(() => {
           <n-descriptions-item :label="t('devices.purchased_on')">{{ device.purchased_on ?? "—" }}</n-descriptions-item>
           <n-descriptions-item :label="t('devices.warranty_until')"><DueDate :day="device.warranty_until" :lifecycle="device.lifecycle" /></n-descriptions-item>
           <n-descriptions-item :label="t('devices.support_until')" :span="2"><DueDate :day="device.support_until" :lifecycle="device.lifecycle" /></n-descriptions-item>
+          <n-descriptions-item v-if="device.expires_on || device.replace_months" :label="t('devices.expires_on')" :span="3">
+            <span class="dd-expiry"><DueDate :day="device.expires_on" :lifecycle="device.lifecycle" :soon="EXPIRY_SOON_DAYS" />
+              <span v-if="device.replace_months">{{ t("devices.replace_every", { n: device.replace_months }) }}</span>
+              <n-button size="tiny" data-testid="device-replaced" @click="showReplaced = true"><template #icon><n-icon><ReplaceIcon /></n-icon></template>{{ t("devices.replaced") }}</n-button></span>
+          </n-descriptions-item>
           <n-descriptions-item :label="t('nav.customers')" :span="3">
             <a v-if="device.customer_id" href="#" class="entity-link"
                @click.prevent="router.push({ name: 'customers' })">
@@ -933,6 +940,7 @@ onMounted(() => {
   />
   <DeviceEditModal v-model:show="editShow" :device="device"
                    @saved="() => load(String(route.params.id))" />
+  <ReplacedModal v-if="device" v-model:show="showReplaced" :device="device" @done="load(String(route.params.id))" />
   <ChangeImpactWizard v-if="device && impact.settings.value.enabled" v-model:show="impactWizard"
                       :preset-scenario="impactScenario" :preset-target-id="device.id" :preset-label="device.name" />
 </template>
@@ -990,4 +998,5 @@ onMounted(() => {
 /* 寬度固定：縮圖依這個寬度縮到整張放得下 */
 .dev-head-rack { flex: 0 0 320px; min-width: 0; cursor: pointer; }
 @media (max-width: 900px) { .dev-head-rack { flex: 1 1 100%; } }
+.dd-expiry { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 </style>

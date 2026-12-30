@@ -27,10 +27,6 @@ _P = Precedence(key=DEVNAME_KEY, sources=DEVNAME_SOURCES,
                 default_order=tuple(DEFAULT_DEVNAME_ORDER))
 
 
-def _bust() -> None:
-    _P.bust()
-
-
 async def get_devname_precedence(session: AsyncSession) -> list[str]:
     return await _P.get_order(session)
 

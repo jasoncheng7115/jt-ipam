@@ -19,9 +19,11 @@ from app.services.rack import (
     ANGLE_PLY_MM,
     ANGLE_POST_MM,
     KALLAX_DIVIDER_MM,
+    RACK_REF_ROW_PX,
     RACK_REF_WIDTH_MM,
     RACK_REF_WIDTH_PX,
     RACK_SLOTS,
+    SIDE_KINDS,
     board_default_mm,
     brace_levels,
     floor_default_mm,
@@ -151,7 +153,7 @@ SIDE_DEVICE_MM = 56.0
 
 def _side_devices(devices: list[dict[str, Any]], x_left: float, x_right: float, side: float, bounds: list[float], rows: int) -> list[str]:
     """直立裝在走線空間的裝置。嵌入圖不分正反面，都從正面看：裝在背面的左右對調。名稱直著寫。"""
-    mine = [d for d in devices if d.get("side_mount")]
+    mine = [d for d in devices if d.get("side_mount") in ("left", "right")]
     if not mine or side <= 0:
         return []
     cols = max(int(d.get("side_col") or 0) for d in mine) + 1
@@ -171,6 +173,23 @@ def _side_devices(devices: list[dict[str, Any]], x_left: float, x_right: float, 
         if w >= 12:
             out.append(f'<text x="{cx:.2f}" y="{cy:.2f}" transform="rotate(-90 {cx:.2f} {cy:.2f})" text-anchor="middle" dominant-baseline="central" '
                        f'font-size="11" font-weight="bold" fill="#ffffff">{_esc(d.get("name"))}</text>')
+    return out
+
+
+def _top_devices(devices: list[dict[str, Any]], left: float, col_w: float, roof: float) -> list[str]:
+    """放在機櫃頂端的裝置，立在頂板上緣 `roof`。從正面看：朝後面擺的左右對調。"""
+    out: list[str] = []
+    for d in devices:
+        if d.get("side_mount") != "top":
+            continue
+        s, n = int(d.get("rack_slot") or 0), int(d.get("rack_slot_span") or RACK_SLOTS)
+        if d.get("rack_face") == "rear":
+            s = RACK_SLOTS - s - n
+        x, w, h = left + col_w * s / RACK_SLOTS + 1, max(col_w * n / RACK_SLOTS - 2, 2.0), int(d.get("u_size") or 1) * int(RACK_REF_ROW_PX)
+        out.append(f'<rect class="rack-top-device" x="{x:.2f}" y="{roof - h:.2f}" width="{w:.2f}" height="{h:.2f}" '
+                   f'fill="{_COLORS.get(str(d.get("type") or ""), _DEFAULT_COLOR)}" stroke="rgba(0,0,0,0.35)"><title>{_esc(d.get("name"))}</title></rect>')
+        if w >= _MIN_LABEL_W:
+            out.append(f'<text x="{x + w / 2:.2f}" y="{roof - h / 2 + 4:.2f}" text-anchor="middle" font-size="11" font-weight="bold" fill="#ffffff">{_esc(d.get("name"))}</text>')
     return out
 
 
@@ -520,6 +539,10 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
     rack_left = PAD + GUTTER + edge
     # 0 的時候不要加：int + 0.0 會變成 float，既有型態的座標就從 42 變成 42.0（嵌入圖逐位元組不變）
     top = HEADER_H + PAD + top_px if top_px else HEADER_H + PAD
+    # 放在機櫃頂端的裝置：頂板上面留出最高那一台的高度
+    head = max((int(d.get("u_size") or 1) * int(RACK_REF_ROW_PX) for d in devices if d.get("side_mount") == "top"), default=0) if kind in SIDE_KINDS else 0
+    if head:
+        top += head
     # 每一層各自的高度（`row_px` 由第 1 層起算），換成由上往下的邊界表。
     # 層架的層高可以一層一層不同，所以任何位置都查這張表，不能乘固定列高。
     px = list(row_px) if row_px else [ROW_H] * u
@@ -536,7 +559,7 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
         # 由上往下＝從最高的那一列開始；每一列下面還有一片層板要占高度
         bounds.append(bounds[-1] + px[rows_drawn - 1 - i] + bl[i])
     width = round(PAD * 2 + GUTTER + COL_W + 2 * edge, 2)
-    height = HEADER_H + PAD * 2 + (bounds[rows_drawn] - top)
+    height = HEADER_H + PAD * 2 + (bounds[rows_drawn] - top) + head
     if top_px or floor_px:
         height = round(height + top_px + floor_px, 2)
 
@@ -553,6 +576,8 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
         if kind in ("rack", "industrial") and (top_px or bl[-1]):
             body += _cabinet_panels(_palette(kind, finish), rack_left, COL_W, edge, top, top_px, bounds[rows_drawn],
                                     bl[-1])
+        if head:
+            body += _top_devices(devices, rack_left, COL_W, top - top_px)
         if channels:
             # 最下面那一列的邊界含底座：裝置的下緣停在 U1 的底
             inner = [*bounds[:-1], bounds[rows_drawn] - bl[-1]]

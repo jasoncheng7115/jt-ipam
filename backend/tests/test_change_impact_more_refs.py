@@ -123,16 +123,9 @@ async def test_system_settings_that_connect_to_the_address_are_listed(db_session
     ])
     _sub, root = await _root(db_session)
     await db_session.commit()
-    # 這幾個設定有程序內快取，前面的測試可能留著舊值
-    system_config._cache.clear()
-    system_config._af_cache.clear()
-    system_config._ncfg_cache.clear()
     res = await _run(db_session, admin_user, root)
     got = {f.params["setting"] for f in _by_rule(res, "config.system_endpoint")}
     assert {"ldap", "llm", "smtp", "audit_forward"} <= got
-    system_config._cache.clear()
-    system_config._af_cache.clear()
-    system_config._ncfg_cache.clear()
 
 
 async def test_admin_only_endpoints_are_a_gap_for_others(db_session) -> None:

@@ -50,8 +50,9 @@ class DeviceBase(StrictModel):
     rack_slot_span: int = Field(60, ge=1, le=60)
     on_edge: bool = False       # 桌上型設備立起來擺
     rack_ears: bool = True      # 有沒有裝機架耳（安裝托架）
-    # 直立裝在機櫃側邊（長條 PDU）：不佔 U 位，跟 u_position 二選一。左右從安裝的那一面看
-    side_mount: Literal["left", "right"] | None = None
+    # 直立裝在機櫃側邊（長條 PDU）：不佔 U 位，跟 u_position 二選一。左右從安裝的那一面看。
+    # top＝放在機櫃頂端：左右位置用 rack_slot／rack_slot_span，side_col 以下不使用
+    side_mount: Literal["left", "right", "top"] | None = None
     side_col: int = Field(0, ge=0, le=2)                                # 第幾排，0 靠立柱
     side_u: Annotated[int | None, Field(ge=1, le=99)] = None            # 下緣在第幾 U；不填＝U1
     side_len: Annotated[int | None, Field(ge=1, le=99)] = None          # 佔幾 U 高；不填＝整櫃高
@@ -73,6 +74,8 @@ class DeviceBase(StrictModel):
     purchased_on: date | None = None
     warranty_until: date | None = None
     support_until: date | None = None
+    expires_on: date | None = None                                               # 到期日：到期前 30、7 天與當天提醒
+    replace_months: Annotated[int | None, Field(ge=1, le=120)] = None             # 每幾個月更換一次
     custom_fields: dict[str, Any] | None = None
 
     @field_validator("type")
@@ -103,7 +106,7 @@ class DeviceUpdate(StrictModel):
     rack_slot_span: int | None = Field(None, ge=1, le=60)
     on_edge: bool | None = None
     rack_ears: bool | None = None
-    side_mount: Literal["left", "right"] | None = None
+    side_mount: Literal["left", "right", "top"] | None = None
     side_col: int | None = Field(None, ge=0, le=2)
     side_u: Annotated[int | None, Field(ge=1, le=99)] = None
     side_len: Annotated[int | None, Field(ge=1, le=99)] = None
@@ -124,6 +127,8 @@ class DeviceUpdate(StrictModel):
     purchased_on: date | None = None
     warranty_until: date | None = None
     support_until: date | None = None
+    expires_on: date | None = None                                               # 到期日：到期前 30、7 天與當天提醒
+    replace_months: Annotated[int | None, Field(ge=1, le=120)] = None             # 每幾個月更換一次
     custom_fields: dict[str, Any] | None = None
 
     @field_validator("lifecycle")
@@ -151,6 +156,8 @@ class DeviceLifecycleBulk(StrictModel):
     purchased_on: date | None = None
     warranty_until: date | None = None
     support_until: date | None = None
+    expires_on: date | None = None
+    replace_months: Annotated[int | None, Field(ge=1, le=120)] = None
 
 
 class DeviceRead(DeviceBase):

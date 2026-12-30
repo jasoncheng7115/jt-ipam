@@ -35,9 +35,11 @@ def _pwsh(script: str) -> subprocess.CompletedProcess[str]:
 
 
 def _ps1_files() -> list[Path]:
-    out = subprocess.run(["git", "ls-files", "*.ps1", "*.psm1"], cwd=ROOT, capture_output=True, text=True,  # noqa: S607
-                         check=True).stdout.split()
-    return [ROOT / f for f in out]
+    r = subprocess.run(["git", "ls-files", "*.ps1", "*.psm1"], cwd=ROOT, capture_output=True, text=True, check=False)  # noqa: S607
+    if r.returncode:            # 不是 git 目錄（打包過去測、解壓縮的原始碼）：直接找檔案
+        skip = {"node_modules", ".venv"}
+        return sorted(p for p in ROOT.rglob("*.ps*1") if p.suffix in (".ps1", ".psm1") and not skip & set(p.parts))
+    return [ROOT / f for f in r.stdout.split()]
 
 
 @NEED_PWSH

@@ -6,6 +6,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test, expect, type Page } from "@playwright/test";
 
+/** 後端跟測試不在同一個網路命名空間時，後端用哪個位址連得到這台測試機 */
+const FROM_BACKEND = process.env.E2E_HOST_FROM_BACKEND || "";
 const ADMIN_USER = process.env.E2E_ADMIN_USER || "admin";
 const ADMIN_PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!ADMIN_PASS, "需要 E2E_ADMIN_PASS");
@@ -34,8 +36,8 @@ test.beforeAll(async () => {
       return send(404, { detail: "Not Found" });
     });
   });
-  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  await new Promise<void>((ok) => server.listen(0, FROM_BACKEND ? "0.0.0.0" : "127.0.0.1", ok));
+  base = `http://${FROM_BACKEND || "127.0.0.1"}:${(server.address() as AddressInfo).port}/v1`;
 });
 test.afterAll(async () => { await new Promise((ok) => server.close(ok)); });
 

@@ -3797,6 +3797,19 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   - Open in draw.io: every device can be selected, shows name and model on hover, and "Edit Data" lists `name` and `model`; names of narrow devices (blades) do not cover the neighbour
   - The right post of a wood shelf is complete; a PNG of a room with a dozen racks is not blank
 - [ ] **Drive layout names match the drawing** (`src/faceplate/__tests__/layouts.test.ts`): R760 defaults to 16 x 2.5", and 24 x 2.5" shows 24 drives; check R440, SR650 V2 and SR650 V3 the same way
+- [ ] **System settings take effect in every process** (`test_settings_cache_workers.py`; browser: `llm-*.spec.ts` with three or more backend processes)
+  - After saving, reload ten times and see the new value each time: LLM, notification channels, audit forwarding, approval policy for IP requests, source precedence
+- [ ] **The "Columns" menu** (`useColumnPrefs.test.ts`, `e2e/column-reorder.spec.ts`)
+  - In a window 720 high, open "Columns" in the IP address list: the first row is visible and can be clicked
+  - Drag a row and drop it in the gap between two rows: the order is applied and is still there after reloading
+  - Change the column order right after reloading: it does not jump back
+- [ ] **Snack bag and top of the rack** (`test_rack_on_top.py`, `bag.test.ts`, `onTop.test.ts`, `e2e/snack-bag.spec.ts`)
+  - Searching the library for "snack", "乖乖" or "零食" finds 40g, 52g and 80g, standing and lying flat (six models), at different sizes; the drawing has no text or logo
+  - The plus sign on the roof and the device form both place a device there; the rear view is mirrored; overlaps and angle-steel shelves are refused with a reason
+  - The rack moves down to make room and its lowest unit is not cut off; racks in a row stay aligned at the bottom; the page is fine at phone width
+  - SVG, PNG and draw.io exports and the embedded SVG include the devices on top
+- [ ] **Your own picture**: a photo is printed on the bag (folds, sealed ends, highlights) and a cut-out PNG is shown as it is; changing it twice in a row updates the page; red and yellow ask first, and choosing a green one uploads nothing; other models do not ask
+- [ ] **Expiry date and replacement interval** (`test_device_lifecycle.py`, `test_device_import.py`): the interval fills in the date; within 30 days it is shown as due soon, past it in red; "Replaced" moves the date on; bulk edit, import and AI queries know both fields; existing devices are unchanged after upgrading to 0284
 
 ---
 

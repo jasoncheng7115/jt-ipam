@@ -4,7 +4,28 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
-## [Unreleased]
+## [1.0.40] - 2026-12-30
+
+### Added
+- **The green snack bag of Taiwanese server rooms**: a generic "Green Snack Bag" in the model library, in 40g, 52g and 80g; searching for "snack" finds it.
+  - **Your own picture**: press "Use my own picture" in the device drawing of the device page. A photo is printed on the bag with folds, sealed ends and highlights; a picture with a transparent background is shown as it is.
+  - **Red or yellow bags**: you are asked once more before the picture is used.
+  - **Lying flat**: each size also comes lying flat, for a bag on another device.
+- **On top of the rack**: a new way to mount a device, also through the plus sign on the roof in the rack diagram. It takes no rack units, is drawn at its real size and is part of the exported pictures.
+- **Expiry date and replacement interval**: for UPS batteries, consumables, snack bags and other things that are replaced regularly.
+  - Notices 30 and 7 days before and on the day; the device list can be filtered by it.
+  - "Replaced" on the device page fills in the next expiry date from the interval.
+  - Can be set in bulk and imported from a file.
+
+### Changed
+- Model photos can be changed on the device page, without going to the model library.
+- The note on device drawings now says that they are made with public product specifications and product photos as reference.
+
+### Fixed
+- **Saved system settings take effect at once in every backend process**: for up to a minute, some requests still used the old settings, and reloading the page showed old and new values in turn. This concerned LLM and MCP, notification channels, audit forwarding, the approval policy for IP requests and the source precedence lists.
+- **The "Columns" menu fits into low windows**: when it opened upwards, its first rows were cut off and could not be clicked.
+- **Column order: dropping between two rows works**: the drag used to hang and the order was not saved.
+- On a slow connection, a column order or selection changed just now is no longer overwritten by the older settings that arrive late.
 
 ### Security
 - Development tools only: `minimatch` 11.0.25 or later (GHSA-p9q2-3w37-w9wr). It is not part of the web UI that is served.

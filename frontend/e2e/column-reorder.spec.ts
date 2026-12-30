@@ -30,8 +30,11 @@ async function headerOrder(page: Page): Promise<string[]> {
 }
 
 async function openPicker(page: Page) {
+  await page.waitForLoadState("networkidle");      // 上方的提示晚一點才出現，會把按鈕與選單往下推
   await page.getByRole("button", { name: "欄位", exact: true }).click();
   await expect(page.locator(".col-picker-row[data-picker-key='hostname']")).toBeVisible();
+  // 視窗矮、選單往上彈時，第一列不可以被切到畫面外（以前會按不到）
+  await expect.poll(async () => (await page.locator(".col-picker").boundingBox())?.y ?? -1).toBeGreaterThanOrEqual(0);
 }
 
 test("IP 位址清單：拖拉欄位選單改變欄位順序，重新整理後還在，還原預設值會還原", async ({ page }) => {
@@ -77,7 +80,10 @@ test("IP 位址清單：拖拉欄位選單改變欄位順序，重新整理後�
 
   // 還原預設值：順序也回來
   await openPicker(page);
+  // 等存回後端：沒等到就關頁面，下一支測試會從「已經排過」的順序開始
+  const cleared = page.waitForResponse((r) => r.url().includes("/api/v1/me/preferences") && r.request().method() === "PATCH");
   await page.getByRole("button", { name: "還原預設值" }).click();
+  await cleared;
   await expect.poll(() => headerOrder(page)).toEqual(["ip", "hostname"]);
 });
 

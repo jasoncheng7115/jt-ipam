@@ -28,10 +28,6 @@ DEFAULT_ARP_ORDER: list[str] = list(ARP_SOURCES)
 _P = Precedence(key=ARP_KEY, sources=ARP_SOURCES, default_order=tuple(DEFAULT_ARP_ORDER))
 
 
-def _bust() -> None:
-    _P.bust()
-
-
 async def get_arp_precedence(session: AsyncSession) -> list[str]:
     return await _P.get_order(session)
 

@@ -53,14 +53,15 @@ async def test_writes_are_throttled(db_session, monkeypatch) -> None:
     assert len(calls) == 1
 
 
-async def test_usage_is_bound_to_a_random_key_id_not_derived_from_the_key(client, auth_headers, db_session) -> None:
+async def test_usage_is_bound_to_a_random_key_id_not_derived_from_the_key(client, auth_headers, session_factory) -> None:
     """記錄綁的是重產時產生的隨機編號，不是從金鑰算出來的雜湊（CodeQL #56：對金鑰做 SHA-256 會被當成
     弱雜湊處理敏感資料）。每次重產編號都不同；資料庫裡找不到金鑰的任何衍生值。"""
     await _enable(client, auth_headers)
-    first = (await sc.get_llm_config(db_session)).mcp_api_key_id
+    async with session_factory() as s:
+        first = (await sc.get_llm_config(s)).mcp_api_key_id
     await client.post("/api/v1/system/llm/mcp-key/rotate", headers=auth_headers, json={"expires_in_days": 30})
-    sc._cache.clear()
-    cfg = await sc.get_llm_config(db_session)
+    async with session_factory() as s:
+        cfg = await sc.get_llm_config(s)
     assert first and cfg.mcp_api_key_id and cfg.mcp_api_key_id != first
     # 編號是重產時另外產生的隨機值：不出現在金鑰裡（測試本身也不對金鑰做雜湊，CodeQL #57）
     assert cfg.mcp_api_key_id not in cfg.mcp_api_key

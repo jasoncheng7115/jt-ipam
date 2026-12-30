@@ -90,7 +90,8 @@ test("各來源最後出現：點標題排序（時間第一下最新在上；�
   await sec.locator("th", { hasText: "來源" }).click();
   const names = (await sec.locator("tbody tr td:first-child").allInnerTexts()).map((x) => x.trim()).filter(Boolean);
   expect(names.length).toBeGreaterThan(1);
-  const smallest = [...names].sort((a, b) => a.localeCompare(b))[0];
+  // 在瀏覽器裡排：測試機的語系可能把中文排在英文前面
+  const smallest = await page.evaluate((n) => [...n].sort((a, b) => a.localeCompare(b))[0], names);
   await expect(first()).toContainText(smallest);
 });
 

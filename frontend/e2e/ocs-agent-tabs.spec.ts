@@ -49,7 +49,8 @@ test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", 
   await page.getByRole("button", { name: /登入/ }).click();
   await page.waitForURL((u: URL) => !u.pathname.includes("/login"));
   await page.goto("/ocs");
-  const servers = (await api(page, "GET", "/api/v1/ocs")).json.items;
+  // 別的 spec 會同時建立自己的 OCS，這裡固定用樣本那一台
+  const servers = (await api(page, "GET", "/api/v1/ocs")).json.items.filter((s: { name: string }) => s.name === "e2e-ocs");
   try {
     const row = page.locator(".n-data-table-tr", { hasText: servers[0].name }).first();
     await row.locator(".col-actions button").first().click();         // 編輯
@@ -62,7 +63,7 @@ test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", 
     await dlg.getByRole("button", { name: /儲存/ }).click();
     await expect(dlg).toBeHidden();
 
-    const saved = (await api(page, "GET", "/api/v1/ocs")).json.items[0];
+    const saved = (await api(page, "GET", "/api/v1/ocs")).json.items.find((s: { id: string }) => s.id === servers[0].id);
     expect(saved.scope_subnet_ids).toHaveLength(1);
 
     await page.locator(".n-tabs-tab", { hasText: /未裝 Agent 的 IP/ }).click();

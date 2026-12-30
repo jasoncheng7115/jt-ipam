@@ -63,6 +63,7 @@ class Device(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Integer, default=60, server_default="60", nullable=False)
     # 直立裝在機櫃側邊的走線空間（長條 PDU，0282）：不佔 U 位，跟 u_position 二選一。左右從 rack_face 那一面看；
     # side_col 是第幾排（0 靠立柱，往外遞增）、side_u 下緣在第幾 U、side_len 佔幾 U 高、side_flip 電源線那一端朝下
+    # top（0283）＝放在機櫃頂端，左右位置用 rack_slot／rack_slot_span，side_col 以下不使用
     side_mount: Mapped[str | None] = mapped_column(String(5))
     side_col: Mapped[int] = mapped_column(SmallInteger, default=0, server_default="0", nullable=False)
     side_u: Mapped[int | None] = mapped_column(SmallInteger)
@@ -100,6 +101,9 @@ class Device(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     purchased_on: Mapped[date | None] = mapped_column(Date)
     warranty_until: Mapped[date | None] = mapped_column(Date)
     support_until: Mapped[date | None] = mapped_column(Date)
+    # 到期日與幾個月更換一次（0284）：UPS 電池、濾網、零食包這類要定期換的
+    expires_on: Mapped[date | None] = mapped_column(Date)
+    replace_months: Mapped[int | None] = mapped_column(SmallInteger)
 
     __table_args__ = (
         CheckConstraint(

@@ -116,10 +116,13 @@ test("子網路對應：待對應標出來、選了就存；CubeCOS 節點不顯
   // 待對應排最前面
   await expect(sub.locator("tbody tr").first()).toContainText("192.168.77.0/24");
 
+  const subnetId = await page.evaluate(async () => (await (await fetch("/api/v1/subnets?page_size=500", {
+    headers: { Authorization: `Bearer ${sessionStorage.getItem("access_token")}` } })).json()).items
+    .find((x: { cidr: string }) => x.cidr === "10.20.0.0/24").id);
   await pending.getByTestId("os-map-select").click();
   await page.locator(".n-base-select-option", { hasText: "10.20.0.0/24" }).first().click();
   await expect.poll(() => m.mapped.length).toBe(1);
-  expect(m.mapped[0]).toEqual({ row: "s-pend", mapped_subnet_id: "840acfe0-daf6-4d0e-8d0f-69a99caa235f" });
+  expect(m.mapped[0]).toEqual({ row: "s-pend", mapped_subnet_id: subnetId });
   await expect(sub.locator("tr", { hasText: "192.168.77.0/24" }).getByTestId("os-map-state-manual")).toBeVisible();
 
   await page.locator(".n-tabs-tab", { hasText: "CubeCOS 節點" }).click();

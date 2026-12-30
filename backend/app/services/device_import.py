@@ -37,7 +37,7 @@ from app.schemas.device import DeviceCreate, DeviceUpdate
 MAX_ROWS = 5000
 FIELDS = ("name", "fqdn", "ip", "type", "vendor", "model", "serial", "location", "rack",
           "u_position", "u_size", "rack_face", "unit", "description",
-          "lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until", "mgmt_address")
+          "lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until", "expires_on", "replace_months", "mgmt_address")
 
 # 檔頭 → 欄位。標準欄名＋清單匯出在三種語言下的檔頭（與前端語言檔一致，有守門測試比對）。
 HEADER_ALIASES: dict[str, tuple[str, ...]] = {
@@ -60,6 +60,8 @@ HEADER_ALIASES: dict[str, tuple[str, ...]] = {
     "purchased_on": ("purchased_on", "採購日", "purchase date", "購入日"),
     "warranty_until": ("warranty_until", "保固到期日", "warranty until", "保証期限"),
     "support_until": ("support_until", "停止支援日", "end of support", "サポート終了日"),
+    "expires_on": ("expires_on", "到期日", "expiry date", "有効期限"),
+    "replace_months": ("replace_months", "每幾個月更換", "replace every (months)", "交換周期（月）"),
     "mgmt_address": ("mgmt_address", "遠端管理位址", "remote management address", "リモート管理アドレス"),
 }
 # 清單匯出會帶、但不是可以寫回去的欄位（虛實是推算出來的）：認得、略過，不當成「不認得的欄位」
@@ -79,7 +81,7 @@ LIFECYCLE_LABELS: dict[str, tuple[str, ...]] = {
     "planned": ("規劃中", "計画中"), "active": ("使用中", "in use", "in service"),
     "stock": ("庫存", "in stock", "在庫"), "retired": ("已除役", "廃止済み"),
 }
-DATE_FIELDS = ("purchased_on", "warranty_until", "support_until")
+DATE_FIELDS = ("purchased_on", "warranty_until", "support_until", "expires_on")
 FACE_LABELS: dict[str, tuple[str, ...]] = {
     "front": ("front", "機櫃前面", "rack front", "ラック前面", "前面", "前"),
     "rear": ("rear", "back", "機櫃後面", "rack rear", "ラック背面", "後面", "背面", "後"),
@@ -317,7 +319,7 @@ async def import_devices(session: AsyncSession, rows: list[list[str]], *, on_exi
                 res.msg("bad_rack_face", value=f)
             else:
                 data["rack_face"] = face
-        for key in ("u_position", "u_size"):
+        for key in ("u_position", "u_size", "replace_months"):
             num = _int(_cell(values, key), key, res)
             if num is not None:
                 data[key] = num
@@ -448,6 +450,6 @@ async def template_csv(session: AsyncSession, *, include_devices: bool) -> str:
                 d.model, d.serial, locs.get(d.location_id) if d.location_id else None,
                 racks.get(d.rack_id) if d.rack_id else None, d.u_position, d.u_size, d.rack_face,
                 custs.get(d.customer_id) if d.customer_id else None, d.description,
-                d.lifecycle, d.asset_tag, d.purchased_on, d.warranty_until, d.support_until,
+                d.lifecycle, d.asset_tag, d.purchased_on, d.warranty_until, d.support_until, d.expires_on, d.replace_months,
                 d.mgmt_address)])
     return buf.getvalue()

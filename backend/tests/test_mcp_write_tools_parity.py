@@ -28,15 +28,6 @@ from sqlalchemy import select
 pytestmark = pytest.mark.anyio
 
 
-@pytest.fixture(autouse=True)
-def _bust_policy_cache():
-    """審核政策有 60 秒的行程內快取；TRUNCATE 清不掉它，前後都清一次免得測試互相污染。"""
-    from app.services.ip_request_policy import _bust
-    _bust()
-    yield
-    _bust()
-
-
 async def _user(db, *, admin: bool = False) -> User:
     from app.core.security import hash_password
     u = User(username=f"u-{uuid.uuid4().hex[:8]}", email=f"{uuid.uuid4().hex[:8]}@t.local",

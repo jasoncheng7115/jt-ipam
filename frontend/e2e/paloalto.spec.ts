@@ -37,9 +37,15 @@ test.describe("Palo Alto 整合（Beta）", () => {
     await expect(row).toBeVisible({ timeout: 10_000 });
 
     // 測試連線：連不到時要回可讀訊息（診斷視窗或錯誤 toast），不可整頁爆掉
+    const tested = page.waitForResponse((r) => r.request().method() === "POST" && /\/test(\?|$)/.test(r.url()), { timeout: 60_000 });
     await row.locator("button").nth(1).click();
+    await tested;
     await expect(page.locator(".n-message, .n-modal").last()).toBeVisible({ timeout: 30_000 });
-    await page.keyboard.press("Escape");
+    // 診斷視窗有打開的動畫：確定關掉了才按下一個按鈕，不然點到的是遮罩
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".n-modal-mask")).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
     // 刪除（tooltip 會蓋住 popconfirm → 直接對按鈕送 click 事件）
     await row.locator("button.n-button--error-type").click();

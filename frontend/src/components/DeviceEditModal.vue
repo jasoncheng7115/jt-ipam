@@ -21,7 +21,7 @@ import { applyDeviceModel, cachedDeviceModel, libraryPlate, useLibraryModel } fr
 import type { PlateModel } from "@/faceplate";
 import { useAuthStore } from "@/stores/auth";
 import JtDatePicker from "@/components/JtDatePicker.vue";
-import { LIFECYCLES } from "@/utils/deviceLifecycle";
+import { nextExpiry, LIFECYCLES } from "@/utils/deviceLifecycle";
 import CustomFieldInputs from "@/components/CustomFieldInputs.vue";
 import { resolveRackLocation } from "@/utils/rackLocation";
 import { useIpOptions } from "@/composables/useIpOptions";
@@ -84,15 +84,17 @@ const form = ref<{
   rack_face: "front" | "rear" | null; rack_slot: number; rack_slot_span: number; rack_ears: boolean; on_edge: boolean; front_bezel: boolean | null; front_layout: string; rear_layout: string; mgmt_address: string;
   customer_id: string | null; primary_ip_id: string | null;
   lifecycle: DeviceLifecycle; asset_tag: string;
-  purchased_on: string | null; warranty_until: string | null; support_until: string | null;
+  purchased_on: string | null; warranty_until: string | null; support_until: string | null; expires_on: string | null; replace_months: number | null;
 }>({
   name: "", fqdn: "", type: "server", vendor: "", model: "", serial: "", description: "",
   location_id: null, rack_id: null, u_position: null, u_size: null, rack_face: null,
   rack_slot: 0, rack_slot_span: RACK_SLOTS, rack_ears: true, on_edge: false, front_bezel: null, front_layout: "", rear_layout: "", mgmt_address: "", customer_id: null, primary_ip_id: null, ...emptyAsset(),
 });
 function emptyAsset() {
-  return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null };
+  return { lifecycle: "active" as DeviceLifecycle, asset_tag: "", purchased_on: null, warranty_until: null, support_until: null, expires_on: null, replace_months: null };
 }
+/** 填了更換週期、還沒有到期日：從採購日（沒填就是今天）往後算 */
+function fillExpiry(n: number | null) { if (n && !form.value.expires_on) form.value.expires_on = nextExpiry(n, form.value.purchased_on); }
 const lifecycleOpts = computed(() => LIFECYCLES.map((v) => ({ label: t(`devices.life_${v}`), value: v })));
 
 const typeOpts = ["server", "switch", "router", "firewall", "ap", "storage", "ipmi",
@@ -134,19 +136,25 @@ const rackHeightOpts = computed(() => [
 const heightPosOpts = computed(() => Array.from({ length: heightParts.value }, (_, i) => ({
   label: t("devices.rack_vpos_nth", { n: i + 1 }), value: i + 1,
 })));
-// 安裝方式：佔 U 位，或直立裝在側邊走線空間（長條 PDU）
-const mount = ref<"u" | "side">("u");
+// 安裝方式：佔 U 位、直立裝在側邊走線空間（長條 PDU），或放在機櫃頂端
+const mount = ref<"u" | "side" | "top">("u");
 const side = ref<SideMount>(newSide());
 function newSide(): SideMount { return { side_mount: "left", side_col: 0, side_u: 1, side_len: 40, side_flip: false, rack_face: "rear" }; }
 const rackHeight = computed(() => racks.value.find((r) => r.id === form.value.rack_id)?.u_height);
 const canSide = computed(() => !!form.value.rack_id && hasSideChannel((racks.value.find((r) => r.id === form.value.rack_id) as any)?.kind));
 const onSide = computed(() => canSide.value && mount.value === "side");
-const mountOpts = computed(() => [{ value: "u", label: t("devices.mount_u") }, { value: "side", label: t("devices.mount_side") }]);
+/** 放在機櫃頂端：左右位置沿用橫向格位，沒有第幾 U */
+const onTop = computed(() => canSide.value && mount.value === "top"), offU = computed(() => onSide.value || onTop.value);
+const mountOpts = computed(() => [{ value: "u", label: t("devices.mount_u") }, { value: "side", label: t("devices.mount_side") }, { value: "top", label: t("devices.mount_top") }]);
 /** 型號是直立裝的長條：帶入長度；還沒放位置的就先選直立 */
 async function suggestSide(m: PlateModel | null) {
   if (!m) return;
   const f = await import("@/faceplate");
-  if (!f.isUpright(m) || (props.device?.side_mount && props.device.device_model_id === modelId.value)) return;
+  if (!f.isUpright(m)) {      // 桌上型的沒有「幾 U」：放進機櫃時照實際高度算
+    if (!m.u_height && form.value.u_size == null) { await f.loadPlates(m.manufacturer).catch(() => undefined); form.value.u_size ??= Math.max(1, Math.ceil(f.faceSizes(m).h / 44.45)); }
+    return;
+  }
+  if (props.device?.side_mount && props.device.device_model_id === modelId.value) return;
   side.value = { ...side.value, side_len: f.uprightUnits(m) };
   if (form.value.u_position == null) mount.value = "side";
 }
@@ -210,7 +218,7 @@ function fillForm(d: Device | null) {
       rack_slot_span: (d as any).rack_slot_span ?? RACK_SLOTS, rack_ears: d.rack_ears ?? true, on_edge: !!d.on_edge, front_bezel: d.front_bezel ?? null, front_layout: d.front_layout ?? "", rear_layout: d.rear_layout ?? "", mgmt_address: d.mgmt_address ?? "",
       customer_id: d.customer_id ?? null, primary_ip_id: (d as any).primary_ip_id ?? null,
       lifecycle: d.lifecycle ?? "active", asset_tag: d.asset_tag ?? "", purchased_on: d.purchased_on ?? null,
-      warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null,
+      warranty_until: d.warranty_until ?? null, support_until: d.support_until ?? null, expires_on: d.expires_on ?? null, replace_months: d.replace_months ?? null,
     };
     // 既有資料還原成介面上的「寬度 + 第幾格」
     keptH.value = d.rack_id ? kept(d.rack_slot ?? 0, d.rack_slot_span ?? RACK_SLOTS) : null;
@@ -219,8 +227,8 @@ function fillForm(d: Device | null) {
     if (!keptH.value) widthPos.value = posFor((d as any).rack_slot, widthParts.value);
     heightParts.value = keptV.value ? 0 : partsFor((d as any).rack_vslot_span);
     if (!keptV.value) heightPos.value = posFor((d as any).rack_vslot, heightParts.value);
-    mount.value = d.side_mount ? "side" : "u";
-    side.value = d.side_mount ? { side_mount: d.side_mount, side_col: d.side_col ?? 0, side_u: d.side_u ?? 1, side_len: d.side_len ?? 1, side_flip: !!d.side_flip, rack_face: d.rack_face ?? "rear" } : newSide();
+    mount.value = d.side_mount === "top" ? "top" : d.side_mount ? "side" : "u";
+    side.value = d.side_mount && d.side_mount !== "top" ? { side_mount: d.side_mount, side_col: d.side_col ?? 0, side_u: d.side_u ?? 1, side_len: d.side_len ?? 1, side_flip: !!d.side_flip, rack_face: d.rack_face ?? "rear" } : newSide();
   } else {
     mount.value = "u"; side.value = newSide(); keptH.value = keptV.value = null;
     form.value = {
@@ -403,10 +411,10 @@ async function submit() {
       vendor: form.value.vendor?.trim() || null, model: form.value.model?.trim() || null,
       serial: form.value.serial?.trim() || null, description: form.value.description ?? "",
       location_id: form.value.location_id, rack_id: form.value.rack_id,
-      ...(onSide.value ? { ...side.value, u_position: null } : { side_mount: null, u_position: form.value.u_position, rack_face: form.value.rack_id ? form.value.rack_face : null }),
+      ...(onSide.value ? { ...side.value, u_position: null } : onTop.value ? { side_mount: "top" as const, u_position: null, rack_face: form.value.rack_face ?? "front" } : { side_mount: null, u_position: form.value.u_position, rack_face: form.value.rack_id ? form.value.rack_face : null }),
       u_size: form.value.u_size,
       rack_slot: form.value.rack_id ? h.at : 0,
-      rack_slot_span: form.value.rack_id ? h.span : RACK_SLOTS, rack_ears: form.value.rack_ears, on_edge: form.value.on_edge && !onSide.value, front_bezel: form.value.front_bezel,
+      rack_slot_span: form.value.rack_id ? h.span : RACK_SLOTS, rack_ears: form.value.rack_ears, on_edge: form.value.on_edge && !offU.value, front_bezel: form.value.front_bezel,
       front_layout: form.value.front_layout || null, rear_layout: form.value.rear_layout || null, mgmt_address: form.value.mgmt_address.trim() || null,
       // 層架才有層內位置；機櫃一律整層佔滿，與改版前行為相同
       rack_vslot: levels ? v.at : 0,
@@ -414,7 +422,7 @@ async function submit() {
       ...stacked,
       customer_id: form.value.customer_id, primary_ip_id: form.value.primary_ip_id, device_model_id: modelId.value,
       lifecycle: form.value.lifecycle, asset_tag: form.value.asset_tag.trim() || null, purchased_on: form.value.purchased_on,
-      warranty_until: form.value.warranty_until, support_until: form.value.support_until,
+      warranty_until: form.value.warranty_until, support_until: form.value.support_until, expires_on: form.value.expires_on, replace_months: form.value.replace_months,
       ...cfPart(),
     };
     const dev = props.device ? await updateDevice(props.device.id, payload) : await createDevice(payload);
@@ -501,7 +509,8 @@ async function submit() {
         <n-select v-model:value="mount" :options="mountOpts" data-testid="device-mount" />
       </n-form-item>
       <SideMountFields v-if="onSide" v-model:value="side" :rack-height="rackHeight" />
-      <div v-if="!onSide" class="dev-row">
+      <p v-if="onTop" class="dev-hint" data-testid="device-top-hint">{{ t("devices.top_hint") }}</p>
+      <div v-if="!offU" class="dev-row">
         <n-form-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">
           <n-input-group>
             <n-input-number v-model:value="form.u_position" :min="1" :max="99" clearable
@@ -539,7 +548,7 @@ async function submit() {
                       :disabled="!form.rack_id" :consistent-menu-width="false" />
           </div>
         </n-form-item>
-        <n-form-item v-if="form.rack_id && !rackUsesLevels && !onSide" :label="t('devices.rack_ears_label')">
+        <n-form-item v-if="form.rack_id && !rackUsesLevels && !offU" :label="t('devices.rack_ears_label')">
           <n-tooltip :style="{ maxWidth: '340px' }">
             <template #trigger>
               <n-checkbox v-model:checked="form.rack_ears" data-testid="device-rack-ears">{{ t("devices.rack_ears") }}</n-checkbox>
@@ -547,7 +556,7 @@ async function submit() {
             {{ t("devices.rack_ears_hint") }}
           </n-tooltip>
         </n-form-item>
-        <n-form-item v-if="form.rack_id && !onSide && (desktop || form.on_edge)" :label="t('devices.on_edge_label')">
+        <n-form-item v-if="form.rack_id && !offU && (desktop || form.on_edge)" :label="t('devices.on_edge_label')">
           <n-checkbox v-model:checked="form.on_edge" data-testid="device-on-edge">{{ t("devices.on_edge") }}</n-checkbox>
         </n-form-item>
         <n-form-item v-if="form.rack_id && !rackUsesLevels && bezel" :label="t('devices.front_bezel')">
@@ -581,6 +590,14 @@ async function submit() {
         <n-form-item v-for="k in (['purchased_on', 'warranty_until', 'support_until'] as const)" :key="k" :label="t(`devices.${k}`)">
           <JtDatePicker v-model:formatted-value="form[k]" type="date" value-format="yyyy-MM-dd" clearable
                         style="width: 100%" :placeholder="t('common.not_specified')" :data-testid="`device-${k}`" />
+        </n-form-item>
+      </div>
+      <div class="dev-row">
+        <n-form-item :label="t('devices.expires_on')">
+          <JtDatePicker v-model:formatted-value="form.expires_on" type="date" value-format="yyyy-MM-dd" clearable style="width: 100%" :placeholder="t('common.not_specified')" data-testid="device-expires_on" />
+        </n-form-item>
+        <n-form-item :label="t('devices.replace_months')">
+          <n-input-number v-model:value="form.replace_months" :min="1" :max="120" :precision="0" clearable style="width: 100%" :placeholder="t('common.not_specified')" data-testid="device-replace-months" @update:value="fillExpiry" />
         </n-form-item>
       </div>
       <p class="dev-hint">{{ t("devices.asset_hint") }}</p>

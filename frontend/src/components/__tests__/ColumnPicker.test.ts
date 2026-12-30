@@ -79,6 +79,21 @@ describe("ColumnPicker 拖拉排序", () => {
     expect(w.emitted("update:order")).toEqual([[["hostname", "mac", "ip"]]]);
   });
 
+  it("在兩列之間的空隙、或選單外面放開 → 一樣送出，不會卡在拖拉中", async () => {
+    const w = await open({ order: null });
+    fakeLayout();
+    pointer(handle("ip"), "pointerdown", 10);
+    pointer(document.body, "pointermove", 55);
+    await nextTick();
+    pointer(document.body, "pointerup", 55);
+    await nextTick();
+    expect(w.emitted("update:order")).toEqual([[["hostname", "mac", "ip"]]]);
+    expect(document.body.querySelector(".is-dragging")).toBeNull();
+    pointer(document.body, "pointermove", 5);      // 放開之後再移動滑鼠，不可以又開始換順序
+    await nextTick();
+    expect(rowKeys()).toEqual(["ip", "hostname", "mac"]);
+  });
+
   it("拖了又拖回原位、或被取消 → 不送出", async () => {
     const w = await open({ order: null });
     fakeLayout();

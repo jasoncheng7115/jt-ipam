@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import type { PlateModel } from "@/faceplate";
 import { apiClient } from "@/api/client";
 import { LONG_OP_TIMEOUT_MS } from "@/api/integrations";
@@ -143,6 +144,17 @@ export async function detectDeviceModel(from: DetectFrom): Promise<DetectResult>
   return (await apiClient.get(`${API}/detect`, { params })).data;
 }
 
+/** 零食包：上傳的圖印到包裝上（皺摺、封口、亮面）。其他型號原樣回傳 */
+async function wrapped(id: string, side: "front" | "rear", photo: Blob): Promise<Blob> {
+  const m = await cachedDeviceModel(id), kind = m && (await import("@/faceplate")).bagOf(m);
+  return (kind && (await (await import("@/faceplate/bag")).printOnBag(photo, kind, side === "rear"))) || photo;
+}
+/** 換掉或移除型號的圖，並丟掉畫面上記著的舊圖與舊規格 */
+export async function changeModelImage(id: string, side: "front" | "rear", file: File | null): Promise<void> {
+  if (file) await uploadModelImage(id, side, file); else await deleteModelImage(id, side);
+  forgetModelImage(id); forgetDeviceModel(id);
+}
+
 /** 照片要帶登入權杖才拿得到，不能直接當 <img src>。同一張只抓一次；換照片後用 forgetModelImage 丟掉舊的 */
 const images = new Map<string, Promise<string | null>>();
 export function modelImageUrl(id: string, side: "front" | "rear"): Promise<string | null> {
@@ -150,12 +162,15 @@ export function modelImageUrl(id: string, side: "front" | "rear"): Promise<strin
   let p = images.get(key);
   if (!p) {
     p = apiClient.get<Blob>(`${API}/${id}/image/${side}`, { responseType: "blob" })
-      .then((r) => URL.createObjectURL(r.data)).catch(() => { images.delete(key); return null; });
+      .then(async (r) => URL.createObjectURL(await wrapped(id, side, r.data))).catch(() => { images.delete(key); return null; });
     images.set(key, p);
   }
   return p;
 }
+/** 換過圖就加一：畫面上正在顯示的照片（ModelPhoto）跟著重抓。同一面換第二張時型號的更新時間不會變，不能只看它 */
+export const imageRevision = ref(0);
 export function forgetModelImage(id: string): void {
+  imageRevision.value++;
   for (const side of ["front", "rear"]) {
     const p = images.get(`${id}/${side}`);
     images.delete(`${id}/${side}`);

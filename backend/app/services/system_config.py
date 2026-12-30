@@ -3,13 +3,12 @@
 對 ai.py 之類消費者：呼叫 get_llm_config(session) → 拿到完整 dict，
 DB 有設就用 DB，否則用 env。
 
-有簡單 60s in-process cache 避免每次 LLM call 都 hit DB；改寫時主動 bump 版本。
+快取跟著資料庫工作階段走（見 settings_cache）：下一個請求一定讀到最新的值，不管是哪個後端行程存的。
 """
 
 from __future__ import annotations
 
 import re
-import time
 import uuid
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -20,10 +19,10 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import get_settings
 from app.models.system_setting import SystemSetting
+from app.services import settings_cache
 from app.services.schedule import MIN_INTERVAL_MINUTES
 
 LLM_KEY = "llm"
-_TTL_SEC = 60.0
 MAX_AUDIT_TIMES = 12          # 一天排 12 次已經遠超需要，再多只是誤設
 
 
@@ -184,18 +183,10 @@ def _dec_mcp(blob: str) -> str | None:
     return _dec(blob, _MCP_AAD)
 
 
-_cache: dict[str, tuple[float, LLMConfig]] = {}
-
-
-def _bust() -> None:
-    _cache.pop(LLM_KEY, None)
-
-
 async def get_llm_config(session: AsyncSession) -> LLMConfig:
-    now = time.monotonic()
-    cached = _cache.get(LLM_KEY)
-    if cached and now - cached[0] < _TTL_SEC:
-        return cached[1]
+    cached: LLMConfig | None = settings_cache.get(session, LLM_KEY)
+    if cached is not None:
+        return cached
 
     s = get_settings()
     # env 預設
@@ -300,7 +291,7 @@ async def get_llm_config(session: AsyncSession) -> LLMConfig:
             except (ValueError, TypeError):
                 pass
 
-    _cache[LLM_KEY] = (now, cfg)
+    settings_cache.put(session, LLM_KEY, cfg)
     return cfg
 
 
@@ -409,7 +400,7 @@ async def set_llm_config(
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(row, "value")
     await session.commit()
-    _bust()
+    settings_cache.drop(session, LLM_KEY)
     return current
 
 
@@ -502,7 +493,7 @@ async def rotate_mcp_api_key(
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(row, "value")
     await session.commit()
-    _bust()
+    settings_cache.drop(session, LLM_KEY)
     return key
 
 
@@ -1644,14 +1635,10 @@ class AuditForwardConfig:
     fmt: str        # gelf | syslog | cef
 
 
-_af_cache: dict[str, tuple[float, AuditForwardConfig]] = {}
-
-
 async def get_audit_forward(session: AsyncSession) -> AuditForwardConfig:
-    now = time.monotonic()
-    c = _af_cache.get(AUDIT_FWD_KEY)
-    if c and now - c[0] < _TTL_SEC:
-        return c[1]
+    cached: AuditForwardConfig | None = settings_cache.get(session, AUDIT_FWD_KEY)
+    if cached is not None:
+        return cached
     cfg = AuditForwardConfig(enabled=False, host=None, port=12201, protocol="udp", fmt="gelf")
     row = await session.get(SystemSetting, AUDIT_FWD_KEY)
     if row and isinstance(row.value, dict):
@@ -1666,7 +1653,7 @@ async def get_audit_forward(session: AsyncSession) -> AuditForwardConfig:
             cfg.protocol = v["protocol"]
         if v.get("fmt") in ("gelf", "syslog", "cef"):
             cfg.fmt = v["fmt"]
-    _af_cache[AUDIT_FWD_KEY] = (now, cfg)
+    settings_cache.put(session, AUDIT_FWD_KEY, cfg)
     return cfg
 
 
@@ -1687,14 +1674,13 @@ async def set_audit_forward(
     row.updated_by = updated_by_user_id
     flag_modified(row, "value")
     await session.commit()
-    _af_cache.pop(AUDIT_FWD_KEY, None)
+    settings_cache.drop(session, AUDIT_FWD_KEY)
     return await get_audit_forward(session)
 
 
 # ─────────────────── 通知發送管道（Email 已實作；其餘開發中）───────────────────
 NOTIFY_CH_KEY = "notification_channels"
 _NOTIFY_AAD = b"notification:smtp_password"
-_ncfg_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 # 規劃支援的管道；available=False 者前端顯示但反灰（開發中）
 NOTIFY_CHANNELS: tuple[tuple[str, bool], ...] = (
@@ -1758,10 +1744,9 @@ def _default_notify() -> dict[str, Any]:
 
 async def get_notification_channels(session: AsyncSession) -> dict[str, Any]:
     """回傳通知管道設定（含解密後的各管道密鑰；僅後端 send 用，API 層會遮蔽）。"""
-    now = time.monotonic()
-    c = _ncfg_cache.get(NOTIFY_CH_KEY)
-    if c and now - c[0] < _TTL_SEC:
-        return dict(c[1])
+    cached: dict[str, Any] | None = settings_cache.get(session, NOTIFY_CH_KEY)
+    if cached is not None:
+        return dict(cached)
     cfg = _default_notify()
     row = await session.get(SystemSetting, NOTIFY_CH_KEY)
     if row and isinstance(row.value, dict):
@@ -1781,7 +1766,7 @@ async def get_notification_channels(session: AsyncSession) -> dict[str, Any]:
     # 解密每個密鑰到對應明文欄位（smtp_password / telegram_token / slack_webhook / …）
     for plain, enc in _NOTIFY_SECRETS.items():
         cfg[plain] = _dec_smtp(cfg[enc]) if cfg.get(enc) else None
-    _ncfg_cache[NOTIFY_CH_KEY] = (now, dict(cfg))
+    settings_cache.put(session, NOTIFY_CH_KEY, dict(cfg))
     return cfg
 
 
@@ -1809,7 +1794,7 @@ async def set_notification_channels(
     row.updated_by = updated_by_user_id
     flag_modified(row, "value")
     await session.commit()
-    _ncfg_cache.pop(NOTIFY_CH_KEY, None)
+    settings_cache.drop(session, NOTIFY_CH_KEY)
     return await get_notification_channels(session)
 
 

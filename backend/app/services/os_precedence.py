@@ -34,10 +34,6 @@ _P = Precedence(key=OS_KEY, sources=tuple(OS_SOURCES),
                 default_order=tuple(DEFAULT_ORDER), protected=frozenset())
 
 
-def _bust() -> None:
-    _P.bust()
-
-
 async def get_order(session: AsyncSession) -> list[str]:
     return await _P.get_order(session)
 

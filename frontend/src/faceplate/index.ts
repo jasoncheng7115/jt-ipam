@@ -10,6 +10,7 @@ import { COMMON, FILES, WORDS } from "./plateLines";
 import { applySeries, fill as fillSide } from "./series";
 import { wordOf } from "./shards";
 import { bayKind, bayNames, powerOf } from "./slots";
+import { isBag, type BagKind } from "./bag";
 
 export interface PlateModel { manufacturer: string; model: string; u_height: number; device_type?: string | null; components: ModelComponents;
   /** 這一台的硬碟配置（代號），沒寫或型號沒有這種就照預設 */
@@ -133,6 +134,8 @@ const drawn = (m: { manufacturer: string; model: string; u_height?: number; comp
 };
 
 export { autoSpec, bayKind, bayNames, MGMT, portKind, powerOf, withCages };
+/** 這個型號是不是零食包（使用者上傳的圖要印到包裝上） */
+export function bagOf(m: { manufacturer: string; model: string }): BagKind | null { const s = find(`${m.manufacturer} ${m.model}`)?.size.split("@")[1]; return isBag(s) ? s : null; }
 export const isDrawn = (m: { manufacturer: string; model: string }) => !!drawn(m) || !!faceOf(`${m.manufacturer} ${m.model}`);
 /** 只看過一面的型號：另一面照規格排，再對一次孔數。看過的那一面已經畫齊的不重複畫，兩面都沒有的補上去 */
 const NET = /\b(rj|sfp|qsfp)v?(\d*)(?:x(\d+))?[~^<>]?(?:@[\d.,-]+)?(?::([\w,+/.#~-]+))?(?=[ /|]|$)/g;

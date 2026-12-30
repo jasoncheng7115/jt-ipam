@@ -12,7 +12,6 @@ ip_request_stage_approvals 表。allow_self_approve 控制申請人本人是否�
 
 from __future__ import annotations
 
-import time
 import uuid
 from typing import TYPE_CHECKING, Any
 
@@ -22,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.ip_request import IPRequestStageApproval
 from app.models.system_setting import SystemSetting
 from app.models.user import Group, User, UserGroupMember
+from app.services import settings_cache
 
 if TYPE_CHECKING:
     from app.models.ip_request import IPRequest
@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 POLICY_KEY = "ip_request_policy"
 MODES = ("admin", "designated", "parallel", "stages")
 MULTI_STEP_MODES = ("parallel", "stages")
-_TTL_SEC = 60.0
-_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 def _default_policy() -> dict[str, Any]:
@@ -41,10 +39,6 @@ def _default_policy() -> dict[str, Any]:
         "allow_self_approve": False,
         "stages": [],   # [{name, user_ids:[], group_ids:[]}]
     }
-
-
-def _bust() -> None:
-    _cache.pop(POLICY_KEY, None)
 
 
 def _clean_steps(raw: object) -> list[dict[str, Any]]:
@@ -63,10 +57,9 @@ def _clean_steps(raw: object) -> list[dict[str, Any]]:
 
 
 async def get_policy(session: AsyncSession) -> dict[str, Any]:
-    now = time.monotonic()
-    c = _cache.get(POLICY_KEY)
-    if c and now - c[0] < _TTL_SEC:
-        return dict(c[1])
+    cached: dict[str, Any] | None = settings_cache.get(session, POLICY_KEY)
+    if cached is not None:
+        return dict(cached)
     pol = _default_policy()
     row = await session.get(SystemSetting, POLICY_KEY)
     if row and isinstance(row.value, dict):
@@ -79,7 +72,7 @@ async def get_policy(session: AsyncSession) -> dict[str, Any]:
             if isinstance(v.get(k), list):
                 pol[k] = [str(x) for x in v[k] if x]
         pol["stages"] = _clean_steps(v.get("stages"))
-    _cache[POLICY_KEY] = (now, dict(pol))
+    settings_cache.put(session, POLICY_KEY, dict(pol))
     return pol
 
 
@@ -105,7 +98,7 @@ async def set_policy(
     row.updated_by = updated_by_user_id
     flag_modified(row, "value")
     await session.commit()
-    _bust()
+    settings_cache.drop(session, POLICY_KEY)
     return await get_policy(session)
 
 

@@ -193,3 +193,36 @@ async def test_list_by_model(client, auth_headers, db_session) -> None:
     r = await client.get("/api/v1/devices", headers=auth_headers, params={"model_id": str(m.id), "page_size": 1})
     assert r.json()["total"] == 1
     assert await _names(client, auth_headers, model_id=str(uuid.uuid4())) == set()
+
+
+async def test_expiry_and_replacement_interval(client, auth_headers, db_session, admin_user) -> None:
+    """要定期更換的東西（UPS 電池、零食包）：到期日 30 天前才開始提醒，換新之後重新計算。"""
+    r = await client.post("/api/v1/devices", headers=auth_headers, json={"name": "bag", "expires_on": (TODAY + timedelta(days=60)).isoformat(), "replace_months": 6})
+    assert r.status_code == 201, r.text
+    url = f"/api/v1/devices/{r.json()['id']}"
+    assert r.json()["replace_months"] == 6
+    for bad in (0, 121):
+        assert (await client.patch(url, headers=auth_headers, json={"replace_months": bad})).status_code == 422
+    assert await _names(client, auth_headers, due="soon") == set()
+    assert await _names(client, auth_headers, due="missing") == set()              # 有到期日就不算沒填
+    assert (await L.check_device_lifecycle(db_session))["notified"] == 0
+    await client.patch(url, headers=auth_headers, json={"expires_on": (TODAY + timedelta(days=30)).isoformat()})
+    assert await _names(client, auth_headers, due="soon") == {"bag"}
+    assert (await L.check_device_lifecycle(db_session))["notified"] == 1
+    assert (await L.check_device_lifecycle(db_session))["notified"] == 0
+    await client.patch(url, headers=auth_headers, json={"expires_on": (TODAY + timedelta(days=183)).isoformat()})
+    assert await _names(client, auth_headers, due="soon") == set()
+    await client.patch(url, headers=auth_headers, json={"expires_on": (TODAY - timedelta(days=1)).isoformat()})
+    assert await _names(client, auth_headers, due="expired") == {"bag"}
+    r = await client.post("/api/v1/devices/bulk-lifecycle", headers=auth_headers, json={"ids": [url.rsplit("/", 1)[1]], "expires_on": None, "replace_months": 3})
+    assert r.json()["updated"] == 1
+    got = (await client.get(url, headers=auth_headers)).json()
+    assert (got["expires_on"], got["replace_months"]) == (None, 3)
+
+
+async def test_import_expiry(db_session) -> None:
+    from app.services.device_import import import_devices
+    out = await import_devices(db_session, [["名稱", "到期日", "每幾個月更換"], ["exp-1", "2027-06-30", "6"], ["exp-2", "", "500"]], dry_run=False)
+    assert [r.action for r in out.rows] == ["create", "error"]
+    d = (await db_session.execute(select(Device).where(Device.name == "exp-1"))).scalar_one()
+    assert (d.expires_on, d.replace_months) == (date(2027, 6, 30), 6)

@@ -14,11 +14,11 @@ const emit = defineEmits<{ (e: "update:show", v: boolean): void; (e: "done"): vo
 const { t } = useI18n();
 const msg = useMessage();
 
-const DATES = ["purchased_on", "warranty_until", "support_until"] as const;
+const DATES = ["purchased_on", "warranty_until", "support_until", "expires_on"] as const;
 type Field = "lifecycle" | (typeof DATES)[number];
-const on = reactive<Record<Field, boolean>>({ lifecycle: false, purchased_on: false, warranty_until: false, support_until: false });
+const on = reactive<Record<Field, boolean>>({ lifecycle: false, purchased_on: false, warranty_until: false, support_until: false, expires_on: false });
 const lifecycle = ref<DeviceLifecycle>("active");
-const dates = reactive<Record<(typeof DATES)[number], string | null>>({ purchased_on: null, warranty_until: null, support_until: null });
+const dates = reactive<Record<(typeof DATES)[number], string | null>>({ purchased_on: null, warranty_until: null, support_until: null, expires_on: null });
 const saving = ref(false);
 const failed = ref<{ id: string; name?: string; error: string }[]>([]);
 const options = computed(() => LIFECYCLES.map((v) => ({ label: t(`devices.life_${v}`), value: v })));

@@ -25,10 +25,6 @@ DEFAULT_MODEL_ORDER: list[str] = ["manual", "librenms", "proxmox", "opnsense"]
 _P = Precedence(key=MODEL_KEY, sources=MODEL_SOURCES, default_order=tuple(DEFAULT_MODEL_ORDER))
 
 
-def _bust() -> None:
-    _P.bust()
-
-
 async def get_model_precedence(session: AsyncSession) -> list[str]:
     return await _P.get_order(session)
 

@@ -29,3 +29,10 @@ warroom-info-mode.spec.ts
 # 切換「代理自動驗證 jt-ipam」系統設定（2026-11-07）：平行時別的 spec 看到的設定會不一樣
 settings-cards-and-transfer.spec.ts
 sunshine-admin.spec.ts
+# 兩支都改同一個管理員的釘選（PATCH 會整包換掉），平行跑會互相蓋掉
+dashboard-subnet-usage.spec.ts
+dashboard-uptime-picker.spec.ts
+# 比對「共幾筆」：平行時別的 spec 會同時新增、刪除裝置
+device-search.spec.ts
+# 儀表板的數字與清單筆數要一致：平行時別的 spec 會同時新增、刪除 IP
+dashboard-live-links.spec.ts

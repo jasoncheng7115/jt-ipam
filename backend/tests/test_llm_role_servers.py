@@ -130,8 +130,8 @@ async def test_role_keys_use_their_own_aad(db_session) -> None:
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(row, "value")
     await db_session.commit()
-    from app.services import system_config
-    system_config._bust()
+    from app.services import settings_cache
+    settings_cache.drop(db_session, LLM_KEY)
     cfg = await get_llm_config(db_session)
     assert cfg.api_key is None and cfg.ai_interpret_api_key == "sk-judge"
 

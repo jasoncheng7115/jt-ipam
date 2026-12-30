@@ -16,7 +16,7 @@ import { finishColors, normalizeFinish, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PL
 import { saveBlob } from "@/utils/saveFile";
 import { drawioObject, pictureSvg, svgToPng, type Picture } from "@/utils/platePictures";
 import { groupBrackets } from "@/utils/rackGroups";
-import { sideBoxes, type SideMount } from "@/utils/sideMount";
+import { sideBoxes, topBoxes, type SideMount, type TopMount } from "@/utils/sideMount";
 
 export type RackNameAlign = "left" | "center" | "right";
 
@@ -27,6 +27,8 @@ export interface ExportDiagram {
   devices: any[];
   /** 直立裝在側邊的裝置（長條 PDU）。匯出圖不分正反面，從正面看 */
   side_devices?: (SideMount & { device_id?: string; name: string; type: string; photo?: { name?: string | null } | null })[];
+  /** 放在機櫃頂端的裝置 */
+  top_devices?: (TopMount & { device_id?: string; name: string; type: string; photo?: { name?: string | null } | null })[];
   kind?: string | null;
   numbering?: string | null;
   open_top?: boolean;
@@ -206,10 +208,19 @@ function groupRailW(d: ExportDiagram): number {
   return lanes ? lanes * GROUP_LANE_PX + GROUP_LABEL_PX : 0;
 }
 
+/** 機櫃頂端的裝置：有設備圖用圖的大小，沒有就是色塊。`y` 是離頂板多高（往上為正），x 從設備區左緣算 */
+function onTop(d: ExportDiagram, colW: number) {
+  return topBoxes(d.top_devices ?? [], colW, "front", () => null).map((b) => {
+    const pic = d.pictures?.[b.d.device_id ?? ""];
+    return { d: b.d, pic, x: pic ? pic.x : b.x, w: pic ? pic.w : b.w, h: pic ? pic.h : b.h };
+  });
+}
+
 /** 並排版面：每台機櫃的左緣與頂端 y（底部對齊）。 */
 function layout(diagrams: ExportDiagram[], alignToPx: number) {
   const { gutter, pad, headerH } = GEO;
-  const heights = diagrams.map(rackHeightPx);
+  const heads = diagrams.map((d) => Math.ceil(Math.max(0, ...onTop(d, colWidth(d)).map((b) => b.h))));   // 機櫃頂端的裝置要留的高度
+  const heights = diagrams.map((d, i) => rackHeightPx(d) + heads[i]);
   const maxH = Math.max(alignToPx || 0, ...heights, 1);
   let x = pad;
   const blocks = diagrams.map((d, i) => {
@@ -217,7 +228,7 @@ function layout(diagrams: ExportDiagram[], alignToPx: number) {
     const side = sidePx(d);
     const rackLeft = x + gutter + side;          // rackLeft＝19 吋設備區的左緣
     x += gutter + side * 2 + colW + COL_GAP + groupRailW(d);
-    return { d, rackLeft, colW, side, top: headerH + pad + (maxH - heights[i]), h: heights[i] };
+    return { d, rackLeft, colW, side, top: headerH + pad + (maxH - heights[i]) + heads[i], h: heights[i] - heads[i] };
   });
   return { blocks, W: x - COL_GAP + pad + sideWidth(diagrams[diagrams.length - 1]?.kind), H: headerH + pad * 2 + maxH };
 }
@@ -383,6 +394,17 @@ export function buildRacksSvg(
       }
     }
 
+    for (const b of onTop(d, colW)) {
+      const x = rackLeft + b.x, y = top - b.h;
+      if (b.pic) {
+        if (b.pic.back) p.push(`<rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" fill="${colorFor(b.d.type)}"/>`);
+        p.push(pictureSvg(b.pic, x, y));
+        if (!d.hideNames) p.push(nameChip(b.d.name, b.pic, x, y, "center"));
+        continue;
+      }
+      p.push(`<rect class="rack-top-device" x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="2" fill="${colorFor(b.d.type)}" stroke="rgba(0,0,0,0.35)"/>`);
+      if (b.w >= 46) p.push(`<text x="${x + b.w / 2}" y="${y + b.h / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="bold" fill="#ffffff">${esc(b.d.name)}</text>`);
+    }
     for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
       const pic = d.pictures?.[b.d.device_id ?? ""];
       if (pic) {
@@ -540,6 +562,14 @@ export function buildRacksDrawio(
       if (shelf && !fresh && board > 0) {
         cells.push(`<mxCell id="b${n++}" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${boardColor(kind)};strokeColor=none;" vertex="1" parent="1"><mxGeometry x="${rackLeft}" y="${y + r.h - board}" width="${colW}" height="${board}" as="geometry"/></mxCell>`);
       }
+    }
+    for (const b of onTop(d, colW)) {
+      const x = rackLeft + b.x, y = top - b.h;
+      if (b.pic) {
+        cells.push(drawioObject(`td${n++}`, b.pic, x, y, { label: d.hideNames ? "" : b.d.name, name: b.d.name, type: b.d.type, model: b.d.photo?.name ?? undefined, back: b.pic.back ? colorFor(b.d.type) : undefined }));
+        continue;
+      }
+      cells.push(`<mxCell id="td${n++}" value="${esc(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="${b.w}" height="${b.h}" as="geometry"/></mxCell>`);
     }
     for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
       const pic = d.pictures?.[b.d.device_id ?? ""];

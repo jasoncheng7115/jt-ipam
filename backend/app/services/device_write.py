@@ -17,7 +17,7 @@ __all__ = ["PlacementError", "check_placement", "create_device_checked", "link_p
 
 
 def settle_mount(obj: Any, changes: dict[str, Any]) -> None:
-    """佔 U 位與直立裝在側邊二選一：這次改了哪一個就以那一個為準，另一個的位置清掉。兩個一起給就丟 PlacementError。"""
+    """佔 U 位、直立裝在側邊、放在櫃頂三選一：這次改了哪一個就以那一個為準，另一個的位置清掉。兩個一起給就丟 PlacementError。"""
     side, u = changes.get("side_mount"), changes.get("u_position")
     if side and u is not None:
         raise PlacementError("直立安裝不佔 U 位，不能同時指定 U 位", code="rack_side_and_u")
@@ -25,9 +25,11 @@ def settle_mount(obj: Any, changes: dict[str, Any]) -> None:
         obj.u_position = None
     elif u is not None:
         obj.side_mount = None
-    if obj.side_mount is None:
+    if obj.side_mount in (None, "top"):
         obj.side_u = obj.side_len = None
         obj.side_col, obj.side_flip = 0, False
+        if obj.side_mount and obj.rack_face is None:
+            obj.rack_face = "front"
         return
     obj.side_u, obj.side_col = obj.side_u or 1, obj.side_col or 0
     if obj.rack_face is None:
@@ -37,6 +39,10 @@ def settle_mount(obj: Any, changes: dict[str, Any]) -> None:
 async def check_placement(session: AsyncSession, obj: Any, *, exclude_device_id: uuid.UUID | None = None,
                           exclude_reservation_id: uuid.UUID | None = None) -> None:
     """放進機櫃時的防呆；位置不完整（沒有機櫃或 U 位）就不檢查。不合法時丟 PlacementError。"""
+    if obj.rack_id is not None and obj.side_mount == "top":
+        from app.services.rack import assert_top_ok
+        await assert_top_ok(session, rack_id=obj.rack_id, face=obj.rack_face, slot=obj.rack_slot, span=obj.rack_slot_span, exclude_device_id=exclude_device_id)
+        return
     if obj.rack_id is not None and obj.side_mount:
         from app.services.rack import assert_side_ok
         obj.side_len = await assert_side_ok(session, rack_id=obj.rack_id, face=obj.rack_face, side=obj.side_mount, col=obj.side_col,

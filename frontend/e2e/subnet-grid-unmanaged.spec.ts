@@ -96,7 +96,7 @@ test("IP 清單的未納管列：內容變淡，橘色「未納管」標籤不�
   const tdOpacity = await row.locator("td").evaluateAll((tds) => tds.map((td) => getComputedStyle(td).opacity));
   expect(new Set(tdOpacity)).toEqual(new Set(["1"]));
   // 已登記的列不受影響
-  const normal = page.locator("tr", { hasText: "10.20.0.10" }).first();
+  const normal = page.locator("tr", { has: page.locator(".ip-cell-addr", { hasText: "10.20.0.10" }) }).first();
   const normalOpacity = await normal.locator(".ip-cell-addr").first().evaluate((el) => {
     let o = 1;
     for (let n: Element | null = el; n && n.tagName !== "TR"; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);

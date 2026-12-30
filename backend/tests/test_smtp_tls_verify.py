@@ -163,11 +163,10 @@ def test_env_none_mode_upgrades_too(fake_smtp, monkeypatch) -> None:
 
 async def test_verify_setting_defaults_on_and_persists(db_session, admin_user) -> None:
     from app.services import system_config as sc
-    sc._ncfg_cache.clear()
     assert (await sc.get_notification_channels(db_session))["smtp_verify_tls"] is True
     await sc.set_notification_channels(db_session, data={"smtp_verify_tls": False}, updated_by_user_id=admin_user.id)
     await db_session.commit()
-    sc._ncfg_cache.clear()
+    db_session.info.clear()
     assert (await sc.get_notification_channels(db_session))["smtp_verify_tls"] is False
 
 

@@ -42,9 +42,15 @@ test.describe("Zabbix 整合", () => {
     await expect(row).toBeVisible({ timeout: 10_000 });
 
     // 測試連線（連不到）→ 必須是可讀訊息，不可整頁爆掉
+    const tested = page.waitForResponse((r) => r.request().method() === "POST" && /\/test(\?|$)/.test(r.url()), { timeout: 60_000 });
     await row.locator("button").nth(1).click();
+    await tested;
     await expect(page.locator(".n-message, .n-modal").last()).toBeVisible({ timeout: 30_000 });
-    await page.keyboard.press("Escape");
+    // 診斷視窗有打開的動畫：確定關掉了才按下一個按鈕，不然點到的是遮罩
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".n-modal-mask")).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
 
     // 主機清單與涵蓋缺口：尚未同步也要開得起來（空狀態，不是錯誤）
     await row.locator("button").nth(2).click();

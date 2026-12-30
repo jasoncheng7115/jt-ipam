@@ -225,7 +225,7 @@ async def test_upgrading_an_existing_install_stays_on_ollama(db_session):
     悄悄改變 —— 而這個專案改變的會是「資料送去哪裡」。舊設定必須原封不動留在 Ollama。
     """
     from app.models.system_setting import SystemSetting
-    from app.services.system_config import LLM_KEY, _bust, get_llm_config
+    from app.services.system_config import LLM_KEY, get_llm_config
 
     # 模擬升級前的資料列：只有舊版寫得出來的欄位
     row = await db_session.get(SystemSetting, LLM_KEY)
@@ -238,7 +238,8 @@ async def test_upgrading_an_existing_install_stays_on_ollama(db_session):
     from sqlalchemy.orm.attributes import flag_modified
     flag_modified(row, "value")
     await db_session.flush()
-    _bust()
+    from app.services import settings_cache
+    settings_cache.drop(db_session, LLM_KEY)
 
     cfg = await get_llm_config(db_session)
     assert cfg.provider == "ollama"          # 沒有欄位＝維持自架，不是換供應商

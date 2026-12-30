@@ -15,7 +15,7 @@
  * 拖拉中只改畫面上的暫定順序，放開才送出 update:order。
  * 沒有傳 order（undefined）的用法不顯示把手，避免拖了卻存不起來。
  */
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { NButton, NPopover, NCheckbox, NIcon } from "naive-ui";
 import { Settings as SettingsIcon } from "@iconoir/vue";
@@ -60,7 +60,10 @@ function sameOrder(a: Item[], b: Item[]): boolean {
 function onPointerDown(e: PointerEvent, key: string) {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   e.preventDefault();
-  try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* 不支援就靠事件冒泡 */ }
+  // 事件掛在視窗上：拖拉時列會換位置，瀏覽器就放掉指標擷取；在兩列之間放開時按鈕收不到，會卡在拖拉中、順序也沒存
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerCancel);
   dragKey.value = key;
   draft.value = items.value.slice();
 }
@@ -88,7 +91,15 @@ function onPointerMove(e: PointerEvent) {
   if (from >= 0 && over !== from) draft.value = moveItem(draft.value, from, over);
 }
 
+function stopListening() {
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onPointerUp);
+  window.removeEventListener("pointercancel", onPointerCancel);
+}
+onBeforeUnmount(stopListening);
+
 function onPointerUp() {
+  stopListening();
   const d = draft.value;
   dragKey.value = null;
   draft.value = null;
@@ -96,6 +107,7 @@ function onPointerUp() {
 }
 
 function onPointerCancel() {
+  stopListening();
   dragKey.value = null;
   draft.value = null;
 }
@@ -141,9 +153,6 @@ function onHandleKey(e: KeyboardEvent, key: string) {
             :title="t('column_picker.drag_hint')"
             :aria-label="t('column_picker.drag_aria', { label: c.label || c.key })"
             @pointerdown="onPointerDown($event, c.key)"
-            @pointermove="onPointerMove"
-            @pointerup="onPointerUp"
-            @pointercancel="onPointerCancel"
             @keydown="onHandleKey($event, c.key)"
           >
             <n-icon :size="14"><DragHandleIcon /></n-icon>
@@ -164,7 +173,8 @@ function onHandleKey(e: KeyboardEvent, key: string) {
 </template>
 
 <style scoped>
-.col-picker { min-width: 180px; max-height: 360px; overflow-y: auto; }
+/* 視窗矮時往上彈，選單比按鈕上方的空間高就會切到畫面外；上下總有一邊至少是視窗高的一半 */
+.col-picker { min-width: 180px; max-height: min(360px, calc(50vh - 50px)); overflow-y: auto; }
 .col-picker-list { display: flex; flex-direction: column; gap: 6px; }
 .col-picker-list.is-dragging { user-select: none; cursor: grabbing; }
 .col-picker-row { display: flex; align-items: center; gap: 4px; border-radius: 4px; }

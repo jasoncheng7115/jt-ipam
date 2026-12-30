@@ -125,9 +125,9 @@ export interface DeviceMgmtLink {
 export type DeviceLifecycle = "planned" | "active" | "stock" | "retired";
 export type DeviceDue = "soon" | "expired" | "missing";
 export interface DeviceAssetFields {
-  side_mount?: "left" | "right" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
+  side_mount?: "left" | "right" | "top" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
   rack_slot?: number; rack_slot_span?: number; rack_vslot?: number; rack_vslot_span?: number; rack_ears?: boolean; on_edge?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; lifecycle?: DeviceLifecycle; asset_tag?: string | null;
-  purchased_on?: string | null; warranty_until?: string | null; support_until?: string | null;
+  purchased_on?: string | null; warranty_until?: string | null; support_until?: string | null; expires_on?: string | null; replace_months?: number | null;
 }
 export interface Device {
   /** 虛擬機還是實體機（後端依虛擬機清單推導，不是可編輯欄位） */
@@ -147,9 +147,9 @@ export interface Device {
   /** 裝置型號（/device-models）；null＝沒有連型號 */
   device_model_id?: string | null;
   /** 資產生命週期；日期是 YYYY-MM-DD */
-  side_mount?: "left" | "right" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
+  side_mount?: "left" | "right" | "top" | null; side_col?: number; side_u?: number | null; side_len?: number | null; side_flip?: boolean;
   rack_slot?: number; rack_slot_span?: number; rack_vslot?: number; rack_vslot_span?: number; rack_ears?: boolean; on_edge?: boolean; front_bezel?: boolean | null; front_layout?: string | null; rear_layout?: string | null; mgmt_address?: string | null; mgmt_links?: DeviceMgmtLink[] | null; lifecycle: DeviceLifecycle; asset_tag: string | null;
-  purchased_on: string | null; warranty_until: string | null; support_until: string | null;
+  purchased_on: string | null; warranty_until: string | null; support_until: string | null; expires_on: string | null; replace_months: number | null;
   /** 裝置群組（堆疊／HA／叢集）摘要；不在群組裡是 null */
   group?: DeviceGroupSummary | null;
   created_at: string; updated_at: string;

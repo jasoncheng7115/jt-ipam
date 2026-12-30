@@ -264,7 +264,7 @@ def test_header_and_type_aliases_match_the_ui_labels() -> None:
             "location": "devices.location", "rack": "devices.rack", "unit": "nav.customers",
             "serial": "devices.serial", "u_position": "devices.u_position", "u_size": "devices.u_size",
             "rack_face": "devices.rack_face",
-            **{k: f"devices.{k}" for k in ("lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until",
+            **{k: f"devices.{k}" for k in ("lifecycle", "asset_tag", "purchased_on", "warranty_until", "support_until", "expires_on", "replace_months",
                                           "mgmt_address")}}
     for loc in ("zh-TW", "en-US", "ja-JP"):
         d = json.loads((root / f"{loc}.json").read_text(encoding="utf-8"))

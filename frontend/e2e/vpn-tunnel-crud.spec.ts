@@ -31,6 +31,9 @@ async function pickRemote(page: Page, testId: string, text: string) {
   await sel.click();
   await sel.locator("input").fill(text);
   await page.locator(".n-base-select-option", { hasText: text }).first().click({ timeout: 10_000 });
+  // 上一個選單收起來有動畫：等選到了、選單也關了，才動下一個
+  await expect(sel).toContainText(text);
+  await expect(page.locator(".n-base-select-menu:visible")).toHaveCount(0);
 }
 
 test("VPN 通道：新增、編輯、刪除；進階頁籤同一份", async ({ page }) => {

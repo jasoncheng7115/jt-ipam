@@ -38,6 +38,9 @@ export const ORDER_SUFFIX = ":order";
 // 全局 cache(一個 SPA session 內共用一份)
 const cache = ref<Record<string, string[]>>({});
 let loaded = false;
+let fetching = false;
+/** 後端的答案還沒回來時使用者就改過的鍵：答案回來不可以蓋掉這些（網路慢時真的會發生） */
+const edited = new Set<string>();
 
 function loadSeen(): Record<string, string[]> {
   try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") ?? {}; } catch { return {}; }
@@ -68,16 +71,25 @@ async function loadCache(): Promise<void> {
     if (raw) cache.value = JSON.parse(raw) ?? {};
   } catch {}
   // 2. 再拉後端覆寫 (authoritative)
+  fetching = true;
   try {
     const { data } = await apiClient.get<{ table_columns: Record<string, string[]> | null }>(
       "/api/v1/me/preferences",
     );
     if (data?.table_columns) {
-      cache.value = data.table_columns;
+      const next = { ...data.table_columns };
+      for (const k of edited) {
+        if (k in cache.value) next[k] = cache.value[k];
+        else delete next[k];
+      }
+      cache.value = next;
       localStorage.setItem(LS_KEY, JSON.stringify(cache.value));
     }
   } catch {
     // 沒登入 / API 失敗 → 用 localStorage 版本就好
+  } finally {
+    fetching = false;
+    edited.clear();
   }
 }
 
@@ -123,6 +135,7 @@ export function useColumnPrefs(
     const filtered = keys.filter((k) => keysNow().includes(k));
     visibleKeys.value = filtered;
     cache.value[tableKey] = filtered;
+    if (fetching) edited.add(tableKey);
     markSeen(tableKey, keysNow());   // 使用者已做過明確選擇 → 之後尊重其隱藏、不再自動補
     void persist();
   }
@@ -139,6 +152,7 @@ export function useColumnPrefs(
 
   function setOrder(keys: string[]) {
     cache.value[orderKey] = cleanOrder(keys, keysNow());
+    if (fetching) edited.add(orderKey);
     void persist();
   }
 
@@ -162,6 +176,7 @@ export function useColumnPrefs(
   function reset() {
     // 「還原預設值」同時還原可見欄位與順序
     delete cache.value[orderKey];
+    if (fetching) edited.add(orderKey);
     setVisible([...defaultVisible]);
   }
 

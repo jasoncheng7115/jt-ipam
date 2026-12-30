@@ -69,6 +69,9 @@ test("沒有底圖：設定房間、自動排列、物件、多選對齊、鍵�
     await expect(plan.locator("[data-rack]")).toHaveCount(6);
     await expect(page.locator(".tray")).toContainText("機櫃都擺好了");
     // 真實比例：600 × 1000
+    // 側邊清單收起來之後頁面會捲動，等位置停下來再量
+    let y = NaN;
+    await expect.poll(async () => { const was = y; y = (await rackBox(page, names[0])).y; return y === was; }, { intervals: [200] }).toBe(true);
     const b0 = await rackBox(page, names[0]), b1 = await rackBox(page, names[1]);
     expect(b0.height / b0.width).toBeGreaterThan(1.5); expect(b0.height / b0.width).toBeLessThan(1.8);
     expect(b1.x - b0.x, "同一排緊鄰").toBeCloseTo(b0.width, -1);

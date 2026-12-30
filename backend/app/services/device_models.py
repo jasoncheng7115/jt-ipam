@@ -65,6 +65,8 @@ def library_view(e: DeviceLibraryEntry, *, full: bool = False) -> dict[str, Any]
 
 #: 型號庫把 Aruba 的設備歸在 HPE、型號以 Aruba 開頭；找的人多半從品牌找，廠牌清單上另外列一項
 SUB_BRANDS = {"Aruba": "HPE"}
+#: 型號庫的搜尋欄只有英數字；大家口頭上怎麼叫，對到哪個關鍵字
+ALIASES = {"乖乖": "snackbag", "零食": "snackbag", "スナック": "snackbag", "お菓子": "snackbag"}
 
 
 async def search_library(
@@ -76,7 +78,7 @@ async def search_library(
     沒給關鍵字就是瀏覽：照廠牌、型號排。有關鍵字時每個字都要出現（廠牌、型號、料號任一處，
     忽略大小寫與符號）；完全相同的排最前面，再來是開頭相同的。
     """
-    words = [w for w in (lib.norm(x) for x in q.split()) if w][:8]
+    words = [w for w in (lib.norm(x) or next((v for k, v in ALIASES.items() if k in x), "") for x in q.split()) if w][:8]
     if q.strip() and not words:       # 只打了符號：不是瀏覽，是找不到
         return [], 0
     stmt = select(DeviceLibraryEntry)

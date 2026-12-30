@@ -479,6 +479,29 @@ async def assert_side_ok(session: AsyncSession, *, rack_id: uuid.UUID, face: str
     return size
 
 
+def _top_range(slot: int | None, span: int | None, face: str | None) -> range:
+    """櫃頂的橫向格位，一律換成從正面看的（朝後面擺的，左右從後面看）。"""
+    r = _slot_range(slot, span)
+    return range(RACK_SLOTS - r.stop, RACK_SLOTS - r.start) if _face(face) == "rear" else r
+
+
+async def assert_top_ok(session: AsyncSession, *, rack_id: uuid.UUID, face: str | None, slot: int | None, span: int | None,
+                        exclude_device_id: uuid.UUID | None = None) -> None:
+    """放在機櫃頂端的位置合不合法。層架與 LackRack 本來就有「頂」這一層，不走這裡。"""
+    rack = await session.get(Rack, rack_id)
+    if rack is None:
+        raise RackPlacementError("機櫃不存在", code="rack_not_found")
+    if rack.kind not in SIDE_KINDS:
+        raise RackPlacementError("只有標準機櫃與工業機櫃可以選「機櫃頂端」；層架請選最上面的「頂」", code="rack_top_unsupported")
+    want = _top_range(slot, span, face)
+    if want.start < 0 or want.stop > RACK_SLOTS:
+        raise RackPlacementError(f"橫向格位超出範圍：一個 U 只有 {RACK_SLOTS} 格", code="rack_slot_out_of_range", slots=RACK_SLOTS)
+    for d in (await session.execute(select(Device).where(Device.rack_id == rack_id, Device.side_mount == "top"))).scalars():
+        have = _top_range(d.rack_slot, d.rack_slot_span, d.rack_face)
+        if d.id != exclude_device_id and want.start < have.stop and have.start < want.stop:
+            raise RackPlacementError(f"機櫃頂端的這個位置已經放了「{d.name}」；請換一格", code="rack_top_overlap", name=d.name)
+
+
 async def assert_rack_height_ok(
     session: AsyncSession, *, rack_id: uuid.UUID, new_height: int,
 ) -> None:

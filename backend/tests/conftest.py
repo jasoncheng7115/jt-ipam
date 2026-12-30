@@ -223,25 +223,3 @@ async def admin_user(db_session):  # type: ignore[no-untyped-def]
 async def auth_headers(admin_user):  # type: ignore[no-untyped-def]
     from app.services.auth import issue_access_token
     return {"Authorization": f"Bearer {issue_access_token(admin_user)}"}
-
-
-@pytest.fixture(autouse=True)
-def _reset_precedence_caches():
-    """清掉來源優先序的 in-process 60s 快取，避免測試間互相污染。
-
-    DB 交易每個測試都 rollback，但模組級快取不會 —— 前一個測試設過的順序／停用會在
-    TTL 內被後面的測試讀到（CI 機器跑得快，更容易踩到）。
-
-    ⚠️ 這裡刻意**直接 import**、不做 `getattr(..., "_cache", {})` 那種容錯：
-    快取搬家時（v0.5.209 收斂到 services/precedence）容錯寫法會安靜地什麼都不清，
-    測試就開始互相污染，而且看起來只是「某支測試偶爾失敗」。寧可 import 失敗炸掉。
-    """
-    from app.services.precedence import bust_all
-    bust_all()
-    # system_config 的設定快取（LLM／MCP、稽核轉送、通知管道）同樣是模組級 60 秒：一支測試打開對外 MCP，
-    # 緊接著的測試在 60 秒內還讀到「已開啟」（v1.0.13 推上 GitHub 後 CI 才抓到，本機那次跑得慢剛好過）
-    from app.services import system_config as _sc
-    _sc._cache.clear()
-    _sc._af_cache.clear()
-    _sc._ncfg_cache.clear()
-    yield

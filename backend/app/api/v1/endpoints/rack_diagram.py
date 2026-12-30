@@ -120,6 +120,21 @@ class RackSideDevice(StrictModel):
     photo: dict[str, Any] | None = None
 
 
+class RackTopDevice(StrictModel):
+    """放在機櫃頂端的裝置（零食包、小主機）：不佔 U 位。左右從 `rack_face` 那一面看。"""
+    device_id: uuid.UUID
+    name: str
+    type: str
+    vendor: str | None
+    model: str | None
+    primary_ip: str | None
+    rack_face: str
+    u_size: int                     # 沒選型號時的高度；有型號就照實際大小畫
+    rack_slot: int
+    rack_slot_span: int
+    photo: dict[str, Any] | None = None
+
+
 class RackReservationSlot(StrictModel):
     """圖上的預留區段（斜線）。"""
     id: uuid.UUID
@@ -169,6 +184,7 @@ class RackDiagram(StrictModel):
     face: str = "front"
     devices: list[RackDeviceSlot]
     side_devices: list[RackSideDevice] = []
+    top_devices: list[RackTopDevice] = []
     reservations: list[RackReservationSlot] = []
     conflicts: list[dict[str, Any]]    # 同一 U 被多 device 佔用 / 越界
 
@@ -285,7 +301,15 @@ async def rack_diagram(
     _limit = placeable_levels(getattr(rack, "kind", None), rack.u_height)
 
     side: list[RackSideDevice] = []
+    on_top: list[RackTopDevice] = []
     for d in devices:
+        if d.side_mount == "top" and getattr(rack, "kind", "rack") in SIDE_KINDS:
+            on_top.append(RackTopDevice(
+                device_id=d.id, name=d.name, type=d.type, vendor=d.vendor, model=d.model,
+                primary_ip=ip_map.get(d.primary_ip_id) if d.primary_ip_id else fallback_ip.get(d.id), rack_face=d.rack_face or "front",
+                u_size=d.u_size or 1, rack_slot=d.rack_slot or 0, rack_slot_span=d.rack_slot_span or RACK_SLOTS,
+                photo=photos.get(d.device_model_id) if d.device_model_id else None))
+            continue
         if d.side_mount and getattr(rack, "kind", "rack") in SIDE_KINDS:
             lo, size = d.side_u or 1, d.side_len or rack.u_height
             side.append(RackSideDevice(
@@ -406,7 +430,7 @@ async def rack_diagram(
         numbering=rack.numbering,
         face=rack.face,
         devices=slots,
-        side_devices=side,
+        side_devices=side, top_devices=on_top,
         reservations=[RackReservationSlot.model_validate(r) for r in reserved],
         conflicts=conflicts,
     )

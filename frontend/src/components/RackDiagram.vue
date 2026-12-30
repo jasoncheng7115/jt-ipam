@@ -17,8 +17,9 @@ import { useRouter } from "vue-router";
 import { NCard, NEmpty, NAlert, NSpace, NTooltip, NButton, NButtonGroup, NIcon, NDropdown, NSlider, NPopover } from "naive-ui";
 import { otherFaceHints, type FaceHint } from "@/utils/rackOtherFace";
 import { groupBrackets, hasGroups, withoutGroups, type GroupBracket, type RackGroupInfo } from "@/utils/rackGroups";
-import type { RackDeviceSlot, RackDiagram, RackReservationSlot, RackSideDevice } from "@/api/racks";
-import { hasSideChannel, sideBoxes, sideText, type SideBox } from "@/utils/sideMount";
+import type { RackDeviceSlot, RackDiagram, RackReservationSlot, RackSideDevice, RackTopDevice } from "@/api/racks";
+import { hasSideChannel, sideBoxes, sideText, topBoxes, type SideBox, type TopBox } from "@/utils/sideMount";
+import { cachedDeviceModel } from "@/api/deviceModels";
 import ModelPhoto from "@/components/ModelPhoto.vue";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
@@ -343,7 +344,8 @@ function exportData(fmt: "csv" | "xlsx" | "ods" | "md" | "txt") {
     .sort((a, b) => (b.u_position ?? 0) - (a.u_position ?? 0)
                  || (a.rack_slot ?? 0) - (b.rack_slot ?? 0))
     .map((dev: any) => ({ ...dev, slot: slotNotation(dev) }))
-    .concat((d.side_devices ?? []).map((dev) => ({ ...dev, slot: sideText(dev, t), u_position: dev.side_u, u_size: dev.side_len })));
+    .concat((d.side_devices ?? []).map((dev) => ({ ...dev, slot: sideText(dev, t), u_position: dev.side_u, u_size: dev.side_len })))
+    .concat((d.top_devices ?? []).map((dev) => ({ ...dev, slot: sideText({ ...dev, side_mount: "top" }, t), u_position: null, u_size: null })) as any[]);
   exportTable(fmt, `rack-${d.name}`, cols, rows as any, `Rack ${d.name}`);
 }
 const { exporting, run: runExport } = useExportBusy();
@@ -422,7 +424,7 @@ onMounted(() => {
     if (props.diagram) emit("measured", props.diagram.rack_id, measuredPx.value);
     autoFitMobile();
   });
-  ro.observe(wrapEl.value);
+  ro.observe(wrapEl.value, { box: "border-box" });      // 頂端有裝置時多出來的是內距：只看內容區量不到
   // 量卡片**外面**那一層：卡片是 fit-content，量它裡面等於量縮圖自己，會一輪一輪越縮越小，到 0 又跳回原尺寸
   const card = props.compact && !props.fitTo ? scrollEl.value?.closest<HTMLElement>(".rack-diagram-card") : null, outer = card?.parentElement;
   // 卡片自己的左右內距要扣掉（卡片減內容的差，縮放多少都一樣），不然圖會往右超出那麼多
@@ -482,6 +484,7 @@ const emit = defineEmits<{
   (e: "pick-reservation", id: string, rackId: string): void;
   /** 點側邊的走線空間：直立安裝 */
   (e: "pick-side", side: "left" | "right", rackId: string, face: "front" | "rear"): void;
+  (e: "pick-top", rackId: string, face: "front" | "rear"): void;
 }>();
 const hoveredId = ref<string | null>(null);   // hover 某 U → 整台裝置點亮+框線
 
@@ -583,7 +586,7 @@ const throughIds = computed(() => {
   return new Set(ds.filter((d) => (d.rack_face ?? "front") !== here && fullRow(d) && photoOf(d) && d.photo.full_depth === true
     && !Array.from({ length: d.u_size }, (_, i) => d.u_position + i).some((u) => taken.has(u))).map((d) => d.device_id as string));
 });
-const hasPhotos = computed(() => !props.compact && [...(props.diagram?.devices ?? []), ...(props.diagram?.side_devices ?? [])].some((d) => photoOf(d)));
+const hasPhotos = computed(() => !props.compact && [...(props.diagram?.devices ?? []), ...(props.diagram?.side_devices ?? []), ...(props.diagram?.top_devices ?? [])].some((d) => photoOf(d)));
 
 /** 預留的區段（這一面看得到的）：蓋在空的 U 位上，斜線底。縮圖不畫。 */
 interface PlacedReservation extends RackReservationSlot { headU: number; height: number }
@@ -794,6 +797,18 @@ const sidePlaced = computed<SideBox<RackSideDevice>[]>(() => {
   const rows = cells.value.map((c) => { const r = { u: c.u, y, h: c.px, board: c.board }; y += c.px; return r; });
   return sideBoxes(props.diagram?.side_devices ?? [], rows, sidePx.value, colPx.value, effFace.value);
 });
+/** 放在機櫃頂端的裝置：有型號就照實際大小（讀了型號才知道），框的上面要留出最高那一台的高度 */
+const topSizes = ref<Record<string, { w: number; h: number }>>({});
+watch(() => (props.diagram?.top_devices ?? []).map(photoOf).filter((id): id is string => !!id && !topSizes.value[id]), async (ids) => {
+  for (const id of new Set(ids)) {
+    const [m, f] = await Promise.all([cachedDeviceModel(id), import("@/faceplate")]);
+    if (m) topSizes.value = { ...topSizes.value, [id]: f.faceSizes(m) };
+  }
+}, { immediate: true });
+const topPlaced = computed<TopBox<RackTopDevice>[]>(() => topBoxes(props.diagram?.top_devices ?? [], colPx.value, effFace.value, (d) => topSizes.value[photoOf(d) ?? ""]));
+const headPx = computed(() => Math.ceil(Math.max(0, ...topPlaced.value.map((b) => b.h))));
+const topDrawn = (d: RackTopDevice) => !!photoOf(d) && photosOn.value && !props.compact;
+const topUploaded = (b: TopBox<RackTopDevice>) => !!(b.back ? b.d.photo?.rear : b.d.photo?.front);
 /** 整合回報的廠牌型號，跟選用的型號不同才列 */
 function reported(p: DevPart): string {
   const s = [p.vendor, p.model].filter(Boolean).join(" ").trim();
@@ -904,7 +919,7 @@ function goGroup(id: string) {
            :style="{ height: ownPx * effZoom + 'px', width: ownW * effZoom + 'px',
                      marginTop: floorPad * effZoom + 'px', '--rd-fit': String(fitZoom) }">
        <div ref="wrapEl" class="rack-wrap" :data-rack="diagram?.rack_id"
-            :style="{ transform: effZoom === 1 ? undefined : `scale(${effZoom})` }">
+            :style="{ transform: effZoom === 1 ? undefined : `scale(${effZoom})`, paddingTop: headPx ? headPx + 'px' : undefined }">
         <!-- U 編號：機櫃框外左側 gutter -->
         <div class="u-gutter" :style="topPx ? { paddingTop: 6 + topPx + 'px' } : undefined">
           <!-- 編號置中在那一列**自己的**空間（扣掉底下那片板）：機櫃最下面那一 U 底下是 75mm 的底座，
@@ -967,6 +982,29 @@ function goGroup(id: string) {
               <div v-if="s.ghost" class="rt-row"><span>{{ t("rack_diagram.other_face") }}</span></div>
             </div>
           </n-tooltip>
+          <!-- 放在機櫃頂端的裝置：立在頂板上，照實際大小 -->
+          <div v-if="topPlaced.length" class="td-lane"><div class="td-row">
+            <n-tooltip v-for="b in topPlaced" :key="b.d.device_id" trigger="hover" :delay="60" placement="right">
+              <template #trigger>
+                <div class="td" :data-dev="b.d.device_id" :class="{ 'sd-hl': isLit(b.d.device_id) || highlightId === b.d.device_id }" data-testid="rack-top-device" @click.stop="goDevice(b.d.device_id)"
+                     :style="{ left: b.x + 'px', width: b.w + 'px', height: b.h + 'px', background: topDrawn(b.d) && plateStyle === 'real' ? 'none' : colorFor(b.d.type) }"
+                     @mouseenter="hoveredId = b.d.device_id" @mouseleave="hoveredId = null">
+                  <ModelPhoto v-if="topDrawn(b.d) && topUploaded(b)" :model-id="b.d.photo!.id" :side="b.back ? 'rear' : 'front'" alt="" />
+                  <ModelFaceplate v-else-if="topDrawn(b.d)" :model-id="b.d.photo!.id" :side="b.back ? 'rear' : 'front'" :real="{ x: PX_X, y: 28 / 44.45, maxW: b.w, maxH: b.h }" no-ears hide-name />
+                  <span v-if="showNames || !topDrawn(b.d)" class="d-name" :class="{ 'd-name-photo': topDrawn(b.d) }">{{ b.d.name }}</span>
+                </div>
+              </template>
+              <div class="rack-tip">
+                <div class="rt-name">{{ b.d.name }}</div>
+                <div class="rt-row"><span>{{ t("cols.type") }}</span><b>{{ t(`devices.type_${b.d.type}`) }}</b></div>
+                <div v-if="b.d.photo?.name || b.d.model" class="rt-row"><span>{{ t("cols.model") }}</span><b>{{ b.d.photo?.name ?? b.d.model }}</b></div>
+                <div v-if="b.d.primary_ip" class="rt-row"><span>IP</span><b>{{ b.d.primary_ip }}</b></div>
+                <div class="rt-row"><span>{{ t("devices.mount_mode") }}</span><b>{{ t("devices.mount_top") }}</b></div>
+              </div>
+            </n-tooltip>
+          </div></div>
+          <button v-if="editable && sideChannel" type="button" class="td-add" :title="t('rack_diagram.place_top')" :aria-label="t('rack_diagram.place_top')" data-testid="rack-top-add"
+                  @click="diagram && emit('pick-top', diagram.rack_id, effFace)">＋</button>
           <template v-if="editable && sideChannel">
             <button v-for="k in (['left', 'right'] as const)" :key="k" type="button" class="sd-add" :class="`is-${k}`" :title="t('rack_diagram.place_side')" :aria-label="`${t('rack_diagram.place_side')} (${t(`devices.side_${k}`)})`"
                     :data-testid="`rack-side-add-${k}`" @click="diagram && emit('pick-side', k, diagram.rack_id, effFace)">＋</button>
@@ -1190,6 +1228,16 @@ function goGroup(id: string) {
 .sd-name.d-name-photo { padding: 5px 1px; }
 .sd.is-ghost { opacity: .32; }
 .sd.sd-hl::after, .sd.u-self::after { content: ""; position: absolute; inset: 0; border: 2px solid #fbbf24; border-radius: 2px; background: rgba(255, 255, 255, .1); pointer-events: none; }
+/* 機櫃頂端：軌道跟設備區同寬（沿用外框的左右內距），底部貼著頂板 */
+.td-lane { position: absolute; left: 0; right: 0; bottom: calc(100% + 2px); padding-left: inherit; padding-right: inherit; height: 0; }
+.td-row { position: relative; width: 100%; height: 0; }
+.td { position: absolute; bottom: 0; display: flex; align-items: center; justify-content: center; border-radius: 2px; cursor: pointer; color: rgba(255, 255, 255, .85); }
+.td > :deep(img), .td > :deep(svg) { position: absolute; inset: auto 0 0; margin: 0 auto; max-width: 100%; max-height: 100%; }
+.td > :deep(img) { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.td > .d-name { position: relative; max-width: 100%; }
+.td.sd-hl::after { content: ""; position: absolute; inset: 0; border: 2px solid #fbbf24; border-radius: 2px; pointer-events: none; }
+.td-add { position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: calc(4px + var(--rd-top, 0px)); padding: 0; border: 0; background: none; color: var(--primary-color, #18a058); font-size: 14px; line-height: 1; opacity: 0; cursor: pointer; }
+.td-add:hover, .td-add:focus-visible { opacity: 1; background: rgba(24, 160, 88, .16); }
 .sd-add { position: absolute; z-index: 1; top: calc(4px + var(--rd-top, 0px)); bottom: calc(4px + var(--rd-base, 0px)); width: var(--rd-side); padding: 0; border: 0; background: none; color: var(--primary-color, #18a058); font-size: 14px; opacity: 0; cursor: pointer; }
 .sd-add.is-left { left: 0; } .sd-add.is-right { right: 0; }
 .sd-add:hover, .sd-add:focus-visible { opacity: 1; background: rgba(24, 160, 88, .16); }

@@ -348,7 +348,7 @@ async def list_devices(
 ) -> Paginated[DeviceRead]:
     """裝置清單。
 
-    `due`：保固或停止支援的日期。`soon`＝90 天內到期、`expired`＝已經過了、`missing`＝兩個日期都沒填；都不含已除役。
+    `due`：保固、停止支援（90 天內）與到期日（30 天內）。`soon`＝即將到期、`expired`＝已經過了、`missing`＝三個日期都沒填；都不含已除役。
 
     `q` 是**伺服器端**搜尋（名稱／FQDN／型號／序號／資產編號／說明，以及連到這台的 IP，不分大小寫）。
     IP 只比對看得到的位址，不然搜一個看不到的 IP 就能知道它掛在哪台裝置上。
@@ -801,7 +801,7 @@ async def bulk_lifecycle(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, object]:
-    """批次設定狀態與採購日、保固、停止支援日（同一批採購的設備一次填好）。逐台檢查寫入權。"""
+    """批次設定狀態與採購日、保固、停止支援日、到期日與更換週期（同一批採購的設備一次填好）。逐台檢查寫入權。"""
     changes = payload.model_dump(exclude_unset=True, exclude={"ids"})
     if changes.get("lifecycle", "") is None:
         del changes["lifecycle"]
