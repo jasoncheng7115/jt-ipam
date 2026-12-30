@@ -298,9 +298,11 @@ jobs:
           sudo cp -r frontend/dist /opt/jt-ipam/frontend/dist
           sudo cp deploy/nginx/jt-ipam-proxy.conf /etc/nginx/snippets/jt-ipam-proxy.conf
           sudo rm -f /etc/nginx/sites-enabled/default
-          sudo cp deploy/nginx/jt-ipam.conf /etc/nginx/sites-enabled/jt-ipam
+          # 有些 GitHub 執行機自己有程式聽 127.0.0.2:443，nginx 聽 0.0.0.0:443 就會撞到（2026-12-30）：這裡只聽 127.0.0.1
+          sudo sed -E 's/listen( +)443 /listen\1127.0.0.1:443 /' deploy/nginx/jt-ipam.conf | sudo tee /etc/nginx/sites-enabled/jt-ipam >/dev/null
+          grep -q 'listen *127.0.0.1:443 ' /etc/nginx/sites-enabled/jt-ipam
           sudo nginx -t
-          # 2026-12-26 有一次設定檢查通過、重新啟動卻失敗，而且記錄裡看不到原因：先印出原因再試一次
+          # 啟動失敗時先印出原因再試一次
           sudo systemctl restart nginx || {
             sudo journalctl -u nginx --no-pager -n 30; sudo ss -ltnp
             sleep 3; sudo systemctl reset-failed nginx; sudo systemctl restart nginx
