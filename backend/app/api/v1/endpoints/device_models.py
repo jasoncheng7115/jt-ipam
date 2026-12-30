@@ -345,6 +345,15 @@ async def apply_suggestions(payload: ApplySuggestions, user: CurrentUser, reques
     return {"applied": done, "errors": errors}
 
 
+@router.get("/by-ids")
+async def models_by_ids(user: CurrentUser, session: Session,
+                        ids: Annotated[list[uuid.UUID], Query(min_length=1, max_length=100)]) -> dict[str, Any]:
+    """一次讀多個型號（一整排機櫃的設備圖）。已經刪掉的不列。"""
+    rows = list((await session.execute(select(DeviceModel).where(in_values(DeviceModel.id, set(ids))))).scalars())
+    used = await _counts(session, user, [m.id for m in rows])
+    return {"items": [_view(m, used.get(m.id, 0)) for m in rows]}
+
+
 @router.get("/{model_id}")
 async def get_model(model_id: uuid.UUID, user: CurrentUser, session: Session) -> dict[str, Any]:
     m = await _get(session, model_id)

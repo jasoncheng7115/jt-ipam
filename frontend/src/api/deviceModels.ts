@@ -178,11 +178,35 @@ export function forgetModelImage(id: string): void {
   }
 }
 
+/** 同一時間要的型號併成一個請求：一整排機櫃有上百種型號，一種一個請求會被頻率限制（429）擋下，圖就少了一大半 */
+const BATCH = 100;
+type Asked = Map<string, { ok: (m: DeviceModel | null) => void; fail: (e: unknown) => void }>;
+let queue: Asked | null = null;
+function readModel(id: string): Promise<DeviceModel | null> {
+  return new Promise((ok, fail) => {
+    if (!queue) {
+      const mine: Asked = new Map();
+      queue = mine;
+      setTimeout(() => {
+        queue = null;
+        const all = [...mine.keys()];
+        for (let i = 0; i < all.length; i += BATCH) {
+          const ids = all.slice(i, i + BATCH);
+          apiClient.get<{ items: DeviceModel[] }>(`${API}/by-ids`, { params: { ids } }).then(({ data }) => {
+            const got = new Map(data.items.map((m) => [m.id, m]));
+            for (const one of ids) mine.get(one)!.ok(got.get(one) ?? null);
+          }).catch((e) => { for (const one of ids) mine.get(one)!.fail(e); });
+        }
+      }, 0);
+    }
+    queue.set(id, { ok, fail });
+  });
+}
 /** 機櫃圖要畫設備圖：同一個型號只讀一次。改過規格後用 forgetDeviceModel 丟掉舊的 */
 const models = new Map<string, Promise<DeviceModel | null>>();
 export function cachedDeviceModel(id: string): Promise<DeviceModel | null> {
   let p = models.get(id);
-  if (!p) models.set(id, p = getDeviceModel(id).then(drawable<DeviceModel | null>).catch(() => { models.delete(id); return null; }));
+  if (!p) models.set(id, p = readModel(id).then(drawable<DeviceModel | null>).catch(() => { models.delete(id); return null; }));
   return p;
 }
 export function forgetDeviceModel(id: string): void { models.delete(id); }

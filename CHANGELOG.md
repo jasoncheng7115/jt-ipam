@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.41] - 2026-12-30
+
+### Added
+- **More Taiwanese brands in the model library**, front and rear drawn from photos of the real devices.
+  - Portwell: ANS network appliances, WEBS and PJAI industrial computers, 22 models.
+  - AEWIN: SCB network appliances, BIS, BAS and MIS servers, 32 models.
+  - IBASE: INA network appliances, AMI, ASB, CMI and EC industrial computers, 11 more models.
+
+### Fixed
+- **Many device pictures were missing when a whole row of racks was shown**: every model was read with its own request, and those above the request rate limit were left without a picture. They are now read together, and a rate-limited read is retried.
+- **A picture of your own did not fill the snack bag**: the white, grey or black background around a product photo is removed, so the print covers the whole bag. Pictures already uploaded do not have to be uploaded again.
+
 ## [1.0.40] - 2026-12-30
 
 ### Added

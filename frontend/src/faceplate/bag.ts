@@ -36,6 +36,45 @@ const FLAT: Fold[] = [[27, 22, -7, -13, 2, 1.2], [48, 22, -5, -16, 2.4, 1.4], [6
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 export interface Pixels { data: Uint8ClampedArray; width: number; height: number }
+export interface PrintArea { top: number; bottom: number; left: (y: number) => number; right: (y: number) => number }
+/**
+ * 上傳的圖裡要印的那一塊。商品照多半是一包放在白底（或灰底、黑底）上，照整張圖印會露出外圍的底色：
+ * 從四邊往內找跟角落同色、連在一起的部分當背景，剩下的逐列找左右邊，鼓出去的側邊才不會帶到底色。
+ * 滿版的圖、有色的底、底色上只有小圖案的（那是圖稿的一部分）都照整張圖。
+ */
+export function printArea({ data, width: w, height: h }: Pixels): PrintArea {
+  const whole: PrintArea = { top: 0, bottom: h, left: () => 0, right: () => w };
+  const px = (i: number) => { const t = data[i * 4 + 3] / 255; return [0, 1, 2].map((c) => data[i * 4 + c] * t + 255 * (1 - t)); };
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(px), bg = [0, 1, 2].map((c) => corners.map((q) => q[c]).sort((a, b) => a - b)[1]);
+  const far = (q: number[], tol: number) => q.some((v, c) => Math.abs(v - bg[c]) > tol);
+  if (Math.max(...bg) - Math.min(...bg) > 18 || corners.filter((q) => far(q, 24)).length > 1) return whole;
+  const out = new Uint8Array(w * h), todo: number[] = [], visit = (i: number) => { if (!out[i] && !far(px(i), 30)) { out[i] = 1; todo.push(i); } };
+  for (let x = 0; x < w; x++) { visit(x); visit((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
+  while (todo.length) { const i = todo.pop()!, x = i % w; if (x) visit(i - 1); if (x < w - 1) visit(i + 1); if (i >= w) visit(i - w); if (i < (h - 1) * w) visit(i + w); }
+  const L = new Float32Array(h), R = new Float32Array(h), run = Math.max(3, Math.round(w / 80));     // 連續這麼寬才算數，雜點與細線不算
+  for (let y = 0; y < h; y++) {
+    for (let x = 0, n = 0; x < w; x++) { n = out[y * w + x] ? 0 : n + 1; if (n === run) { L[y] = x - run + 1; break; } }
+    for (let x = w - 1, n = 0; x >= 0; x--) { n = out[y * w + x] ? 0 : n + 1; if (n === run) { R[y] = x + run; break; } }
+  }
+  const widest = Math.max(...R.map((r, y) => r - L[y])), full = (y: number) => R[y] - L[y] > widest * 0.7;
+  let top = 0, bottom = h;
+  while (top < bottom && !full(top)) top++;
+  while (bottom > top && !full(bottom - 1)) bottom--;
+  let area = 0, lo = w, hi = 0;
+  for (let y = top; y < bottom; y++) { lo = Math.min(lo, L[y]); hi = Math.max(hi, R[y]); for (let x = L[y]; x < R[y]; x++) area += out[y * w + x] ? 0 : 1; }
+  const box = (hi - lo) * (bottom - top);
+  if (box < w * h * 0.15 || area < box * 0.85) return whole;                                       // 不是一整塊的東西：不猜
+  const cut = Math.max(1, Math.round((hi - lo) * 0.012)), reach = Math.round(h * 0.02);               // 往內收一點，去掉照片邊緣的柔邊
+  top += cut; bottom -= cut;
+  /** 先取附近最靠內的那一點，再上下平均，圖案的邊才不會一列一列抖動 */
+  const edge = (e: Float32Array, pick: (...v: number[]) => number, d: number) => {
+    const near = (a: Float32Array, y: number) => a.subarray(Math.max(top, y - reach), Math.min(bottom, y + reach + 1));
+    const tight = Float32Array.from(e, (v, y) => (y < top || y >= bottom ? v : pick(...near(e, y)))), even = tight.map((v, y) => { const q = near(tight, y); return y < top || y >= bottom ? v : q.reduce((a, b) => a + b, 0) / q.length + d; });
+    return (y: number) => { const c = clamp(y, top, bottom - 1), k = Math.floor(c), n = Math.min(bottom - 1, k + 1); return even[k] + (even[n] - even[k]) * (c - k); };
+  };
+  return { top, bottom, left: edge(L, Math.max, cut), right: edge(R, Math.min, -cut) };
+}
 /**
  * 把圖壓到袋子上。`art` 是上傳的圖（任何尺寸），`mask` 是袋子的輪廓（alpha），輸出跟 `mask` 一樣大。
  * 不碰 DOM，單元測試可以直接呼叫。
@@ -75,8 +114,9 @@ export function pressPrint(art: Pixels, mask: Pixels, kind: BagKind): Uint8Clamp
         z[y * W + x] -= d * Math.exp(-off * off) * (1 - along) * Math.min(1, along * 8);
       }
   }
-  const aw = art.width, ah = art.height, want = w / (flat ? h * 2.2 : h), have = aw / ah, same = Math.abs(have / want - 1) < 0.3;
-  const cw = same || have < want ? aw : ah * want, ch = same || have > want ? ah : aw / want, ox = (aw - cw) / 2, oy = (ah - ch) / 2;   // 比例差不多就撐滿，差很多才裁
+  const aw = art.width, ah = art.height, area = printArea(art), tall = area.bottom - area.top, mid = (area.top + area.bottom) / 2, wide = area.right(mid) - area.left(mid);
+  const want = w / (flat ? h * 2.2 : h), have = wide / tall, same = Math.abs(have / want - 1) < 0.3;
+  const cw = same || have < want ? 1 : (tall * want) / wide, ch = same || have > want ? tall : wide / want, oy = area.top + (tall - ch) / 2;   // 比例差不多就撐滿，差很多才裁
   for (let y = 0; y < H; y++) {
     if (left[y] < 0) continue;
     const span = Math.max(1, right[y] - left[y]), my = y / k;
@@ -86,7 +126,8 @@ export function pressPrint(art: Pixels, mask: Pixels, kind: BagKind): Uint8Clamp
       const at = (xx: number, yy: number) => (mask.data[(yy * W + xx) * 4 + 3] > 127 ? z[yy * W + xx] : z[i]);
       const gx = (at(Math.min(W - 1, x + 1), y) - at(Math.max(0, x - 1), y)) * k * 0.5, gy = (at(x, Math.min(H - 1, y + 1)) - at(x, Math.max(0, y - 1))) * k * 0.5;
       const u = clamp((x - left[y]) / span, 0, 1), v = flat ? (my < m ? 0.45 + 0.55 * (my / m) : 1 - 0.5 * ((my - m) / (h - m))) : my / h - 0.018 * Math.sin((2 * Math.PI * my) / h);
-      const sx = clamp(ox + (u + clamp(gx, -2, 2) * 0.013) * cw, 0, aw - 1), sy = clamp(oy + (v + clamp(gy, -2, 2) * 0.01) * ch, 0, ah - 1);
+      const sy = clamp(oy + (v + clamp(gy, -2, 2) * 0.01) * ch, area.top, area.bottom - 1), l = area.left(sy), r = area.right(sy);
+      const sx = clamp(l + (0.5 + (u + clamp(gx, -2, 2) * 0.013 - 0.5) * cw) * (r - l), l, r - 1);
       const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(aw - 1, x0 + 1), y1 = Math.min(ah - 1, y0 + 1), fx = sx - x0, fy = sy - y0;
       const n = 1 / Math.sqrt(gx * gx + gy * gy + 1), lit = (gx * 0.42 + gy * 0.5 + 0.76) * n, shine = Math.max(0, (gx * 0.3 + gy * 0.36 + 0.885) * n) ** 26, shade = 0.42 + 0.72 * clamp(lit, 0, 1);
       for (let c = 0; c < 3; c++) {

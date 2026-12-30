@@ -1,4 +1,4 @@
-# revision: 2026-12-30.4 f19a8b64b61a7cc1
+# revision: 2026-12-30.5 940a416c8a86f2d9
 # jt-ipam 自己補的型號：社群型號庫沒有的常見型號。寫法見 app/services/device_library_extra.py。
 # 規格照原廠公開的規格頁；每一段開頭寫資料來源。
 # 授權：這個檔案的型號資料與 device_library_extra.py 的 FIXES 以 CC0 1.0 釋出（公眾領域），其餘程式碼是 AGPL-3.0-or-later。
@@ -7307,3 +7307,119 @@ ASRock ; Jupiter A320 ; 0 ; 1xg:LAN_1 ; 1xdc:90 ; - ; shape=mini
 ASRock ; Jupiter X300, Jupiter H310, Jupiter H410, Jupiter Q370, Jupiter H470, Jupiter Q470, Jupiter B660 ; 0 ; 1xg:LAN_1 ; 1xdc ; - ; shape=mini
 ASRock ; Jupiter H610 ; 0 ; 1xg:LAN_1 ; 1xdc:120 ; - ; shape=mini
 ASRock ; Jupiter X600, Jupiter X600 D-Sub ; 0 ; 1xm:LAN_1 ; 1xdc ; - ; shape=mini w=1
+# https://www.aewin.com/products-detail/SCB-1736/
+AEWIN ; SCB-1736 ; 1 ; 6xg:LAN_{} 2xs 2xg:MGMT_{} 1xcon ; 2xc14:300 ; - ; cards=2 w=8
+# https://www.aewin.com/products-detail/SCB-1739/
+AEWIN ; SCB-1739 ; 1 ; 6xg:LAN_{} 8xx 1xcon ; 2xc14:300 ; - ; cards=2 w=10
+# https://www.aewin.com/products-detail/SCB-1741/
+AEWIN ; SCB-1741 ; 1 ; 6xg:LAN_{} 2xs 2xg:MGMT_{} 1xcon ; 2xc14:300 ; - ; cards=2 w=10
+# https://www.aewin.com/products-detail/SCB-1742/
+AEWIN ; SCB-1742 ; 1 ; 4xm 4xg 2xs 1xcon ; 2xc14:300 ; - ; cards=2 w=10
+# https://www.aewin.com/products-detail/SCB-1750/
+AEWIN ; SCB-1750 ; 1 ; 6xg:LAN_{} 2xs 2xg:MGMT_{} 1xcon ; 2xc14:300 ; - ; cards=2 w=10
+# https://www.aewin.com/products-detail/SCB-1826/
+AEWIN ; SCB-1826 ; 1 ; 2xg:MGMT_{} 1xcon ; 2xc14:300 ; - ; cards=4 w=9
+# https://www.aewin.com/products-detail/SCB-1833/
+AEWIN ; SCB-1833 ; 1 ; 2xg:MGMT_{} 1xcon ; 1xc14:250 ; - ; cards=4 w=9
+# https://www.aewin.com/products-detail/SCB-1836/
+AEWIN ; SCB-1836 ; 1 ; 2xg:MGMT_{} 1xcon ; 1xc14:350 ; - ; cards=4 w=12
+# https://www.aewin.com/products-detail/SCB-1931/
+AEWIN ; SCB-1931 ; 1 ; 2xg:MGMT_{} 1xcon ; 2xc14:550 ; - ; cards=4 w=10
+# https://www.aewin.com/products-detail/SCB-1935/
+AEWIN ; SCB-1935 ; 1 ; 2xg:MGMT_{} 1xcon ; 2xc14:500 ; - ; cards=4 w=12
+# https://www.aewin.com/products-detail/SCB-1941/
+AEWIN ; SCB-1941 ; 1 ; 2xg:MGMT_{} 1xcon ; 2xc14:550 ; - ; cards=4 w=10
+# https://www.aewin.com/products-detail/SCB-1945/
+AEWIN ; SCB-1945 ; 1 ; 2xg:MGMT_{} 1xcon ; 2xc14:800 ; - ; cards=4
+# https://www.aewin.com/products-detail/SCB-1932/
+AEWIN ; SCB-1932 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14 ; - ; sff=2 cards=8 w=20
+# https://www.aewin.com/products-detail/SCB-1933/
+AEWIN ; SCB-1933 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14:550 ; - ; cards=8 w=19
+# https://www.aewin.com/products-detail/SCB-1937/
+AEWIN ; SCB-1937 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14:1200 ; - ; sff=2 cards=8 w=21
+# https://www.aewin.com/products-detail/SCB-1939/
+AEWIN ; SCB-1939 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14:1200 ; - ; sff=2 cards=8 w=21
+# https://www.aewin.com/products-detail/SCB-1942/
+AEWIN ; SCB-1942 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14 ; - ; sff=2 cards=8 w=21
+# https://www.aewin.com/products-detail/SCB-1943/
+AEWIN ; SCB-1943 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14 ; - ; sff=2 cards=8 w=21
+# https://www.aewin.com/products-detail/SCB-1947/
+AEWIN ; SCB-1947 ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14 ; - ; sff=2 cards=8
+# https://www.aewin.com/products-detail/SCB-7906/
+AEWIN ; SCB-7906 ; 1 ; 6xg:LAN_{} 1xcon ; 1xc14:60 ; - ; w=4.5
+# https://www.aewin.com/products-detail/SCB-7907/
+AEWIN ; SCB-7907 ; 1 ; 8xg:LAN_{} 1xcon ; 1xc14:60 ; - ; cards=1 w=4.5
+# https://www.aewin.com/products-detail/SCB-7910/
+AEWIN ; SCB-7910 ; 1 ; 6xg:LAN_{} 2xx 1xcon ; 1xc14:65 ; - ; cards=1 w=3.5
+# https://www.aewin.com/products-detail/SCB-7911/
+AEWIN ; SCB-7911 ; 1 ; 5xg:LAN_{} 1xs 1xcon ; 1xc14:65 ; - ; cards=1 w=4.5
+# https://www.aewin.com/products-detail/SCB-7912/
+AEWIN ; SCB-7912 ; 0 ; 4xg 4xm 4xs 2xx 1xcon ; 2xdc:90 ; - ; shape=desk w=2.56
+# https://www.aewin.com/products-detail/SCB-6909/
+AEWIN ; SCB-6909 ; 0 ; 4xg:LAN_{} 1xcon ; 1xdc:24 ; - ; shape=desk w=2
+# https://www.aewin.com/products-detail/SCB-6911/
+AEWIN ; SCB-6911 ; 0 ; 4xg:LAN_{} 1xs 1xcon ; 1xdc ; - ; shape=desk
+# https://www.aewin.com/products-detail/SCB-6988/
+AEWIN ; SCB-6988 ; 0 ; 5xg:LAN_{} 1xcon ; 1xdc:60 ; - ; shape=desk w=2
+# https://www.aewin.com/products-detail/SCB-6989/
+AEWIN ; SCB-6989 ; 0 ; 8xg:LAN_{} 1xcon ; 1xdc:60 ; - ; shape=desk w=2
+# https://www.aewin.com/products-detail/SCB-6995/
+AEWIN ; SCB-6995 ; 0 ; 6xg:LAN_{} 2xx 1xcon ; 1xdc:60 ; - ; shape=desk w=4
+# https://www.aewin.com/products-detail/BIS-5132-2U/
+AEWIN ; BIS-5132-2U ; 2 ; 2xt 1xg:MGMT 1xcon ; 2xc14:1600 ; - ; drives=12 sff=2 w=21
+# https://www.aewin.com/products-detail/BAS-6101B/
+AEWIN ; BAS-6101B ; 2 ; 1xg:IPMI 1xcon ; 2xc14:1600 ; - ; drives=12 sff=2 w=21
+# https://www.aewin.com/products-detail/MIS-5131A-2U2/
+AEWIN ; MIS-5131A-2U2 ; 2 ; 4xt 2xg:IPMI_{} ; 2xc14:2000 ; - ; sff=24 w=21
+# https://www.portwell.com.tw/products/ans-12000-12001/
+Portwell ; ANS-12000, ANS-12001 ; 0 ; 4xm:LAN_{} 1xs:SFP 1xcon ; 1xdc ; - ; shape=desk w=2.25
+# https://www.portwell.com.tw/products/ans-12002-12003/
+Portwell ; ANS-12002, ANS-12003 ; 0 ; 4xm:LAN_{} 1xs:SFP 1xcon ; 1xdc ; - ; shape=desk w=1.7
+# https://www.portwell.com.tw/products/ans-2121-41-42p/
+Portwell ; ANS-2142P ; 0 ; 2xg:WAN_{} 8xg:LAN_{} 1xcon ; 2xdc ; - ; shape=desk w=3.5
+# https://www.portwell.com.tw/products/ans-7a44e/
+Portwell ; ANS-7A44E ; 0 ; 6xm:LAN_{} 2xx 1xcon ; 2xdc ; - ; shape=desk
+# https://www.portwell.com.tw/products/ans-7a44g/
+Portwell ; ANS-7A42G, ANS-7A43G, ANS-7A44G ; 0 ; 6xm:LAN_{} 2xx 1xcon ; 2xdc ; - ; shape=desk
+# https://www.portwell.com.tw/products/ans-8a62-64p/
+Portwell ; ANS-8A62P, ANS-8A64P ; 0 ; 12xg:LAN_{} 1xg:WAN 2xx 1xcon ; 2xdc ; - ; shape=desk
+# https://www.portwell.com.tw/products/ans-9a44f-42f/
+Portwell ; ANS-9A42F, ANS-9A44F ; 0 ; 4xg:LAN_{} 1xg:LAN_7 1xg:LAN_8 1xs:SFP_7 1xs:SFP_8 1xx:SFP+_5 1xx:SFP+_6 1xcon ; 1xdc ; - ; shape=desk
+# https://www.portwell.com.tw/products/ans-9a44s/
+Portwell ; ANS-9A42S, ANS-9A44S ; 0 ; 4xm:LAN_{} 4xx 1xcon ; 2xdc:65 ; - ; shape=desk
+# https://www.portwell.com.tw/products/pjai-100/
+Portwell ; PJAI-100 ; 0 ; 2xg:LAN_{} ; 1xdc ; - ; shape=mini w=1.4
+# https://www.portwell.com.tw/products/webs-21i0/
+Portwell ; WEBS-21I0 ; 0 ; 1xg 1xm ; 1xdc ; - ; shape=mini w=1.4
+# https://www.portwell.com.tw/products/webs-21j0/
+Portwell ; WEBS-21J0 ; 0 ; 2xm ; 1xdc ; - ; shape=mini w=1.4
+# https://www.portwell.com.tw/products/webs-45j1/
+Portwell ; WEBS-45J1 ; 0 ; 1xg 1xm ; 1xdc ; - ; shape=mini w=5.25
+# https://www.portwell.com.tw/products/webs-45j3/
+Portwell ; WEBS-45J3 ; 0 ; 1xg 1xm ; 1xdc ; - ; shape=mini w=6.35
+# https://www.portwell.com.tw/products/webs-85h1/
+Portwell ; WEBS-85H1 ; 0 ; 3xg:LAN_{} ; 1xdc ; - ; shape=mini w=4.5
+# https://www.portwell.com.tw/products/webs-85h2/
+Portwell ; WEBS-85H2 ; 0 ; 3xg:LAN_{} ; 1xdc ; - ; shape=mini w=7
+# https://www.ibase.com.tw/en/product/category/Network_Appliances/Network_Security_Appliances/Mainstream_1U_Rackmount/INA3608
+IBASE ; INA3608 ; 1 ; 4xm 4xs 2xx 1xcon ; 2xc14:600 ; - ; cards=1 w=12.0
+# https://www.ibase.com.tw/en/product/category/Network_Appliances/Network_Security_Appliances/Mainstream_1U_Rackmount/INA3609
+IBASE ; INA3609 ; 1 ; 4xm 4xs 2xx 1xcon ; 2xc14:600 ; - ; cards=1 w=12.0
+# https://www.ibase.com.tw/en/product/category/Network_Appliances/Network_Security_Appliances/Mainstream_1U_Rackmount/INA7302
+IBASE ; INA7302 ; 1 ; 1xm:MGMT 4xg 2xt 1xcon ; 2xc14:600 ; - ; cards=1
+# https://www.ibase.com.tw/en/product/category/Network_Appliances/Network_Security_Appliances/Performance_2U_Rackmount/INA7602
+IBASE ; INA7602-SHQ ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14:1200 ; - ; drives=4 cards=4 w=21.0
+# https://www.ibase.com.tw/en/product/category/Network_Appliances/Network_Security_Appliances/Performance_2U_Rackmount/INA7605
+IBASE ; INA7605-SHQ ; 2 ; 2xg:MGMT_{} 1xcon ; 2xc14:1600 ; - ; sff=8 cards=4 w=24
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Expandable_Embedded_Systems/Expandable_Fanless_System/AMI232
+IBASE ; AMI232 ; 0 ; 4xg ; 1xdc ; - ; shape=mini w=4.9
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Expandable_Embedded_Systems/Expandable_Fanless_System/AMI240
+IBASE ; AMI240 ; 0 ; 2xm 2xg ; 1xdc ; - ; shape=mini w=4.1
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Edge_AI_Computers/AI_Computer_with_GPU_Acceleration/AMI242
+IBASE ; AMI242 ; 0 ; 2xm 2xg ; 1xdc ; - ; shape=mini w=4.9
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Compact_Embedded_Systems/Embedded_System/ASB210-953
+IBASE ; ASB210-953 ; 0 ; 2xg ; 1xdc ; - ; shape=mini w=1.5
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Expandable_Embedded_Systems/Expandable_System/CMI221-991
+IBASE ; CMI221-991 ; 0 ; 2xg ; 1xc14:250 ; - ; shape=mini
+# https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Edge_AI_Computers/Compact_AI_Computer/EC3100
+IBASE ; EC3100 ; 0 ; 2xg:LAN_{} 4xg:PoE_{} ; 1xdc ; - ; shape=mini w=3.0

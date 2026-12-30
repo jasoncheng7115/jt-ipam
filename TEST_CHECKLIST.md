@@ -3803,7 +3803,9 @@ Automated: `tests/test_device_lifecycle.py`, `test_device_import.py`, `src/utils
   - In a window 720 high, open "Columns" in the IP address list: the first row is visible and can be clicked
   - Drag a row and drop it in the gap between two rows: the order is applied and is still there after reloading
   - Change the column order right after reloading: it does not jump back
+- [ ] **Device pictures of a whole row of racks**: open a room with ten or more racks and a hundred models; every device has its picture, the developer tools show only a few `by-ids` requests and no 429 (`deviceModelsBatch.test.ts`, `clientBusy.test.ts`, `usePlateStyle.test.ts`, `test_device_models.py`); automated: `e2e/rack-room-models.spec.ts`
 - [ ] **Snack bag and top of the rack** (`test_rack_on_top.py`, `bag.test.ts`, `onTop.test.ts`, `e2e/snack-bag.spec.ts`)
+  - Upload a product photo on a white, grey or black background: the front of the bag is fully printed, with no background at the seals or sides; full-bleed artwork and pictures on a coloured background are printed whole (`bag.test.ts`)
   - Searching the library for "snack", "乖乖" or "零食" finds 40g, 52g and 80g, standing and lying flat (six models), at different sizes; the drawing has no text or logo
   - The plus sign on the roof and the device form both place a device there; the rear view is mirrored; overlaps and angle-steel shelves are refused with a reason
   - The rack moves down to make room and its lowest unit is not cut off; racks in a row stay aligned at the bottom; the page is fine at phone width

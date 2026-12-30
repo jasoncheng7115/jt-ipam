@@ -26,6 +26,13 @@ try {
   else if (localStorage.getItem("jt.rackPhotos") === "0") style.value = "off";      // 沿用舊的「隱藏照片」
 } catch { /* 隱私模式讀不到就用預設 */ }
 
+/** 一排機櫃每一座都會要：同時的只問一次，剛問過的也不再問 */
+let asked: Promise<void> | null = null;
+function readSiteAlign(): Promise<void> {
+  asked ??= getRackNameAlign().then((v) => { siteAlign.value = v; }).finally(() => { setTimeout(() => { asked = null; }, 5000); });
+  return asked;
+}
+
 export function usePlateStyle() {
   function setPlateStyle(v: PlateChoice) {
     style.value = v;
@@ -39,7 +46,7 @@ export function usePlateStyle() {
     ownAlign.value = v;
     try { localStorage.setItem(ALIGN_KEY, v); } catch { /* 忽略 */ }
   }
-  async function loadNameAlign() { siteAlign.value = await getRackNameAlign(); }
+  const loadNameAlign = readSiteAlign;
   function setShowGroups(v: boolean) {
     showGroups.value = v;
     try { localStorage.setItem(GROUPS_KEY, v ? "1" : "0"); } catch { /* 忽略 */ }

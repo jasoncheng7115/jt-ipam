@@ -15,7 +15,7 @@
  *                   `lids=plain`／`lids=mesh` 是外接槽的蓋板：素面、整片六角孔（沒寫的兩側有卡榫）
  *   零件後面加 `:名稱` 指定插孔接的是哪個埠：`rj:mgmt`、`rj:con` 是管理與主控台埠，其他的寫埠名，`rj1x2:wan1,wan2` 由上到下、由左到右，
  *   同一個孔有兩種叫法用 `+`（`rj:mgmt+eth0`）
- *   插槽      `slot3:pcie1,pcie2,pcie3`（由上到下，名稱是型號規格的 bays 代號）；另有 `ocp`（NDC、OCP、FlexLOM，`ocp70` 是 70 mm 寬）、`boss`（直立的開機碟座）、`nm`（交換器的上行模組）。
+ *   插槽      `slot3:pcie1,pcie2,pcie3`（由上到下，名稱是型號規格的 bays 代號）；另有 `ocp`（NDC、OCP、FlexLOM，`ocp70` 是 70 mm 寬）、`boss`（直立的開機碟座）、`nm`（交換器的上行模組，蓋板顏色可選，寫在代號後面 `nm:slot1#f1f1ef`）。
  *             `od3`、`fd1` 是外接槽，不寫代號就由上到下算 od1、od2、od3（要自己指定用 `od1:od2`），裝了磁碟抽取架就畫出它的托盤。
  *             有寫代號的插槽，裝了卡就把卡畫在裡面；`ocp:ocp1=rj4` 是沒記錄裝了什麼、但型號規格列了這些埠時畫的樣子
  *   指定位置  整面以 `at ` 開頭時不排版，每個零件寫 `零件@x,y`（可加 `,寬,高`），數字是占整張圖的百分比、從左上角量：機架式正面含兩側的機架耳，背面只有機箱。
@@ -141,6 +141,7 @@ function parse(full: string): Item {
   const [tok, tag] = full.split(":"), it = part(tok);
   if (tag && (TINTED.has(it.kind) || (it.kind === "dct" && tag.startsWith("#")))) return { ...it, color: tag };
   if (tag && (it.kind === "lc" || (tag.includes("#") && /^(?:rjv?|bnc|nemat?|usbv?|com|vga)$/.test(it.kind)))) { const [names, hex] = tag.split("#"); return { ...it, color: hex && `#${hex}`, tags: names ? names.toLowerCase().replace(/~/g, "/").split(",") : undefined }; }
+  if (tag && it.kind === "nm" && tag.includes("#")) { const [key, hex] = tag.split("#"); return { ...it, slots: key.toLowerCase().split(","), color: `#${hex}` }; }
   if (tag && SLOTS.has(it.kind)) return { ...it, slots: tag.toLowerCase().split(","), h: it.kind === "slot" ? -it.n : it.h };
   return tag ? { ...it, tags: tag.toLowerCase().replace(/~/g, "/").split(",") } : it;
 }
@@ -670,7 +671,7 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
       case "slotv": each((px) => { put(2, "#9da2a7", rect(px + 1, y, one - 2, hh, 1.4), METAL_EDGE); put(3, "#17191c", squares(px + 3, y + 5, one - 6, hh - 10, 2.8, 1.1)); }); break;
       case "ocp": put(2, "#9da2a7", rect(x, fy, ww, fh, 1.2), METAL_EDGE); put(3, "#17191c", squares(x + 6, fy + 2.6, ww - 12, fh - 5.2, 2.8, 1.1)); break;
       case "boss": put(2, "#b4b9be", rect(x, fy, ww, fh, 1.2), METAL_EDGE); for (const k of [0, 1]) { const q = ww / 2; put(3, "#8d9399", rect(x + k * q + 1.6, fy + 2, q - 3.2, fh - 4, 1), "#4a4f55"); put(4, "#17191c", squares(x + k * q + 3, fy + fh * 0.45, q - 6, fh * 0.4, 1.7, 0.9)); } break;
-      case "nm": face(2, x, y, ww, hh, "#d0d3d5", METAL_EDGE, 1); put(4, "#1c1e21", hex(x + 14, y + 4, ww - 28, 9, 5.2)); put(4, "#2b2e32", disc(x + 6, y + 8, 2.6) + disc(x + ww - 6, y + 8, 2.6), "#6d7278"); break;      // 空的上行模組：蓋板，兩側是手轉螺絲
+      case "nm": face(2, x, y, ww, hh, it.color ?? "#d0d3d5", METAL_EDGE, 1); put(4, "#1c1e21", hex(x + 14, y + 4, ww - 28, 9, 5.2)); put(4, "#2b2e32", disc(x + 6, y + 8, 2.6) + disc(x + ww - 6, y + 8, 2.6), "#6d7278"); break;      // 空的上行模組：蓋板，兩側是手轉螺絲
       case "stackv": socket("stack", x, fy, ww, fh); put(2, METAL, rect(x, fy, ww, fh, 0.8), METAL_EDGE); put(3, HOLE, [0, 1, 2].map((k) => rect(x + 2, fy + 3 + k * ((fh - 5) / 3), ww - 4, (fh - 5) / 3 - 2, 0.6)).join("")); put(4, "#666c73", [0, 1, 2].map((k) => rect(x + 4, fy + 2.2 + (k + 0.4) * ((fh - 5) / 3), ww - 8, 1.2)).join("")); break;
       case "grip": put(2, c.dark, rect(x + 3, y + 1, ww - 6, hh - 1, 3), "#4a4f55"); break;
       case "name": name = { x: r1(x + 2), y: r1(y + hh / 2), size: r1(Math.min(8, hh)), max: r1(ww - 4), fill: mono ? "currentColor" : it.color ?? c.text }; break;

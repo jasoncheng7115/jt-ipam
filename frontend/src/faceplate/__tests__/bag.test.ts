@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alarmColour, BAG_SIZE, bagPaths, isCutout, pressPrint, type BagKind, type Pixels } from "../bag";
+import { alarmColour, BAG_SIZE, bagPaths, isCutout, pressPrint, printArea, type BagKind, type Pixels } from "../bag";
 import { bagOf, faceSizes, isDrawn, plateOf } from "..";
 
 const model = (name: string) => ({ manufacturer: "Generic", model: name, u_height: 0, components: { ports: [], power: [], outlets: [], shape: "desk" } });
@@ -53,4 +53,34 @@ describe("零食包", () => {
     expect(alarmColour(p)).toBeNull();
   });
   it("輪廓的兩種擺法都畫得出來", () => { for (const k of ["snack", "snack-flat"] as const) expect(bagPaths(k, ...BAG_SIZE[k]).seals).toMatch(/^M/); });
+
+  /** 白底照片：中間偏左一包綠色的，兩側往外鼓，右邊留白比較多 */
+  const photo = (bg: number[], noise = 0): Pixels => {
+    const p = solid(240, 240, [...bg, 255]);
+    for (let y = 0; y < 240; y++) for (let x = 0; x < 240; x++) {
+      const side = 4 * Math.sin((Math.PI * (y - 20)) / 200);
+      if (y >= 20 && y < 220 && x >= 24 - side && x < 180 + side) p.data.set([40, 160, 70, 255], (y * 240 + x) * 4);
+      else if (noise) { const j = (y * 240 + x) * 4, d = ((x * 7 + y * 13) % (2 * noise)) - noise; for (let c = 0; c < 3; c++) p.data[j + c] += d; }
+    }
+    return p;
+  };
+  const pale = (out: Uint8ClampedArray, bag: Pixels) => { let n = 0; for (let i = 0; i < bag.data.length; i += 4) if (bag.data[i + 3] && out[i] > 0.8 * out[i + 1] && out[i + 2] > 0.8 * out[i + 1]) n++; return n; };
+  it.each([[[255, 255, 255], 0], [[242, 242, 240], 9], [[18, 18, 20], 0]] as const)("背景 %j 的照片只取那一包，整個包裝都印滿", (bg, noise) => {
+    const bag = mask("snack"), out = pressPrint(photo([...bg], noise), bag, "snack");
+    expect(pale(out, bag)).toBe(0);
+  });
+  it("去掉的只有外圍：包裝上碰不到邊的白色文字框留著", () => {
+    const p = photo([255, 255, 255]);
+    for (let y = 130; y < 190; y++) for (let x = 40; x < 160; x++) p.data.set([255, 255, 255, 255], (y * 240 + x) * 4);
+    const bag = mask("snack"), n = pale(pressPrint(p, bag, "snack"), bag);
+    expect(n).toBeGreaterThan(4000);
+  });
+  it("滿版的圖、有色的底、白底上只有小圖案的，照整張圖印", () => {
+    const whole = (p: Pixels) => { const a = printArea(p); expect([a.top, a.bottom, a.left(p.height / 2), a.right(p.height / 2)]).toEqual([0, p.height, 0, p.width]); };
+    whole(solid(60, 80, [40, 160, 70, 255]));
+    whole(photo([200, 40, 40]));
+    const logo = solid(120, 160, [255, 255, 255, 255]);
+    for (let y = 60; y < 100; y++) for (let x = 40; x < 80; x++) if ((x - 60) ** 2 + (y - 80) ** 2 < 400) logo.data.set([200, 30, 30, 255], (y * 120 + x) * 4);
+    whole(logo);
+  });
 });

@@ -620,4 +620,12 @@ describe("桌上型設備的腳墊", () => {
     expect(at("dc7")).toMatchObject({ kind: "dc", w: 7, tag: "in" });
     expect(at("din")).toMatchObject({ kind: "dc", tag: "in" });
   });
+  it("draws an uplink module cover in its own colour and keeps the slot name", () => {
+    const nm = (tag: string) => drawPlate("1U", "netwhite", `at nm@60,5,18,90:${tag}`, "front", "real");
+    expect(nm("slot1").shapes.map((q) => q.fill)).toContain("#d0d3d5");
+    const own = nm("slot1#f1f2f3");
+    expect(own.shapes.map((q) => q.fill)).toContain("#f1f2f3");
+    expect(own.shapes.map((q) => q.fill)).not.toContain("#d0d3d5");
+    expect(own.slots.map((q) => q.key)).toEqual(["slot1"]);
+  });
 });

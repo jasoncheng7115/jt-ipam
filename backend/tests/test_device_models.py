@@ -385,3 +385,21 @@ async def test_editing_a_model_keeps_its_slots(client, auth_headers, library, db
     assert r.json()["components"]["bays"] == [{"key": "ocp1", "name": "OCP1", "kind": "ocp"}]
     r = await client.patch(url, headers=auth_headers, json={"components": {"bays": [{"key": "Bad Key", "name": "x"}]}})
     assert r.status_code == 422
+
+
+async def test_many_models_are_read_in_one_request(client, auth_headers, db_session, library) -> None:
+    """一排機櫃有上百種型號：一次讀完，不要一種一個請求（會被頻率限制擋下）。"""
+    a, b = await _use(client, auth_headers, "dell-poweredger450"), await _use(client, auth_headers, "dell-poweredger750")
+    await _dev(db_session, device_model_id=uuid.UUID(a["id"]))
+    r = await client.get(f"{API}/by-ids", headers=auth_headers, params={"ids": [a["id"], b["id"], str(uuid.uuid4()), a["id"]]})
+    assert r.status_code == 200, r.text
+    got = {m["id"]: m for m in r.json()["items"]}
+    assert set(got) == {a["id"], b["id"]}
+    one = await client.get(f"{API}/{a['id']}", headers=auth_headers)
+    assert got[a["id"]] == one.json() and got[a["id"]]["device_count"] == 1
+    outsider = await _user(db_session)
+    r = await client.get(f"{API}/by-ids", headers=auth(outsider), params={"ids": [a["id"]]})
+    assert r.json()["items"][0]["device_count"] == 0
+    assert (await client.get(f"{API}/by-ids", params={"ids": [a["id"]]})).status_code == 401
+    assert (await client.get(f"{API}/by-ids", headers=auth_headers)).status_code == 422
+    assert (await client.get(f"{API}/by-ids", headers=auth_headers, params={"ids": [str(uuid.uuid4())] * 101})).status_code == 422
