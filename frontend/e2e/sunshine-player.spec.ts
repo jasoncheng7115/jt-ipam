@@ -493,6 +493,7 @@ test("傳送文字用按鍵：Linux 主機預設開，修飾鍵正確，沒有�
 
   await id(page, "sun-send-text").click();
   await id(page, "sun-text-keys").click();
+  await expect(id(page, "sun-text-keys")).toHaveAttribute("aria-checked", "false");      // 先確定切過去了再重新整理（很忙時會搶在前面）
   await page.reload();
   await phase(page, "live");
   await id(page, "sun-send-text").click();

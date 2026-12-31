@@ -628,4 +628,22 @@ describe("桌上型設備的腳墊", () => {
     expect(own.shapes.map((q) => q.fill)).not.toContain("#d0d3d5");
     expect(own.slots.map((q) => q.key)).toEqual(["slot1"]);
   });
+  it("keeps the pin holes of a narrow DB9 inside the coloured insert", () => {
+    for (const w of [10, 14, 26]) {
+      const p = drawPlate("100x50", "netblack", `at com@20,20,${w},20:nc#1c4fa8`, "front", "real"), xs = (fill: string, re: RegExp) => [...p.shapes.find((q) => q.fill === fill)!.d.matchAll(re)].map((m) => Number(m[1]));
+      const body = /^M([\d.]+) [\d.]+h([\d.]+)/.exec(p.shapes.find((q) => q.fill === "#1c4fa8")!.d)!, pins = xs("#0c0e10", /M([\d.]+) /g), left = Number(body[1]), right = left + Number(body[2]);
+      expect(Math.min(...pins)).toBeGreaterThan(left + 1);
+      expect(Math.max(...pins)).toBeLessThan(right - 2);
+    }
+  });
+  it("draws round industrial sockets: M12 X-coded for the network, four pins for the power", () => {
+    const at = (part: string) => drawPlate("150x66", "netblack", `at ${part}@30,20,20,30:lan_1`, "front", "real");
+    const net = at("xcode"), pwr = at("acode");
+    expect(net.sockets).toMatchObject([{ kind: "bnc", tag: "lan_1" }]);
+    expect(pwr.sockets).toMatchObject([{ kind: "dc", tag: "lan_1" }]);
+    const all = net.shapes.map((q) => q.d).join("");
+    expect(all).not.toBe(pwr.shapes.map((q) => q.d).join(""));
+    expect(all).not.toBe(at("bnc").shapes.map((q) => q.d).join(""));
+    expect(at("xcode2").sockets).toHaveLength(2);
+  });
 });

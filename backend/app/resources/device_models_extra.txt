@@ -1,4 +1,4 @@
-# revision: 2026-12-30.5 940a416c8a86f2d9
+# revision: 2026-12-31.2 a02e0d906cdd5e6c
 # jt-ipam 自己補的型號：社群型號庫沒有的常見型號。寫法見 app/services/device_library_extra.py。
 # 規格照原廠公開的規格頁；每一段開頭寫資料來源。
 # 授權：這個檔案的型號資料與 device_library_extra.py 的 FIXES 以 CC0 1.0 釋出（公眾領域），其餘程式碼是 AGPL-3.0-or-later。
@@ -7423,3 +7423,255 @@ IBASE ; ASB210-953 ; 0 ; 2xg ; 1xdc ; - ; shape=mini w=1.5
 IBASE ; CMI221-991 ; 0 ; 2xg ; 1xc14:250 ; - ; shape=mini
 # https://www.ibase.com.tw/en/product/category/Edge_AI_Embedded_Systems/Edge_AI_Computers/Compact_AI_Computer/EC3100
 IBASE ; EC3100 ; 0 ; 2xg:LAN_{} 4xg:PoE_{} ; 1xdc ; - ; shape=mini w=3.0
+# https://download-2.msi.com/archive/mnu_exe/server/CX171-S3066-MS-S377-v1.2-UG.pdf https://download-2.msi.com/archive/mnu_exe/server/CX171-S3066-Version-D07142026.pdf
+MSI ; CX171-S3066 ; 1 ; 1xg:BMC ; 2xc14:1500 ; - ; drives=12 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/CX271-S3066_8bays-S376-v1.3-UG.pdf
+MSI ; CX271-S3066 ; 2 ; 1xg:BMC ; 2xc20:2400 ; - ; drives=8 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/CX271-S4056-24bays-S378-v1.2-UG.pdf https://download-2.msi.com/archive/mnu_exe/server/CX271-S4056-D12042025-datasheet.pdf
+MSI ; CX271-S4056 ; 2 ; 1xg:BMC ; 2xc14:2000 ; - ; drives=24 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/CD270-S4051-X2-S381-v1.3-UG.pdf
+MSI ; CD270-S4051-X2 ; 2 ; 1xg:Node_1_BMC 1xg:Node_2_BMC ; 2xc14:2400 ; - ; drives=12 pcie=2 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S386-S3071v1.4-UG.pdf
+MSI ; CD270-S3071-X2 ; 2 ; 1xg:Node_1_BMC 1xg:Node_2_BMC ; 2xc20:2400 ; - ; drives=12 pcie=2 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S259-S1201b-v2.0.pdf
+MSI ; S1201b ; 1 ; 1xg:LAN 1xg:BMC 1xcon:Console ; 2xc14 ; - ; drives=12 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S321-S1205-1U12-v1.4-UG.pdf
+MSI ; S1205-01 ; 1 ; 1xg:BMC 1xcon:Console ; 2xc14:1300 ; - ; drives=12 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S311-S1206-1U12-v1.5-UG.pdf https://download-2.msi.com/archive/mnu_exe/server/S1206-1U-12Bay-D12292025.pdf
+MSI ; S1206-01 ; 1 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc14:1300 ; - ; drives=12 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S322-S2205-2U24-v1.4-UG.pdf
+MSI ; S2205-04 ; 2 ; 1xg:BMC 1xcon:Console ; 2xc14:1600 ; - ; drives=24 sff=4 pcie=4 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S2206-0102-v1.0.pdf https://download-2.msi.com/archive/mnu_exe/server/S2206-12Bay-D12292025.pdf
+MSI ; S2206-01 ; 2 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc14:2000 ; - ; drives=8 pcie=7 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S2206-0102-v1.0.pdf https://download-2.msi.com/archive/mnu_exe/server/S2206-12Bay-D12292025.pdf
+MSI ; S2206-02 ; 2 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc14:2000 ; - ; drives=12 pcie=7 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S2206-0304-v1.0.pdf
+MSI ; S2206-03 ; 2 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc14 ; - ; drives=24 pcie=1 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S2206-0304-v1.0.pdf
+MSI ; S2206-04 ; 2 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc14 ; - ; drives=24 pcie=3 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S362-S2301-v1.0-manual.pdf
+MSI ; S2301 ; 2 ; 2xg:LAN{} 1xg:BMC 1xcon:Console ; 2xc20:2400 ; - ; drives=16 pcie=2 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S336-S1102-01_02-v2.0-UG.pdf
+MSI ; S1102-01 ; 1 ; 2xt:LAN{} 1xg:BMC 1xde9:Serial ; 2xc14:450 ; - ; drives=4 pcie=1 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S336-S1102-01_02-v2.0-UG.pdf
+MSI ; S1102-02 ; 1 ; 2xt:LAN{} 1xg:BMC 1xde9:Serial ; 2xc14:600 ; - ; drives=4 pcie=1 psus=2
+# https://download-2.msi.com/archive/mnu_exe/server/S370-G4201-v1.0-manual.pdf
+MSI ; G4201 ; 4 ; 1xg:LAN 1xg:BMC 1xcon:Console ; 4xc14:2000 ; - ; drives=12 pcie=10 psus=4
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_R1520G6_082525.pdf https://download2.mitaccomputing.com/pub/doc/R1520G6_v1.0f_031726.pdf
+MiTAC ; R1520G6U2XD ; 1 ; 1xg:BMC ; 2xc14:1300 ; - ; drives=10 pcie=2 psus=2 w=25
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_R2520G6_082525.pdf https://download2.mitaccomputing.com/pub/doc/R2520G6_v1_Web_031425.pdf
+MiTAC ; R2520G6U2BC ; 2 ; 1xg:BMC ; 2xc14:1300 ; - ; drives=8 pcie=5 psus=2 w=26.25
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_R2520G6_082525.pdf https://download2.mitaccomputing.com/pub/doc/R2520G6_v1_Web_031425.pdf
+MiTAC ; R2520G6U2XD ; 2 ; 1xg:BMC ; 2xc14:2000 ; - ; drives=24 pcie=5 psus=2 w=26.25
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_R2520G6_082525.pdf https://download2.mitaccomputing.com/pub/doc/R2520G6_v1_Web_031425.pdf
+MiTAC ; R2520G635XD ; 2 ; 1xg:BMC ; 2xc14:2000 ; - ; drives=12 pcie=5 psus=2 w=25.67
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_R2520G6_082525.pdf https://download2.mitaccomputing.com/pub/doc/R2520G6_v1_Web_031425.pdf
+MiTAC ; R2520G635HYBD ; 2 ; 1xg:BMC ; 2xc14:2000 ; - ; drives=12 pcie=7 psus=2 w=25.67
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_M2810Z5_082525.pdf
+MiTAC ; M2810Z5D2E1XD ; 2 ; 1xg:Node_1_LAN 1xg:Node_1_BMC 1xg:Node_2_LAN 1xg:Node_2_BMC ; 2xc14:2000 ; - ; drives=8 psus=2
+# https://download1.mitaccomputing.com/pub/datasheets/DataSheet_M2810Z5_082525.pdf
+MiTAC ; M2810Z5X4E1BC ; 2 ; 1xg:Node_1_LAN 1xg:Node_1_BMC 1xg:Node_2_LAN 1xg:Node_2_BMC 1xg:Node_3_LAN 1xg:Node_3_BMC 1xg:Node_4_LAN 1xg:Node_4_BMC ; 2xc20:2700 ; - ; drives=16 pcie=4 psus=2
+# https://download2.mitaccomputing.com/pub/doc/GC68A-B7136_UG_v1.0f.pdf
+Tyan ; Thunder CX GC68A-B7136 ; 1 ; 2xt:LAN_{} 1xg:BMC 1xde9:Serial ; 2xc14:850 ; - ; drives=12 pcie=2 psus=2
+# https://download2.mitaccomputing.com/pub/doc/GC79A-B7132_UG_v1.0e.pdf
+Tyan ; Thunder CX GC79A-B7132 ; 1 ; 2xt:LAN_{} 1xg:BMC 1xcon:Console ; 2xc14:1200 ; - ; drives=12 pcie=2 psus=2 w=17.5
+# https://download2.mitaccomputing.com/pub/doc/TS65-B7120_UG_V1.0a.pdf
+Tyan ; Thunder SX TS65-B7120 ; 2 ; 2xt:LAN_{} 1xg:BMC ; 2xc14:850 ; - ; drives=12 sff=2 pcie=5 psus=2 w=17.5
+# https://download2.mitaccomputing.com/pub/doc/TS70(A)-B7136_UG_v1.0l.pdf
+Tyan ; Thunder SX TS70-B7136 ; 2 ; 2xt:LAN_{} 1xg:BMC 1xde9:Serial ; 2xc14:1200 ; - ; drives=12 sff=2 pcie=5 psus=2 w=16.5
+# https://download2.mitaccomputing.com/pub/doc/TS70(A)-B7136_UG_v1.0l.pdf
+Tyan ; Thunder SX TS70A-B7136 ; 2 ; 2xt:LAN_{} 1xg:BMC 1xde9:Serial ; 2xc14:1200 ; - ; drives=18 sff=2 pcie=5 psus=2 w=16.5
+# https://download2.mitaccomputing.com/pub/doc/TS75-B7122_UG_v1.0a.pdf
+Tyan ; Thunder HX TS75-B7122 ; 2 ; 2xt:LAN_{} 1xg:BMC ; 2xc14:1600 ; - ; drives=12 pcie=10 psus=2
+# https://download2.mitaccomputing.com/pub/doc/TS75-B8252_UG_v1.0j.pdf
+Tyan ; Transport HX TS75-B8252 ; 2 ; 2xt:LAN_{} 1xg:BMC ; 2xc14:1600 ; - ; drives=12 pcie=10 psus=2 w=19
+# https://download2.mitaccomputing.com/pub/doc/TN76A-B8242_UG_v1.0i.pdf
+Tyan ; Transport HX TN76A-B8242 ; 2 ; 2xy:SFP28_{} 1xg:BMC 1xde9:Serial ; 2xc14:1200 ; - ; drives=26 pcie=10 psus=2 w=19
+# https://download2.mitaccomputing.com/pub/doc/TN76-B7102_UG_v1.0r.pdf
+Tyan ; Thunder SX TN76-B7102 ; 2 ; 2xt:LAN_{} 1xg:BMC 1xde9:Serial ; 2xc14:1200 ; - ; drives=12 pcie=7 psus=2 w=28
+# https://www.storagereview.com/review/tyan-transport-hx-tn83-b8251-server-review https://download2.mitaccomputing.com/pub/doc/TN83-B8251_QIG_v1.1.pdf
+Tyan ; Transport HX TN83-B8251 ; 2 ; 2xt:LAN_{} 1xg:BMC ; 2xc20:2200 ; - ; drives=8 pcie=10 psus=2 w=20.3
+# https://www.storagereview.com/review/tyan-transport-hx-tn85-b8261-review
+Tyan ; Transport HX TN85-B8261 ; 2 ; 2xt:LAN_{} 1xg:BMC ; 2xc20:2700 ; - ; drives=24 pcie=6 psus=2
+# https://download2.mitaccomputing.com/pub/doc/FT83A-B7129_UG_V1.0n_Tchinese_021925.pdf
+Tyan ; Thunder HX FT83A-B7129 ; 4 ; 1xg:BMC 1xde9:Serial ; 4xc14:1600 ; - ; drives=12 pcie=10 psus=4 w=39.3
+# https://download2.mitaccomputing.com/pub/doc/FT83-B7119_UG_V1.0p.pdf
+Tyan ; Thunder HX FT83-B7119 ; 4 ; 2xt:LAN_{} 1xg:BMC 1xde9:Serial ; 4xc14:1600 ; - ; drives=12 pcie=10 psus=4 w=39.3
+# https://download2.mitaccomputing.com/pub/doc/FT77C-B7079_UG_V1.0q.pdf
+Tyan ; FT77C-B7079 ; 4 ; 2xt:LAN_{} ; 3xc14:1600 ; - ; drives=10 pcie=8 psus=3
+# https://download2.mitaccomputing.com/pub/doc/GA88-B5631_UG_V1.0q.pdf
+Tyan ; Thunder HX GA88-B5631 ; 1 ; 2xt:LAN_{} 1xg:BMC ; 2xc14:1600 ; - ; drives=2 pcie=2 psus=2 w=13.5
+# https://download2.mitaccomputing.com/pub/doc/FA100-B7118_UG_V1.0h.pdf
+Tyan ; Thunder SX FA100-B7118 ; 4 ; 1xg:BMC 1xde9:Serial ; 2xc14:1600 ; - ; drives=100 pcie=1 psus=2 w=45
+# Lanner: all figures from the maker's own data sheets (specification table + "Product I/O View"), hosted by the distributor SPHINX Computer; letters are the maker's SKUs, only SKUs whose panel is pictured are listed; cards = NIC module slots (sockets on the modules are not listed); sockets the maker lists as "by SKU" without naming the SKU (IPMI) are drawn but not listed
+# https://www.sphinxcomputer.de/produktdb/documents/6093_9780.pdf (NCA-1010) 5421_8665.pdf (NCA-1011) 5419_13093.pdf (NCA-1020) 5418_13094.pdf (NCA-1031) 5420_8664.pdf (NCA-1210)
+Lanner ; NCA-1010 ; 0 ; 3xg 1xcon ; 1xdc:36 ; - ; shape=desk w=0.5
+Lanner ; NCA-1011 ; 0 ; 5xg:Port_{} 1xcon ; 1xdc:36 ; - ; shape=desk w=1.2
+Lanner ; NCA-1020 ; 0 ; 3xg 1xcon ; 1xdc:36 ; - ; shape=desk w=0.5
+Lanner ; NCA-1031E ; 0 ; 6xg:Port_{} 1xcon ; 1xdc:36 ; - ; shape=desk w=1.2
+Lanner ; NCA-1210 ; 0 ; 4xg 1xcon ; 1xdc:36 ; - ; shape=desk w=1
+# https://marketplace.intel.com/file-asset/a5Y3b00000178cBEAQ_a5b3b000000YQmPAAW (NCA-1040)
+Lanner ; NCA-1040A ; 0 ; 4xg 1xcon ; 1xdc:60 ; - ; shape=desk w=0.9
+# https://www.sphinxcomputer.de/produktdb/documents/5415_13095.pdf (NCA-1510; adapter 36 or 60 W by SKU)
+Lanner ; NCA-1510B ; 0 ; 4xg 2xs 1xusbmini ; 1xdc ; - ; shape=desk w=1.2
+# https://www.sphinxcomputer.de/zeige_produkt.php?produkt_id=7362 (NCA-1513, specification and order table) .../produktdb/documents/7361_13101.pdf (NCA-1515) 7570_16536.pdf (NCA-1516, second DC jack optional) 5417_8662.pdf (NCA-1611, second adapter optional; power = both DC jacks)
+Lanner ; NCA-1513A, NCA-1513B ; 0 ; 6xg:Port_{} 1xcon ; 1xdc:40 ; - ; shape=desk w=1.2
+Lanner ; NCA-1515A, NCA-1515B, NCA-1515E ; 0 ; 2xs:Port_{} 6xg:Port_{} 1xg:LOM 1xcon ; 1xdc:60 ; - ; shape=desk w=1.2
+Lanner ; NCA-1516 ; 0 ; 2xx:Port_{} 6xg:Port_{} 1xcon ; 1xdc:60 ; - ; shape=desk w=1.2
+Lanner ; NCA-1611A, NCA-1611C ; 0 ; 6xg 2xs 2xx 1xg:LOM 1xcon ; 2xdc:90 ; - ; shape=desk w=3
+Lanner ; NCA-1611B, NCA-1611D ; 0 ; 6xg 2xs 2xx 1xcon ; 2xdc:90 ; - ; shape=desk w=3
+# https://www.sphinxcomputer.de/produktdb/documents/5361_13075.pdf (NCA-2510) 5513_14823.pdf (NCA-2512) 7360_14451.pdf (NCA-2513)
+Lanner ; NCA-2510A, NCA-2510B ; 1 ; 1xg:MGMT 4xg:Port_{} 4xx:Port_{} 1xcon ; 1xc14:150 ; - ; cards=1 w=4.4
+Lanner ; NCA-2512A, NCA-2512B ; 1 ; 1xg:MGMT 4xg:Port_{} 4xx:Port_{} 1xcon ; 2xc14:300 ; - ; cards=1 psus=2 w=7.03
+Lanner ; NCA-2513A, NCA-2513B ; 1 ; 8xg:Port_{} 1xcon ; 1xc14:150 ; - ; cards=1 w=4.4
+# https://www.sphinxcomputer.de/produktdb/documents/5366_14824.pdf (NCA-4010) 5512_13073.pdf (NCA-4012, one of the 16 sockets doubles as LOM) 5422_13072.pdf (NCA-4020) 5367_13986.pdf (NCA-4210) 7356_13187.pdf (NCA-4220)
+Lanner ; NCA-4010A ; 1 ; 16xg 2xx 1xcon ; 1xc14:220 ; - ; cards=1 w=7.5
+Lanner ; NCA-4012A ; 1 ; 16xg 2xx 1xcon ; 2xc14:300 ; - ; cards=1 psus=2 w=7.24
+Lanner ; NCA-4020A, NCA-4020B, NCA-4020C, NCA-4020D ; 1 ; 10xg 4xx 1xg:LOM 1xcon ; 2xc14:600 ; - ; fans=3 psus=2 w=7.9
+Lanner ; NCA-4210B ; 1 ; 6xg 2xs 1xcon ; 1xc14:220 ; - ; cards=1 w=7.5
+Lanner ; NCA-4210C ; 1 ; 14xg 2xs 1xcon ; 1xc14:220 ; - ; cards=1 w=7.5
+Lanner ; NCA-4220A, NCA-4220B ; 1 ; 8xg 1xcon ; 1xc14:220 ; - ; cards=1 w=7.5
+# https://marketplace.intel.com/file-asset/a5Y3b000000ukApEAI_a5b3b000000PdrEAAS (NCA-4240; the sheet prints 19.3 kg, implausible for this size, so no weight)
+Lanner ; NCA-4240A, NCA-4240B ; 1 ; 1xg:MGMT 8xm:Port_{} 1xcon ; 1xc14:220 ; - ; cards=1
+# https://www.sphinxcomputer.de/produktdb/documents/5365_8584.pdf (NCA-5210) 7355_14825.pdf (NCA-5520, wattage "TBD") 7354_13988.pdf (NCA-5710)
+Lanner ; NCA-5210B ; 1 ; 1xg:MGMT 12xg 4xs 1xcon ; 2xc14:300 ; - ; cards=2 fans=4 psus=2 w=15
+Lanner ; NCA-5210C ; 1 ; 1xg:MGMT 1xcon ; 2xc14:300 ; - ; cards=4 fans=4 psus=2 w=15
+Lanner ; NCA-5520B ; 1 ; 4xg:Port_{} 1xcon 1xusbmini ; 2xc14 ; - ; cards=4 fans=4 psus=2 w=16.5
+Lanner ; NCA-5710A ; 1 ; 4xg:Port_{} 1xcon 1xusbmini ; 2xc14:850 ; - ; cards=4 fans=6 psus=2 w=12
+Lanner ; NCA-5710B ; 1 ; 4xg:Port_{} 1xg:IPMI 1xcon 1xusbmini ; 2xc14:850 ; - ; cards=4 fans=6 psus=2 w=12
+# https://www.sphinxcomputer.de/produktdb/documents/5363_14452.pdf (NCA-6210) 7636_14827.pdf (NCA-6520)
+Lanner ; NCA-6210A ; 2 ; 2xg:MGMT_{} 1xcon 1xusbmini ; 2xc14:850 ; - ; drives=2 cards=8 fans=4 psus=2 w=24
+Lanner ; NCA-6520A ; 2 ; 2xg:Port_{} 1xg:LOM 1xcon ; 2xc14:850 ; - ; drives=2 cards=8 fans=4 psus=2 w=19.3
+Lanner ; NCA-6520B ; 2 ; 2xg:Port_{} 1xg:LOM 1xcon ; 2xc14:1300 ; - ; drives=2 cards=8 fans=4 psus=2 w=19.3
+# https://www.epsglobal.com/Media-Library/EPSGlobal/Products/files/edgecore/NCA-4030.pdf and NCA-4035.pdf (maker's data sheets at an authorised distributor; NCA-4035: version with 4 SFP+ and two supplies as pictured, it also exists with 2 SFP28 or one 350 W supply)
+Lanner ; NCA-4030A ; 1 ; 5xg 4xx 1xg:LOM 1xcon ; 2xc14:450 ; - ; cards=2 fans=3 psus=2 w=9.4
+Lanner ; NCA-4035A ; 1 ; 10xg 4xx 1xcon ; 2xc14:300 ; - ; cards=1 fans=4 psus=2 w=8.6
+# https://www.sphinxcomputer.de/produktdb/documents/5370_8589.pdf (UP-2010) 5155_7762.pdf (NCI-200, 12-48 V DC terminal; the second DB9 is optional)
+Lanner ; UP-2010 ; 1 ; 24xg 2xx 1xg:MGMT 1xcon ; 1xc14:500 ; - ; fans=2 w=8.2
+Lanner ; NCI-200A ; 0 ; 4xg 2xs 1xde9 ; 1xdc ; - ; shape=desk w=2
+# https://www.sphinxcomputer.de/produktdb/documents/4739_13083.pdf (LEC-6032C) 7357_13084.pdf (LEC-6032E) 7359_13088.pdf (LEC-6041): industrial DIN rail firewalls; the DC terminal is on the top
+Lanner ; LEC-6032C ; 0 ; 5xg:LAN_{} 2xs 1xde9 ; 1xdc ; - ; shape=din w=1
+Lanner ; LEC-6032E ; 0 ; 6xg:LAN_{} ; 1xdc ; - ; shape=din w=1.25
+Lanner ; LEC-6041A ; 0 ; 5xg:LAN_{} 2xs ; 1xdc ; - ; shape=din w=1.6
+# https://www.wiwynn.com/hubfs/22200375/Datasheet-SV328R_211104_internal.pdf (specification table and photos on p.2; supply wattage not in the table; the OCP NIC 3.0 slot's sockets are not listed)
+Wiwynn ; SV328R ; 2 ; 1xg:BMC 1xde9:COM ; 2xc14 ; - ; sff=24 pcie=8 fans=6 psus=2 w=14.47
+# https://csi.pl/wp-content/uploads/2022/04/FWS-2271-2.pdf
+AAEON ; FWS-2271 ; 0 ; 6xg:LAN{} 1xcon ; 1xdc:40 ; - ; shape=mini
+# https://cdn.shopify.com/s/files/1/1913/0443/files/FWS-2275.pdf
+AAEON ; FWS-2275 ; 0 ; 3xg:LAN{} 1xusbmicro 1xde9 ; 1xdc:40 ; - ; shape=mini
+# https://cdn.shopify.com/s/files/1/1913/0443/files/FWS-2277.pdf
+AAEON ; FWS-2277 ; 0 ; 2xg:LAN{} ; 1xdc:24 ; - ; shape=mini
+# https://cdn.shopify.com/s/files/1/1913/0443/files/FWS-2280.pdf
+AAEON ; FWS-2280 ; 0 ; 4xg:LAN{} 1xs:SFP 1xcon ; 2xdc:40 ; - ; shape=mini
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-2290.pdf
+AAEON ; FWS-2290 ; 0 ; 4xm:LAN{} 1xcon ; 1xdc:40 ; - ; shape=mini
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-2360.pdf
+AAEON ; FWS-2360 ; 0 ; 6xg:LAN{} 1xcon ; 1xdc ; - ; shape=mini
+# https://cdn.shopify.com/s/files/1/1913/0443/files/FWS-2365.pdf
+AAEON ; FWS-2365 ; 0 ; 6xg:LAN{} 2xx:SFP+{} 1xcon ; 1xdc ; - ; shape=desk
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-2370.pdf
+AAEON ; FWS-2370 ; 0 ; 4xm:LAN{} 4xg:LAN{} 4xx:SFP+{} 1xcon ; 2xdc:60 ; - ; shape=desk
+# https://csi.pl/wp-content/uploads/2022/04/FWS-7360-2.pdf
+AAEON ; FWS-7360 ; 1 ; 5xg:LAN{} 2xx:SFP+{} 1xcon ; 1xc14:150 ; - ; cards=1 pcie=1 fans=1
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-7370.pdf
+AAEON ; FWS-7370 ; 1 ; 4xm:LAN{} 4xg:LAN{} 4xx:SFP+{} 1xcon ; 1xc14:200 ; - ; half cards=1 fans=2
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-7541.pdf
+AAEON ; FWS-7541 ; 1 ; 12xg:LAN{} 4xx:SFP+{} 1xcon ; 1xc14:220 ; - ; half cards=1 fans=1
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-7830.pdf
+AAEON ; FWS-7830 ; 1 ; 2xg:LAN{} 1xcon ; 1xc14:220 ; - ; cards=3 pcie=2 fans=3
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-7850.pdf
+AAEON ; FWS-7850 ; 1 ; 2xx:SFP+{} 1xcon ; 2xc14:300 ; - ; cards=3 pcie=1 fans=4 psus=2
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/FWS-8600.pdf
+AAEON ; FWS-8600 ; 2 ; 2xg:LAN{} 1xcon ; 2xc14:600 ; - ; drives=4 cards=4 pcie=2 fans=5 psus=2
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/BOXER-6643-TGU.pdf
+AAEON ; BOXER-6643-TGU ; 0 ; 1xm 1xg 2xde9 ; 1xdc ; - ; shape=mini w=1.5
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/BOXER-6645-ADS.pdf
+AAEON ; BOXER-6645-ADS ; 0 ; 3xg 1xm 6xde9 ; 1xdc ; - ; shape=mini w=4.3
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/BOXER-6647-MTH.pdf
+AAEON ; BOXER-6647-MTH ; 0 ; 2xm 1xg 2xde9 ; 1xdc ; - ; shape=mini w=2.4
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/BOXER-6711-ADN.pdf
+AAEON ; BOXER-6711-ADN ; 0 ; 2xm 3xde9 ; 1xdc ; - ; shape=din w=1.09
+# https://newdata.aaeon.com.tw/DOWNLOAD/2014%20datasheet/Systems/BOXER-8621AI.pdf
+AAEON ; BOXER-8621AI ; 0 ; 1xg 1xde9 ; 1xdc ; - ; shape=mini w=0.7
+# https://newdata.aaeon.com.tw/DOWNLOAD/2014%20datasheet/Systems/BOXER-8651AI.pdf
+AAEON ; BOXER-8651AI ; 0 ; 1xg 1xde9 ; 1xdc ; - ; shape=mini w=0.7
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/BOXER-8641AI.pdf
+AAEON ; BOXER-8641AI ; 0 ; 2xg 2xde9 ; 1xdc ; - ; shape=mini w=2.5
+# https://newdata.aaeon.com.tw/DOWNLOAD/2014%20datasheet/Systems/BOXER-8653AI.pdf
+AAEON ; BOXER-8653AI ; 0 ; 1xg:LAN 4xg:PoE{} 1xde9 ; 1xdc ; - ; shape=mini w=2.5
+# https://newdata.aaeon.com.tw/DOWNLOAD/2014%20datasheet/Systems/UP%20Xtreme%20i12%20Edge.pdf
+AAEON ; UP Xtreme i12 Edge ; 0 ; 1xm 1xg 1xde9:COM3 1xde9:COM4 ; 1xdc ; - ; shape=mini w=1.34
+# https://data-us.aaeon.com/DOWNLOAD/2014%20datasheet/Systems/UP%20Xtreme%20i14%20Edge.pdf
+AAEON ; UP Xtreme i14 Edge ; 0 ; 1xm 1xg 1xde9:COM3 1xde9:COM4 ; 1xdc ; - ; shape=mini w=1.34
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_ARES-2000-Series_DS.pdf
+ARBOR Technology ; ARES-2000-LAN ; 0 ; 3xm:LAN{} 1xcon:COM ; 1xdc ; - ; shape=mini w=1.1
+ARBOR Technology ; ARES-2000-CAN, ARES-2000-JC1 ; 0 ; 2xm:LAN{} 1xcon:COM ; 1xdc ; - ; shape=mini w=1.1
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_ARES-2100-Series_DS.pdf
+ARBOR Technology ; ARES-2100-304-LAN ; 0 ; 3xm:LAN{} 1xcon:COM ; 1xdc ; - ; shape=mini w=1.1
+ARBOR Technology ; ARES-2100-304-CAN ; 0 ; 2xm:LAN{} 1xcon:COM ; 1xdc ; - ; shape=mini w=1.1
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_ARES-1990-Series_DS.pdf
+ARBOR Technology ; ARES-1990-LAN ; 0 ; 4xm:LAN{} 2xde9 ; 1xdc:90 ; - ; shape=mini w=2
+# https://www.arbor-technology.com/storage/media/docs/Datasheet/Industrial_Automation/ARES-1980%20Datasheet_20221019.pdf
+ARBOR Technology ; ARES-1980 ; 0 ; 2xg:PoE{} 1xm:LAN 4xde9 ; 1xdc ; - ; shape=mini w=3.7
+# https://www.arbor-technology.com/storage/media/docs/Datasheet/Industrial_Automation/ARES-5310_Datasheet_EN_20211210.pdf
+ARBOR Technology ; ARES-5310-E3950P ; 0 ; 1xg:LAN 2xg:PoE{} 4xde9 ; 1xdc ; - ; shape=din w=1.7
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_FPC-8210_DS.pdf
+ARBOR Technology ; FPC-8210 ; 0 ; 3xm 4xde9 ; 1xdc ; - ; shape=mini w=4.2
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_FPC-9207S-P6-G1_DS.pdf
+ARBOR Technology ; FPC-9207S-P6-G1 ; 0 ; 2xm 2xg 6xg:PoE{} 2xde9 ; 1xdc ; - ; shape=mini w=7 pcie=2
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_AEC-2001_DS_.pdf
+ARBOR Technology ; AEC-2001 ; 0 ; 1xg ; 1xdc ; - ; shape=mini w=1.25
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_AEC-6X00_Series_DS.pdf
+ARBOR Technology ; AEC-6100-32, AEC-6100-64 ; 0 ; 2xg:LAN{} 2xde9 1xusbmicro ; 1xdc ; - ; shape=mini w=3.8
+# https://partnerzone.arbor-technology.com/Doc/Datasheet/ARBOR_IEC-6700_DS_.pdf
+ARBOR Technology ; IEC-6700 ; 0 ; 2xm:LAN{} 1xde9 ; 1xdc ; - ; shape=mini w=0.515
+# https://www.sintrones.com/product/sbox-2602/ and https://www.sintrones.com/wp-content/uploads/2025/11/SBOX-2602_Datasheet_251105-2.pdf (LAN 1 is the 2.5G port, both are printed on the panel; the third DB9 is DIO, or COM3 as an option)
+Sintrones ; SBOX-2602 ; 0 ; 1xm:LAN_1 1xg:LAN_2 2xde9:COM{} ; 1xdc ; - ; shape=mini w=1.6
+# https://www.sintrones.com/product/sbox-2622/ and https://www.sintrones.com/wp-content/uploads/2025/11/SBOX-2622_Datasheet_251105-3.pdf
+Sintrones ; SBOX-2622 ; 0 ; 1xm:LAN_1 1xg:LAN_2 4xde9:COM{} ; 1xdc ; - ; shape=mini w=1.75
+# https://www.sintrones.com/product/vbox-3121-nx/ and https://www.sintrones.com/wp-content/uploads/2023/11/VBOX-3121-NX_Datasheet_20231127.pdf
+Sintrones ; VBOX-3121-NX ; 0 ; 1xg:LAN_1 1xg:LAN_2 2xde9:COM{} ; 1xdc ; - ; shape=mini w=1.43
+# https://www.sintrones.com/product/sbox-2625/ and https://www.sintrones.com/wp-content/uploads/2026/08/SBOX-2625_Datasheet.pdf (2S = two COM and one DIO, 3S = three COM)
+Sintrones ; SBOX-2625, SBOX-2625-2S ; 0 ; 2xm:ETH{} 2xde9:COM{} ; 1xdc ; - ; shape=mini w=1.2
+Sintrones ; SBOX-2625-3S ; 0 ; 2xm:ETH{} 3xde9:COM{} ; 1xdc ; - ; shape=mini w=1.2
+# https://www.sintrones.com/product/vbox-3630/ and https://www.sintrones.com/wp-content/uploads/2025/06/VBOX-3630P_Datasheet_20250623.pdf (P = PoE, M12X = M12 X-coded LAN sockets and M12 power inlet, 3 COM)
+Sintrones ; VBOX-3630, VBOX-3630P ; 0 ; 1xm:LAN_1 1xg:LAN_2 1xg:LAN_3 1xg:LAN_4 4xde9:COM{} ; 1xdc ; - ; shape=mini w=2.5 sff=2
+Sintrones ; VBOX-3630-M12X, VBOX-3630P-M12X ; 0 ; 1xm:LAN_1 1xg:LAN_2 1xg:LAN_3 1xg:LAN_4 3xde9:COM{} ; 1xdc ; - ; shape=mini sff=2
+# https://www.sintrones.com/product/vbox-3630r-m12x/ and https://www.sintrones.com/wp-content/uploads/2025/06/VBOX-3630R-M12X_Datasheet_20250617-1.pdf
+Sintrones ; VBOX-3630R-M12X, VBOX-3630RP-M12X ; 0 ; 1xm:LAN_1 1xg:LAN_2 1xg:LAN_3 1xg:LAN_4 4xde9:COM{} ; 1xdc ; - ; shape=mini w=3.8 sff=2
+# https://www.sintrones.com/product/vbox-3631-m12x/ and https://www.sintrones.com/wp-content/uploads/2026/06/VBOX-3631-M12X_Datasheet_260602.pdf (preliminary: weight TBD; the DB9 printed CAN1/COM3 and CAN2/COM4 are CAN on this product and not listed)
+Sintrones ; VBOX-3631 ; 0 ; 1xm:ETH1 1xg:ETH2 1xg:ETH3 1xg:ETH4 1xg:ETH5 2xde9:COM{} ; 1xdc ; - ; shape=mini
+Sintrones ; VBOX-3631-M12X ; 0 ; 1xm:ETH1 1xg:ETH2 1xg:ETH3 2xde9:COM{} ; 1xdc ; - ; shape=mini
+# https://www.sintrones.com/product/vbox-3650p-m12x/ and https://www.sintrones.com/wp-content/uploads/2026/12/VBOX-3650P-M12X_Datasheet_261202.pdf (RJ45 model; port 4 is the 2.5G one)
+Sintrones ; VBOX-3650, VBOX-3650P ; 0 ; 1xg:LAN_1 1xg:LAN_2 1xg:LAN_3 1xm:LAN_4 4xde9:COM{} ; 1xdc ; - ; shape=mini w=2.56
+# https://www.sintrones.com/product/vbox-3132-series/ and https://www.sintrones.com/wp-content/uploads/2026/03/VBOX-3132_Datasheet_260320.pdf . COM2 of the 65 mm high models is on the left side of the case and is not listed here.
+Sintrones ; VBOX-3132P-M12X ; 0 ; 1xm:ETH1 1xg:ETH2 1xg:ETH3 1xg:ETH4 1xg:ETH5 2xde9:COM{} ; 1xdc ; - ; shape=mini w=1.79
+Sintrones ; VBOX-3132P ; 0 ; 1xm:ETH1 1xg:ETH2 1xg:ETH3 1xg:ETH4 1xg:ETH5 1xde9:COM1 1xde9:COM3 ; 1xdc ; - ; shape=mini w=1.5
+Sintrones ; VBOX-3132-D25-M12X ; 0 ; 2xm:ETH{} 1xde9:COM1 ; 1xdc ; - ; shape=mini
+Sintrones ; VBOX-3132-D25 ; 0 ; 2xm:ETH{} 1xde9:COM3 1xde9:COM4 ; 1xdc ; - ; shape=mini
+# https://www.sintrones.com/product/abox-5211p/ and https://www.sintrones.com/wp-content/uploads/2025/03/ABOX-5211P-Series_Datasheet_20250303.pdf (P = PoE)
+Sintrones ; ABOX-5211, ABOX-5211P ; 0 ; 8xg:LAN_{} 4xde9:COM{} ; 1xdc ; - ; shape=desk w=3.68 sff=1
+# https://www.sintrones.com/product/ebox-7000/ and https://www.sintrones.com/wp-content/uploads/2023/06/EBOX-7000_Datasheet_20220117.pdf (P = PoE)
+Sintrones ; EBOX-7000, EBOX-7000P ; 0 ; 6xg:LAN_{} 4xde9:COM{} ; 1xdc ; - ; shape=desk w=7.6 sff=2
+# https://www.sintrones.com/product/rbox-1000-m12x/ and https://www.sintrones.com.tw/wp-content/uploads/2024/01/RBOX-1000-M12X-i7_20240116.pdf
+Sintrones ; RBOX-1000-M12X ; 1 ; 6xg:LAN_{} ; 1xdc ; - ; sff=2 w=2.5
+# https://www.sintrones.com/product/rbox-1001-m12x-series/ and https://www.sintrones.com/wp-content/uploads/2025/10/RBOX-1001-M12X_Datasheet_251031-1.pdf (1U plate is an option)
+Sintrones ; RBOX-1001-M12X ; 0 ; 2xm:ETH{} 2xde9:COM{} ; 1xdc ; - ; shape=mini w=2.28
+# https://www.sintrones.com/product/ibox-500/ and https://www.sintrones.com/wp-content/uploads/2024/10/IBOX-500_Datasheet_20241018.pdf
+Sintrones ; IBOX-500 ; 0 ; 2xg:LAN{} 2xde9:COM{} ; 1xdc ; - ; shape=mini w=1
+# https://www.sintrones.com/product/ibox-601-g2-edge-ai-computer/ and https://www.sintrones.com/wp-content/uploads/2026/06/IBOX-601-G2_Manual_20260526.pdf (ETH1 is the 2.5G port)
+Sintrones ; IBOX-601-G2 ; 0 ; 1xm:ETH1 1xg:ETH2 1xde9:COM ; 1xdc ; - ; shape=mini
+# https://www.sintrones.com/product/ibox-602p-ip66-edge-ai-computer/ and https://www.sintrones.com/wp-content/uploads/2026/06/IBOX-602P-IP66_Manual_20260526.pdf (ETH1 is the 2.5G port; COM is an M8 socket)
+Sintrones ; IBOX-602P-IP66 ; 0 ; 1xm:ETH1 1xg:ETH2 ; 1xdc ; - ; shape=mini w=1.78
+# https://www.sintrones.com/product/ibox-604-g2/ and https://www.sintrones.com/wp-content/uploads/2026/06/IBOX-604-G2_Manual_20260624.pdf (ETH2 is the 2.5G port; the DB9 are on the side)
+Sintrones ; IBOX-604-G2 ; 0 ; 1xg:ETH1 1xm:ETH2 ; 1xdc ; - ; shape=mini
+# https://www.winmate.com/en/Product/IAD7T-RK2U (2U rack, 550 W AC supply, two hot swap 2.5" bays behind the front door)
+Winmate ; IAD7T-RK2U ; 2 ; 2xm:LAN{} ; 1xc14 ; - ; sff=2 w=7.8
+# https://www.winmate.com/en/Product/IE32SB3-101 and https://www.winmate.com/en/Product/IE32SB3-101AI (HDMI optional; LAN jacks carry no number)
+Winmate ; IE32SB3-101, IE32SB3-101AI ; 0 ; 2xm:LAN{} 1xde9:COM ; 1xdc ; - ; shape=mini w=1.1
+# https://www.winmate.com/en/Product/IE32SB3-101-6L (2 x 2.5G + 4 x 1G; LAN jacks carry no number)
+Winmate ; IE32SB3-101-6L ; 0 ; 2xm:LAN{} 4xg:LAN{} 1xde9:COM ; 1xdc ; - ; shape=mini w=1.3
+# https://www.winmate.com/en/Product/EACIEK20 (one layer version; LAN jacks carry no number)
+Winmate ; EACIEK20 ; 0 ; 2xm:LAN{} ; 1xdc ; - ; shape=mini w=0.4
+# https://www.winmate.com/en/Product/EACIL20 (one layer version; LAN jacks carry no number)
+Winmate ; EACIL20 ; 0 ; 2xg:LAN{} ; 1xdc ; - ; shape=mini w=0.4

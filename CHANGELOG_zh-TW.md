@@ -4,6 +4,28 @@
 [Keep a Changelog](https://keepachangelog.com/)；版本對應
 `frontend/package.json` / `backend/app/version.py`。
 
+## [1.0.42] - 2026-12-31
+
+### 新增
+- **型號庫補上五個台灣品牌的更多型號**，正面與背面都是依實機照片畫的。
+  - 微星（MSI）：1U、2U、4U 機架伺服器與多節點伺服器，17 款。
+  - 神達（MiTAC）：R1520G6、R2520G6、M2810Z5 伺服器，7 款。
+  - 泰安（Tyan）：Thunder 與 Transport 伺服器，16 款。
+  - 立端科技（Lanner）：NCA 網路設備、LEC 與 NCI 工業防火牆，50 款。
+  - 緯穎（Wiwynn）：SV328R 伺服器。
+- **型號庫加入四個新的台灣品牌**，正面與背面依實機照片畫，少數沒有照片的一面依原廠規格書的線圖。
+  - 研揚（AAEON）：FWS 網路設備、BOXER 無風扇與 AI 主機、UP Xtreme，24 款。
+  - 磐儀（ARBOR Technology）：ARES、AEC、FPC、IEC 工業與邊緣 AI 電腦，14 款。
+  - 鑫創電子（Sintrones）：ABOX、VBOX、SBOX、EBOX、RBOX、IBOX 車載與軌道電腦，30 款。
+  - 融程電訊（Winmate）：2U 機架電腦與無風扇工業電腦，6 款。
+- 設備圖可以畫 M12 圓形網路接頭與四針圓形電源接頭，軌道與車載設備看起來跟實機一樣。
+
+### 變更
+- 型號庫只打一個「乖」字也找得到零食包，不必打完整個詞。
+
+### 修正
+- 設備圖上比較窄的 DB9 序列埠，針孔不再跑到接頭外面。
+
 ## [1.0.41] - 2026-12-30
 
 ### 新增

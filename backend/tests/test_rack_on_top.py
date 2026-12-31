@@ -75,7 +75,7 @@ def test_embedded_picture_draws_it_above_the_roof():
     assert "bag" in svg
 
 
-@pytest.mark.parametrize("q", ["乖乖", "綠色乖乖", "零食", "スナック", "お菓子", "snack"])
+@pytest.mark.parametrize("q", ["乖", "乖乖", "綠色乖乖", "零食", "スナック", "お菓子", "snack"])
 async def test_the_snack_bag_is_found_by_what_people_call_it(db_session, q):
     await lib.ensure_bundled(db_session)
     rows, total = await search_library(db_session, q)

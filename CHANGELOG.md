@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.42] - 2026-12-31
+
+### Added
+- **More models of five Taiwanese brands in the model library**, front and rear drawn from photos of the real devices.
+  - MSI: 1U, 2U and 4U rack servers and multi-node servers, 17 models.
+  - MiTAC: R1520G6, R2520G6 and M2810Z5 servers, 7 models.
+  - Tyan: Thunder and Transport servers, 16 models.
+  - Lanner: NCA network appliances, LEC and NCI industrial firewalls, 50 models.
+  - Wiwynn: SV328R server.
+- **Four new Taiwanese brands in the model library**, front and rear drawn from photos of the real devices; the few sides without a photo follow the maker's data sheet drawing.
+  - AAEON: FWS network appliances, BOXER fanless and AI computers, UP Xtreme, 24 models.
+  - ARBOR Technology: ARES, AEC, FPC and IEC industrial and edge AI computers, 14 models.
+  - Sintrones: ABOX, VBOX, SBOX, EBOX, RBOX and IBOX in-vehicle and railway computers, 30 models.
+  - Winmate: 2U rack computer and fanless industrial computers, 6 models.
+- Device pictures can show round M12 network sockets and four-pin round power sockets, so railway and in-vehicle devices look like the real ones.
+
+### Changed
+- Model library: the snack bags are found with the single character 「乖」, so results appear while typing.
+
+### Fixed
+- The pin holes of a narrow DB9 serial port in a device picture no longer lie outside the connector.
+
 ## [1.0.41] - 2026-12-30
 
 ### Added

@@ -66,7 +66,7 @@ def library_view(e: DeviceLibraryEntry, *, full: bool = False) -> dict[str, Any]
 #: 型號庫把 Aruba 的設備歸在 HPE、型號以 Aruba 開頭；找的人多半從品牌找，廠牌清單上另外列一項
 SUB_BRANDS = {"Aruba": "HPE"}
 #: 型號庫的搜尋欄只有英數字；大家口頭上怎麼叫，對到哪個關鍵字
-ALIASES = {"乖乖": "snackbag", "零食": "snackbag", "スナック": "snackbag", "お菓子": "snackbag"}
+ALIASES = {"乖": "snackbag", "零食": "snackbag", "スナック": "snackbag", "お菓子": "snackbag"}
 
 
 async def search_library(
