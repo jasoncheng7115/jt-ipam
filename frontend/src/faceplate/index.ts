@@ -20,19 +20,20 @@ const ALL = parseCatalog(COMMON);
 export const ENTRIES = ALL.filter((e) => e.size);
 /** 只寫了正面磁碟槽或背面的型號 */
 export const FACES = ALL.filter((e) => !e.size);
-let find = finder(ENTRIES), faceOf = finder(FACES);
+/** 每一份檔各有自己的索引：再載入別的廠牌時，已經好的不必重建 */
+const indexOf = (own: Entry[]) => ({ size: finder([...ENTRIES, ...own.filter((e) => e.size)]), face: finder([...FACES, ...own.filter((e) => !e.size)]) });
+const SHARED = indexOf([]), byFile = new Map<string, typeof SHARED>();
+const indexFor = (name: string) => byFile.get(WORDS[wordOf(name)]) ?? SHARED;
+const find = (name: string) => indexFor(name).size(name), faceOf = (name: string) => indexFor(name).face(name);
 /** 打包後描述依廠牌分檔：畫某個廠牌的型號、看它的尺寸或配置以前要先載入（開發與測試一次就有整份） */
-const PARTS = COMMON.split("\n").filter((l) => l.startsWith("@")).join("\n"), done = new Set<string>(), coming = new Map<string, Promise<void>>();
-export const platesReady = (maker: string): boolean => { const id = WORDS[wordOf(maker)]; return !id || done.has(id); };
+const PARTS = COMMON.split("\n").filter((l) => l.startsWith("@")).join("\n"), coming = new Map<string, Promise<void>>();
+export const platesReady = (maker: string): boolean => { const id = WORDS[wordOf(maker)]; return !id || byFile.has(id); };
 export function loadPlates(maker: string): Promise<void> {
   const id = WORDS[wordOf(maker)];
-  if (!id || done.has(id)) return Promise.resolve();
+  if (!id || byFile.has(id)) return Promise.resolve();
   let p = coming.get(id);
   if (!p) {
-    p = FILES[id]().then(({ default: text }) => {
-      for (const e of parseCatalog(`${PARTS}\n${text}`)) (e.size ? ENTRIES : FACES).push(e);
-      find = finder(ENTRIES); faceOf = finder(FACES); plates.clear(); done.add(id);
-    }).finally(() => coming.delete(id));                                                       // 載入失敗（斷線）下次再試
+    p = FILES[id]().then(({ default: text }) => { byFile.set(id, indexOf(parseCatalog(`${PARTS}\n${text}`))); }).finally(() => coming.delete(id));   // 載入失敗（斷線）下次再試
     coming.set(id, p);
   }
   return p;

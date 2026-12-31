@@ -36,6 +36,7 @@ test("推送到設備：新增、帳密不外露、刪除", async ({ page, reque
   await page.getByTestId("certpush-new").click();
   await page.getByTestId("certpush-name").locator("input").fill(`${tag}-fg`);
   await page.getByTestId("certpush-cert").click();
+  await page.getByTestId("certpush-cert").locator("input").fill(tag);       // 憑證很多：先打字篩選
   await page.locator(".n-base-select-option", { hasText: `${tag}-cert` }).click();
   await page.getByTestId("certpush-url").locator("input").fill("https://192.0.2.1:8443");
   await page.getByTestId("certpush-key").locator("input").fill("secret-token-should-not-show");

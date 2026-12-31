@@ -161,8 +161,8 @@ const feedCols = computed<DataTableColumns<Feed>>(() => autoSort<Feed>([
 <style scoped>
 .hint { font-size: 12px; opacity: .7; }
 .pf-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 12px; }
-.pf-tile { padding: 10px 12px; border-radius: 6px; background: rgba(127, 127, 127, .08); }
-.pf-k { font-size: 12.5px; opacity: .8; }
+.pf-tile { padding: 10px; border-radius: 6px; background: rgba(127, 127, 127, .08); }
+.pf-k { font-size: 12px; opacity: .8; }
 .pf-v { font-size: 22px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
 .pf-sec { font-weight: 600; margin: 12px 0 6px; }
 </style>

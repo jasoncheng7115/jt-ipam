@@ -1,6 +1,7 @@
 /** 匯出設備圖：機櫃與單一裝置的 SVG、PNG、draw.io 都帶畫面上的圖，位置一樣。自己建資料、跑完刪掉。 */
 import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin", PASS = process.env.E2E_ADMIN_PASS || "";
 test.skip(!PASS, "需要 E2E_ADMIN_PASS");
@@ -29,7 +30,7 @@ test("機櫃與裝置的匯出帶設備圖", async ({ page, request }) => {
   await clean();
   try {
     const slug = (await get("/device-models/library?q=PowerEdge R760")).items.find((x: { model: string }) => x.model === "PowerEdge R760").slug, dm = (await post("/device-models/from-library", { slug })).id;
-    const rack = await post("/racks", { name: RACK, location_id: (await get("/locations?page_size=5")).items[0].id, u_height: 12, width_mm: 600 });
+    const rack = await post("/racks", { name: RACK, location_id: await ownRoom(get, post, "plate-export"), u_height: 12, width_mm: 600 });
     const a = await post("/devices", { name: A, type: "server", vendor: "Dell", model: "PowerEdge R760", device_model_id: dm, rack_id: rack.id, u_position: 4, u_size: 2 });
     await post("/devices", { name: B, type: "server", rack_id: rack.id, u_position: 9, u_size: 1 });
     await page.goto("/login");

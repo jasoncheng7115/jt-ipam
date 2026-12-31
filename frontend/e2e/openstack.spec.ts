@@ -120,6 +120,7 @@ test("子網路對應：待對應標出來、選了就存；CubeCOS 節點不顯
     headers: { Authorization: `Bearer ${sessionStorage.getItem("access_token")}` } })).json()).items
     .find((x: { cidr: string }) => x.cidr === "10.20.0.0/24").id);
   await pending.getByTestId("os-map-select").click();
+  await page.keyboard.type("10.20.0.0");
   await page.locator(".n-base-select-option", { hasText: "10.20.0.0/24" }).first().click();
   await expect.poll(() => m.mapped.length).toBe(1);
   expect(m.mapped[0]).toEqual({ row: "s-pend", mapped_subnet_id: subnetId });

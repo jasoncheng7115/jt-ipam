@@ -11150,7 +11150,7 @@
       "feeds_not_proven_independent": "不同迴路只代表迴路不同，不代表上游 UPS / 配電盤彼此獨立。",
       "whole_feed_fails": "以整條迴路為單位計算，包含所有機櫃與未入櫃的裝置。"
     },
-    "lost": "失去供電的已知負載",
+    "lost": "失去供電負載",
     "lost_unknown": "另有 {n} 台負載未填",
     "survivors_title": "存活迴路失效後的負載",
     "no_survivors": "受影響的裝置沒有接在其他迴路上。",

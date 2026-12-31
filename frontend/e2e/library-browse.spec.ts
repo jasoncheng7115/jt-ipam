@@ -14,7 +14,8 @@ test("瀏覽、一次加入多個、編輯裝置時選用、切換畫法", async
   const headers = { Authorization: `Bearer ${(await r.json()).access_token}` };
   const get = async (u: string) => (await page.request.get(`/api/v1${u}`, { headers })).json();
   test.skip(!(await get("/device-models/library/status")).installed, "沒有匯入型號庫");
-  const want = ["DS220+", "RS1221+"];
+  // 這兩款別的測試不會用到：同時間被加進來就勾不了
+  const want = ["DS1522+", "RS822+"];
   const drop = async () => { for (const m of (await get("/device-models?q=synology&page_size=500")).items) if (want.includes(m.model)) await page.request.delete(`/api/v1/device-models/${m.id}`, { headers }); };
   await drop();
   await page.goto("/login");
@@ -50,7 +51,7 @@ test("瀏覽、一次加入多個、編輯裝置時選用、切換畫法", async
   await page.locator(".n-dropdown-option", { hasText: "單色線稿" }).click();
   await expect(table.getByTestId("faceplate").first().locator("path").first()).toHaveAttribute("stroke", "currentColor");
   await shot(page, "lb-models-line");
-  await table.locator("tr", { hasText: "RS1221+" }).getByTestId("dm-edit").click();
+  await table.locator("tr", { hasText: "RS822+" }).getByTestId("dm-edit").click();
   await page.locator(".dm-photos").scrollIntoViewIfNeeded();
   await shot(page, "lb-edit");
   await page.keyboard.press("Escape");
@@ -73,8 +74,14 @@ test("機櫃圖上的設備圖", async ({ page }) => {
   await expect(page).not.toHaveURL(/\/login/);
   const r = await page.request.post("/api/v1/auth/login", { data: { username: USER, password: PASS, realm: "local" } });
   const headers = { Authorization: `Bearer ${(await r.json()).access_token}` };
-  const rack = (await (await page.request.get("/api/v1/racks?page_size=500", { headers })).json()).items.find((x: { name: string }) => x.name === "rp-a");
-  test.skip(!rack, "沒有測試資料");
+  // 自己的機櫃與裝置：共用的 rp-a 會被 rack-models-space 暫時拿掉型號，同時跑就沒有圖（2026-12-31）
+  const get = async (u: string) => (await page.request.get(`/api/v1${u}`, { headers })).json();
+  const post = async (u: string, data: object) => { const x = await page.request.post(`/api/v1${u}`, { headers, data }); expect(x.ok(), `${u} ${await x.text()}`).toBe(true); return x.json(); };
+  test.skip(!(await get("/device-models/library/status")).installed, "沒有匯入型號庫");
+  const model = await post("/device-models/from-library", { slug: (await get(`/device-models/library?q=${encodeURIComponent("PowerEdge R750")}&page_size=5`)).items[0].slug });
+  const name = `lb-rack-${Date.now()}`, loc = await post("/locations", { name }), rack = await post("/racks", { name, u_height: 24, location_id: loc.id });
+  const dev = await post("/devices", { name, type: "server", device_model_id: model.id, rack_id: rack.id, u_position: 3, u_size: 2, rack_face: "front" });
+  try {
   await page.goto(`/racks?rack=${rack.id}`);
   await expect(page.locator(".d-photo").first()).toBeVisible();
   await shot(page, "lb-rack");
@@ -87,4 +94,5 @@ test("機櫃圖上的設備圖", async ({ page }) => {
   await page.getByTestId("dm-add").click();
   await expect(page.getByTestId("dlb-table")).toBeVisible();
   await shot(page, "lb-mobile");
+  } finally { for (const u of [`/devices/${dev.id}`, `/racks/${rack.id}`, `/locations/${loc.id}`]) await page.request.delete(`/api/v1${u}`, { headers }); }
 });

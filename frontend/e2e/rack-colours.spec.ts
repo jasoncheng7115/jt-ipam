@@ -3,6 +3,7 @@
  * 自己建資料、跑完刪掉。截圖存到 E2E_SHOT_DIR（沒設就放 test-results）。
  */
 import { test, expect, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin";
 const PASS = process.env.E2E_ADMIN_PASS || "";
@@ -32,7 +33,7 @@ test("機櫃顏色、隱藏名稱、瀏覽視窗、自動偵測", async ({ page,
   };
   test.skip(!(await get("/device-models/library/status")).installed, "型號庫沒有匯入");
   await clean();
-  const loc = (await get("/locations?page_size=5")).items[0].id;
+  const loc = await ownRoom(get, post, "rack-colours");
   const racks: { id: string; name: string }[] = [];
   const hit = (await get(`/device-models/library?q=${encodeURIComponent("Synology RS1221+")}&page_size=5`)).items[0];
   const dm = await post("/device-models/from-library", { slug: hit.slug });

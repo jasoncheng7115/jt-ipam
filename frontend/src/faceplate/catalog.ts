@@ -34,7 +34,8 @@ export function finder(entries: Entry[]): (name: string) => Entry | null {
   entries.forEach((e, i) => {
     if (!e.match) return;
     const head = e.name.slice(0, e.name.search(/[*{]/)).toLowerCase().replace(/\s+/g, " "), word = head.includes(" ") ? head.slice(0, head.indexOf(" ")) : null;
-    if (word === null) loose.push({ e, i, head }); else byWord.set(word, [...(byWord.get(word) ?? []), { e, i, head }]);
+    const same = word === null ? loose : byWord.get(word);
+    if (same) same.push({ e, i, head }); else byWord.set(word!, [{ e, i, head }]);
   });
   const globsFor = (k: string) => [...loose, ...(byWord.get(k.split(" ", 1)[0]) ?? [])].filter((g) => k.startsWith(g.head) && g.e.match!.test(k)).sort((a, b) => a.i - b.i).map((g) => g.e);
   for (const e of entries) if (!e.match) { const k = keyOf(e.name), same = exact.get(k); if (same) same.push(e); else exact.set(k, [e]); }

@@ -1,5 +1,6 @@
 /** 層架同一層上下疊放：編輯裝置選「疊在哪一台上面」，照實際尺寸貼在它上面；只改別的欄位時位置不變。自己建資料、跑完刪掉。 */
 import { test, expect } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin", PASS = process.env.E2E_ADMIN_PASS || "", DIR = process.env.E2E_SHOT_DIR || "test-results";
 test.skip(!PASS, "需要 E2E_ADMIN_PASS");
@@ -21,7 +22,7 @@ test("疊在另一台上面：貼齊、存得住、太高會擋", async ({ page,
   test.skip(!(await get("/device-models/library/status")).installed, "型號庫沒有匯入");
   await clean();
   try {
-    const rack = await post("/racks", { name: NAME, location_id: (await get("/locations?page_size=5")).items[0].id, kind: "angle_shelf", u_height: 2, width_mm: 1200, depth_mm: 450, row_height_mm: 374 });
+    const rack = await post("/racks", { name: NAME, location_id: await ownRoom(get, post, "shelf-stacking"), kind: "angle_shelf", u_height: 2, width_mm: 1200, depth_mm: 450, row_height_mm: 374 });
     const add = async (name: string, slug: string, rest: object) => { const m = await post("/device-models/from-library", { slug }); return (await post("/devices", { name, type: "storage", vendor: m.manufacturer, model: m.model, rack_id: rack.id, u_size: 1, device_model_id: m.id, ...rest })).id as string; };
     const das = await add("stk-das", "jt-qnap-tl-d800s", { u_position: 1, rack_slot: 20, rack_slot_span: 17 });
     const nas = await add("stk-nas", "qnap-ts-464", { u_position: 1, rack_slot: 0, rack_slot_span: 9 });

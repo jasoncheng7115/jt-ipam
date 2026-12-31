@@ -1,5 +1,6 @@
 /** 可拆的前蓋板：照型號預設、裝置上可以改、機櫃圖可以全部或單台打開。自己建資料、跑完刪掉。 */
 import { test, expect, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin", PASS = process.env.E2E_ADMIN_PASS || "", DIR = process.env.E2E_SHOT_DIR || "test-results";
 test.skip(!PASS, "需要 E2E_ADMIN_PASS");
@@ -34,7 +35,7 @@ test("前蓋板：預設、裝置設定、整櫃與單台切換", async ({ page,
   test.skip(!(await get("/device-models/library/status")).installed, "型號庫沒有匯入");
   await clean();
   try {
-    const rack = await post("/racks", { name: "bz-demo", location_id: (await get("/locations?page_size=5")).items[0].id, u_height: 22, width_mm: 600 });
+    const rack = await post("/racks", { name: "bz-demo", location_id: await ownRoom(get, post, "rack-bezels"), u_height: 22, width_mm: 600 });
     for (const [name, vendor, model, u, type, bezel] of DEV) {
       const hit = (await get(`/device-models/library?q=${encodeURIComponent(`${vendor} ${model}`)}&page_size=50`)).items.find((x: { model: string }) => x.model === model);
       expect(hit, `${vendor} ${model}`).toBeTruthy();

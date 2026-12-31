@@ -3,6 +3,7 @@
  * 自己建資料、跑完刪掉。截圖存到 E2E_SHOT_DIR（沒設就放 test-results）。
  */
 import { test, expect, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin";
 const PASS = process.env.E2E_ADMIN_PASS || "";
@@ -43,7 +44,7 @@ test("機架耳、機箱寬度與背板", async ({ page, request }) => {
   };
   test.skip(!(await get("/device-models/library/status")).installed, "型號庫沒有匯入");
   await clean();
-  const rack = await post("/racks", { name: "fp-demo", location_id: (await get("/locations?page_size=5")).items[0].id, u_height: 24, width_mm: 600 });
+  const rack = await post("/racks", { name: "fp-demo", location_id: await ownRoom(get, post, "rack-faceplates"), u_height: 24, width_mm: 600 });
   const ids: Record<string, string> = {};
   for (const [name, vendor, model, u, type, ears] of DEV) {
     const hit = (await get(`/device-models/library?q=${encodeURIComponent(`${vendor} ${model}`)}&page_size=50`)).items.find((x: { model: string }) => x.model === model);

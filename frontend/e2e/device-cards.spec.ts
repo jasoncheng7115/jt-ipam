@@ -1,5 +1,6 @@
 /** 擴充卡：安裝、對應現有埠、換槽、更換、拆下（有線與沒線），以及快速自訂與機櫃圖。自己建資料、跑完刪掉。 */
 import { test, expect, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 const USER = process.env.E2E_ADMIN_USER || "admin", PASS = process.env.E2E_ADMIN_PASS || "", DIR = process.env.E2E_SHOT_DIR || "";
 test.skip(!PASS, "需要 E2E_ADMIN_PASS");
@@ -31,7 +32,7 @@ test("擴充卡：安裝、對應、換槽、更換、拆下", async ({ page, re
   const shot = async (n: string, full = false) => { if (DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${DIR}/cards-${n}.png`, fullPage: full }); } };
   await clean();
   try {
-    const rack = await post("/racks", { name: RACK, location_id: (await get("/locations?page_size=5")).items[0].id, u_height: 12, width_mm: 600 });
+    const rack = await post("/racks", { name: RACK, location_id: await ownRoom(get, post, "device-cards"), u_height: 12, width_mm: 600 });
     const host = await post("/devices", { name: HOST, type: "server", vendor: "Dell", model: "PowerEdge R740", device_model_id: await model("Dell PowerEdge R740"), rack_id: rack.id, u_position: 4, u_size: 2, rack_face: "rear" });
     const c9300 = await post("/devices", { name: C9300, type: "switch", vendor: "Cisco", model: "Catalyst 9300-48P", device_model_id: await model("Cisco Catalyst 9300-48P"), rack_id: rack.id, u_position: 8, u_size: 1 });
     const sw = await post("/devices", { name: SW, type: "switch" });

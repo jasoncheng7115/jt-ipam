@@ -81,6 +81,7 @@ test("電路詳細資料：舊欄位轉成 WAN 關聯、新增聯絡人、裝置
     await page.goto(`/devices/${dev.id}`);
     await page.getByTestId("device-lease-edit").click();
     await page.getByTestId("device-lease-circuit").click();
+    await page.keyboard.type(`WAN-${tag}`);
     await page.locator(".n-base-select-option", { hasText: `WAN-${tag}` }).click();
     // 選了電路，供應商自動帶出
     await expect(page.getByTestId("device-lease-provider")).toContainText(`ISP-${tag}`);

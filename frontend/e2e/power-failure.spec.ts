@@ -105,6 +105,22 @@ test("迴路失效模擬：機櫃卡與電力頁", async ({ page }) => {
     await expect(dr.getByTestId("pf-lost")).toContainText("1,200 W");
     await expect(dr).toContainText("受影響的裝置沒有接在其他迴路上");
     await page.screenshot({ path: "test-results/power-failure-both.png" });
+
+    // 3. 五張卡片的標題在三種語言都只有一行（2026-12-31 最右邊那張換行，數字跟別張對不齊）
+    for (const lang of ["en-US", "ja-JP", "zh-TW"]) {
+      // 語言存在帳號偏好裡：只改這個分頁讀到的回應，不動共用的 admin
+      await page.unroute("**/api/v1/me/preferences");
+      await page.route("**/api/v1/me/preferences", async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), locale: lang } }); });
+      await page.evaluate((v) => localStorage.setItem("locale", v), lang);
+      await page.goto(`/racks?rack=${rack.id}`);
+      await rc.getByTestId("rack-power-feeds").locator("tr", { hasText: `e2e-pfp-${u} / A` }).getByRole("button").click();
+      await expect(dr.getByTestId("pf-lost")).toContainText("200 W", { timeout: 15_000 });
+      const lines = await dr.locator(".pf-k").evaluateAll((els) => els.map((e) => { const r = document.createRange(); r.selectNodeContents(e); return `${e.textContent}：${new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size}`; }));
+      await dr.getByTestId("power-failure-counts").screenshot({ path: `test-results/power-failure-tiles-${lang}.png` });
+      expect(lines.filter((x) => !x.endsWith("：1")), lang).toEqual([]);
+      expect(lines).toHaveLength(5);
+      expect(lines[4]).toContain({ "en-US": "Load losing power", "ja-JP": "給電停止の負荷", "zh-TW": "失去供電負載" }[lang]);
+    }
   } finally {
     for (const id of devices) await call(page, "DELETE", `/api/v1/devices/${id}`);
     for (const id of outlets) await call(page, "DELETE", `/api/v1/power-outlets/${id}`);

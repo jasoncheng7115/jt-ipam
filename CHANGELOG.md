@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.43] - 2026-12-31
+
+### Changed
+- Device pictures load faster on racks with many brands: each brand has its own index, so loading another brand no longer rebuilds everything.
+
+### Fixed
+- Feed failure simulation: the title of the last card wrapped to two lines and pushed its number down; it is now “Load losing power”.
+
 ## [1.0.42] - 2026-12-31
 
 ### Added

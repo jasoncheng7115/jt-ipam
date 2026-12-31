@@ -11150,7 +11150,7 @@
       "feeds_not_proven_independent": "Different feeds are only different circuits; that does not prove their upstream UPS or panels are independent.",
       "whole_feed_fails": "Calculated per whole feed, including every rack and unracked devices."
     },
-    "lost": "Known load losing power",
+    "lost": "Load losing power",
     "lost_unknown": "plus {n} devices with no load set",
     "survivors_title": "Surviving feeds after the failure",
     "no_survivors": "None of the affected devices is connected to another feed.",

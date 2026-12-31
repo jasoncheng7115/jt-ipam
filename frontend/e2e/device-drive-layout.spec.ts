@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { ownRoom } from "./helpers/ownRoom";
 
 /** 裝置頁的設備圖：每台有型號的裝置都有；伺服器可選硬碟配置；右上的機櫃縮圖整張放得下 */
 const PASS = process.env.E2E_ADMIN_PASS || "", USER = process.env.E2E_ADMIN_USER || "admin", DIR = process.env.E2E_SHOT_DIR || "", RACK = "layout-e2e";
@@ -26,7 +27,7 @@ test("裝置頁：設備圖、硬碟配置、機櫃縮圖", async ({ page, reque
   const shot = async (n: string, full = true) => { if (DIR) { await page.waitForTimeout(500); await page.screenshot({ path: `${DIR}/layout-${n}.png`, fullPage: full }); } };
   await clean();
   try {
-    const rack = await post("/racks", { name: RACK, location_id: (await get("/locations?page_size=5")).items[0].id, u_height: 16, width_mm: 800 });
+    const rack = await post("/racks", { name: RACK, location_id: await ownRoom(get, post, "device-drive-layout"), u_height: 16, width_mm: 800 });
     const host = await post("/devices", { name: "layout-e2e-srv", type: "server", vendor: "Dell", model: "PowerEdge R750", device_model_id: await model("Dell PowerEdge R750"), rack_id: rack.id, u_position: 4, u_size: 2, rack_face: "front" });
     const fw = await post("/devices", { name: "layout-e2e-fw", type: "firewall", vendor: "Fortinet", model: "FortiGate 100E", device_model_id: await model("Fortinet FortiGate 100E"), rack_id: rack.id, u_position: 8, u_size: 1, rack_face: "front" });
     await login(page);

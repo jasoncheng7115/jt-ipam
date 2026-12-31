@@ -41,7 +41,7 @@ async function api(page: import("@playwright/test").Page, method: string, path: 
   }, { method, path, body });
 }
 
-test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", async ({ page }) => {
+test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", async ({ page, request }) => {
   // 使用者要求（2026-09-25）：OCS 也要能像 Wazuh 一樣限定子網路；限定後清單要跟著清理
   await page.goto("/login");
   await page.getByPlaceholder(/帳號|Username/).fill("admin");
@@ -58,6 +58,7 @@ test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", 
     const item = dlg.locator(".n-form-item").filter({ hasText: "限定子網路範圍" });
     await expect(item).toContainText("未裝 Agent 的 IP");
     await item.locator(".n-base-selection").click();
+    await page.keyboard.type("198.51.100.0");                         // 選單只畫看得到的幾列：別的測試同時建了子網路，要先打字篩選
     await page.locator(".n-base-select-option", { hasText: "198.51.100.0/24" }).click();
     await dlg.locator(".n-card-header").click();                      // 收起下拉（Escape 會把整個對話框關掉）
     await dlg.getByRole("button", { name: /儲存/ }).click();
@@ -71,6 +72,8 @@ test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", 
     await expect(pane.locator(".n-alert")).toContainText("只列整合設定的限定子網路範圍");
     await expect(pane.locator(".n-data-table").first()).not.toContainText("10.20.0.11");
   } finally {
-    for (const s of servers) await api(page, "PATCH", `/api/v1/ocs/${s.id}`, { scope_subnet_ids: [] });
+    // 不經過頁面：測試逾時的話頁面已經關了，範圍沒還原會連帶讓上一個測試失敗
+    const t = await (await request.post("/api/v1/auth/login", { data: { username: "admin", password: ADMIN_PASS, realm: "local" } })).json();
+    for (const s of servers) await request.patch(`/api/v1/ocs/${s.id}`, { headers: { Authorization: `Bearer ${t.access_token}` }, data: { scope_subnet_ids: [] } });
   }
 });
