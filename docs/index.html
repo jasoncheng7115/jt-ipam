@@ -25,6 +25,9 @@
      所以同一段程式對三種語言都成立。 */
   .zh,.en,.ja{display:none}
   body.lang-zh .zh{display:initial}
+  /* 刻意只有中文的區塊（贊助：付款頁只有中文）；英文、日文都不顯示 */
+  .zh-only{display:none}
+  body.lang-zh .zh-only{display:block}
   body.lang-en .en{display:initial}
   body.lang-ja .ja{display:initial}
   .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
@@ -1235,6 +1238,15 @@ cd jt-ipam/deploy/docker &amp;&amp; <span class="g">./offline-export.sh</span>  
         <span class="zh"><strong>RHEL / Rocky Linux / AlmaLinux 內網主機</strong>：映像一樣通用。主機沒有 Docker 時，<code>offline-export.sh --rhel 9</code>（或 <code>--rhel 10</code>）會另外打包已驗簽章的 Docker CE 套件與安裝說明（<code>rpm --import docker.gpg &amp;&amp; dnf install ./*.rpm</code>）；裝了 compose 提供者的 Podman 也可以。SELinux 維持 enforcing，firewalld 要自己開 HTTPS / HTTP。</span><span class="en"><strong>Air-gapped RHEL / Rocky Linux / AlmaLinux host</strong>: the same images work. Without Docker on the host, <code>offline-export.sh --rhel 9</code> (or <code>--rhel 10</code>) also packs the signature-checked Docker CE packages and instructions (<code>rpm --import docker.gpg &amp;&amp; dnf install ./*.rpm</code>); Podman with a compose provider works too. SELinux stays enforcing; open HTTPS / HTTP in firewalld yourself.</span><span class="ja"><strong>閉域の RHEL / Rocky Linux / AlmaLinux ホスト</strong>：イメージはそのまま使えます。ホストに Docker がなければ、<code>offline-export.sh --rhel 9</code>（または <code>--rhel 10</code>）で署名確認済みの Docker CE パッケージと手順（<code>rpm --import docker.gpg &amp;&amp; dnf install ./*.rpm</code>）も一緒にまとめます。compose プロバイダーを入れた Podman でも動きます。SELinux は enforcing のまま、firewalld で HTTPS / HTTP は自分で開けてください。</span>
       </p>
     </div>
+  </div>
+</section>
+
+<section id="sponsor" class="zh-only alt" lang="zh-Hant">
+  <div class="wrap" style="text-align:center">
+    <h2>贊助</h2>
+    <p style="max-width:640px;margin:0 auto 18px">這個專案由 Jason Cheng 開發與維護。如果對你有幫助，歡迎贊助，讓專案能持續更新與修補安全問題。</p>
+    <a class="btn btn-primary" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener">贊助這個專案</a>
+    <p style="margin:16px 0 0;font-size:13px;opacity:.75">支援信用卡、Apple Pay、ATM 虛擬帳號（新台幣）。贊助是自願支持，不包含技術支援或其他服務。</p>
   </div>
 </section>
 

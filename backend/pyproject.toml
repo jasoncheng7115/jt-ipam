@@ -6,7 +6,7 @@ name = "jt-ipam-backend"
 dynamic = ["version"]
 description = "jt-ipam — 以整合為核心的 IPAM 系統後端"
 authors = [
-    {name = "Jason Tools Co., Ltd.", email = "support@example.com"},
+    {name = "Jason Cheng", email = "support@example.com"},
 ]
 license = {text = "AGPL-3.0-or-later"}
 readme = "README.md"

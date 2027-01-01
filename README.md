@@ -15,7 +15,7 @@
 
 > A self-hosted, integration-focused IPAM, independently developed with an operation flow familiar to phpIPAM users, deeply integrated with multiple DNS servers, LibreNMS, OPNsense, pfSense, FortiGate, Palo Alto, Sophos, Check Point, MikroTik RouterOS, VyOS, OpenWrt, DrayTek Vigor, Windows DHCP Server, standalone Kea and ISC DHCP, Technitium DNS/DHCP, Cloudflare (Beta), Proxmox VE, VMware ESXi / vCenter, Hyper-V / SCVMM, CubeCOS / OpenStack, Kubernetes, Wazuh, Zabbix, Checkmk, and a local LLM.
 >
-> By Jason Tools Co., Ltd. · License: AGPL-3.0 · 繁體中文: [README_zh-TW.md](README_zh-TW.md) · 日本語: [README_ja.md](README_ja.md)
+> By Jason Cheng · License: AGPL-3.0 · 繁體中文: [README_zh-TW.md](README_zh-TW.md) · 日本語: [README_ja.md](README_ja.md)
 
 ---
 
@@ -341,7 +341,7 @@ origins would open a clickjacking surface.
 
 ## License
 
-AGPL-3.0-or-later. Commercial support: contact Jason Tools.
+AGPL-3.0-or-later. Commercial support: contact Jason Cheng.
 
 ### Device drawings
 

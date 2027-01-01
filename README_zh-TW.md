@@ -15,7 +15,7 @@
 
 > 可自架、以整合為核心的 IPAM，操作流程沿襲 phpIPAM 使用者熟悉的風格、全新獨立開發，整合多家 DNS Server、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、獨立的 Kea 與 ISC DHCP、Technitium DNS/DHCP、Cloudflare（Beta）、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk 與本地 AI。
 >
-> 作者：Jason Tools Co., Ltd.（節省工具箱）｜授權：AGPL-3.0｜English: [README.md](README.md)｜日本語: [README_ja.md](README_ja.md)
+> 作者：Jason Cheng｜授權：AGPL-3.0｜English: [README.md](README.md)｜日本語: [README_ja.md](README_ja.md)
 
 ---
 
@@ -328,9 +328,18 @@ jt-ipam/
 用圖片而不是 iframe 是刻意的：本服務送 `frame-ancestors 'none'`，iframe 嵌入本來就會被
 擋，而放行特定來源等於自己打開點擊劫持的面。
 
+## 贊助
+
+這個專案由 Jason Cheng 開發與維護。如果對你有幫助，歡迎贊助，讓專案能持續更新與修補安全問題。
+
+[![贊助](https://img.shields.io/badge/Sponsor-%E8%B4%8A%E5%8A%A9-e57000?style=for-the-badge)](https://p.ecpay.com.tw/4CADF26)
+
+- 支援信用卡、Apple Pay、ATM 虛擬帳號（新台幣）
+- 贊助是自願支持，不包含技術支援或其他服務
+
 ## 授權
 
-AGPL-3.0-or-later｜商業支援請聯繫 Jason Tools。
+AGPL-3.0-or-later｜商業支援請聯繫 Jason Cheng。
 
 ### 設備圖
 

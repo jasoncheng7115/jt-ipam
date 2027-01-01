@@ -38,7 +38,7 @@ class _Scan(HTMLParser):
             return
         if any(t in ("script", "style", "title", "head") for t, _, _, _ in self.stack):
             return
-        if any("zh" in c or "ja" in c for _, c, _, _ in self.stack):
+        if any("zh" in c or "ja" in c or "zh-only" in c for _, c, _, _ in self.stack):
             return
         if any(i in ("langMenu", "langCur") or r == "option" for _, _, i, r in self.stack):
             return

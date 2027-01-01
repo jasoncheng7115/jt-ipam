@@ -15,7 +15,7 @@
 
 > 自社運用型で連携を中心に据えた IPAM です。phpIPAM の利用者にとって馴染みのある操作の流れを保ちながら独自に開発し、複数の DNS サーバー、LibreNMS、OPNsense、pfSense、FortiGate、Palo Alto、Sophos、Check Point、MikroTik RouterOS、VyOS、OpenWrt、DrayTek Vigor、Windows DHCP Server、単独の Kea と ISC DHCP、Technitium DNS/DHCP、Cloudflare（Beta）、Proxmox VE、VMware ESXi / vCenter、Hyper-V / SCVMM、CubeCOS / OpenStack、Kubernetes、Wazuh、Zabbix、Checkmk、そしてローカルの LLM と深く連携します。
 >
-> Jason Tools Co., Ltd. 提供 · ライセンス：AGPL-3.0 · English: [README.md](README.md) · 繁體中文: [README_zh-TW.md](README_zh-TW.md)
+> Jason Cheng 作 · ライセンス：AGPL-3.0 · English: [README.md](README.md) · 繁體中文: [README_zh-TW.md](README_zh-TW.md)
 
 ---
 
@@ -312,7 +312,7 @@ iframe ではなく画像として提供しているのは意図的です。こ�
 
 ## ライセンス
 
-AGPL-3.0-or-later。商用サポートについては Jason Tools までご連絡ください。
+AGPL-3.0-or-later。商用サポートについては Jason Cheng までご連絡ください。
 
 ### 機器図
 
