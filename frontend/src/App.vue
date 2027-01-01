@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
+import ExportMask from "@/components/ExportMask.vue";
 import SessionGuard from "@/components/SessionGuard.vue";
 import {
   NConfigProvider,
@@ -194,6 +195,7 @@ const cssVars = computed(() => ({
         <n-notification-provider>
           <n-message-provider>
             <SessionGuard />
+            <ExportMask />
             <router-view />
           </n-message-provider>
         </n-notification-provider>

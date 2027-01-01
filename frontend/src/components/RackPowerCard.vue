@@ -1,5 +1,5 @@
 <template>
-  <n-card size="small" style="margin-top:16px" data-testid="rack-power-card">
+  <n-card v-fold="'rack.power'" size="small" style="margin-top:16px" data-testid="rack-power-card">
     <template #header>
       <n-space align="center" :wrap-item="false" :size="8">
         <n-icon :size="18"><PowerIcon /></n-icon><span>{{ t("rack_power.title") }}</span>

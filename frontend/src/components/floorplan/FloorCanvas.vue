@@ -196,7 +196,7 @@ function drag(dx: number, dy: number, free: boolean) {
   emit("update", start.items.map((i) => {
     if (!moving.includes(i.key)) return i;
     const n = { ...i, x: i.x + d.dx, y: i.y + d.dy };
-    return only ? dockDoor(n, props.canvas, 14 / view.value.k) : n;
+    return only ? dockDoor(n, props.canvas, props.snap ? Infinity : 14 / view.value.k) : n;       // 門一定在牆上；按住 Alt 才可以放在中間（隔間的門）
   }));
 }
 function onUp(ev: PointerEvent) {

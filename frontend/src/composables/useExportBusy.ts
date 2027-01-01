@@ -1,5 +1,16 @@
 import { ref } from "vue";
 
+/** 全畫面的「匯出中」遮罩（ExportMask.vue）：有任何一個匯出在做就是 true */
+export const exportMask = ref(false);
+let working = 0;
+/** 遮罩至少出現這麼久：很快就做完的匯出，閃一下反而看不懂發生什麼事 */
+const MASK_MS = 350;
+function maskOn(): () => void {
+  const since = Date.now();
+  working++; exportMask.value = true;
+  return () => { setTimeout(() => { if (--working === 0) exportMask.value = false; }, Math.max(0, since + MASK_MS - Date.now())); };
+}
+
 /**
  * 匯出按鈕的「處理中」狀態（使用者 2026-10-08：選了檔案格式、正在處理時按鈕要反灰並轉圈）。
  *
@@ -13,11 +24,13 @@ export function useExportBusy() {
   async function run(fn: () => unknown): Promise<void> {
     if (exporting.value) return;
     exporting.value = true;
+    const done = maskOn();
     try {
       await nextPaint();
       await fn();
     } finally {
       exporting.value = false;
+      done();
     }
   }
   return { exporting, run };

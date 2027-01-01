@@ -11,6 +11,7 @@ from app.models.device_model import CardModel, DeviceCard, DeviceModel, ModuleLi
 from app.models.permission import Permission
 from app.models.physical import Cable, CableTermination, DevicePort
 from app.services.device_bays import parse as parse_bays
+from app.services.device_cards import BUILTIN
 from sqlalchemy import func, select
 
 from tests.test_rbac_dns_objects import _user, auth
@@ -341,9 +342,11 @@ async def test_the_slot_summary_counts_the_cards_that_fit_by_type(client, auth_h
     assert full["total"] == sum(n for n, _ in full["by"].values())
     assert full["by"]["rj45"] == (9, ["1G", "2.5G", "10G"])
     assert full["by"]["sfp"] == (9, ["1G", "10G", "25G"])
-    assert full["by"]["boot"][0] == full["by"]["sas"][0] == full["by"]["gpu"][0] == 2
-    # 半高的插槽裝不下全高的卡：少一種 GPU
-    assert (await get("kind=pcie&height=lp"))["total"] == full["total"] - 1
+    assert full["by"]["boot"][0] == full["by"]["sas"][0] == 2
+    gpus = [b for k, b in BUILTIN.items() if k.startswith("gpu-")]
+    assert full["by"]["gpu"][0] == len(gpus)
+    # 半高的插槽裝不下全高的卡
+    assert (await get("kind=pcie&height=lp"))["total"] == full["total"] - sum(b["height"] == "fh" for b in gpus)
     # 站台用過的內建卡不重複算；自訂的卡是新的一種
     await _install(client, auth_headers, s, "pcie3", {"builtin": "sfpp-2"})
     assert (await get("kind=pcie"))["total"] == full["total"]
@@ -542,3 +545,46 @@ async def test_export_and_import_keep_the_relation_between_cards_and_ports(clien
                                      .join(DeviceCard, DeviceCard.id == DevicePort.card_id).join(CardModel, CardModel.id == DeviceCard.card_model_id)
                                      .where(DevicePort.device_id == dev_id).order_by(DevicePort.card_port))).all()
     assert [tuple(r) for r in rows] == [(f"PCIe3-{i}", uuid.UUID(cid), i, "SN1", "2 x SFP+ 10G") for i in (1, 2)]
+
+
+async def test_a_graphics_card_covers_the_slots_beside_it(client, auth_headers, db_session) -> None:
+    """顯示卡：占幾槽照規格，蓋住的槽不能再裝；實際占的槽數可以改，改過的是另一種卡。"""
+    key = "gpu-nvidia-rtx-pro-6000-blackwell-max-q-workstation-edit"
+    d = await _dev(db_session, *({"name": f"PCIe slot {i} - FH", "position": f"PCIe-{i}"} for i in (1, 2, 3, 5)))
+    plan = await _install(client, auth_headers, d, "pcie1", {"builtin": key})
+    assert (plan["card"]["type"], plan["card"]["span"], plan["ports"], {p["k"] for p in plan["card"]["panel"]}) == ("gpu", 2, [], {"dp"})
+    bays = {b["key"]: b for b in (await client.get(f"{API}/{d.id}/cards", headers=auth_headers)).json()["bays"]}
+    assert bays["pcie2"]["covered_by"].startswith("NVIDIA RTX PRO 6000") and bays["pcie3"]["covered_by"] is None
+    r = await client.post(f"{API}/{d.id}/cards", headers=auth_headers, json={"bay_key": "pcie2", "card": SFP2})
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "card_slot_covered"
+    # 3 號槽往後沒有 4 號：散熱器超出去，不擋；5 號不算相鄰
+    await _install(client, auth_headers, d, "pcie3", {"builtin": key})
+    await _install(client, auth_headers, d, "pcie5", SFP2)
+    # 第一張換成水冷頭只占一槽：2 號槽就空出來了；改回兩槽是原本那一種
+    cid, used = bays["pcie1"]["card"]["id"], bays["pcie1"]["card"]["card"]["id"]
+    body = {"card": {"card_model_id": used, "span": 1}}
+    r = await client.post(f"{API}/{d.id}/cards/{cid}/replace", headers=auth_headers, json=body)
+    assert r.status_code == 200 and r.json()["card"]["span"] == 1
+    bays = {b["key"]: b for b in (await client.get(f"{API}/{d.id}/cards", headers=auth_headers)).json()["bays"]}
+    assert bays["pcie2"]["covered_by"] is None and bays["pcie1"]["card"]["card"]["id"] != used
+    again = {"card": {"card_model_id": bays["pcie1"]["card"]["card"]["id"], "span": 2}, "dry_run": True}
+    assert (await client.post(f"{API}/{d.id}/cards/{cid}/replace", headers=auth_headers, json=again)).json()["card"]["span"] == 2
+    keys = set((await db_session.scalars(select(CardModel.library_key))).all())
+    assert {f"builtin:{key}", f"builtin:{key}|1"} <= keys
+    bad = await client.post(f"{API}/{d.id}/cards", headers=auth_headers, json={"bay_key": "pcie2", "card": {"builtin": "gpu-fh", "span": 5}})
+    assert bad.status_code == 422
+
+
+async def test_the_library_of_cards_can_be_filtered_by_type(client, auth_headers, db_session) -> None:
+    async def ask(**kw):
+        return (await client.get("/api/v1/card-models", headers=auth_headers, params={"kind": "pcie", "limit": 5, **kw})).json()
+    everything = await ask()
+    assert not [b for b in everything["builtin"] if b["builtin"].startswith("gpu-nvidia")] and "gpu" in everything["library"]["types"]
+    gpus = (await ask(type="gpu"))["library"]
+    assert gpus["total"] > 300 and {c["type"] for c in gpus["items"]} == {"gpu"} and len(gpus["items"]) == 5
+    second = (await ask(type="gpu", page=2))["library"]["items"]
+    assert not {c["builtin"] for c in second} & {c["builtin"] for c in gpus["items"]}
+    t400 = (await ask(q="nvidia t400"))["library"]["items"]
+    assert "gpu-nvidia-t400-4gb" in [c["builtin"] for c in t400] and all("T400" in c["model"] for c in t400)
+    assert (await ask(q="nvidia t400", type="sas"))["library"]["total"] == 0
+    assert (await client.get("/api/v1/card-models", headers=auth_headers, params={"kind": "pcie", "type": "x"})).status_code == 422

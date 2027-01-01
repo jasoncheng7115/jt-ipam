@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.45] - 2027-01-02
+
+### Added
+- **Graphics cards**: the library in the card picker now has a “Graphics cards (GPU)” type with 800 cards, from GeForce, Quadro, RTX PRO, Radeon and Arc to data centre cards such as the H100 and L40S.
+  - The outputs (DisplayPort, HDMI, DVI, VGA, USB-C) are drawn on the bracket in their real order.
+  - A card that takes two to four slots covers the slots next to it, and those can no longer be used for other cards. The number of slots can be changed, for example after fitting a water block.
+  - The library can be filtered by type: graphics card, RJ45, SFP, QSFP, Fibre Channel, SAS and others.
+- **More motherboards**: over 5,000 models to choose from, up from 250, with a filter by maker.
+- **Zoom keeps the centre of the view**: in the wiring diagram, a single rack and a row of racks, instead of zooming towards the top left; the slider has “−” and “+” buttons in steps of 10%. A rack larger than 100% scrolls inside its frame, so the scroll bars stay in sight.
+- **Cables whose socket is not known** end in an unplugged plug in a dashed circle, different from the mark for an assumed socket; the legend shows it.
+- **Doors in the floor plan**: a door dragged to a wall docks there and opens into the room; the hinge can be on the left or on the right.
+- The cards of the rack page can be folded by clicking their title; each browser remembers it.
+- The size of a rack (width, depth and height) is shown when you point at it or click it in the floor plan.
+- During an export the page is covered and shows “Exporting” until the file is ready.
+
+### Changed
+- **Wiring diagram: cables end where the sockets are**
+  - With front and rear side by side, a cable goes straight to the side that has the socket. With only one side shown, the end that is on the other side is a label that says so.
+  - Onboard network ports, network cards and management ports are matched to their sockets by name, number of ports and consecutive MAC addresses.
+  - A bridge or a port that was renamed counts as the same network card, so a cable is no longer drawn twice.
+- **Wiring diagram: key and list**
+  - The key now lists the colour of each kind of cable.
+  - The list on the right can be folded away.
+  - The hints are at the bottom, with keys drawn as keys.
+- **Cables found automatically from MAC tables**
+  - Management ports (IPMI, iDRAC, iLO) are recognised by their own MAC address and connected.
+  - Ports that lead to another switch, and the addresses of virtual machines, no longer lead to a cable.
+  - The same network card seen on two switch ports becomes a suggestion instead of a cable.
+- **Cables found automatically from neighbours and MAC tables**: a socket that LLDP or CDP already shows connected elsewhere gets a suggestion instead of a second cable.
+- **Rack page**: racks can be enlarged to 250%, and the buttons have the same size as in the wiring diagram. A rack opened from the floor plan no longer has a second frame around it.
+
+### Security
+- Adding a location needs write permission for locations; write permission on a unit alone is no longer enough.
+- In the rack picture, a device without a primary IP shows only an address that the reader may see.
+- An MCP batch holds at most 50 messages, and each message counts towards the request limit.
+
 ## [1.0.44] - 2027-01-01
 
 ### Added
@@ -69,10 +105,10 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
 ### Fixed
 - Embedded rack images use the colour set for the rack; they were always drawn in the default colour.
 - **A stricter sign-in** (from the source code review of this version; upgrading soon is recommended):
-  - The user name and password sign-in of the phpIPAM compatible API no longer accepts accounts that need two-factor authentication; use an API token created in the web interface. It also has the same rate limit as the web sign-in.
+  - The user name and password sign-in of the phpIPAM compatible API no longer accepts accounts that need two-factor authentication; use an API token created in the web interface. It also has the same rate limit as the web sign-in. Advisory: [GHSA-rmjm-mh9j-wg9h](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-rmjm-mh9j-wg9h).
   - Wrong passwords sent at the same moment are all counted towards the lock. RADIUS is asked about the account that was found, also when signing in with an e-mail address.
   - Signing out also works when the web UI and the API have different addresses; one sign-in request can be at most 1 MB.
-  - Signing in to LDAP with an e-mail address checks that the account found is the person the directory verified.
+  - Signing in to LDAP with an e-mail address checks that the account found is the person the directory verified. Advisory: [GHSA-2pmj-8h79-mxf2](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-2pmj-8h79-mxf2).
   - A SAML response must answer a sign-in started in the same browser and works once; a sign-in that is under way during the upgrade has to be started again. Opening jt-ipam from the portal of the identity provider starts a normal sign-in by itself.
   - Wrong codes are no longer forgotten when the password is entered again; wrong passwords while changing the password, turning off two-factor authentication or creating recovery codes count as well and lock the account.
   - Resetting a password or two-factor authentication, or signing a user out, also ends sign-ins that were not finished; resetting the administrator password on the command line signs out all devices.
@@ -90,7 +126,7 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - Consoles of virtual machines are found by MAC address only within the same customer, and not when two machines share one.
   - The display of the FreeRDP engine needs a cookie.
 - **Administration and tools** (from the source code review of this version):
-  - Read-only API tokens cannot read agent keys, the MCP key or embed tokens, nor download the private key of a certificate. Header values of webhooks are no longer shown after saving.
+  - Read-only API tokens cannot read agent keys, the MCP key or embed tokens, nor download the private key of a certificate. Header values of webhooks are no longer shown after saving. Advisory: [GHSA-ggxv-8x3g-fg2h](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-ggxv-8x3g-fg2h).
   - Tokens and webhook URLs of notification channels are no longer written to the audit log. Changes made earlier are still in it: if the audit log is forwarded to another system, replace them once.
   - Changes to SSO settings, the AI triage of an IP and the AI analysis of a firewall change are now recorded in the audit log (they were not saved before).
   - A grant for all firewalls or all clusters no longer shows devices and IPs the account has no permission for; maintenance schedules only answer for objects the account can see; device groups do not name racks, and the Cloudflare Tunnel layer does not show subnets, that the account cannot see.
@@ -103,12 +139,12 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - The scheduled updates of GeoIP, OUI, Recog and the model library can only write their own data.
   - Agents refuse to update themselves to an older version (scan agent 1.24.2, RustDesk agent 1.4.2, relay node 1.0.2) and do not follow a redirect to another server; neither do their installers with the agent key. The install commands shown in the web UI only follow HTTPS redirects.
   - An SNMP collection stops at 32 MB per query.
-  - Files with secrets are private from the moment they are created; the upgrade no longer runs Python of the service account as root.
+  - Files with secrets are private from the moment they are created; the upgrade no longer runs Python of the service account as root. Advisory: [GHSA-4qv4-2fvj-jq93](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-4qv4-2fvj-jq93).
   - `OUTBOUND_ALLOW_HOSTS`, which never limited anything, was removed. Use `OUTBOUND_ALLOW_PRIVATE=false` with `OUTBOUND_ALLOW_CIDRS`.
   - Docker: the database uses an account that is not an administrator (new installations), the client address is taken from the connection, and the pages cannot be embedded by other sites.
   - **Docker: uploaded floor plans are now kept in a volume.** They were lost when the containers were recreated. Save them before updating from an older version, see `deploy/docker/README.md`.
 - **AI and investigation** (from the source code review of this version):
-  - Accounts with only some subnets do not see data that is matched by address only when another customer, VRF or section has a larger network around it. This includes the virtual machine shown for an address or a device.
+  - Accounts with only some subnets do not see data that is matched by address only when another customer, VRF or section has a larger network around it. This includes the virtual machine shown for an address or a device. Advisory: [GHSA-mfqh-5pfq-vq4p](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-mfqh-5pfq-vq4p).
   - The next free address also skips addresses that were seen in use in a parent or child subnet of the same VRF.
   - Investigating an address no longer shows accounts with only some subnets the monitoring, virtual machine, Kubernetes, Wazuh and DHCP data of the same address in an overlapping network.
   - A local MCP connection (stdio) checks its token on every request and ends as soon as the token is revoked or expires.
@@ -118,10 +154,10 @@ based on [Keep a Changelog](https://keepachangelog.com/); versions track
   - The daily backup is encrypted by the service account instead of root, and the backup directory belongs to root.
   - When the backup passphrase cannot be read, the backup fails and the system check says so, instead of writing plain files.
   - Restoring an encrypted backup always creates new private files, and a damaged file can no longer ask for excessive memory.
-  - The certificate agents prepare private files where only administrators can reach them and never open what somebody else put in the output directory; the Linux agent keeps its copies for the rollback in its own private directory. The Windows installer stops when its data folder was created by an ordinary user.
+  - The certificate agents prepare private files where only administrators can reach them and never open what somebody else put in the output directory; the Linux agent keeps its copies for the rollback in its own private directory. The Windows installer stops when its data folder was created by an ordinary user. Advisory: [GHSA-jw54-frpf-6q3h](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-jw54-frpf-6q3h).
   - Private key files get their permissions before any content is written, the agent key no longer appears in the arguments of curl, and Zimbra files are staged in a new directory that belongs to root.
 - **Permissions are applied the same way everywhere** (from the source code review of this version; upgrading soon is recommended):
-  - A subnet takes the customer of its parent only within the same section. Creating a larger subnet used to move subnets without a customer in other sections as well.
+  - A subnet takes the customer of its parent only within the same section. Creating a larger subnet used to move subnets without a customer in other sections as well. Advisory: [GHSA-hm8v-x78q-22p2](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-hm8v-x78q-22p2).
   - A grant on all racks, all locations or all customers covers the devices, subnets and sections that are really under them, so lists and single objects agree.
   - Shared addresses, the representative and members in other racks of a device group are listed only when you may see them, and only those are counted.
   - The name list of the war room and the sources of ISOinsight leases show only what the account may see.

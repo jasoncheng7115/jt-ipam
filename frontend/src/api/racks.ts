@@ -116,6 +116,8 @@ export interface Rack {
   row_height_mm?: number | null;
   /** 逐層高度（mm），由第 1 層起算；null＝整台用 row_height_mm */
   level_heights?: number[] | null;
+  board_mm?: number | null;
+  floor_mm?: number | null;
   depth_mm: number | null;
   location_id: string | null;
   location_name?: string | null;
@@ -177,7 +179,7 @@ export async function setRackPositions(
 
 /** 房間物件：x / y 中心、w / h 轉正時的寬深，都是 0..1（相對房間或底圖） */
 export interface FloorObject {
-  id: string; type: FloorObjectType; x: number; y: number; w: number; h: number; rot: number; label: string | null;
+  id: string; type: FloorObjectType; x: number; y: number; w: number; h: number; rot: number; label: string | null; flip?: boolean;
 }
 export interface FloorLayout {
   /** 版本：機櫃座標、房間、物件與底圖算出來的，存檔時帶回去 */

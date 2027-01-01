@@ -14,8 +14,10 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vu
 import { useI18n } from "vue-i18n";
 import { useThemeVars } from "naive-ui";
 import WiringHoles from "@/components/WiringHoles.vue";
+import WiringLooseEnd from "@/components/WiringLooseEnd.vue";
 import WiringPlates from "@/components/WiringPlates.vue";
 import WiringTip from "@/components/WiringTip.vue";
+import { useZoomCentre } from "@/composables/useZoomCentre";
 import type { Drawn, Pt } from "@/wiring/route";
 import { namesOf, type Hole, type StagePanel } from "@/wiring/stage";
 
@@ -54,6 +56,8 @@ let settle = 0;
 watch(() => props.zoom, () => { clearTimeout(settle); settle = window.setTimeout(() => { sized.value = props.zoom; }, 160); });
 watch([() => props.w, () => props.h], () => { clearTimeout(settle); sized.value = props.zoom; });
 onBeforeUnmount(() => clearTimeout(settle));
+
+useZoomCentre(wrap, computed(() => props.zoom), ".wc-size");
 
 /** 蓋在圖上的一片透明：移動畫面時滑鼠只碰得到它，底下幾千個元素不必一直比對，也不用每個都改游標 */
 function cover(mode: "" | "grab" | "grabbing") {
@@ -172,6 +176,11 @@ function show(e: PointerEvent, lines: string[]) { if (!down?.moved && !space.val
 
 const order = computed(() => { const lit = props.lit, hot = props.hot; return lit.size || hot ? [...props.wires].sort((a, b) => +(lit.has(a.drawn.id) || a.drawn.id === hot) - +(lit.has(b.drawn.id) || b.drawn.id === hot)) : props.wires; });
 const dim = (id: string) => props.moving?.id === id || (props.lit.size > 0 || !!props.focus) && !props.lit.has(id) && id !== props.hot;
+/** 線頭朝哪裡：最後那段的方向（上下左右）；線頭前面一小截的轉彎不算 */
+function facing(pts: Pt[], end: number) {
+  const way = end ? [...pts].reverse() : pts, a = way[0], b = way.find((p) => Math.hypot(p.x - a.x, p.y - a.y) > 14) ?? way[way.length - 1], dx = a.x - b.x, dy = a.y - b.y;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 180 : 0) : dy < 0 ? 270 : 90;
+}
 const strong = (id: string) => props.lit.has(id) && !props.focus || id === props.hot;
 </script>
 
@@ -201,7 +210,7 @@ const strong = (id: string) => props.lit.has(id) && !props.focus || id === props
         <path v-if="x.auto" :d="x.drawn.d" fill="none" stroke="#ffffff" stroke-width="1.9" stroke-linecap="round" stroke-dasharray="0.1 9" data-auto />
         <template v-for="(q, i) in [x.drawn.pts[0], ...(x.drawn.tag ? [] : [x.drawn.pts[x.drawn.pts.length - 1]])]" :key="i">
           <g v-if="x.ends[i] === 'guess'" data-end="guess"><circle :cx="q.x" :cy="q.y" r="5.6" fill="#f0a020" stroke="#fff" stroke-width="1.2" /><text :x="q.x" :y="q.y" font-size="9" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">?</text></g>
-          <circle v-else-if="x.ends[i] === 'edge'" data-end="edge" :cx="q.x" :cy="q.y" r="3.6" fill="#fff" :stroke="x.color" stroke-width="1.8" />
+          <wiring-loose-end v-else-if="x.ends[i] === 'edge'" data-end="edge" :x="q.x" :y="q.y" :color="x.color" :turn="facing(x.drawn.pts, i)" />
           <circle v-else :cx="q.x" :cy="q.y" r="3.6" :fill="x.color" stroke="#fff" stroke-width="1.2" />
         </template>
       </g>
@@ -213,7 +222,7 @@ const strong = (id: string) => props.lit.has(id) && !props.focus || id === props
       <line v-for="l in links" :key="l.id" :x1="l.a.x" :y1="l.a.y" :x2="l.b.x" :y2="l.b.y" stroke="#e8730c" stroke-width="2.4" stroke-dasharray="3 5" stroke-linecap="round" />
 
       <wiring-holes :panels="panels" :from="from?.id ?? null" :busy="busy" :fits="fits" @down="onHole" @up="upHole" @enter="(e, q) => show(e, tips(q))" @leave="tip?.hide()" />
-      <circle v-for="g in grips" :key="`${g.id}${g.end}`" :cx="g.x" :cy="g.y" r="5.2" fill="transparent" class="wc-grip" :data-grip="g.id" data-tool @pointerdown="(e) => onGrip(e, g)" @pointerenter="(e) => { emit('hover', g.id); show(e, [...g.tip.split('\n'), t('wiring.pin_hint')]); }" @pointerleave="emit('hover', null); tip?.hide()" />
+      <circle v-for="g in grips" :key="`${g.id}${g.end}`" :cx="g.x" :cy="g.y" r="8" fill="transparent" class="wc-grip" :data-grip="g.id" data-tool @pointerdown="(e) => onGrip(e, g)" @pointerenter="(e) => { emit('hover', g.id); show(e, [...g.tip.split('\n'), t('wiring.pin_hint')]); }" @pointerleave="emit('hover', null); tip?.hide()" />
       <path v-if="moving && pointer" :d="`M${moving.at.x} ${moving.at.y}L${pointer.x} ${pointer.y}`" stroke="#e8730c" stroke-width="3.4" stroke-dasharray="7 5" fill="none" pointer-events="none" data-testid="wiring-moving" />
       <path v-if="from && pointer" :d="`M${from.x} ${from.y}L${pointer.x} ${pointer.y}`" stroke="#18a058" stroke-width="3" stroke-dasharray="7 5" fill="none" pointer-events="none" />
     </g></svg>

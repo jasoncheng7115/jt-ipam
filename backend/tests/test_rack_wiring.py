@@ -232,7 +232,7 @@ async def test_a_socket_made_by_a_card_gives_way_to_the_real_port(client, auth_h
     pc = Device(name="PC-01", type="server", rack_id=rack.id, u_position=2, u_size=4, device_model_id=m.id)
     db_session.add(pc)
     await db_session.flush()
-    eno = DevicePort(device_id=pc.id, name="eno1", type="network", source_origin="librenms")
+    eno = DevicePort(device_id=pc.id, name="eno1", type="network", source_origin="librenms", mac_address="00:AA:BB:00:10:01")
     db_session.add(eno)
     await db_session.commit()
     cable = (await client.post("/api/v1/wiring/connect", headers=auth_headers, json={"links": [{"a": {"port_id": str(eno.id)}, "b": {"port_id": str(g[0].id)}}]})).json()["cable_ids"][0]
@@ -243,6 +243,8 @@ async def test_a_socket_made_by_a_card_gives_way_to_the_real_port(client, auth_h
         assert [c["a"]["port_name"] for c in got["cables"] if c["id"] == cable] == ["eno1"]
         return sorted((p["name"], p["card_port"], p["blank"]) for p in got["ports"] if p["device_id"] == str(pc.id))
     before = await ports()
+    got = (await client.get(f"/api/v1/wiring?rack_id={rack.id}", headers=auth_headers)).json()["ports"]
+    assert [p["mac"] for p in got if p["name"] == "eno1"] == ["00aabb001001"]      # 畫面用它認出橋接與改名前的埠
     assert before == [("PCIe1-1", 1, True), ("PCIe1-2", 2, True), ("eno1", None, False)]
     r = await client.put(f"/api/v1/devices/{pc.id}/cards/{card}/ports", headers=auth_headers, json={"ports": [{"no": 1, "port_id": str(eno.id)}]})
     assert r.status_code == 200, r.text

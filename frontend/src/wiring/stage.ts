@@ -11,7 +11,7 @@ import { PANEL_W, type PlateStyle, type Shape as Path } from "@/faceplate/draw";
 import { locate, locateCards } from "@/faceplate/locate";
 import { openFrameSvg, type ExportDiagram } from "@/utils/rackGraphicsExport";
 import { RACK_SLOTS, usesLevels } from "@/utils/rackSlots";
-import { guessPorts, holeKey, matchPorts, matchPower, matchSpots, type PortLike, spotKey } from "./match";
+import { guessBmc, guessCardPorts, guessPorts, holeKey, isBmc, matchPorts, matchPower, matchSpots, type PortLike, type SocketGroup, spotKey, standIn } from "./match";
 import { MGMT } from "@/faceplate/auto";
 import { VIA, type Panel } from "./route";
 
@@ -41,7 +41,7 @@ export function namesOf(boxes: Pick<Box, "name" | "x" | "y" | "h" | "side">[], l
 /** 字大概多寬（13 級字）：中日文字是英文的兩倍 */
 const wide = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 13 : 7.4), 0);
 
-export interface Input { racks: RackDiagram[]; faces: Face[]; models: Map<string, PlateModel>; ports: WiringPort[]; style: PlateStyle; /** 哪些機櫃（機櫃;面）右邊要留標籤的位置 */ tags?: Set<string>; /** 每一座（機櫃;面）有幾條線 */ load?: Map<string, number>; /** 有幾條線從機櫃上面、下面繞過去：留位置 */ over?: number; under?: number; /** 有接線的埠與線的類型 */ wired?: Map<string, string | null>; /** 畫哪些孔；沒給就是網路孔 */ layers?: Layer[]; /** 每一座的列名（辦公桌的桌面、桌下）；沒給就是列號 */ rowNames?: Record<string, Record<number, string> | undefined> }
+export interface Input { racks: RackDiagram[]; faces: Face[]; models: Map<string, PlateModel>; ports: WiringPort[]; style: PlateStyle; /** 哪些機櫃（機櫃;面）右邊要留標籤的位置 */ tags?: Set<string>; /** 每一座（機櫃;面）有幾條線 */ load?: Map<string, number>; /** 有幾條線從機櫃上面、下面繞過去：留位置 */ over?: number; under?: number; /** 有接線的埠與線的類型 */ wired?: Map<string, string | null>; /** 每一條線兩端的埠 */ links?: [string, string][]; /** 畫哪些孔；沒給就是網路孔 */ layers?: Layer[]; /** 每一座的列名（辦公桌的桌面、桌下）；沒給就是列號 */ rowNames?: Record<string, Record<number, string> | undefined> }
 
 /** 一列一列的位置。層架與 LackRack 照匯出圖的骨架（層高、板厚、頂板都一樣），機櫃每 U 一樣高 */
 const rowsOf = (d: RackDiagram, top: number, open: ReturnType<typeof openFrameSvg>, names?: Record<number, string>) => {
@@ -63,7 +63,50 @@ function spotsOf(model: PlateModel, m: PlateModel, ears: boolean): ReturnType<ty
   return got;
 }
 
-function box(d: RackDeviceSlot, view: Face, at: { x: number; y: number; w: number; h: number }, whole: boolean, model: PlateModel | null, all: WiringPort[], style: PlateStyle, wired: Map<string, string | null> = new Map(), stand?: "up" | "down", layers: Layer[] = ["net"]): Box {
+const RANKED = ["switch", "router", "firewall", "patch_panel"];
+/** 網卡 → 主機板或擴充卡上的孔（推定）。兩面都要算：孔在背面，正面那一張圖也要得到同一個答案 */
+function cardGuess(held: WiringPort[], at: ReturnType<typeof locateCards>, cards: { id: string; bay_key: string }[], ports: WiringPort[], placed: Set<string>, wired: Map<string, string | null>, far: Map<string, string>): Map<string, string> {
+  const groups = new Map<string, SocketGroup>(), board = new Set(cards.filter((c) => /^mb\d+$/.test(c.bay_key)).map((c) => c.id));
+  for (const q of held) {
+    const s = at[q.card_id!]?.[q.card_port!], mb = board.has(q.card_id!);
+    if (!s || !["rj", "sfp", "qsfp"].includes(s.kind)) continue;
+    const k = `${q.card_id};${mb ? (isBmc(q.name) ? "bmc" : s.kind) : ""}`, g = groups.get(k) ?? { card: q.card_id!, board: mb, sockets: [] };
+    g.sockets.push({ key: `card:${q.card_id}:${q.card_port}`, name: q.blank ? q.name : "", kind: s.kind, no: q.card_port!, open: !!q.blank && !wired.has(q.id), port: q.blank ? null : q });
+    groups.set(k, g);
+  }
+  const all = [...groups.values()], bmc = all.filter((g) => g.sockets.some((s) => isBmc(s.name))), list = ports.filter((q) => !placed.has(q.id) && (!q.card_id || !q.blank));
+  // 線的另一端是什麼接頭：RJ45 對 RJ45；QSFP 的線這一頭也是 QSFP；SFP 的孔可能裝了 RJ45 模組，要看線的類型
+  const kind = (p: PortLike) => { const f = far.get(p.id), c = wired.get(p.id) ?? "", m = /^en\w*s\d+d\d/i.test(p.name); return f === "rj" ? ["rj"] : f === "qsfp" ? ["qsfp"] : m || /dac|aoc|fib/i.test(c) ? ["sfp", "qsfp"] : null; };
+  return new Map([...guessCardPorts(list, all.filter((g) => !bmc.includes(g)), new Set(wired.keys()), kind), ...guessBmc(list, bmc)]);
+}
+
+/** 交換器、路由器、防火牆的每一個埠是什麼接頭 → 線的另一端（主機的網卡）就知道是哪一種孔 */
+function farKinds(racks: RackDiagram[], models: Map<string, PlateModel>, ports: Map<string, WiringPort[]>, links: [string, string][]): Map<string, string> {
+  const at = new Map<string, string>(), out = new Map<string, string>();
+  for (const d of racks.flatMap(everyDevice) as RackDeviceSlot[]) {
+    const model = d.photo && models.get(d.photo.id);
+    if (!model || !RANKED.includes(d.type)) continue;
+    const spots = spotsOf(model, { ...model, layout: { front: d.front_layout, rear: d.rear_layout } as PlateModel["layout"] }, d.rack_ears !== false).ports;
+    for (const [id, key] of matchPorts(model, (ports.get(d.device_id) ?? []).filter((q) => !q.card_id && !isPower(q)), d.type)) { const k = spots.get(key)?.kind; if (k) at.set(id, k); }
+  }
+  for (const [a, b] of links) { if (at.has(a)) out.set(b, at.get(a)!); if (at.has(b)) out.set(a, at.get(b)!); }
+  return out;
+}
+
+/** 接了線、自己沒有孔的埠（橋接、改名前的網卡、拆分埠的第二路）→ 它實際用的那一孔 */
+export function standIns(panels: StagePanel[], ports: WiringPort[], wired: Map<string, unknown>): Map<string, Hole> {
+  const on = new Map<string, { port: WiringPort; hole: string; at: Hole }[]>(), has = new Set<string>(), out = new Map<string, Hole>(), mine = new Map<string, WiringPort[]>();
+  for (const p of ports) mine.set(p.device_id, [...(mine.get(p.device_id) ?? []), p]);
+  for (const p of panels) for (const b of p.boxes) for (const h of b.holes) if (h.port && !has.has(h.port.id)) { has.add(h.port.id); on.set(h.device, [...(on.get(h.device) ?? []), { port: h.port, hole: h.key, at: h }]); }
+  for (const p of ports) {
+    if (!wired.has(p.id) || has.has(p.id) || isPower(p) || p.card_id) continue;
+    const list = on.get(p.device_id) ?? [], id = standIn(p, list, mine.get(p.device_id)), hit = id && list.find((q) => q.port.id === id);
+    if (hit) out.set(p.id, hit.at);
+  }
+  return out;
+}
+
+function box(d: RackDeviceSlot, view: Face, at: { x: number; y: number; w: number; h: number }, whole: boolean, model: PlateModel | null, all: WiringPort[], style: PlateStyle, wired: Map<string, string | null> = new Map(), stand?: "up" | "down", layers: Layer[] = ["net"], far: Map<string, string> = new Map()): Box {
   const net = layers.includes("net"), ports = net ? all.filter((q) => !isPower(q)) : [], supply = layers.includes("power") ? all.filter(isPower) : [];
   const same = (d.rack_face ?? "front") === view, out: Box = { id: d.device_id, name: d.name, type: d.type, model: d.photo?.name ?? d.model, ...at, shapes: [], transform: "", holes: [], drawn: false };
   if (!model) {
@@ -93,7 +136,7 @@ function box(d: RackDeviceSlot, view: Face, at: { x: number; y: number; w: numbe
   if (!net) return out;
   const ids = new Map(ports.map((q) => [q.id, q])), of = new Map([...matchPorts(m, ports.filter((q) => !q.card_id && !q.model_port?.startsWith("@")), d.type)].map(([id, key]) => [key, ids.get(id)!]));
   const loose = m.components.ports.filter((q) => q.type !== "rear" && q.type !== "console" && !MGMT.test(q.name) && spots.ports.get(q.name)?.kind === "rj" && !of.has(q.name)).map((q) => q.name), taken = new Set([...of.values()].map((q) => q.id));
-  const guess = new Map(["switch", "router", "firewall", "patch_panel"].includes(d.type) ? [] : [...guessPorts(loose, ports.filter((q) => !q.card_id && !taken.has(q.id)), wired)].map(([id, key]) => [key, ports.find((q) => q.id === id)!]));
+  const guess = new Map(RANKED.includes(d.type) ? [] : [...guessPorts(loose, ports.filter((q) => !q.card_id && !taken.has(q.id)), wired)].map(([id, key]) => [key, ports.find((q) => q.id === id)!]));
   for (const q of m.components.ports) {
     const rear = q.type === "rear", s = (rear ? spots.back : spots.ports).get(q.name);
     if (!s || s.side !== side) continue;
@@ -107,8 +150,9 @@ function box(d: RackDeviceSlot, view: Face, at: { x: number; y: number; w: numbe
   for (const { s, key } of extra) { const label = LOOSE[s.kind]!, n = (seen[label] = (seen[label] ?? 0) + 1); out.holes.push({ id: `${d.device_id}|${key}`, device: d.device_id, key, name: `${side === "rear" ? "Rear" : "Front"} ${label} ${n}`, group: `spot;${s.kind}`, ...put(s), port: told.get(key) ?? null }); }
   const held = ports.filter((q) => q.card_id && q.card_port != null);
   if (held.length) {
-    const at2 = locateCards(m, cards, ears);
-    for (const q of held) { const s = at2[q.card_id!]?.[q.card_port!]; if (s && s.side === side) out.holes.push({ id: `${d.device_id}|card:${q.card_id}:${q.card_port}`, device: d.device_id, key: `card:${q.card_id}:${q.card_port}`, name: q.name, group: `card;${s.kind}`, ...put(s), port: q }); }
+    const at2 = locateCards(m, cards, ears), key = (q: WiringPort) => `card:${q.card_id}:${q.card_port}`, by = RANKED.includes(d.type) ? new Map<string, string>() : cardGuess(held, at2, cards, ports, new Set([...taken, ...guess.values()].map((q) => (typeof q === "string" ? q : q.id))), wired, far);
+    const nic = new Map([...by].map(([id, k]) => [k, ids.get(id)!]));
+    for (const q of held) { const s = at2[q.card_id!]?.[q.card_port!]; if (s && s.side === side) out.holes.push({ id: `${d.device_id}|${key(q)}`, device: d.device_id, key: key(q), name: q.name, group: `card;${s.kind}`, ...put(s), port: nic.get(key(q)) ?? q, guess: nic.has(key(q)) || undefined }); }
   }
   return out;
 }
@@ -143,6 +187,7 @@ export function buildStage(o: Input): { panels: StagePanel[]; w: number; h: numb
   const high = (d: RackDiagram) => rowsOf(d, 0, opens.get(`${d.rack_id};front`)!).reduce((a, r) => a + r.step, 0), tall = Math.max(0, ...o.racks.map(high));
   const mine = new Map<string, WiringPort[]>();
   for (const p of o.ports) mine.set(p.device_id, [...(mine.get(p.device_id) ?? []), p]);
+  const far = farKinds(o.racks, o.models, mine, o.links ?? []);
   for (const d of o.racks) for (const face of o.faces) {
     const shelf = usesLevels(d.kind), W = width(d), tops = onTop(d, face, W, o.models), open = opens.get(`${d.rack_id};${face}`) ?? null, post = open ? open.edge / PX : 0, real = open ? 0 : ((d as { render_side_px?: number }).render_side_px ?? 0) / PX;
     const strips = (d.side_devices ?? []).map((s) => ({ s, side: ((s.rack_face ?? "front") === face) === (s.side_mount === "left") ? "left" as const : "right" as const }));
@@ -157,16 +202,16 @@ export function buildStage(o: Input): { panels: StagePanel[]; w: number; h: numb
       const y0 = Math.min(...at.map((r) => r.y)), y1 = Math.max(...at.map((r) => r.y + r.h)), span = Number(v.rack_slot_span ?? RACK_SLOTS), slot = Number(v.rack_slot ?? 0), same = (v.rack_face ?? "front") === face;
       const vs = Number(v.rack_vslot ?? 0), vn = Number(v.rack_vslot_span ?? RACK_SLOTS), H = y1 - y0, whole = !shelf && !v.on_edge && span === RACK_SLOTS;
       const a = { x: left + ((same ? slot : RACK_SLOTS - slot - span) / RACK_SLOTS) * W, w: (span / RACK_SLOTS) * W, y: at.length > 1 ? y0 : y1 - ((vs + vn) / RACK_SLOTS) * H, h: at.length > 1 ? H : (vn / RACK_SLOTS) * H };
-      return [box(v, face, a, whole, v.photo ? o.models.get(v.photo.id) ?? null : null, mine.get(v.device_id) ?? [], o.style, o.wired, undefined, o.layers)];
+      return [box(v, face, a, whole, v.photo ? o.models.get(v.photo.id) ?? null : null, mine.get(v.device_id) ?? [], o.style, o.wired, undefined, o.layers, far)];
     });
     const roof = open ? top : top - FRAME;                                  // 頂板的上緣
-    boxes.unshift(...tops.map((q) => box(q.v, face, { x: left + q.x, y: roof - q.h, w: q.w, h: q.h }, false, q.model, mine.get(q.v.device_id) ?? [], o.style, o.wired, undefined, o.layers)));
+    boxes.unshift(...tops.map((q) => box(q.v, face, { x: left + q.x, y: roof - q.h, w: q.w, h: q.h }, false, q.model, mine.get(q.v.device_id) ?? [], o.style, o.wired, undefined, o.layers, far)));
     // 直立在側邊的（長條 PDU）：照實際長度立起來，管理埠一樣能接線
     for (const { s, side } of strips) {
       const at = rows.filter((r) => r.u >= s.side_u && r.u < s.side_u + s.side_len);
       if (!at.length) continue;
       const y = Math.min(...at.map((r) => r.y)), a = { x: 2 + (side === "left" ? left - (s.side_col + 1) * STRIP : left + W + s.side_col * STRIP), y, w: STRIP - 4, h: Math.max(...at.map((r) => r.y + r.h)) - y };
-      boxes.push({ ...box({ ...s, rack_ears: false } as unknown as RackDeviceSlot, face, a, false, s.photo ? o.models.get(s.photo.id) ?? null : null, mine.get(s.device_id) ?? [], o.style, o.wired, s.side_flip ? "down" : "up", o.layers), side: true });
+      boxes.push({ ...box({ ...s, rack_ears: false } as unknown as RackDeviceSlot, face, a, false, s.photo ? o.models.get(s.photo.id) ?? null : null, mine.get(s.device_id) ?? [], o.style, o.wired, s.side_flip ? "down" : "up", o.layers, far), side: true });
     }
     panels.push({
       rack: d.rack_id, name: d.name, face, shelf, x, y: top - FRAME, w: 2 * FRAME + sideL + W + sideR, h: bottom - top + 2 * FRAME, rows, boxes,

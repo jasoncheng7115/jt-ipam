@@ -78,6 +78,7 @@ describe("對齊與間距", () => {
     expect(dockDoor(door(3000, 5800), room, 300)).toMatchObject({ x: 3000, y: 5940, rot: 180 });
     expect(dockDoor(door(8500, 3000), room, 300)).toMatchObject({ x: 8940, y: 3000, rot: 90 });
     expect(dockDoor(door(3000, 3000), room, 300)).toEqual(door(3000, 3000));
+    expect(dockDoor(door(3000, 3400), room, Infinity)).toMatchObject({ y: 5940, rot: 180 }); expect(dockDoor(door(1200, 3000), room, Infinity)).toMatchObject({ x: 60, rot: 270 });      // 一律貼到最近的牆
   });
 
   it("重疊的機櫃會標出來；相鄰的不算，冷通道可以疊", () => {

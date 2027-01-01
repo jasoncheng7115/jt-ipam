@@ -8,6 +8,7 @@ import { i18n } from "@/i18n";
 import { reportPageLoad, startPageDiag } from "@/utils/pageDiag";
 import { installResizableColumns } from "@/utils/resizableColumns";
 import { installColResizeStyle, vColResize } from "@/directives/colResize";
+import { installFoldStyle, vFold } from "@/directives/fold";
 import { installTabArrowStyle, installTabScrollArrows } from "@/utils/tabScrollArrows";
 import { setExportLogger } from "@/utils/saveFile";
 import { reportExportEvent } from "@/api/exportEvents";
@@ -37,6 +38,8 @@ app.use(router);
 app.use(i18n);
 // 手寫 <table> 的欄寬拖拉（NDataTable 已在上面統一處理）
 app.directive("col-resize", vColResize);
+app.directive("fold", vFold);
+installFoldStyle();
 installColResizeStyle();
 app.mount("#app");
 void router.isReady().then(() => reportPageLoad());

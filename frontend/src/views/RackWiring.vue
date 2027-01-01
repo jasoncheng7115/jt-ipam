@@ -6,7 +6,7 @@
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
-import { NAlert, NButton, NCard, NCheckbox, NDropdown, NEmpty, NForm, NFormItem, NIcon, NInput, NInputNumber, NModal, NPopconfirm, NRadioButton, NRadioGroup, NSelect, NSlider, NSpace, NSpin, NTag, useMessage, type SelectRenderTag } from "naive-ui";
+import { NAlert, NButton, NCard, NCheckbox, NDropdown, NEmpty, NForm, NFormItem, NIcon, NInput, NInputNumber, NModal, NPopconfirm, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin, NTag, useMessage, useThemeVars, type SelectRenderTag } from "naive-ui";
 import { apiErrMsg } from "@/api/client";
 import { cachedDeviceModel, type DeviceModel } from "@/api/deviceModels";
 import { Physical, type PortTrace } from "@/api/phase3";
@@ -16,14 +16,17 @@ import { listDeviceCards, mapCardPorts, type DeviceBay } from "@/api/deviceCards
 import { Wiring, type EndRef, type WiringCable, type WiringEnd } from "@/api/wiring";
 import BoardPickerModal from "@/components/BoardPickerModal.vue";
 import CardPickerModal from "@/components/CardPickerModal.vue";
+import KeyHint from "@/components/KeyHint.vue";
 import CableAttrFields, { blankCableAttrs, type CableAttrs } from "@/components/CableAttrFields.vue";
 import TracePath from "@/components/TracePath.vue";
 import { useFillHeight } from "@/composables/usePageFill";
 import WiringCanvas, { type CanvasWire } from "@/components/WiringCanvas.vue";
+import WiringLooseEnd from "@/components/WiringLooseEnd.vue";
+import ZoomSlider from "@/components/ZoomSlider.vue";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import type { PlateModel } from "@/faceplate";
-import { CableInferIcon, CancelIcon, CheckIcon, MoveIcon, UndoIcon, DeleteIcon, EditIcon, ExportIcon, FitIcon, PlusIcon, RacksIcon, RestoreIcon, SaveIcon, SearchIcon, PinIcon, LinkIcon } from "@/icons";
+import { ChevronRightIcon, CableInferIcon, CancelIcon, CheckIcon, MoveIcon, UndoIcon, DeleteIcon, EditIcon, ExportIcon, FitIcon, PlusIcon, RacksIcon, RestoreIcon, SaveIcon, SearchIcon, PinIcon, LinkIcon } from "@/icons";
 import { finishColors } from "@/utils/rackFinish";
 import { rackRowNames, rackSpotText } from "@/utils/rackSlots";
 import { exportTable, type ExportColumn, type ExportFormat } from "@/utils/tableExport";
@@ -32,7 +35,7 @@ import { useAuthStore } from "@/stores/auth";
 import { svgToPng } from "@/utils/platePictures";
 import { saveBlob } from "@/utils/saveFile";
 import { dragged, layout, segmentAt, shapeOf, type CableRoute, type EndAt, type Pt, type ShapeMode, type SideMode, type Wire, crossOf, type CrossMode } from "@/wiring/route";
-import { buildStage, everyDevice, cableColor, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerSide, type WiringPort, shortPort } from "@/wiring/stage";
+import { buildStage, everyDevice, cableColor, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerSide, standIns, type WiringPort, shortPort } from "@/wiring/stage";
 import { noSocket } from "@/wiring/match";
 
 const { t } = useI18n(), msg = useMessage(), route = useRoute(), router = useRouter(), auth = useAuthStore(), { plateStyle } = usePlateStyle();
@@ -61,6 +64,8 @@ function onLayer(v: Show) { layer.value = v; clear(); if (face.value !== "both")
 // ─── 畫法：記在瀏覽器 ───
 const KEY = "jt.wiring";
 const shape = ref<ShapeMode>("auto"), side = ref<SideMode>("smart"), cross = ref<CrossMode>("auto"), own = ref<number | null>(null);
+/** 右邊的線清單：收起來時圖用整個寬度，點了線或設備才在圖上面浮出那一塊說明 */
+const listOpen = ref(true);
 const CROSS: CrossMode[] = ["auto", "over", "under", "direct"];
 const SHAPES: ShapeMode[] = ["auto", "side", "horizontal", "direct", "orthogonal"], SIDES: SideMode[] = ["smart", "balanced", "left", "right"];
 try {
@@ -69,8 +74,9 @@ try {
   if (SIDES.includes(v.side)) side.value = v.side;
   if (CROSS.includes(v.cross)) cross.value = v.cross;
   if (v.zoom >= 0.2 && v.zoom <= 2.5) own.value = v.zoom;
+  if (v.list === false) listOpen.value = false;
 } catch { /* 讀不到就用預設 */ }
-watch([shape, side, cross, own], () => { try { localStorage.setItem(KEY, JSON.stringify({ shape: shape.value, side: side.value, cross: cross.value, zoom: own.value })); } catch { /* 忽略 */ } });
+watch([shape, side, cross, own, listOpen], () => { try { localStorage.setItem(KEY, JSON.stringify({ shape: shape.value, side: side.value, cross: cross.value, zoom: own.value, list: listOpen.value })); } catch { /* 忽略 */ } });
 const shapeOpts = computed(() => SHAPES.map((v) => ({ value: v, label: t(`wiring.shape_${v}`) }))), sideOpts = computed(() => SIDES.map((v) => ({ value: v, label: t(`wiring.side_${v}`) }))), crossOpts = computed(() => CROSS.map((v) => ({ value: v, label: t(`wiring.cross_${v}`) })));
 
 let round = 0;
@@ -104,7 +110,8 @@ async function onRacks(ids: string[]) {
 const style = computed(() => (plateStyle.value === "line" ? "line" as const : "real" as const));
 /** 接了線的埠是什麼線：推定主機的孔時用 */
 const wiredTypes = computed(() => new Map(cables.value.flatMap((c) => [c.a, c.b].flatMap((e) => (e?.port_id ? [[e.port_id, c.type] as const] : [])))));
-const stageOf = (faces: Face[], tags?: Set<string>, load?: Map<string, number>, over = 0, under = 0, show: Layer[] = layers.value) => buildStage({ over, under, layers: show, rowNames: Object.fromEntries(diagrams.value.map((d) => [d.rack_id, rackRowNames(d.kind, t)])), wired: wiredTypes.value, racks: diagrams.value, faces, models: models.value, ports: ports.value, style: style.value, tags, load });
+const linked = computed(() => cables.value.flatMap((c) => (c.a?.port_id && c.b?.port_id && !c.power ? [[c.a.port_id, c.b.port_id] as [string, string]] : [])));
+const stageOf = (faces: Face[], tags?: Set<string>, load?: Map<string, number>, over = 0, under = 0, show: Layer[] = layers.value) => buildStage({ over, under, layers: show, rowNames: Object.fromEntries(diagrams.value.map((d) => [d.rack_id, rackRowNames(d.kind, t)])), wired: wiredTypes.value, links: linked.value, racks: diagrams.value, faces, models: models.value, ports: ports.value, style: style.value, tags, load });
 /** 線多半接在哪一面，就先看哪一面；兩面都有就並排 */
 function bestFace(): "front" | "rear" | "both" {
   const n = { front: 0, rear: 0 }, used = new Set(shownCables.value.flatMap((c) => [c.a?.port_id, c.b?.port_id]));
@@ -114,18 +121,25 @@ function bestFace(): "front" | "rear" | "both" {
 const faces = computed<Face[]>(() => (face.value === "both" ? ["front", "rear"] : [face.value]));
 const base = computed(() => stageOf(faces.value));
 interface Spot { panel: number; box: Box; hole: Hole }
-const spots = computed(() => { const m = new Map<string, Spot>(); base.value.panels.forEach((p, panel) => { for (const box of p.boxes) for (const hole of box.holes) if (hole.port) m.set(hole.port.id, { panel, box, hole }); }); return m; });
+const spots = computed(() => { const m = new Map<string, Spot>(); base.value.panels.forEach((p, panel) => { for (const box of p.boxes) for (const hole of box.holes) if (hole.port) m.set(hole.port.id, { panel, box, hole }); }); for (const [id, h] of stands.value) { const s = h.port && m.get(h.port.id); if (s) m.set(id, s); } return m; });
 /** 不管現在看哪一面，圖上找得到孔的埠 */
 const wholeStage = computed(() => stageOf(["front", "rear"], undefined, undefined, 0, 0, ["net", "power"]));
-const placed = computed(() => { const s = new Set<string>(); for (const p of wholeStage.value.panels) for (const b of p.boxes) for (const h of b.holes) if (h.port) s.add(h.port.id); return s; });
+/** 橋接（vmbr0）、改名前的網卡、拆分埠：線畫在它實際用的那一孔 */
+const stands = computed(() => standIns(wholeStage.value.panels, ports.value, wiredTypes.value));
+/** 這一端實際在哪個埠的孔上 */
+const seat = (e: WiringEnd | null | undefined) => (e?.port_id ? stands.value.get(e.port_id)?.port?.id ?? e.port_id : null);
+/** 每一台設備的網路孔、電源孔在哪一面比較多：還不知道是哪一孔的線，至少接在對的那一面 */
+const homeFace = computed(() => { const n = new Map<string, number>(); for (const p of wholeStage.value.panels) for (const b of p.boxes) for (const h of b.holes) { const k = `${b.id};${powerSide(h) ? "p" : "n"}`; n.set(k, (n.get(k) ?? 0) + (p.face === "rear" ? 1 : -1)); } return n; });
+const homeOf = (device: string, power: boolean): Face | null => { const n = homeFace.value.get(`${device};${power ? "p" : "n"}`) ?? 0; return n > 0 ? "rear" : n < 0 ? "front" : null; };
+const placed = computed(() => { const s = new Set<string>(stands.value.keys()); for (const p of wholeStage.value.panels) for (const b of p.boxes) for (const h of b.holes) if (h.port) s.add(h.port.id); return s; });
 /** 位置是推定的埠：仍列在清單，可以改到對的孔 */
 const guessed = computed(() => { const s = new Set<string>(); for (const p of wholeStage.value.panels) for (const b of p.boxes) for (const h of b.holes) if (h.port && h.guess) s.add(h.port.id); return s; });
 const unplaced = computed(() => {
   const drawn = new Map(diagrams.value.flatMap((d) => everyDevice(d)).filter((d) => d.photo && models.value.has(d.photo.id)).map((d) => [d.device_id, d.name])), used = usedPorts.value;
-  return ports.value.filter((p) => drawn.has(p.device_id) && layers.value.includes(powerPort(p) ? "power" : "net") && (used.has(p.id) || (!powerPort(p) && !noSocket(p.name))) && (!placed.value.has(p.id) || guessed.value.has(p.id))).map((p) => ({ port: p, device: drawn.get(p.device_id)!, used: used.has(p.id), guess: guessed.value.has(p.id) }))
+  return ports.value.filter((p) => drawn.has(p.device_id) && layers.value.includes(powerPort(p) ? "power" : "net") && (used.has(p.id) || (!powerPort(p) && !noSocket(p.name))) && (!placed.value.has(p.id) || guessed.value.has(p.id) || (stands.value.has(p.id) && !noSocket(p.name)))).map((p) => ({ port: p, device: drawn.get(p.device_id)!, used: used.has(p.id), guess: guessed.value.has(p.id) }))
     .sort((a, b) => +b.used - +a.used || +a.guess - +b.guess || a.device.localeCompare(b.device) || a.port.name.localeCompare(b.port.name, undefined, { numeric: true }));
 });
-const usedPorts = computed(() => { const m = new Map<string, WiringCable>(); for (const c of cables.value) for (const e of [c.a, c.b]) if (e?.port_id) { const had = m.get(e.port_id); if (!had || had.status === "planned") m.set(e.port_id, c); } return m; });
+const usedPorts = computed(() => { const m = new Map<string, WiringCable>(); for (const c of cables.value) for (const e of [c.a, c.b]) if (e?.port_id) { const had = m.get(e.port_id); if (!had || had.status === "planned") m.set(e.port_id, c); } for (const [id, h] of stands.value) { const c = m.get(id); if (c && h.port && !m.has(h.port.id)) m.set(h.port.id, c); } return m; });
 
 /** 這個埠是電源或插座 */
 const powerPort = (p: WiringPort) => p.type === "power" || p.type === "outlet";
@@ -137,21 +151,24 @@ const titleOf = (c: WiringCable) => c.label || `${endText(c.a)} ↔ ${endText(c.
 const picture = computed(() => {
   const found = spots.value, ps = base.value.panels, loose = new Map<string, number>(), out: { c: WiringCable; a: EndAt; b: EndAt | null; tag: string | null; ends: ("ok" | "guess" | "edge")[]; /** 畫的起點是 B 端（A 端不在圖上） */ flip: boolean }[] = [];
   const at = (s: Spot): EndAt => ({ panel: s.panel, x: s.hole.x, y: s.hole.y, half: s.hole.h / 2, top: s.box.y, bottom: s.box.y + s.box.h, device: s.box.id });
-  /** 沒有孔可以對的：畫在設備的右緣，看得出接到哪一台 */
-  const edge = (e: WiringEnd, near: number | null): EndAt | null => {
+  /** 沒有孔可以對的：畫在設備的右緣，看得出接到哪一台；另一端在左邊的機櫃就畫在左緣，線不必穿過整台設備 */
+  const edge = (e: WiringEnd, near: number | null, power: boolean): EndAt | null => {
     if (e.kind !== "port" || (placed.value.has(e.port_id!) && !found.has(e.port_id!))) return null;
     const cand = ps.flatMap((p, panel) => p.boxes.filter((b) => b.id === e.device_id).map((box) => ({ panel, box, face: p.face })));
-    const hit = cand.find((x) => x.panel === near) ?? cand.find((x) => x.face === "rear") ?? cand[0];
+    // 兩面都在畫面上：接到有孔的那一面；只看一面、孔都在另一面：不畫在這一面，線標寫明在哪一面
+    const home = homeOf(e.device_id!, power), right = home ? cand.filter((x) => x.face === home) : cand;
+    if (home && !right.length && faces.value.length === 1) return null;
+    const hit = right.find((x) => x.panel === near) ?? right[0] ?? cand.find((x) => x.panel === near) ?? cand.find((x) => x.face === "rear") ?? cand[0];
     if (!hit) return null;
-    const k = `${hit.panel};${hit.box.id}`, n = loose.get(k) ?? 0;
+    const left = near !== null && near < hit.panel, k = `${hit.panel};${hit.box.id};${left}`, n = loose.get(k) ?? 0;
     loose.set(k, n + 1);
-    return { panel: hit.panel, x: hit.box.x + hit.box.w - 6 - (n % 6) * 11, y: hit.box.y + hit.box.h / 2 + [0, -11, 11, -22, 22][Math.floor(n / 6) % 5], half: 3, top: hit.box.y, bottom: hit.box.y + hit.box.h, device: hit.box.id };
+    return { panel: hit.panel, x: left ? hit.box.x + 9 + (n % 6) * 18 : hit.box.x + hit.box.w - 9 - (n % 6) * 18, y: hit.box.y + hit.box.h / 2 + [0, -11, 11, -22, 22][Math.floor(n / 6) % 5], half: 3, top: hit.box.y, bottom: hit.box.y + hit.box.h, device: hit.box.id };
   };
   for (const c of shownCables.value) {
     const [sa, sb] = [c.a, c.b].map((e) => (e?.port_id ? found.get(e.port_id) : undefined));
-    const a = sa ? at(sa) : c.a ? edge(c.a, sb?.panel ?? null) : null, b = sb ? at(sb) : c.b ? edge(c.b, a?.panel ?? null) : null;
+    const a = sa ? at(sa) : c.a ? edge(c.a, sb?.panel ?? null, !!c.power) : null, b = sb ? at(sb) : c.b ? edge(c.b, a?.panel ?? null, !!c.power) : null;
     // 另一端就在這幾座機櫃裡，只是現在沒看那一面：寫出來是哪一面
-    const say = (e: WiringEnd | null) => shortPort(endText(e)) + (e?.port_id && placed.value.has(e.port_id) && faces.value.length === 1 ? ` (${t(`racks.face_${faces.value[0] === "front" ? "rear" : "front"}`)})` : "");
+    const say = (e: WiringEnd | null) => shortPort(endText(e)) + (e?.port_id && faces.value.length === 1 && (placed.value.has(e.port_id) || (e.device_id && homeOf(e.device_id, !!c.power) && homeOf(e.device_id, !!c.power) !== faces.value[0])) ? ` (${t(`racks.face_${faces.value[0] === "front" ? "rear" : "front"}`)})` : "");
     const how = (s: Spot | undefined) => (!s ? "edge" as const : s.hole.guess ? "guess" as const : "ok" as const);
     if (a) out.push({ c, a, b, tag: b ? null : say(c.b), ends: [how(sa), how(sb)], flip: false }); else if (b) out.push({ c, a: b, b: null, tag: say(c.a), ends: [how(sb)], flip: true });
   }
@@ -175,6 +192,12 @@ const sources = computed(() => { const m = new Map<string, string>(); for (const
 const sourceOf = (c: WiringCable) => c.a?.device_id ?? c.a?.feed ?? c.a?.port_id ?? "";
 const colorOf = (c: WiringCable) => (c.power ? sources.value.get(sourceOf(c))?.color ?? POWER_COLORS[0] : cableColor(c.color, c.type));
 const powerKeys = computed(() => (layer.value === "net" ? [] : [...new Set(picture.value.list.filter((x) => x.c.power).map((x) => sourceOf(x.c)))].map((k) => sources.value.get(k)!).filter(Boolean)));
+/** 網路線的顏色代表什麼：照線的類型，登錄過顏色的用登錄的。只有一種顏色就不用說明 */
+const colorKeys = computed(() => {
+  const m = new Map<string, Set<string>>();
+  for (const { c } of picture.value.list) if (!c.power) { const k = colorOf(c); m.set(k, (m.get(k) ?? new Set()).add([c.type || t("wiring.key_untyped"), c.color].filter(Boolean).join(" "))); }
+  return m.size > 1 ? [...m].map(([color, names]) => ({ color, name: [...names].sort().join(" / ") })) : [];
+});
 /** 圖例：畫面上有的才列 */
 const keys = computed(() => {
   const l = picture.value.list, has = (k: string) => l.some((x) => x.ends.includes(k as "ok"));
@@ -187,10 +210,11 @@ const holeText = (h: Hole) => `${deviceName.value.get(h.device) ?? ""} ${nameOf(
 function tips(h: Hole): string[] {
   const c = h.port && usedPorts.value.get(h.port.id);
   if (!c) return [holeText(h), t("wiring.free")];
-  return [holeText(h), t("wiring.goes_to", { end: endText(c.a?.port_id === h.port!.id ? c.b : c.a) }), ...(c.label ? [c.label] : [])];
+  return [holeText(h), t("wiring.goes_to", { end: endText(seat(c.a) === h.port!.id ? c.b : c.a) }), ...(c.label ? [c.label] : [])];
 }
 
 // ─── 大小：沒拉過就符合畫面寬度 ───
+const theme = useThemeVars();
 const canvas = ref<InstanceType<typeof WiringCanvas> | null>(null), avail = ref(0);
 // 垂直捲軸的位置一律先扣掉：用 clientWidth 算的話，捲軸出現→圖縮小→捲軸消失→圖放大，畫面會一直閃
 let bar = 12;
@@ -310,9 +334,9 @@ const movingAt = computed(() => {
   return { id: m.cable.id, at: far ?? x.a };
 });
 function onPlug(id: string | null, h: Hole | null, end: number) {
-  const x = picture.value.list.find((q) => (id ? q.c.id === id : h?.port && [q.c.a?.port_id, q.c.b?.port_id].includes(h.port.id)));
+  const x = picture.value.list.find((q) => (id ? q.c.id === id : h?.port && [seat(q.c.a), seat(q.c.b)].includes(h.port.id)));
   if (!x) return;
-  const side = h?.port ? (x.c.a?.port_id === h.port.id ? "A" : "B") : (end === 0) !== x.flip ? "A" : "B";
+  const side = h?.port ? (seat(x.c.a) === h.port.id ? "A" : "B") : (end === 0) !== x.flip ? "A" : "B";
   if (picked.value !== x.c.id) void select(x.c.id);
   moving.value = { cable: x.c, side };
 }
@@ -408,7 +432,7 @@ async function onHole(h: Hole) {
   if (moving.value) {
     const p = loosePort(moving.value);
     if (p && canPin(p, h)) { moving.value = null; await pin(p, h); return; }
-    if (c && c.id === moving.value.cable.id && h.port!.id === (moving.value.side === "A" ? c.a : c.b)?.port_id) { moving.value = null; return; }
+    if (c && c.id === moving.value.cable.id && h.port!.id === seat(moving.value.side === "A" ? c.a : c.b)) { moving.value = null; return; }
     if (c) { msg.warning(t("wiring.port_busy", { port: holeText(h) })); return; }
     if (!fits(h)) { msg.warning(t("wiring.kind_mix")); return; }
     const m = moving.value, wall = m.cable.power && m.side === "A" && m.cable.a?.kind === "outlet" ? m.cable.a.port_id : null;
@@ -538,23 +562,23 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
       <label class="wr-opt">{{ t("wiring.side") }}<n-select v-model:value="side" :options="sideOpts" :consistent-menu-width="false" data-testid="wiring-side" /></label>
       <label v-if="picture.crossing.size" class="wr-opt">{{ t("wiring.cross") }}<n-select v-model:value="cross" :options="crossOpts" :consistent-menu-width="false" data-testid="wiring-cross" /></label>
       </template>
-      <span class="wr-opt" :title="t('rack_diagram.zoom')"><n-slider :value="zoom" @update:value="(v: number) => (own = v)" :min="0.2" :max="2.5" :step="0.05" :format-tooltip="(v: number) => Math.round(v * 100) + '%'" style="width: 90px" />{{ Math.round(zoom * 100) }}%<n-button v-if="own != null" size="small" data-testid="wiring-fit" @click="own = null"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("wiring.fit") }}</n-button></span>
+      <span class="wr-opt"><zoom-slider :value="zoom" :width="90" @update:value="(v: number) => (own = v)" /><n-button v-if="own != null" size="small" data-testid="wiring-fit" @click="own = null"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("wiring.fit") }}</n-button></span>
       <n-dropdown trigger="click" :options="formats" :disabled="exporting || !diagrams.length" @select="onExport"><n-button size="small" :loading="exporting" :disabled="exporting || !diagrams.length" data-testid="wiring-export"><template #icon><n-icon><ExportIcon /></n-icon></template>{{ t("common.export") }}</n-button></n-dropdown>
     </div>
     <n-alert v-if="failed" type="error" :bordered="false" style="margin-top: 12px">{{ failed }}</n-alert>
     <n-spin :show="loading">
-      <div ref="main" class="wr-main" :style="fill.height.value ? { '--wr-h': `${fill.height.value}px` } : undefined">
+      <div ref="main" class="wr-main" :class="{ 'wr-main--wide': !listOpen }" :style="fill.height.value ? { '--wr-h': `${fill.height.value}px` } : undefined">
         <n-empty v-if="!chosen.length" :description="t('wiring.pick_racks')" class="wr-empty" />
         <template v-else><div class="wr-stage">
-          <div v-if="keys.length || powerKeys.length" class="wr-keys" data-testid="wiring-keys"><span v-for="k in powerKeys" :key="k.name" data-key="source"><span class="wr-dot" :style="{ background: k.color, margin: 0 }" />{{ k.name }}</span><span v-for="k in keys" :key="k" :data-key="k"><svg :width="k === 'guess' || k === 'edge' ? 14 : 26" height="14" :viewBox="k === 'guess' || k === 'edge' ? '6 0 14 14' : '0 0 26 14'" aria-hidden="true">
+          <div v-if="keys.length || powerKeys.length || colorKeys.length" class="wr-keys" data-testid="wiring-keys"><span v-for="k in colorKeys" :key="k.color" data-key="color"><span class="wr-dash" :style="{ background: k.color }" />{{ k.name }}</span><span v-for="k in powerKeys" :key="k.name" data-key="source"><span class="wr-dot" :style="{ background: k.color, margin: 0 }" />{{ k.name }}</span><span v-for="k in keys" :key="k" :data-key="k"><svg :width="k === 'edge' ? 20 : k === 'guess' ? 14 : 26" :height="k === 'edge' ? 20 : 14" :viewBox="k === 'edge' ? '3.2 -2.8 19.6 19.6' : k === 'guess' ? '6 0 14 14' : '0 0 26 14'" aria-hidden="true">
             <template v-if="k === 'guess'"><circle cx="13" cy="7" r="6" fill="#f0a020" /><text x="13" y="7.4" font-size="10" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">?</text></template>
-            <circle v-else-if="k === 'edge'" cx="13" cy="7" r="4.4" fill="#fff" stroke="#2f7de1" stroke-width="2" />
+            <wiring-loose-end v-else-if="k === 'edge'" :x="13" :y="7" color="#2f7de1" />
             <template v-else><path d="M1 7H25" stroke="#2f7de1" stroke-width="3.4" stroke-linecap="round" :stroke-dasharray="k === 'planned' ? '6 5' : undefined" /><path v-if="k === 'auto'" d="M4 7H24" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 6" /></template></svg>{{ t(k === "edge" && canEdit ? "wiring.key_edge_edit" : `wiring.key_${k}`) }}</span></div>
           <wiring-canvas ref="canvas" :panels="picture.stage.panels" :w="picture.stage.w" :h="picture.stage.h" :text="picture.stage.text" :zoom="zoom" :wires="canvasWires" :lit="lit" :hot="hot" :focus="picked ? null : focus" :fits="fits" @device="onDevice" :from="from" :busy="busy" :placing="!!placing" :moving="movingAt" :seek="seek" @plug="onPlug" @unplug="moving = null"
                          :can-edit="canEdit" :links="links" :finish="finish" :tips="tips" @hole="onHole" @cable="pickCable" @hover="hot = $event" @drag="onDrag" @drop="onDrop" @board="openBoard" />
           <!-- 平常的說明一直佔著位置，操作中的提示蓋在上面：提示換字時圖不能跟著上下跳，不然拖到一半孔就跑掉 -->
           <div class="wr-msg" :class="{ 'wr-msg--on': from || placing || moving }" data-testid="wiring-message">
-            <span class="wr-hint0">{{ canEdit ? t("wiring.hint_edit") : t("wiring.hint_view") }}</span>
+            <KeyHint class="wr-hint0" :text="canEdit ? t('wiring.hint_edit') : t('wiring.hint_view')" />
             <div v-if="from || placing || moving" class="wr-now">
               <span><template v-if="placing">{{ t("wiring.place_now", { device: placing.device, port: placing.port.name }) }}</template>
               <template v-else-if="from">{{ t("wiring.pick_second", { port: holeText(from) }) }}</template>
@@ -563,7 +587,8 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
             </div>
           </div>
         </div>
-        <div class="wr-side">
+        <button type="button" class="wr-fold" :title="t(listOpen ? 'wiring.list_hide' : 'wiring.list_show')" :aria-label="t(listOpen ? 'wiring.list_hide' : 'wiring.list_show')" :aria-expanded="listOpen" data-testid="wiring-list-toggle" @click="listOpen = !listOpen"><n-icon :size="14" :class="{ 'wr-fold__back': !listOpen }"><ChevronRightIcon /></n-icon></button>
+        <div v-if="listOpen || current || focus" class="wr-side">
           <div v-if="current" class="wr-cur" data-testid="wiring-current">
             <div class="wr-cur__h"><span class="wr-dot" :style="{ background: colorOf(current) }" />{{ titleOf(current) }}</div>
             <div class="wr-cur__m">{{ [current.power ? t("wiring.kind_power") : current.type, current.power && current.a?.kind === "port" && current.a.feed ? `${t("wiring.col_feed")} ${current.a.feed}` : "", current.length_m != null ? `${current.length_m} m` : "", t(`physical.cable_status_${current.status}`), current.source === "auto" ? t("cable_infer.source_auto") : ""].filter(Boolean).join(" · ") }}</div>
@@ -583,7 +608,7 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
             <n-space :size="6" style="margin-top: 8px"><n-button size="tiny" data-testid="wiring-device-all" @click="focus = null"><template #icon><n-icon><RestoreIcon /></n-icon></template>{{ t("wiring.device_all") }}</n-button>
               <n-button size="tiny" @click="router.push({ name: 'device-detail', params: { id: focus }, query: { from: 'rack', rack: chosen[0] } })"><template #icon><n-icon><LinkIcon /></n-icon></template>{{ t("wiring.device_open") }}</n-button></n-space>
           </div>
-          <n-input v-model:value="query" size="small" clearable :placeholder="t('wiring.search')" data-testid="wiring-search"><template #prefix><n-icon><SearchIcon /></n-icon></template></n-input>
+          <template v-if="listOpen"><n-input v-model:value="query" size="small" clearable :placeholder="t('wiring.search')" data-testid="wiring-search"><template #prefix><n-icon><SearchIcon /></n-icon></template></n-input>
           <div class="wr-cap">{{ t("wiring.cables", { n: listed.length }) }}<n-checkbox v-model:checked="onlyHere" size="small">{{ t("wiring.only_here") }}</n-checkbox></div>
           <div class="wr-list" data-testid="wiring-list">
             <button v-for="c in listed" :key="c.id" type="button" class="wr-row" :class="{ 'wr-row--on': c.id === picked }" :data-cable-row="c.id" @click="show(c.id === picked ? null : c.id)" @mouseenter="hot = c.id" @mouseleave="hot = null">
@@ -602,7 +627,7 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
                 <n-icon><PinIcon /></n-icon><span class="wr-row__t"><span>{{ u.device }} {{ u.port.name }}</span></span><n-tag v-if="u.guess" size="tiny" type="info" :bordered="false" :title="t('wiring.guessed_hint')">{{ t("wiring.guessed") }}</n-tag><n-tag v-if="u.used" size="tiny" :bordered="false">{{ t("wiring.has_cable") }}</n-tag>
               </button>
             </div>
-          </template>
+          </template></template>
         </div></template>
       </div>
     </n-spin>
@@ -657,16 +682,23 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
 .wr-racks { width: 260px; max-width: 100%; }
 .wr-opt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .wr-opt :deep(.n-select) { min-width: 116px; }
-.wr-main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: minmax(0, 1fr); gap: 16px; margin-top: 12px; height: var(--wr-h, 70vh); }
+.wr-main { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 20px 320px; grid-template-rows: minmax(0, 1fr); margin-top: 12px; height: var(--wr-h, 70vh); }
+.wr-main--wide { grid-template-columns: minmax(0, 1fr) 20px; }
+.wr-fold { align-self: center; justify-self: center; display: grid; place-items: center; width: 14px; height: 56px; padding: 0; border: 1px solid rgba(127, 127, 127, 0.3); border-radius: 7px; background: none; color: inherit; cursor: pointer; }
+.wr-fold:hover { background: rgba(127, 127, 127, 0.14); }
+.wr-fold__back { transform: rotate(180deg); }
+.wr-main--wide .wr-side { position: absolute; z-index: 3; top: 34px; right: 40px; width: 320px; max-width: calc(100% - 60px); max-height: calc(100% - 90px); border: 1px solid rgba(127, 127, 127, 0.28); border-radius: 6px; background: v-bind("theme.popoverColor"); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22); }
+.wr-main--wide .wr-side::after { content: none; }
 .wr-empty { grid-column: 1 / -1; align-self: center; }
 .wr-stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .wr-stage :deep(.wc-wrap) { flex: 1 1 0; min-height: 0; border: 1px solid var(--n-border-color, rgba(127, 127, 127, 0.25)); border-radius: 6px; }
-.wr-msg { position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: 30px; margin-top: 6px; padding: 2px 10px; border-radius: 5px; font-size: 13px; }
+.wr-msg { position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: 26px; margin: 4px 0 -12px; padding: 0 10px; border-radius: 5px; font-size: 13px; }
 .wr-hint0 { margin-left: -10px; }                                              /* 左右留白是給操作中的底色用的，平常的說明跟圖對齊 */
 .wr-msg--on > :not(.wr-now) { visibility: hidden; }
 .wr-now { position: absolute; inset: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px; }
 .wr-now > span { min-width: 0; overflow: hidden; line-height: 1.3; max-height: 100%; }
 .wr-keys { display: flex; flex: none; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 12.5px; opacity: 0.85; }
+.wr-dash { width: 20px; height: 4px; border-radius: 2px; }
 .wr-keys > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .wr-msg--on { background: rgba(24, 160, 88, 0.14); font-weight: 600; }
 .wr-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
@@ -688,5 +720,5 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
 .wr-row__t { display: flex; flex-direction: column; flex: 1; min-width: 0; word-break: break-word; }
 .wr-none { padding: 14px; font-size: 13px; opacity: 0.75; }
 .wr-pair { margin-bottom: 12px; font-weight: 600; word-break: break-word; }
-@media (max-width: 900px) { .wr-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; } .wr-stage :deep(.wc-wrap) { flex: none; max-height: 65vh; } .wr-list { max-height: 45vh; } }
+@media (max-width: 900px) { .wr-main, .wr-main--wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 10px; height: auto; } .wr-msg { margin-bottom: 0; } .wr-fold { width: 64px; height: 18px; } .wr-fold .n-icon { transform: rotate(-90deg); } .wr-fold .wr-fold__back { transform: rotate(90deg); } .wr-main--wide .wr-side { position: static; width: auto; max-width: none; max-height: none; box-shadow: none; } .wr-stage :deep(.wc-wrap) { flex: none; max-height: 65vh; } .wr-list { max-height: 45vh; } }
 </style>

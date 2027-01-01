@@ -172,6 +172,15 @@ def test_backup_script_encrypts_and_prunes_encrypted_files() -> None:
     assert 'echo "encrypted=$ENCRYPTED"' in sh
 
 
+def test_the_backup_runs_application_code_as_the_service_account() -> None:
+    """備份以 root 執行，但安裝目錄屬於服務帳號：那裡的 Python 一律換成服務帳號才執行。"""
+    sh = (ROOT / "scripts/jt-ipam-backup.sh").read_text(encoding="utf-8")
+    runs = [ln for ln in sh.splitlines() if ".venv/bin/python -m" in ln]
+    assert len(runs) == 1
+    assert "| as_app_owner env" in sh.split(runs[0])[0].rstrip().splitlines()[-1]
+    assert 'setpriv --reuid="$owner"' in sh.split("as_app_owner() {")[1].split("\n}")[0]
+
+
 def test_doctor_warns_about_unencrypted_backups() -> None:
     from app.services.self_check import backup_encryption_check_from
     assert backup_encryption_check_from(False, None).status == "warn"

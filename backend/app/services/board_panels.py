@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -33,27 +34,33 @@ MEDIA: dict[str, dict[str, str]] = {
 }
 MAX_PARTS, MAX_PORTS = 60, 24
 _TOKEN = re.compile(r"(rj|sfp|qsfp|com)([\d.]*):([A-Za-z0-9+_-]+)|([a-z]+\d?)")
-_PAD, _GAP = 4.0, 7.0
+_PAD, _GAP, _BESIDE = 4.0, 7.0, 1.5
+
+
+def _row_width(row: list[dict[str, Any]]) -> float:
+    return sum(SIZE[p["k"]][0] for p in row) + _BESIDE * (len(row) - 1)
 
 
 def _columns(text: str) -> list[dict[str, Any]]:
     """一欄一欄的描述 → 每個零件的位置：欄與欄平均分開，同一欄靠主機板那一側往上疊。
 
-    欄的後面寫 `@mm` 就從那裡開始（照實機量的）；要寫就每一欄都寫。
+    欄的後面寫 `@mm` 就從那裡開始（照實機量的）；要寫就每一欄都寫。同一層左右並排的用 `&` 連起來。
     """
-    cols: list[list[dict[str, Any]]] = []
+    cols: list[list[list[dict[str, Any]]]] = []
     lefts: list[float] = []
     for col in text.split():
         col, _, left = col.partition("@")
         lefts += [float(left)] if left else []
-        parts: list[dict[str, Any]] = []
-        for tok in col.split("/"):
-            m = _TOKEN.fullmatch(tok)
-            if not m or (m[4] and (m[4] not in SIZE or m[4] in SOCKETS)) or (m[1] and m[2] not in MEDIA[m[1]]):
-                raise ValueError(f"unknown part {tok!r}")
-            parts.append({"k": m[4]} if m[4] else {"k": m[1], "n": m[3].replace("_", " "), "m": MEDIA[m[1]][m[2]]})
-        cols.append(parts)
-    wide = [max(SIZE[p["k"]][0] for p in c) for c in cols]
+        rows: list[list[dict[str, Any]]] = []
+        for row in col.split("/"):
+            rows.append([])
+            for tok in row.split("&"):
+                m = _TOKEN.fullmatch(tok)
+                if not m or (m[4] and (m[4] not in SIZE or m[4] in SOCKETS)) or (m[1] and m[2] not in MEDIA[m[1]]):
+                    raise ValueError(f"unknown part {tok!r}")
+                rows[-1].append({"k": m[4]} if m[4] else {"k": m[1], "n": m[3].replace("_", " "), "m": MEDIA[m[1]][m[2]]})
+        cols.append(rows)
+    wide = [max(_row_width(r) for r in c) for c in cols]
     gap = min(_GAP, (W - 2 * _PAD - sum(wide)) / max(1, len(cols) - 1))
     if lefts and (len(lefts) != len(cols) or any(b < a + w - 0.5 for a, b, w in zip(lefts, lefts[1:], wide, strict=False))):
         raise ValueError(f"columns out of place: {text}")
@@ -63,15 +70,19 @@ def _columns(text: str) -> list[dict[str, Any]]:
     x = _PAD
     for i, (c, w) in enumerate(zip(cols, wide, strict=True)):
         x = lefts[i] if lefts else x
-        tall = sum(SIZE[p["k"]][1] for p in c)
+        high = [max(SIZE[p["k"]][1] for p in r) for r in c]
+        tall = sum(high)
         between = min(3.0, (H - 4 - tall) / max(1, len(c) - 1))
         if between < 0.6:
             raise ValueError(f"too tall: {text}")
         y = H - 2.5 - tall - between * (len(c) - 1)
-        for p in c:
-            pw, ph = SIZE[p["k"]]
-            out.append({"k": p["k"], "x": round(x + (w - pw) / 2, 1), "y": round(y, 1), **{k: p[k] for k in ("n", "m") if k in p}})
-            y += ph + between
+        for r, rh in zip(c, high, strict=True):
+            left = x + (w - _row_width(r)) / 2
+            for p in r:
+                pw, ph = SIZE[p["k"]]
+                out.append({"k": p["k"], "x": round(left, 1), "y": round(y + (rh - ph), 1), **{k: p[k] for k in ("n", "m") if k in p}})
+                left += pw + _BESIDE
+            y += rh + between
         x += w + gap
     return out
 
@@ -127,4 +138,16 @@ def custom_key(name: str, panel: list[dict[str, Any]]) -> str:
     return "custom:mb:" + hashlib.sha256(json.dumps([name, panel], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
 
 
-PANELS = parse(FILE.read_text("utf-8"))
+def _index(raw: str) -> dict[str, tuple[str, str, str]]:
+    """範本檔 → {代號: (用途, 名稱, 排列)}。有幾千片，排列等要畫的時候才算（全部算一次要好幾秒）。"""
+    rows = (line.split(" ; ", 3) for line in raw.splitlines() if line.strip() and not line.startswith("#"))
+    return {k.strip(): (group.strip(), name.strip(), text.strip()) for k, group, name, text in rows}
+
+
+BOARDS = _index(FILE.read_text("utf-8"))
+
+
+@lru_cache(maxsize=512)
+def panel_of(key: str) -> list[dict[str, Any]]:
+    """內建的一片主機板的背板。回傳的是共用的，不要改它。"""
+    return _columns(BOARDS[key][2])

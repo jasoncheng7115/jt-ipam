@@ -17,6 +17,7 @@ from tests.test_device_cards import API, _cable, _dev, _install, _port
 from tests.test_rbac_dns_objects import _user, auth
 
 ROOT = Path(__file__).resolve().parents[2]
+PANELS = boards.parse(boards.FILE.read_text("utf-8"))
 CHASSIS = [{"name": "PCIe Slot 1"}, {"name": "PSU 1"}, {"name": "Motherboard 1"}]
 
 
@@ -25,14 +26,14 @@ def _rj(name: str, x: float, media: str = "1000base-t") -> dict:
 
 
 def test_every_template_is_valid_and_names_its_ports() -> None:
-    assert len(boards.PANELS) >= 30
-    assert all(len(f"mb-{k}") <= 64 for k in boards.PANELS)               # 安裝時收得下的長度
-    assert {b["group"] for b in boards.PANELS.values()} == set(boards.GROUPS)
-    real = [b for b in boards.PANELS.values() if "RJ45" not in b["name"]]
+    assert len(PANELS) >= 30
+    assert all(len(f"mb-{k}") <= 64 for k in PANELS)               # 安裝時收得下的長度
+    assert {b["group"] for b in PANELS.values()} == set(boards.GROUPS)
+    real = [b for b in PANELS.values() if "RJ45" not in b["name"]]
     assert all(sum(b["group"] == g for b in real) >= 50 for g in boards.GROUPS)
     assert len({b["name"].lower() for b in real}) == len(real)
     assert {"Supermicro X11SDV-8C+-TLN2F", "ASRock Rack X570D4I-2T", "Supermicro X13SAZ-F"} <= {b["name"] for b in real}
-    for key, b in boards.PANELS.items():
+    for key, b in PANELS.items():
         assert boards.problem(b["panel"]) is None, key
         ports = boards.ports_of(b["panel"])
         assert ports, key
@@ -43,7 +44,21 @@ def test_every_template_is_valid_and_names_its_ports() -> None:
         assert boards.clean(b["panel"]) == b["panel"], key
 
 
+def test_the_quick_index_has_every_board() -> None:
+    assert {k: (b["group"], b["name"]) for k, b in PANELS.items()} == {k: v[:2] for k, v in boards.BOARDS.items()}
+    assert all(boards.panel_of(k) == PANELS[k]["panel"] for k in list(PANELS)[::97])
+
+
+def test_parts_can_stand_side_by_side_in_a_column() -> None:
+    p = boards.parse("a ; desktop ; A ; vga hdmi&dp/usb2 rj1:LAN_1")["a"]["panel"]
+    vga, hdmi, dp, usb, lan = p
+    assert hdmi["y"] == dp["y"] < usb["y"] and hdmi["x"] + boards.SIZE["hdmi"][0] < dp["x"]
+    assert abs((hdmi["x"] + dp["x"] + boards.SIZE["dp"][0]) / 2 - (usb["x"] + boards.SIZE["usb2"][0] / 2)) < 0.2
+    assert vga["x"] + boards.SIZE["vga"][0] < hdmi["x"] and dp["x"] + boards.SIZE["dp"][0] < lan["x"]
+
+
 @pytest.mark.parametrize("line", [
+    "a ; desktop ; A ; usb&",
     "a ; desktop ; A ; ps3",                                         # 沒有這種零件
     "a ; desktop ; A ; rj3:LAN_1",                                   # 沒有這種速率
     "a ; desktop ; A ; rj1:LAN_1 rj1:lan_1",                         # 名稱重複
@@ -81,13 +96,19 @@ async def test_a_board_brings_its_named_ports(client, auth_headers, db_session) 
     d = await _dev(db_session, *CHASSIS)
     r = (await client.get("/api/v1/card-models?kind=mb", headers=auth_headers)).json()
     one = next(c for c in r["builtin"] if c["builtin"] == "mb-s-2x1g-com")
-    assert (one["group"], [p["name"] for p in one["ports"]]) == ("server", ["COM 1", "IPMI", "LAN 1", "LAN 2"])
-    assert one["panel"]
+    assert one == {"builtin": "mb-s-2x1g-com", "group": "server", "model": PANELS["s-2x1g-com"]["name"]}
+    r = await client.get("/api/v1/card-models/boards?key=mb-s-2x1g-com&key=mb-nothing", headers=auth_headers)
+    assert list(r.json()["panels"]) == ["mb-s-2x1g-com"]
+    panel = r.json()["panels"]["mb-s-2x1g-com"]
+    assert [p["n"] for p in panel if "n" in p] == ["COM 1", "IPMI", "LAN 1", "LAN 2"]
+    assert (await client.get("/api/v1/card-models/boards", headers=auth_headers)).status_code == 422
+    assert (await client.get("/api/v1/card-models/boards?" + "&".join(["key=mb-a"] * 101), headers=auth_headers)).status_code == 422
+    assert (await client.get("/api/v1/card-models/boards?key=mb-s-2x1g-com")).status_code == 401
     await _install(client, auth_headers, d, "mb1", {"builtin": "mb-s-2x1g-com"})
     ports = {p.name: p.type for p in (await db_session.execute(select(DevicePort).where(DevicePort.device_id == d.id))).scalars()}
     assert ports == {"COM 1": "console", "IPMI": "network", "LAN 1": "network", "LAN 2": "network"}
     bay = next(b for b in (await client.get(f"{API}/{d.id}/cards", headers=auth_headers)).json()["bays"] if b["key"] == "mb1")
-    assert bay["card"]["card"]["panel"] == one["panel"]
+    assert bay["card"]["card"]["panel"] == panel
     # 裝不進別的槽，別的卡也裝不進來
     for key, card in (("pcie1", {"builtin": "mb-s-2x1g"}), ("pcie1", {"custom": {"name": "X", "panel": [_rj("LAN 1", 10)]}}), ("mb1", {"custom": {"ports": 2, "media": "1000base-t"}})):
         x = await client.post(f"{API}/{d.id}/cards", headers=auth_headers, json={"bay_key": key, "card": card, "dry_run": True})

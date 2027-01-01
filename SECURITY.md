@@ -84,7 +84,8 @@ neutralised in practice by the surrounding controls.
 
 - **A device's own attributes**: an account that may read a device also sees its primary IP, MAC addresses, rack and
   location names, even without a grant for that subnet, rack or location. They are what the device page is about. The
-  subnet, rack or location itself stays closed.
+  subnet, rack or location itself stays closed. In the same way a list names the unit and the place that an object
+  belongs to, without opening them.
 - **OIDC**: when the ID token cannot be validated, the identity is read from the provider's UserInfo endpoint with the
   access token just received over TLS. Some providers sign in ways that cannot be checked locally.
 - **Host names in non-HTTP protocols** (LDAP, SMTP, SSH and similar) are resolved and checked before the connection, and

@@ -13,7 +13,7 @@ const CHOICES = [["left", AlignLeftIcon], ["center", AlignCenterIcon], ["right",
 
 <template>
   <n-button-group v-if="showNames || !hasPhotos || plateStyle === 'off'" :size="size ?? 'medium'" data-testid="rack-name-align">
-    <n-button v-for="[v, icon] in CHOICES" :key="v" :type="nameAlign === v ? 'primary' : 'default'" :title="t(`rack_diagram.name_${v}`)" :aria-label="t(`rack_diagram.name_${v}`)"
+    <n-button v-for="[v, icon] in CHOICES" :key="v" :type="nameAlign === v ? 'primary' : 'default'" :ghost="nameAlign === v" :title="t(`rack_diagram.name_${v}`)" :aria-label="t(`rack_diagram.name_${v}`)"
               :aria-pressed="nameAlign === v" :data-testid="`rack-name-${v}`" @click="setNameAlign(v)"><template #icon><n-icon><component :is="icon" /></n-icon></template></n-button>
   </n-button-group>
 </template>

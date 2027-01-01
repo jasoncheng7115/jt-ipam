@@ -25,6 +25,7 @@ import FloorRoomModal from "@/components/floorplan/FloorRoomModal.vue";
 import type { SceneRack } from "@/components/floorplan/FloorScene.vue";
 import FloorSelectionBar from "@/components/floorplan/FloorSelectionBar.vue";
 import FloorTray from "@/components/floorplan/FloorTray.vue";
+import KeyHint from "@/components/KeyHint.vue";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { useFloorplanReplace } from "@/composables/useFloorplanReplace";
 import {
@@ -40,7 +41,7 @@ import {
 } from "@/utils/floorplan";
 import { COLOR_BY, colorize, floorTheme, isColorBy, usagePct, type ColorBy, type LegendItem, type RackStat } from "@/utils/floorStyle";
 import { metres, noPower, usagePercent, usageText, wattRange, watts } from "@/utils/floorText";
-import { rackRowsText } from "@/utils/rackSlots";
+import { rackRowsText, rackTallMm } from "@/utils/rackSlots";
 import { cmpNatural } from "@/utils/sort";
 
 const props = defineProps<{ locationId: string; canEdit: boolean; compact?: boolean; /** 匯出的標題與檔名 */ title?: string }>();
@@ -127,7 +128,7 @@ function build(layout: FloorLayout, list: Rack[]): State {
   }
   const c = room ? roomCanvas(room.w, room.h) : image.value ? imageCanvas(image.value.w, image.value.h) : null;
   const items: FloorItem[] = c ? [
-    ...layout.objects.map((o): FloorItem => ({ key: `o:${o.id}`, kind: "object", id: o.id, type: o.type, label: o.label, rot: o.rot,
+    ...layout.objects.map((o): FloorItem => ({ key: `o:${o.id}`, kind: "object", id: o.id, type: o.type, label: o.label, flip: !!o.flip, rot: o.rot,
                                                x: o.x * c.w, y: o.y * c.h, w: o.w * c.w, h: o.h * c.h })),
     ...at.map((r): FloorItem => ({ key: `r:${r.id}`, kind: "rack", id: r.id, x: Number(r.pos_x) * c.w, y: Number(r.pos_y) * c.h, rot: r.pos_rot ?? 0, ...sizeOf(r, c) })),
   ] : [];
@@ -214,13 +215,16 @@ function pick(key: string | null) {
 const tip = ref<{ id: string; x: number; y: number } | null>(null);
 function hover(key: string | null, x: number, y: number) {
   const id = key?.startsWith("r:") ? key.slice(2) : null;
-  tip.value = id ? { id, x: Math.min(x + 14, window.innerWidth - 230), y: Math.min(y + 14, window.innerHeight - 150) } : null;
+  tip.value = id ? { id, x: Math.min(x + 14, window.innerWidth - 285), y: Math.min(y + 14, window.innerHeight - 200) } : null;
 }
 const tipRack = computed(() => rackById.value.get(tip.value?.id ?? "") ?? null);
 const tipStat = computed(() => stats.value.get(tip.value?.id ?? "") ?? null);
+/** 寬 × 深；沒登錄的用常見大小畫，前面寫「約」 */
+function planSize(r: Rack): string { const f = footprint(r), s = `${f.w} × ${f.h} mm`; return r.width_mm && r.depth_mm ? s : t("floorplan.about", { text: s }); }
+/** 高：U 機櫃是 U 位的總高，層架是落地到頂板，辦公桌是桌面 */
+const tallText = (r: Rack): string => `${rackTallMm(r)} mm`;
 function subtitle(r: Rack): string {
-  const f = footprint(r);
-  return [t(`floorplan.kind_${r.kind || "rack"}`), rowsText(r), `${f.w} × ${f.h} mm${r.width_mm && r.depth_mm ? "" : t("floorplan.assumed_size")}`].join(t("floorplan.dot"));
+  return [...new Set([t(`floorplan.kind_${r.kind || "rack"}`), rowsText(r)])].join(t("floorplan.dot"));
 }
 
 // ── 編輯：復原、選取、套用 ──
@@ -427,7 +431,7 @@ async function save() {
     const was = legacySize(r, c), touched = !c.real && Math.abs(was.w - i.w) > 0.01;
     return { id: i.id, pos_x: f.x, pos_y: f.y, pos_rot: i.rot, pos_w: touched ? Math.min(1, f.w) : r.pos_w ?? null, pos_h: touched ? Math.min(1, f.h) : r.pos_h ?? null };
   });
-  const objects = state.value.items.filter((i) => i.kind === "object").map((i) => ({ id: i.id, type: i.type!, rot: i.rot, label: i.label?.trim() || null, ...fractionOf(i, c) }));
+  const objects = state.value.items.filter((i) => i.kind === "object").map((i) => ({ id: i.id, type: i.type!, rot: i.rot, label: i.label?.trim() || null, flip: !!i.flip, ...fractionOf(i, c) }));
   const room = state.value.room ? { width_mm: state.value.room.w, depth_mm: state.value.room.h } : null;
   try {
     await saveFloorLayout(props.locationId, { positions, objects, room, plan_opacity: image.value ? state.value.opacity : null, revision: revision.value });
@@ -556,7 +560,7 @@ const selectedKeys = computed(() => (editing.value ? selected.value : picked.val
             <n-button size="tiny" data-testid="fp-fit" @click="plan?.fit()"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("racks.fp_reset_view") }}</n-button>
           </div>
           <div v-if="pickedRack && !editing && !compact" class="side">
-            <FloorRackPanel :name="pickedRack.name" :subtitle="subtitle(pickedRack)" :stat="stats.get(pickedRack.id) ?? null" :alerts-visible="alertsVisible"
+            <FloorRackPanel :name="pickedRack.name" :subtitle="subtitle(pickedRack)" :size="planSize(pickedRack)" :tall="tallText(pickedRack)" :stat="stats.get(pickedRack.id) ?? null" :alerts-visible="alertsVisible"
                             :matches="deviceHits.get(pickedRack.id) ?? []" @open="emit('open', pickedRack.id)" @close="picked = null"
                             @device="(id) => router.push({ name: 'device-detail', params: { id } })" />
           </div>
@@ -571,7 +575,7 @@ const selectedKeys = computed(() => (editing.value ? selected.value : picked.val
       <template v-if="editing">
         <span v-if="rackOverlaps" class="bad" data-testid="fp-overlap-note">{{ t("floorplan.overlap_n", { n: rackOverlaps }) }}</span>
         <span v-if="!canvas.real">{{ t("floorplan.no_size_hint") }}</span>
-        <span v-else>{{ t("floorplan.keys_hint") }}</span>
+        <KeyHint v-else :text="t('floorplan.keys_hint')" />
       </template>
       <template v-else>
         <span v-for="l in legend" :key="l.key" class="lg"><i :style="{ background: l.color, borderColor: theme.border }" />{{ l.label }}</span>
@@ -585,6 +589,8 @@ const selectedKeys = computed(() => (editing.value ? selected.value : picked.val
     <!-- 滑過去的重點 -->
     <div v-if="tip && tipRack" class="tip" :style="{ left: `${tip.x}px`, top: `${tip.y}px` }" data-testid="fp-tip">
       <b>{{ tipRack.name }}</b>
+      <span>{{ t("floorplan.size_wd") }}<em>{{ planSize(tipRack) }}</em></span>
+      <span>{{ t("floorplan.size_h") }}<em>{{ tallText(tipRack) }}</em></span>
       <template v-if="tipStat">
         <span>{{ tipStat.unit === "u" ? t("floorplan.usage_u") : t("floorplan.usage_level") }}<em>{{ usageText(tipStat) }}{{ t("floorplan.paren", { text: usagePercent(tipStat) }) }}</em></span>
         <span>{{ t("floorplan.devices") }}<em>{{ tipStat.devices }}</em></span>
@@ -641,7 +647,7 @@ html[data-theme="dark"] .legend .bad { color: #ff8f90; }
 .empty .hint { max-width: 460px; line-height: 1.7; }
 .empty-act { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; }
 .tip {
-  position: fixed; z-index: 3000; pointer-events: none; display: grid; gap: 3px; min-width: 170px; max-width: 220px; padding: 8px 11px; border-radius: 8px; font-size: 12.5px;
+  position: fixed; z-index: 3000; pointer-events: none; display: grid; gap: 3px; min-width: 190px; max-width: 270px; padding: 8px 11px; border-radius: 8px; font-size: 12.5px;
   background: #fff; color: #0f172a; border: 1px solid #e2e6ee; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.18);
 }
 html[data-theme="dark"] .tip { background: #1a2638; color: #e8f0fb; border-color: rgba(120, 180, 255, 0.22); }

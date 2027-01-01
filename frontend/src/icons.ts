@@ -457,6 +457,11 @@ export const FloorDoorIcon = () => h("svg", {
   xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none",
   stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round",
 }, [h("path", { d: "M2 5h3M19 5h3M5 5v14" }), h("path", { d: "M5 19A14 14 0 0 0 19 5", "stroke-dasharray": "2.5 2.5" })]);
+/** 門軸在右邊的門（右開） */
+export const FloorDoorRightIcon = () => h("svg", {
+  xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 24 24", width: "1em", height: "1em", fill: "none",
+  stroke: "currentColor", "stroke-width": 1.5, "stroke-linecap": "round", "stroke-linejoin": "round",
+}, [h("path", { d: "M2 5h3M19 5h3M19 5v14" }), h("path", { d: "M19 19A14 14 0 0 1 5 5", "stroke-dasharray": "2.5 2.5" })]);
 export const FLOOR_OBJECT_ICONS = {
   door: FloorDoorIcon, wall: Minus, column: Square, cooling: AirConditioner, panel: Flash, ups: BatteryFull,
   cold_aisle: SnowFlake, hot_aisle: FireFlame, text: Text,

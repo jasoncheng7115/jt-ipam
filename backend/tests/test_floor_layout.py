@@ -51,7 +51,7 @@ async def test_room_and_objects_are_saved_with_the_positions(client, auth_header
     assert before["room"] is None and before["objects"] == [] and before["has_floor_plan"] is False
     r = await client.put(f"{url}/rack-positions", headers=auth_headers, json={
         "positions": [_pos(r1, 0.25)], "room": {"width_mm": 9000, "depth_mm": 6000},
-        "objects": [_obj(), _obj(id="t", type="text", label="備品區")], "plan_opacity": 40,
+        "objects": [_obj(flip=True), _obj(id="t", type="text", label="備品區")], "plan_opacity": 40,
         "revision": before["revision"]})
     assert r.status_code == 200, r.text
     after = (await client.get(f"{url}/layout", headers=auth_headers)).json()
@@ -60,6 +60,7 @@ async def test_room_and_objects_are_saved_with_the_positions(client, auth_header
     assert after["plan_opacity"] == 40
     assert [o["type"] for o in after["objects"]] == ["door", "text"]
     assert after["objects"][1]["label"] == "備品區"
+    assert after["objects"][0]["flip"] is True and "flip" not in after["objects"][1]      # 右開的門；沒換邊的跟以前存的一樣
     got = (await client.get(url, headers=auth_headers)).json()
     assert (got["room_width_mm"], got["room_depth_mm"]) == (9000, 6000)
 

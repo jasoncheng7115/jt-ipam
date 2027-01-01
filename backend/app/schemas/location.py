@@ -179,6 +179,8 @@ class FloorObject(StrictModel):
     h: Annotated[float, Field(ge=0.0001, le=2)]
     rot: Annotated[int, Field(ge=0, le=359)] = 0
     label: Annotated[str | None, Field(max_length=64)] = None
+    #: 門用：門軸換到另一側。從房間裡面對門，不換是左開、換了是右開
+    flip: bool = False
 
 
 class RackPositionsUpdate(StrictModel):

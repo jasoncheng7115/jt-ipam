@@ -167,9 +167,11 @@ function labelBox(i: FloorItem, size = 11.5) {
         <rect v-if="canvas.real" :x="-i.w / 2" :y="-i.h / 2 - WALL" :width="i.w" :height="WALL + i.h" :fill="T.floor" />
         <path :d="`M${-i.w / 2} ${-i.h / 2 - (canvas.real ? WALL : 0)}V${i.h / 2}M${i.w / 2} ${-i.h / 2 - (canvas.real ? WALL : 0)}V${i.h / 2}`"
               :stroke="T.object.door.stroke" :stroke-width="px(1.6)" fill="none" />
+        <g :transform="i.flip ? 'scale(-1 1)' : undefined" :data-swing="i.flip ? 'right' : 'left'">
         <path :d="`M${-i.w / 2} ${i.h / 2}V${i.h / 2 + i.w}A${i.w} ${i.w} 0 0 0 ${i.w / 2} ${i.h / 2}Z`" :fill="T.object.door.stroke" fill-opacity="0.07" stroke="none" />
         <path :d="`M${-i.w / 2} ${i.h / 2 + i.w}A${i.w} ${i.w} 0 0 0 ${i.w / 2} ${i.h / 2}`" :stroke="T.object.door.stroke" :stroke-width="px(1)" :stroke-dasharray="`${px(4)} ${px(3)}`" fill="none" />
         <path :d="`M${-i.w / 2} ${i.h / 2}V${i.h / 2 + i.w}`" :stroke="T.object.door.stroke" :stroke-width="px(2.4)" stroke-linecap="round" fill="none" />
+        </g>
       </g>
       <text v-if="i.label && i.w * k > 24" :x="i.x + (i.rot === 90 ? -i.w * 0.55 : i.rot === 270 ? i.w * 0.55 : 0)" :y="i.y + (i.rot === 180 ? -i.w * 0.5 : i.rot === 0 ? i.w * 0.5 : 0)"
             text-anchor="middle" :dy="px(4)" :font-size="px(11)" :fill="T.object.door.stroke">{{ cut(i.label, (i.w * k * 1.6) / 11) }}</text>

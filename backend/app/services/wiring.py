@@ -23,6 +23,7 @@ from app.models.device_model import DeviceModel
 from app.models.location import Rack
 from app.models.physical import Cable, CableTermination, DevicePort
 from app.models.user import User
+from app.services.arp_precedence import normalize_mac
 from app.services.device_cards import CARD_ORIGIN
 from app.services.permission import visible_ids
 from app.services.physical_links import lock_ports
@@ -103,6 +104,7 @@ def _port(p: DevicePort) -> dict[str, Any]:
     return {"id": str(p.id), "device_id": str(p.device_id), "name": p.name, "type": p.type, "position": p.position,
             "peer_port_id": str(p.peer_port_id) if p.peer_port_id else None,
             "card_id": str(p.card_id) if p.card_id else None, "card_port": p.card_port, "model_port": p.model_port,
+            "mac": normalize_mac(p.mac_address) or None,      # 同一張網卡的橋接與改名前的埠：用 MAC 認出是哪一孔
             "blank": p.source_origin == CARD_ORIGIN}        # 裝卡時建立的，還沒有人認領：可以換成主機原本的埠
 
 

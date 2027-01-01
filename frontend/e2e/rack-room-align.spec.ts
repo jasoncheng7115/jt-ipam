@@ -88,7 +88,8 @@ test("整排共用一條顯示大小拉桿：獨立卡片與合併卡片都有�
     const handle = page.locator(".merged-toolbar [role=slider]").first();
     await expect(handle, `${mode}：沒有縮放拉桿`).toBeVisible();
     await handle.focus();
-    for (let i = 0; i < 13; i++) await page.keyboard.press("ArrowRight");  // 先回到 100%
+    // 先回到 100%（拉桿是 20%～250%，每格 5%）
+    for (let i = 0; i < 60; i++) { const v = Number(await handle.getAttribute("aria-valuenow")); if (Math.abs(v - 1) < 0.01) break; await page.keyboard.press(v < 1 ? "ArrowRight" : "ArrowLeft"); }
     await expect.poll(async () => (await scales(page)).every((s) => s === 1)).toBe(true);
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");   // 每格 5% → 80%
     await expect.poll(() => scales(page), { message: `${mode}：整排要一起縮` })

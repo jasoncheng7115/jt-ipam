@@ -18,6 +18,8 @@ export interface FloorItem {
   key: string; kind: "rack" | "object"; id: string;
   x: number; y: number; w: number; h: number; rot: number;
   type?: FloorObjectType; label?: string | null;
+  /** 門軸在另一側（從房間裡面對門：不換是左開、換了是右開） */
+  flip?: boolean;
 }
 export interface Canvas { w: number; h: number; /** 單位是公釐 */ real: boolean }
 export interface Rect { l: number; t: number; r: number; b: number }
@@ -158,11 +160,13 @@ export function clampDelta(b: Rect, dx: number, dy: number, c: Canvas): { dx: nu
   return { dx: one(dx, b.l, b.r, c.w), dy: one(dy, b.t, b.b, c.h) };
 }
 
-/** 門靠近牆：貼上去並轉成開向房間（背後朝牆）。離每面牆都遠（或沒有房間尺寸）就不動。 */
+/** 門靠近牆：貼上去並轉成開向房間（背後朝牆）。離每面牆都遠（或沒有房間尺寸）就不動；
+ *  `tol` 給 Infinity 就一律貼到最近的牆（看中心點離哪一面近）。 */
 export function dockDoor(i: FloorItem, c: Canvas, tol: number): FloorItem {
   if (!c.real) return i;
   const b = aabb(i);
-  const near = [{ d: b.t, rot: 0 }, { d: c.w - b.r, rot: 90 }, { d: c.h - b.b, rot: 180 }, { d: b.l, rot: 270 }]
+  const near = (tol === Infinity ? [{ d: i.y, rot: 0 }, { d: c.w - i.x, rot: 90 }, { d: c.h - i.y, rot: 180 }, { d: i.x, rot: 270 }]
+    : [{ d: b.t, rot: 0 }, { d: c.w - b.r, rot: 90 }, { d: c.h - b.b, rot: 180 }, { d: b.l, rot: 270 }])
     .sort((x, y) => x.d - y.d)[0];
   if (near.d > tol) return i;
   const half = i.h / 2;

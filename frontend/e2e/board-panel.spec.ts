@@ -44,7 +44,14 @@ test("主機板背板：挑範本、改排列、接線", async ({ page, request 
     await page.goto(`/devices/${pc}`);
     const panel = page.getByTestId("device-cards"), dlg = page.getByTestId("board-picker");
     await panel.getByTestId("card-install-mb1").click();
-    await expect(dlg.locator("[data-testid^='board-pick-mb-']")).toHaveCount((await get("/card-models?kind=mb")).builtin.length);
+    // 先畫前面的，捲到底再接著畫，最後每一片都在
+    const all = (await get("/card-models?kind=mb")).builtin.length, tiles = dlg.locator("[data-testid^='board-pick-mb-']");
+    await expect(tiles.first()).toBeVisible(); expect(await tiles.count()).toBeLessThan(all);
+    await expect(async () => { await dlg.locator(".bp-scroll").evaluate((e) => { e.scrollTop = e.scrollHeight; }); expect(await tiles.count()).toBe(all); }).toPass({ timeout: 30_000, intervals: [50] });
+    await dlg.getByTestId("board-maker").locator("input").fill("Supermicro"); await page.locator(".n-base-select-option", { hasText: /^Supermicro/ }).click();
+    await expect(dlg.getByTestId("board-pick-mb-d-2x1g")).toHaveCount(0); await expect(tiles.first()).toContainText("Supermicro");
+    await page.screenshot({ path: `${DIR}/rack-wiring-board-maker.png` });
+    await dlg.getByTestId("board-maker").hover(); await dlg.getByTestId("board-maker").locator(".n-base-clear__clear").click(); await page.keyboard.press("Tab");
     await page.screenshot({ path: `${DIR}/rack-wiring-board-pick.png` });
     await dlg.getByTestId("board-search").locator("input").fill("sfp+ ipmi"); await expect(dlg.getByTestId("board-pick-mb-d-2x1g")).toHaveCount(0); await expect(dlg.locator("[data-testid^='board-pick-mb-s']").first()).toBeVisible();
     await dlg.getByTestId("board-search").locator("input").fill("");
@@ -97,6 +104,7 @@ test("主機板背板：挑範本、改排列、接線", async ({ page, request 
     await expect(canvas.locator("[data-board]")).toHaveCount(2);
     await page.screenshot({ path: `${DIR}/rack-wiring-board-empty.png` });
     await canvas.locator(`[data-board="${pc2}"]`).click();
+    await dlg.getByTestId("board-search").locator("input").fill("ipmi, 2 x rj45 1g");
     await dlg.getByTestId("board-pick-mb-s-2x1g").click();
     await expect(dlg.getByTestId("fx-create")).toContainText("IPMI");
     await dlg.getByTestId("board-apply").click();
@@ -114,6 +122,7 @@ test("主機板背板：挑範本、改排列、接線", async ({ page, request 
       await page.mouse.click(rect.x + rect.width - 8, rect.y + 8);
       await expect(dlg).toBeVisible({ timeout: 1500 });
     }).toPass();
+    await dlg.getByTestId("board-search").locator("input").fill("ipmi, 4 x rj45 1g");
     await dlg.getByTestId("board-pick-mb-s-4x1g").click();
     await expect(dlg.getByTestId("fx-create")).toContainText("LAN 3");
     await dlg.getByTestId("board-apply").click();

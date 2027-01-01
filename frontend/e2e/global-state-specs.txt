@@ -36,3 +36,5 @@ dashboard-uptime-picker.spec.ts
 device-search.spec.ts
 # 儀表板的數字與清單筆數要一致：平行時別的 spec 會同時新增、刪除 IP
 dashboard-live-links.spec.ts
+# 「未裝 Agent 的 IP」要每一台啟用的 OCS 都限定範圍才算限定；別的 spec 會同時建立自己的 OCS
+ocs-agent-tabs.spec.ts

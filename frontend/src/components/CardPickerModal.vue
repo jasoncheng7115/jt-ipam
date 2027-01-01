@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { NAlert, NButton, NEmpty, NForm, NFormItem, NIcon, NInput, NInputNumber, NModal, NPagination, NRadioButton, NRadioGroup, NSelect, NSpace, NSpin, NTabPane, NTabs, NTag, useMessage } from "naive-ui";
 import { apiErrMsg } from "@/api/client";
-import { installCard, isDriveBay, pickCards, replaceCard, type CardModel, type CardPlan, type CardSource, type DeviceBay } from "@/api/deviceCards";
+import { installCard, isDriveBay, pickCards, replaceCard, type CardModel, type CardPlan, type CardSource, type CardType, type DeviceBay } from "@/api/deviceCards";
 import type { DeviceModel } from "@/api/deviceModels";
 import CardPlanEffects from "@/components/CardPlanEffects.vue";
 import CardPortMap from "@/components/CardPortMap.vue";
@@ -24,6 +24,10 @@ const MEDIA_NAME: Record<string, string> = { "1000base-t": "RJ45 1G", "2.5gbase-
 
 const tab = ref<"common" | "library" | "custom">("common");
 const used = ref<CardModel[]>([]), builtin = ref<CardModel[]>([]), library = ref<CardModel[]>([]), total = ref(0), page = ref(1), q = ref("");
+/** 型號庫只看一類；選項是符合搜尋的卡有哪幾類 */
+const type = ref<CardType | null>(null), types = ref<CardType[]>([]), typeOpts = computed(() => types.value.map((v) => ({ label: t(`cards.type_${v}`), value: v })));
+/** PCIe 卡實際占幾槽：換過散熱器、或機器的一槽本來就有兩槽寬時改 */
+const span = ref<number | null>(null);
 const loading = ref(false), planning = ref(false), saving = ref(false);
 const picked = ref<{ key: string; source: CardSource } | null>(null);
 const plan = ref<CardPlan | null>(null), planError = ref("");
@@ -48,21 +52,21 @@ async function load(to = 1) {
   const mine = ++seq;
   loading.value = true; page.value = to;
   try {
-    const r = await pickCards(props.bay.kind, q.value, to, LIMIT);
-    if (mine === seq) { used.value = r.used.filter((c) => c.used); builtin.value = r.builtin; library.value = r.library.items; total.value = r.library.total; }
+    const r = await pickCards(props.bay.kind, q.value, to, LIMIT, type.value);
+    if (mine === seq) { used.value = r.used.filter((c) => c.used); builtin.value = r.builtin; library.value = r.library.items; total.value = r.library.total; types.value = type.value && !r.library.types.includes(type.value) ? [type.value, ...r.library.types] : r.library.types; }
   } catch (e) { if (mine === seq) msg.error(apiErrMsg(e)); }
   finally { if (mine === seq) loading.value = false; }
 }
 function onSearch() { if (timer) clearTimeout(timer); timer = setTimeout(() => void load(), 300); }
 watch(() => props.show, (v) => {
   if (!v) return;
-  tab.value = "common"; q.value = find.value = ""; picked.value = null; plan.value = null; planError.value = ""; map.value = {}; deleteCables.value = false;
+  tab.value = "common"; q.value = find.value = ""; type.value = null; picked.value = null; plan.value = null; planError.value = ""; map.value = {}; deleteCables.value = false;
   serial.value = ""; notes.value = ""; custom.value = { ports: 2, media: "10gbase-x-sfpp", height: null }; cage.value = { drives: props.bay?.kind === "fd" ? 2 : 4, size: "2.5", span: 1 };
   used.value = builtin.value = library.value = [];
   void load();
 }, { immediate: true });
 
-const body = (dry_run: boolean) => ({ card: picked.value!.source, serial: serial.value.trim() || null, notes: notes.value.trim() || null, dry_run });
+const body = (dry_run: boolean) => ({ card: span.value && !("custom" in picked.value!.source) ? { ...picked.value!.source, span: span.value } : picked.value!.source, serial: serial.value.trim() || null, notes: notes.value.trim() || null, dry_run });
 /** 先問伺服器會發生什麼；`keepMap`：使用者改了對應，照他的 */
 async function preview(keepMap = false) {
   if (!picked.value || !props.bay) return;
@@ -78,7 +82,8 @@ async function preview(keepMap = false) {
   finally { if (mine === planSeq) planning.value = false; }
 }
 const picks = () => Object.entries(map.value).map(([no, port_id]) => ({ no: Number(no), port_id }));
-function choose(key: string, source: CardSource) { picked.value = { key, source }; plan.value = null; void preview(); }
+function setSpan(n: number | null) { if (!n || n === (span.value ?? plan.value?.card.span)) return; span.value = n; void preview(true); }
+function choose(key: string, source: CardSource) { picked.value = { key, source }; span.value = null; plan.value = null; void preview(); }
 const pickCard = (c: CardModel) => choose(keyOf(c), c.id ? { card_model_id: c.id } : c.builtin ? { builtin: c.builtin } : { library: c.library! });
 function pickCustom() {
   if (drive.value) { if (cage.value.drives) choose("custom", { custom: { drives: cage.value.drives, size: cage.value.size, span: cage.value.span } }); return; }
@@ -99,7 +104,7 @@ watch(() => plan.value?.card.model, async (v) => {
   const box = plateBox.value, slot = box?.querySelector(".fp-active");
   if (box && slot) box.scrollLeft += slot.getBoundingClientRect().left - box.getBoundingClientRect().left - 24;
 });
-const shown = computed<SlotCard[]>(() => (plan.value && props.bay ? [...props.cards.filter((c) => c.bay_key !== props.bay!.key), { bay_key: props.bay.key, height: plan.value.card.height, ports: plan.value.card.ports, drives: plan.value.card.drives, span: plan.value.card.span }] : props.cards));
+const shown = computed<SlotCard[]>(() => (plan.value && props.bay ? [...props.cards.filter((c) => c.bay_key !== props.bay!.key), { bay_key: props.bay.key, height: plan.value.card.height, ports: plan.value.card.ports, drives: plan.value.card.drives, span: plan.value.card.span, panel: plan.value.card.panel }] : props.cards));
 const tight = computed(() => !!plan.value && !!props.bay && props.bay.kind === "pcie" && crowded({ bay_key: "", ports: plan.value.card.ports }, props.bay.height ?? plan.value.card.height));
 /** 裝不進去的原因：全高的卡、或要占的槽不夠 */
 const misfit = (c: CardModel) => (c.height === "fh" && props.bay?.height === "lp" ? t("cards.too_tall") : drive.value && c.span > (props.bay?.room ?? 1) ? t("cards.no_room", { n: c.span }) : "");
@@ -131,7 +136,7 @@ async function apply() {
                   <button v-for="c in g.items" :key="keyOf(c)" type="button" class="cp-item" :class="{ on: picked?.key === keyOf(c) }" :disabled="!!misfit(c) || saving" :title="misfit(c)"
                           :data-testid="`card-pick-${keyOf(c)}`" @click="pickCard(c)">
                     <span>{{ nameOf(c) }}<small v-if="drive && c.description" class="cp-dim">{{ c.description }}</small></span>
-                    <n-tag v-if="c.span > 1" size="tiny" :bordered="false">{{ t("cards.span_n", { n: c.span }) }}</n-tag>
+                    <n-tag v-if="c.span > 1" size="tiny" :bordered="false">{{ t(drive ? "cards.span_n" : "cards.slots_n", { n: c.span }) }}</n-tag>
                     <n-tag v-if="c.height" size="tiny" :bordered="false">{{ t(`cards.h_${c.height}`) }}</n-tag>
                     <span v-if="c.used" class="cp-dim">{{ t(drive ? "cards.used_n_drives" : "cards.used_n", { n: c.used }) }}</span>
                   </button>
@@ -141,12 +146,17 @@ async function apply() {
             </n-spin>
           </n-tab-pane>
           <n-tab-pane v-if="!drive" name="library" :tab="t('cards.tab_library')">
-            <n-input v-model:value="q" size="small" clearable :placeholder="t('cards.search_ph')" data-testid="card-search" @update:value="onSearch"><template #prefix><n-icon><SearchIcon /></n-icon></template></n-input>
+            <n-input v-model:value="q" size="small" clearable :placeholder="t('cards.library_ph')" data-testid="card-search" @update:value="onSearch"><template #prefix><n-icon><SearchIcon /></n-icon></template></n-input>
+            <n-select v-if="bay?.kind === 'pcie'" v-model:value="type" size="small" clearable :options="typeOpts" :placeholder="t('cards.all_types')" data-testid="card-type" style="margin-top: 6px" @update:value="load()" />
             <n-spin :show="loading">
               <div class="cp-scroll" style="margin-top: 8px">
-                <button v-for="c in library" :key="keyOf(c)" type="button" class="cp-item" :class="{ on: picked?.key === keyOf(c) }" :disabled="saving" :data-testid="`card-pick-${keyOf(c)}`" @click="pickCard(c)">
+                <button v-for="c in library" :key="keyOf(c)" type="button" class="cp-item" :class="{ on: picked?.key === keyOf(c) }" :disabled="!!misfit(c) || saving" :title="misfit(c)" :data-testid="`card-pick-${keyOf(c)}`" @click="pickCard(c)">
                   <span>{{ nameOf(c) }}<small v-if="c.description" class="cp-dim">{{ c.description }}</small></span>
-                  <span class="cp-dim">{{ t("cards.ports_n", { n: c.ports.length }) }}</span>
+                  <template v-if="c.type === 'gpu'">
+                    <n-tag size="tiny" :bordered="false">{{ t("cards.slots_n", { n: c.span }) }}</n-tag>
+                    <n-tag v-if="c.height === 'lp'" size="tiny" :bordered="false">{{ t("cards.h_lp") }}</n-tag>
+                  </template>
+                  <span v-else class="cp-dim">{{ t("cards.ports_n", { n: c.ports.length }) }}</span>
                 </button>
                 <n-empty v-if="!loading && !library.length" size="small" :description="t('cards.no_library')" />
               </div>
@@ -190,6 +200,11 @@ async function apply() {
               </template>
               <span v-if="!drive" class="cp-label">{{ t("cards.effects") }}</span>
               <CardPlanEffects v-if="!drive || plan.released.length" v-model:delete-cables="deleteCables" :plan="plan" :busy="planning || saving" />
+              <div v-if="bay?.kind === 'pcie' && !(picked && 'custom' in picked.source)" class="cp-span">
+                <span class="cp-label">{{ t("cards.slots_used") }}</span>
+                <n-input-number :value="span ?? plan.card.span" size="small" :min="1" :max="4" :precision="0" :disabled="saving" style="width: 110px" data-testid="card-span" @update:value="setSpan" />
+                <span class="cp-dim">{{ t("cards.slots_used_hint") }}</span>
+              </div>
               <div class="cp-two">
                 <n-form-item :label="t('cards.serial')" :show-feedback="false"><n-input v-model:value="serial" size="small" :maxlength="128" data-testid="card-serial" /></n-form-item>
                 <n-form-item :label="t('common.description')" :show-feedback="false"><n-input v-model:value="notes" size="small" :maxlength="2000" /></n-form-item>
@@ -227,6 +242,8 @@ async function apply() {
 .cp-plate { overflow-x: auto; }
 .cp-plate :deep(.faceplate) { min-width: 480px; }
 .cp-label { font-size: 12px; opacity: 0.7; }
+.cp-span { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.cp-span .cp-dim { flex: 1 1 200px; }
 .cp-two { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .cp-two > * { flex: 1 1 180px; min-width: 0; }
 @media (max-width: 800px) {

@@ -1297,6 +1297,9 @@ async def get_device(
                                                    int(rk.u_height or 0)),
                 **({"row_name": desk_row_name(rk.kind, dev.u_position)} if rk.kind == "desk" else {}),
             }
+            vis_rack = await visible_ids(session, user=user, object_type="rack")
+            if vis_rack is not None and rk.id not in vis_rack:       # 看得到裝置不等於看得到機櫃：只給名稱（SECURITY.md）
+                rack_info = {"name": rk.name}
     # 主要 IP 與虛實：與 REST 裝置詳細資料同一套判斷
     from app.api.v1.endpoints.devices import _resolve_device_ips
     from app.models.physical import DevicePort, DevicePowerPort, PowerOutlet

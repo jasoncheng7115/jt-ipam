@@ -8,7 +8,7 @@ import { usagePct, type RackStat } from "@/utils/floorStyle";
 import { noPower, watts } from "@/utils/floorText";
 
 const props = defineProps<{
-  name: string; subtitle: string; stat: RackStat | null; alertsVisible: boolean; /** 搜尋符合的裝置 */ matches: string[];
+  name: string; subtitle: string; /** 寬 × 深 */ size: string; /** 高 */ tall: string; stat: RackStat | null; alertsVisible: boolean; /** 搜尋符合的裝置 */ matches: string[];
 }>();
 const emit = defineEmits<{ (e: "open"): void; (e: "close"): void; (e: "device", id: string): void }>();
 const { t } = useI18n();
@@ -27,6 +27,10 @@ const more = computed(() => (props.stat ? props.stat.problem_devices - props.sta
         <template #icon><n-icon><CancelIcon /></n-icon></template>
       </n-button>
     </div>
+    <dl class="size">
+      <dt>{{ t("floorplan.size_wd") }}</dt><dd>{{ size }}</dd>
+      <dt>{{ t("floorplan.size_h") }}</dt><dd>{{ tall }}</dd>
+    </dl>
     <template v-if="stat">
       <div class="meter-row"><span>{{ stat.unit === "u" ? t("floorplan.usage_u") : t("floorplan.usage_level") }}</span><b>{{ stat.used }} / {{ stat.rows }}{{ t("floorplan.paren", { text: `${pct}%` }) }}</b></div>
       <div class="meter"><i :class="{ hot: pct >= 90 }" :style="{ width: `${pct}%` }" /></div>
@@ -69,6 +73,7 @@ const more = computed(() => (props.stat ? props.stat.problem_devices - props.sta
 .meter i { display: block; height: 100%; border-radius: 3px; background: #18a058; }
 .meter i.hot { background: #d97706; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+dl.size { margin-bottom: 8px; }
 dt { opacity: 0.68; }
 dd { margin: 0; text-align: right; font-weight: 600; }
 dd small { font-weight: 400; margin-left: 4px; }

@@ -5,7 +5,7 @@ import { loadLibrary } from "@/faceplate/__tests__/library";
 import { locate } from "@/faceplate/locate";
 import { powerOf } from "@/faceplate";
 import { matchPower } from "../match";
-import { buildStage, cableColor, namesOf, nextLabel, powerSide, runFrom, shortPort, U, type WiringPort } from "../stage";
+import { buildStage, cableColor, namesOf, nextLabel, powerSide, runFrom, shortPort, standIns, U, type WiringPort } from "../stage";
 
 const LIB = loadLibrary(), m = (n: string) => LIB.find((x) => `${x.manufacturer} ${x.model}` === n)!;
 const SW = m("Cisco Catalyst 9300-48P"), SRV = m("Dell PowerEdge R660");
@@ -130,6 +130,23 @@ describe("names and colours", () => {
     expect(front.slots!.map((s) => [s.key, s.drive, s.empty])).toEqual([["od1", true, true]]); expect(rear.plate).toBe("rear"); expect(rear.slots!.map((s) => s.key)).toContain("pcie3"); expect(rear.slots!.map((s) => s.key)).not.toContain("mb1");
     for (const s of rear.slots!) { expect(s.x - s.w / 2).toBeGreaterThanOrEqual(rear.x); expect(s.x + s.w / 2).toBeLessThanOrEqual(rear.x + rear.w); }
     expect(see([{ id: "1", bay_key: "pcie3", height: null, ports: [] }])[1].slots!.filter((s) => !s.empty).map((s) => s.key)).toEqual(["pcie3"]);
+  });
+});
+
+describe("a server built from parts, cabled to a switch", () => {
+  const bays = [...Array.from({ length: 7 }, (_, i) => ({ key: `pcie${i + 1}`, name: `PCIe Slot ${i + 1}`, kind: "pcie" as const })), { key: "mb1", name: "Motherboard 1", kind: "mb" as const }];
+  const C = { manufacturer: "SilverStone", model: "RM42-502", u_height: 4, components: { ports: [], power: [], outlets: [], bays } }, IB = m("Nvidia Mellanox SX6012") ?? LIB.find((x) => /SX60\d\d/.test(x.model) && x.components.ports.some((p) => p.name === "IB1/3"))!;
+  const panel = [{ k: "rj", x: 20, y: 20, n: 1 }, { k: "rj", x: 40, y: 20, n: 2 }];
+  const cards = [{ id: "b", bay_key: "mb1", height: null, ports: [{ type: "network", media: "1000base-t" }, { type: "network", media: "1000base-t" }], panel }, { id: "q", bay_key: "pcie2", height: null, ports: [{ type: "network", media: "40gbase-x-qsfpp" }, { type: "network", media: "40gbase-x-qsfpp" }] }];
+  const r = rack([dev("sw", 1, "ib", { rack_face: "front" }), dev("c", 5, "c", { type: "server", u_size: 4, cards })]), blank = (id: string, name: string, card_id: string, card_port: number) => port(id, "c", name, { card_id, card_port, blank: true });
+  const ports = [blank("h1", "LAN 1", "b", 1), blank("h2", "LAN 2", "b", 2), blank("q1", "PCIe2-1", "q", 1), blank("q2", "PCIe2-2", "q", 2), port("n0", "c", "nic0", { mac: "00:aa:bb:00:10:01" }), port("n1", "c", "nic1", { mac: "00:aa:bb:00:10:02" }), port("n2", "c", "nic2", { mac: "00:cc:05:00:20:07" }), port("n3", "c", "nic3", { mac: "00:cc:05:00:20:08" }), port("br", "c", "vmbr1", { type: "bridge", mac: "00:cc:05:00:20:08" }),
+    ...["Eth1/1/1", "Eth1/1/2", "Eth1/1/3", "Eth1/1/4", "Eth1/3", "Eth1/4"].map((n) => port(n, "sw", n))];
+  it("finds the sockets by the connector at the other end of the cable", () => {
+    const links: [string, string][] = [["Eth1/3", "n2"], ["Eth1/4", "br"]], wired = new Map<string, string | null>(links.flat().map((id) => [id, null]));
+    const { panels } = buildStage({ racks: [r], faces: ["front", "rear"], models: new Map([["c", C as never], ["ib", IB]]), ports, style: "line", wired, links }), holes = panels.flatMap((p) => p.boxes.flatMap((b) => b.holes.filter((h) => h.port && !h.port.blank).map((h) => [p.face, h.name, h.port!.name, !!h.guess])));
+    expect(holes.filter((h) => h[3])).toEqual([["rear", "LAN 1", "nic0", true], ["rear", "LAN 2", "nic1", true], ["rear", "PCIe2-1", "nic2", true], ["rear", "PCIe2-2", "nic3", true]]);
+    expect(holes.filter((h) => !h[3]).map((h) => [h[0], h[1], h[2]])).toEqual([["front", "IB1/1", "Eth1/1/1"], ["front", "IB1/3", "Eth1/3"], ["front", "IB1/4", "Eth1/4"]]);
+    expect([...standIns(panels, ports, wired)].map(([id, h]) => [id, h.name])).toEqual([["br", "PCIe2-2"]]);
   });
 });
 

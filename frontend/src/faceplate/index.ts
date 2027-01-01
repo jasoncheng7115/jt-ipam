@@ -225,7 +225,7 @@ const plates = new Map<string, Plate>();
 export function plateOf(m: PlateModel, side: "front" | "rear", style: PlateStyle, ears = true, bezel = false, cards: SlotCard[] = []): Plate {
   const open = specOf(m), cover = bezel && side === "front" ? bezelOf(m) : null, s = cover ? { ...open, look: cover.look + feetOf(open.look), front: cover.spec } : open;
   const fitted = cards.filter((c) => new RegExp(`[:,]${c.bay_key}(?=[=, /|]|$)`).test(s[side]) || (/^(?:od|fd)\d/.test(c.bay_key) && new RegExp(`(?:^|[ /|])${c.bay_key.slice(0, 2)}\\d*(?=[@ /|]|$)`).test(s[side])));      // 這一面沒畫到的槽不影響這張圖
-  const conf = fitted.map((c) => `${c.bay_key}=${c.height ?? ""}${c.ports.map((p) => `${p.type ?? ""}.${p.media ?? ""}`)}${c.drives ? `*${c.drives}*${c.span}` : ""}${c.panel ? JSON.stringify(c.panel) : ""}`).join("+");
+  const conf = fitted.map((c) => `${c.bay_key}=${c.height ?? ""}${c.ports.map((p) => `${p.type ?? ""}.${p.media ?? ""}`)}${c.drives || (c.span ?? 1) > 1 ? `*${c.drives ?? ""}*${c.span}` : ""}${c.panel ? JSON.stringify(c.panel) : ""}`).join("+");
   const key = `${s.size};${s.look};${side};${style};${ears};${s[side]};${conf}${cover ? `;${open.look};${open.front}` : ""}`, had = plates.get(key);
   if (had) return had;
   if (plates.size > 300) plates.clear();

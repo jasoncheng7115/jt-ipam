@@ -28,6 +28,7 @@ from app.mcp.tools import TOOLS, IPAMToolError
 from app.version import __version__
 
 # 我們支援的 MCP 協定版本（會盡量回 client 要的版本以利相容）
+MAX_BATCH = 50      # 一次最多幾筆；每一筆各算一次限流
 DEFAULT_PROTOCOL_VERSION = "2025-03-26"
 _SUPPORTED_PROTOCOLS = {"2024-11-05", "2025-03-26", "2025-06-18"}
 
@@ -226,11 +227,11 @@ def build_mcp_app() -> FastAPI:
                                 status_code=401)
         # 兩種認證：① 對外唯讀 MCP 金鑰（jtmcp_…，擋異動工具）② 既有 API 權杖（依該使用者權限）
         user = None
-        readonly = False
+        readonly = by_key = False
         from app.services.system_config import mcp_key_valid
         if mcp_key_valid(mcfg, token):          # 含到期檢查（過期的金鑰當成無效）
             user = await _load_principal(mcfg.mcp_principal_user_id)
-            readonly = True
+            readonly = by_key = True
             await _limit(f"mcp_key:{mcfg.mcp_principal_user_id}")
             # 最後使用時間（設定頁顯示；重產前看得出還有沒有用戶端在用）。記不下來不影響請求本身
             try:
@@ -255,8 +256,18 @@ def build_mcp_app() -> FastAPI:
 
         batch = isinstance(payload, list)
         messages = payload if batch else [payload]
+        if len(messages) > MAX_BATCH:
+            return JSONResponse({"jsonrpc": "2.0", "id": None,
+                                 "error": {"code": -32600, "message": f"At most {MAX_BATCH} messages in one batch"}},
+                                status_code=400)
         has_initialize = any(isinstance(m, dict) and m.get("method") == "initialize" for m in messages)
 
+        # 第一筆在認證時算過了；其餘每一筆先算完才開始執行（做到一半才被擋，前面已經寫入的就會被重送一次）
+        for _ in messages[1:]:
+            if by_key:
+                await _limit(f"mcp_key:{mcfg.mcp_principal_user_id}")
+            else:
+                await resolve_token(token)
         responses: list[dict[str, Any]] = []
         origin = {"channel": "mcp-http", "ip": request.client.host if request.client else None,
                   "user_agent": request.headers.get("user-agent")}

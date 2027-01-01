@@ -375,6 +375,107 @@ async def test_port_seeing_a_host_and_only_its_vms_is_cabled_to_the_host(db_sess
     assert c["ends"] == {(await _port(db_session, sw, "Gi1/0/1")).id, (await _port(db_session, host, "eno1")).id}
 
 
+async def _cluster(s, host: Device, vms: list[tuple[str, str]]) -> None:
+    from app.models.virt import VirtCluster, VirtualMachine, VMInterface
+    cl = VirtCluster(name=f"cl-{uuid.uuid4().hex[:4]}", type="proxmox")
+    s.add(cl)
+    await s.flush()
+    for name, mac in vms:
+        vm = VirtualMachine(cluster_id=cl.id, name=name, node=host.name)
+        s.add(vm)
+        await s.flush()
+        s.add(VMInterface(vm_id=vm.id, name="net0", mac=mac))
+    await s.flush()
+
+
+REAL = "00:aa:bb:00:00:%02x"
+
+
+@pytest.mark.anyio
+async def test_unknown_virtual_macs_do_not_hide_the_host(db_session) -> None:
+    """剛搬走或還沒登錄的 VM、VRRP 的 MAC 不會自己插在交換器上：不妨礙認出主機。"""
+    sw = await _switch(db_session)
+    host = await _dev(db_session, "pve1", ("eno1", REAL % 1))
+    other = await _dev(db_session, "pve2", ("eno1", REAL % 2))
+    await _cluster(db_session, host, [("vm1", "bc:24:11:00:00:01")])
+    await _cluster(db_session, other, [("vm2", "bc:24:11:00:00:02")])
+    for mac in (REAL % 1, "bc:24:11:00:00:01", "bc:24:11:00:00:02", "bc:24:11:00:00:99", "00:00:5e:00:01:02", "06:7a:bd:00:00:01"):
+        _fdb(db_session, sw, "Gi1/0/1", mac)
+    # 另一個埠有一個不認得的實體 MAC：可能還隔著一台小交換器，不接
+    for mac in (REAL % 2, "00:1d:aa:00:00:01"):
+        _fdb(db_session, sw, "Gi1/0/2", mac)
+    await db_session.flush()
+    await ci.run(db_session, now=NOW)
+    (c,) = await _cables(db_session)
+    assert c["ends"] == {(await _port(db_session, sw, "Gi1/0/1")).id, (await _port(db_session, host, "eno1")).id}
+
+
+@pytest.mark.anyio
+async def test_a_host_behind_another_switch_is_not_cabled_to_the_uplink(db_session) -> None:
+    core = await _dev(db_session, "core", ("Gi1/0/1", REAL % 0x10), ("Gi1/0/2", None), type_="switch")
+    edge = await _dev(db_session, "edge", ("Gi0/1", REAL % 0x11), ("Gi0/2", None), type_="switch")
+    host = await _dev(db_session, "pve1", ("eno1", REAL % 1))
+    await _cluster(db_session, host, [("vm1", "bc:24:11:00:00:01")])
+    for sw, port in ((core, "Gi1/0/1"), (edge, "Gi0/2")):
+        for mac in (REAL % 1, "bc:24:11:00:00:01"):
+            _fdb(db_session, sw, port, mac)
+    await db_session.flush()
+    # 看不出哪一台在中間：兩個都不接，列成建議
+    await ci.run(db_session, now=NOW)
+    assert await _cables(db_session) == []
+    assert {s.reason for s in (await db_session.execute(select(CableSuggestion))).scalars()} == {"conflicting_evidence"}
+    # 兩台交換器互相看得到對方：core 的 Gi1/0/1 是上行，主機接在 edge
+    _fdb(db_session, core, "Gi1/0/1", REAL % 0x11)
+    _fdb(db_session, edge, "Gi0/1", REAL % 0x10)
+    await db_session.flush()
+    await ci.run(db_session, now=NOW)
+    (c,) = await _cables(db_session)
+    assert c["ends"] == {(await _port(db_session, edge, "Gi0/2")).id, (await _port(db_session, host, "eno1")).id}
+
+
+@pytest.mark.anyio
+async def test_a_renamed_interface_is_one_socket(db_session) -> None:
+    """網卡改名（eno2 → nic1）後舊的埠還留著：接在新的名稱上。"""
+    sw = await _switch(db_session)
+    host = await _dev(db_session, "pve1", ("eno2", REAL % 1), ("nic1", REAL % 1))
+    for name, days in (("eno2", 90), ("nic1", 10)):
+        p = await _port(db_session, host, name)
+        p.source_origin, p.created_at = "librenms:x", NOW - timedelta(days=days)
+    _fdb(db_session, sw, "Gi1/0/1", REAL % 1)
+    await db_session.flush()
+    await ci.run(db_session, now=NOW)
+    (c,) = await _cables(db_session)
+    assert (await _port(db_session, host, "nic1")).id in c["ends"]
+
+
+@pytest.mark.anyio
+async def test_management_port_of_a_switch_is_cabled(db_session) -> None:
+    sw = await _switch(db_session)
+    other = await _dev(db_session, "sw2", ("mgmt0", REAL % 1), ("Eth1/1", None), type_="switch")
+    _fdb(db_session, sw, "Gi1/0/1", REAL % 1)
+    _fdb(db_session, other, "Eth1/1", REAL % 9)
+    await db_session.flush()
+    await ci.run(db_session, now=NOW)
+    (c,) = await _cables(db_session)
+    assert c["kind"] == "fdb_mgmt"
+    assert (await _port(db_session, other, "mgmt0")).id in c["ends"]
+
+
+@pytest.mark.anyio
+async def test_cable_drawn_to_a_card_socket_agrees_with_the_nic_behind_it(db_session) -> None:
+    sw = await _switch(db_session)
+    host = await _dev(db_session, "pve1", ("eno1", REAL % 1), ("LAN 1", None))
+    hole = await _port(db_session, host, "LAN 1")
+    hole.source_origin = "card"
+    await _manual(db_session, await _port(db_session, sw, "Gi1/0/1"), hole)
+    _fdb(db_session, sw, "Gi1/0/1", REAL % 1)
+    await db_session.flush()
+    st = await ci.run(db_session, now=NOW)
+    assert (st["confirmed_manual"], st["conflicts"]) == (1, 0)
+    assert len(await _cables(db_session)) == 1
+    assert (await db_session.execute(select(CableSuggestion))).first() is None
+
+
 # ─────────────────── 只建議 ───────────────────
 @pytest.mark.anyio
 async def test_switch_to_switch_from_fdb_is_only_suggested(db_session) -> None:

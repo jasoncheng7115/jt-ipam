@@ -53,6 +53,17 @@ test("接線圖：電力線、點設備、空白鍵拖曳、匯出", async ({ pa
     await expect(page.getByTestId("wiring-device")).toContainText(`srv1-${sfx}`); await expect(page.getByTestId("wiring-focus")).not.toHaveCount(0);
     await expect(page.locator("[data-cable-row]")).toHaveCount(1); await page.waitForTimeout(300); await page.screenshot({ path: `${DIR}/wiring-device.png` });
     await page.getByTestId("wiring-device-all").click(); await expect(page.locator("[data-cable-row]")).toHaveCount(2); await expect(page.getByTestId("wiring-focus")).toHaveCount(0);
+    // 收合右邊的線清單：圖變寬；點設備時說明浮在圖上，圖不跟著縮；重新整理還是收著
+    const wide = async () => (await page.locator(".wc-wrap").boundingBox())!.width, before = await wide(), fold = page.getByTestId("wiring-list-toggle");
+    await fold.click(); await expect(page.getByTestId("wiring-list")).toHaveCount(0); await expect.poll(wide).toBeGreaterThan(before + 300);
+    await page.mouse.move(5, 5); await page.waitForTimeout(400); await page.screenshot({ path: `${DIR}/wiring-list-hidden.png` });
+    const full = await wide(); await page.getByTestId("wiring-canvas").locator(`[data-device="${s1}"]`).first().click({ position: { x: 20, y: 6 } });
+    await expect(page.getByTestId("wiring-device")).toBeVisible(); expect(await wide()).toBe(full); await page.waitForTimeout(300); await page.screenshot({ path: `${DIR}/wiring-list-float.png` });
+    await page.getByTestId("wiring-device-all").click(); await page.reload(); await expect(page.getByTestId("wiring-canvas")).toBeVisible(); await expect(page.getByTestId("wiring-list")).toHaveCount(0);
+    await fold.click(); await expect(page.locator("[data-cable-row]")).toHaveCount(2); expect(Math.abs((await wide()) - before)).toBeLessThan(2);
+    // 圖下面那行字到卡片底部不留一大塊空白
+    const line = (await page.getByTestId("wiring-message").boundingBox())!, cardBox = (await page.locator(".n-card", { has: page.getByTestId("wiring-canvas") }).first().boundingBox())!;
+    expect(cardBox.y + cardBox.height - line.y - line.height).toBeLessThan(16);
 
     // 電力線：點插座再點電源就接好；同一邊的兩個孔不能接
     await show("電力線"); await expect(lines).toHaveCount(0);

@@ -106,6 +106,15 @@ export function levelMm(r: { kind?: string | null; row_height_mm?: number | null
  *  KALLAX 沒有腳直接落地；LackRack 桌面下裝滿 8U 之後底下還有約 44mm。 */
 export const RACK_FLOOR_MM: Record<string, number> = { angle_shelf: 10, kallax: 0, lackrack: 44, desk: 0 };
 
+const U_MM = 44.45, KALLAX_FRAME_MM = 40;
+/** 整座多高（mm）：U 機櫃是 U 位的總高（外殼再高一點，各廠不同），層架從地面到頂板，辦公桌是桌面離地 */
+export function rackTallMm(r: { kind?: string | null; u_height: number; row_height_mm?: number | null; level_heights?: number[] | null; board_mm?: number | null; floor_mm?: number | null }): number {
+  if (isDesk(r.kind)) return r.row_height_mm || RACK_DEFAULTS.desk.row;
+  if (!usesLevels(r.kind)) return Math.round(r.u_height * U_MM);
+  const board = r.board_mm ?? boardDefault(r.kind), n = r.u_height, ends = r.kind === "kallax" ? 2 * KALLAX_FRAME_MM + (n - 1) * board : (n + 1) * board;
+  return Math.round((r.floor_mm ?? RACK_FLOOR_MM[r.kind ?? ""] ?? 0) + ends + Array.from({ length: n }, (_, i) => levelMm(r, i + 1)).reduce((a, b) => a + b, 0));
+}
+
 /** 型態的預設值（未知型態一律當標準機櫃）。 */
 export function rackDefaults(kind: string | null | undefined) {
   return RACK_DEFAULTS[kind || "rack"] ?? RACK_DEFAULTS.rack;

@@ -225,7 +225,7 @@ async def create_location(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> LocationRead:
     # 照角色授權（萬用的機房寫入權），不是只看「管理員」開關；單位只是顯示歸屬，要看得到
-    await require_create(session, user, "location", parents={"customer": payload.customer_id})
+    await require_create(session, user, "location", parents={"customer": payload.customer_id}, wildcard_only=True)
     obj = Location(**payload.model_dump())
     session.add(obj)
     try:
@@ -427,7 +427,8 @@ async def _apply_room(session: AsyncSession, location_id: uuid.UUID, payload: Ra
             loc.room_width_mm, loc.room_depth_mm = size
             changes["room_mm"] = list(size)
     if "objects" in given:
-        objects = [o.model_dump(mode="json") for o in payload.objects or []]
+        # 沒換邊的不記 flip：跟這一欄之前存的一樣，才不會沒改東西也算一次異動
+        objects = [o.model_dump(mode="json", exclude=None if o.flip else {"flip"}) for o in payload.objects or []]
         if objects != (loc.floor_objects or []):
             changes["floor_objects"] = [len(loc.floor_objects or []), len(objects)]
             loc.floor_objects = objects

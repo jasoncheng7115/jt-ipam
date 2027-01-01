@@ -30,6 +30,7 @@ import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, Locati
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
 import { rackPictures } from "@/utils/platePictures";
 import { exportRacksSvg, exportRacksPng, exportRacksDrawio } from "@/utils/rackGraphicsExport";
+import { useZoomCentre } from "@/composables/useZoomCentre";
 import { usePinned } from "@/composables/usePinned";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { useRoute, useRouter } from "vue-router";
@@ -118,9 +119,11 @@ const mergedFace = ref<"front" | "rear">("front");
 // 整排共用的顯示大小：一拉整排一起縮放。與單櫃檢視的分開記（整排通常要縮得比單櫃小）。
 const ROOM_ZOOM_KEY = "jt.rackRoomZoom";
 const roomZoom = ref(1);
+const rackRow = ref<HTMLElement | null>(null);
+useZoomCentre(rackRow, roomZoom, ".rack-zoom");
 try {
   const v = Number(localStorage.getItem(ROOM_ZOOM_KEY));
-  if (v >= 0.35 && v <= 1) roomZoom.value = v;
+  if (v >= 0.2 && v <= 2.5) roomZoom.value = v;
 } catch { /* 隱私模式讀不到就用預設 */ }
 watch(roomZoom, (v) => {
   try { localStorage.setItem(ROOM_ZOOM_KEY, String(v)); } catch { /* 忽略 */ }
@@ -930,7 +933,7 @@ function doMergedExport(key: string): unknown {
 
 <template>
   <n-space vertical :size="16">
-    <n-card>
+    <n-card v-fold="'racks.pick'">
       <template #header>
         <n-space align="center" :wrap-item="false">
           <n-icon :size="22"><RacksIcon /></n-icon>
@@ -986,7 +989,7 @@ function doMergedExport(key: string): unknown {
     <!-- 機房模式：平面圖 + 一整排機櫃並排 -->
     <template v-if="roomId">
       <!-- 標題放在卡片的標題列（跟其他卡片同一個樣式），工具按鈕留在內文最上方 -->
-      <n-card style="margin-bottom: 16px">
+      <n-card v-fold="'racks.floor'" style="margin-bottom: 16px">
         <template #header>
           <n-space align="center" :wrap-item="false">
             <n-icon :size="18"><RacksIcon /></n-icon>
@@ -998,25 +1001,20 @@ function doMergedExport(key: string): unknown {
 
       <!-- 在平面圖上打開的機櫃 → 顯示其 U 位 -->
       <div ref="roomFocusEl" style="scroll-margin-top: 72px" />
-      <n-card v-if="roomFocus" style="margin-bottom: 16px" :bordered="false" content-style="padding:0">
-        <n-space justify="end" style="margin-bottom: 6px">
-          <n-button size="tiny" quaternary @click="roomFocus = null"><template #icon><n-icon><CancelIcon /></n-icon></template>
-            {{ t("common.cancel") }}
-          </n-button>
-        </n-space>
-        <rack-diagram :diagram="roomFocus" :editable="isAdmin" @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-top="onPickTop" @pick-reservation="onPickReservation" />
+      <div v-if="roomFocus" style="margin-bottom: 16px">
+        <rack-diagram :diagram="roomFocus" :editable="isAdmin" closable @close="roomFocus = null" @pick-empty="onPickEmpty" @pick-side="onPickSide" @pick-top="onPickTop" @pick-reservation="onPickReservation" />
         <RackPowerCard v-if="(roomFocus as any).rack_id" :rack-id="(roomFocus as any).rack_id" />
-      </n-card>
+      </div>
 
       <!-- 點選聚焦時隱藏整排總覽，避免同一機櫃顯示兩次 -->
       <n-spin v-if="!roomFocus" :show="roomLoading">
         <template v-if="roomDiagrams.length">
           <!-- 合併單卡：所有機櫃排進同一張卡（去各櫃外框，加小標題） -->
-          <n-card v-if="mergedView" :title="t('racks.merged_title')">
+          <n-card v-if="mergedView" v-fold="'racks.merged'" :title="t('racks.merged_title')">
             <!-- 控制元件放在卡片內文最上方（標題列不放控制元件） -->
             <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos" :has-groups="roomDiagrams.some(hasGroups)"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
-            <div class="rack-row">
+            <div ref="rackRow" class="rack-row" :class="{ 'rack-row--box': roomZoom > 1 }">
               <div v-for="d in roomDiagrams" :key="d.rack_id" class="merged-rack">
                 <rack-diagram :diagram="d" :show-legend="false" :editable="isAdmin"
                               :floor-align-to="maxRoomU" :face="mergedFace" :shared-zoom="roomZoom" :controls="false"
@@ -1035,7 +1033,7 @@ function doMergedExport(key: string): unknown {
           <template v-else>
             <rack-room-toolbar v-model:face="mergedFace" v-model:zoom="roomZoom" :has-rear="mergedHasRear" :has-photos="roomHasPhotos" :has-groups="roomDiagrams.some(hasGroups)"
                                :export-options="mergedExportOptions" :exporting="mergedExporting" @export="onMergedExport" />
-            <div class="rack-row">
+            <div ref="rackRow" class="rack-row" :class="{ 'rack-row--box': roomZoom > 1 }">
               <rack-diagram v-for="d in roomDiagrams" :key="d.rack_id" :diagram="d"
                             :show-legend="false" :editable="isAdmin" :floor-align-to="maxRoomU"
                             :face="mergedFace" :shared-zoom="roomZoom"
@@ -1065,7 +1063,7 @@ function doMergedExport(key: string): unknown {
       <RackPowerCard v-if="diagram && selected" :rack-id="selected" />
     </n-spin>
 
-    <n-card :title="t('racks.all_title')">
+    <n-card v-fold="'racks.all'" :title="t('racks.all_title')">
       <n-space style="margin-bottom: 8px" align="center">
         <n-input v-model:value="filterQ" :placeholder="t('common.filter')" clearable style="width: 180px" />
         <n-button type="primary" @click="openCreate" :disabled="!isAdmin"
@@ -1419,6 +1417,8 @@ function doMergedExport(key: string): unknown {
   /* 左側留 2px，避免最左機櫃框的左邊線被 overflow-x 裁掉 */
   padding: 0 2px 8px;
 }
+/* 放大之後整排在這一框裡上下左右捲：捲軸一直在畫面裡，放大縮小以看到的中心為準 */
+.rack-row--box { overflow-y: auto; max-height: max(360px, calc(100vh - 190px)); }
 .rack-row > * { flex: 0 0 auto; }
 .rack-row :deep(.n-card) { width: auto; height: 100%; }
 /* 合併單卡模式：每櫃一欄（小標題 + bare 機櫃圖），共用外層卡片 */

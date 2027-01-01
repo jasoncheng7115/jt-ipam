@@ -7,7 +7,9 @@
 - `lldp` / `cdp` / `mndp`：鄰居宣告（SNMP 收集器、LibreNMS、MikroTik）。對方自己說「我接在你的 X 埠、我這端是 Y 埠」，
   兩端的埠都對得到 jt-ipam 的連接埠才算。
 - `fdb_single_mac`：交換器的某個埠目前只看到一個 MAC，這個 MAC 只屬於一台裝置、也只出現在這台交換器的這一個埠。
-- `fdb_vm_host`：埠上看到的 MAC 全是同一台虛擬化主機和它上面的 VM（主機本身至少有一個 MAC 在場）。
+- `fdb_vm_host`：埠上看到的實體 MAC 只有同一台虛擬化主機的網卡。VM、容器、VRRP 這類虛擬 MAC 不會自己插在交換器上，
+  查不到是誰的、剛從別台主機搬過來的都不妨礙判斷。
+- `fdb_mgmt`：埠上只有一個 MAC，是另一台交換器的管理埠（mgmt0）。
 
 **只建議（suggest）** —— 可能是對的，但有合理的反例：
 - `fdb_uplink`：兩台交換器只靠 MAC 表推出的直連（中間可能還有一台不能管理的交換器）。
@@ -24,7 +26,8 @@
 - 同一個 MAC 出現在同一台交換器的兩個埠 → 不接（上行埠或在搬動中）。
 - MAC 屬於好幾台裝置 → 不接。
 - 目標裝置上同一個 MAC 有好幾個實體埠（bond 成員共用 MAC）→ 不接；橋接、bond、VLAN 等虛擬介面不當接線端。
-- MAC 是另一台交換器自己的 → 交給 `fdb_uplink`，不用單一 MAC 規則接（對方那端是哪個埠看不出來）。
+- MAC 是另一台交換器自己的 → 交給 `fdb_uplink`，不用單一 MAC 規則接（對方那端是哪個埠看不出來），管理埠除外。
+- 交換器之間的上行埠不接主機；同一張網卡在兩台交換器上都像是直接接著 → 只建議。
 - 鄰居宣告過的埠，不再用 MAC 推別的。
 
 裝置沒有網卡埠的資料、但 IP 記錄（MAC＋所屬裝置）講得出這個 MAC 是它的：替它建一個網卡埠
@@ -55,6 +58,7 @@ log = logging.getLogger("cable_inference")
 
 CONFIG_KEY = "cable_inference"
 AUTO_PORT_ORIGIN = "auto:cabling"
+_CARD_ORIGIN = "card"                 # 同 device_cards.CARD_ORIGIN：裝卡或選主機板時建立的孔
 #: 自動線的證據消失多久才撤掉（關機、MAC 表老化不該讓線馬上消失）
 STALE_DAYS = 14
 #: MAC 表「目前」的界線（同 librenms.current_fdb_cutoff 的預設）
@@ -63,7 +67,17 @@ FDB_CURRENT_HOURS = 24
 NEIGHBOR_CURRENT_HOURS = 48
 _AUDIT_AGENT = "system:cable-inference"
 
-CERTAIN_KINDS = ("lldp", "cdp", "mndp", "fdb_single_mac", "fdb_vm_host")
+CERTAIN_KINDS = ("lldp", "cdp", "mndp", "fdb_single_mac", "fdb_vm_host", "fdb_mgmt")
+
+#: 虛擬機與容器的網卡廠商代碼（Proxmox、QEMU / KVM、VMware、Hyper-V、Xen、VirtualBox、Nutanix、Parallels）與 VRRP / HSRP
+_VIRTUAL_MAC = ("bc2411", "525400", "005056", "000c29", "000569", "001c14", "00155d", "00163e", "080027", "506b8d", "001c42",
+                "00005e0001", "00005e0002", "00000c07ac", "00000c9ff")
+_MGMT_NAME = re.compile(r"^(mgmt|management|oob|fxp|me|em)[-_ ]?\d*(/\d+)*$", re.IGNORECASE)
+
+
+def _is_virtual_mac(h: str) -> bool:
+    """不會直接插在交換器上的 MAC：虛擬機、VRRP，或本機自訂的位址（第一個位元組的第二位是 1）。"""
+    return h.startswith(_VIRTUAL_MAC) or bool(int(h[:2], 16) & 2)
 
 #: 不當接線端的介面：橋接、bond / team、VLAN 子介面、容器與虛擬網卡
 _VIRTUAL_TYPES = {"bridge", "bond", "vlan", "virtual", "lag"}
@@ -81,6 +95,7 @@ class _Port:
     type: str | None
     mac_address: str | None
     source_origin: str | None
+    created_at: datetime | None = None
 
 
 def _is_virtual(p: _Port) -> bool:
@@ -191,7 +206,24 @@ class _Ports:
         pick = real or cands
         if not pick:
             return None
-        return pick[0] if len(pick) == 1 else False
+        if len(pick) == 1:
+            return pick[0]
+        return _renamed(pick) or False
+
+    def socket(self, pid: uuid.UUID) -> uuid.UUID:
+        """同一張網卡改過名稱時，新舊兩個埠算同一個插孔（用新的那個代表）。"""
+        return self._same(pid)[0]
+
+    def _same(self, pid: uuid.UUID) -> list[uuid.UUID]:
+        p = self.by_id.get(pid)
+        h = normalize_mac(p.mac_address) if p is not None else ""
+        pick = [q for q in self.by_mac.get(h, []) if q.device_id == p.device_id and not _is_virtual(q)
+                and q.source_origin != AUTO_PORT_ORIGIN] if p is not None and len(h) == 12 else []
+        new = _renamed(pick) if len(pick) > 1 and p in pick else None
+        return [new.id, *(q.id for q in pick if q.id != new.id)] if new else [pid]
+
+    def aliases(self, pid: uuid.UUID) -> list[uuid.UUID]:
+        return self._same(pid)
 
     def endpoint_for_remote(self, dev: uuid.UUID | None, remote: str | None) -> _Port | None:
         """鄰居宣告的對端埠：先比名稱，對方報的是 MAC（LLDP portId 子類型 3）就比 MAC。"""
@@ -205,11 +237,27 @@ class _Ports:
         return None
 
 
+def _renamed(pick: list[_Port]) -> _Port | None:
+    """同一張網卡改過名稱（eno2 → nic1）：監控系統建了新的埠、舊名稱還留著。取新的那個。
+
+    跟 bond 成員不同：bond 的成員是同一種命名（eth0、eth1），或是同一次讀進來的。"""
+    def style(p: _Port) -> str:
+        return re.sub(r"\d.*", "", p.name.strip().lower())
+    dated = sorted((p for p in pick if p.created_at is not None), key=lambda p: p.created_at, reverse=True)  # type: ignore[arg-type,return-value]
+    if len(dated) != len(pick) or len({p.source_origin for p in pick}) != 1 or pick[0].source_origin is None:
+        return None
+    new, old = dated[0], dated[1:]
+    if len({style(p) for p in pick}) != len(pick):      # 有兩個同一種命名：是好幾個埠共用 MAC（有的交換器這樣），不是改名
+        return None
+    ok = all( new.created_at - p.created_at > timedelta(days=1) for p in old)  # type: ignore[operator]
+    return new if ok else None
+
+
 async def _load_ports(session: AsyncSession) -> _Ports:
     out = _Ports()
     for row in (await session.execute(select(
             DevicePort.id, DevicePort.device_id, DevicePort.name, DevicePort.type,
-            DevicePort.mac_address, DevicePort.source_origin).where(DevicePort.type != "sas"))).all():     # SAS 接的是磁碟櫃，不是網路
+            DevicePort.mac_address, DevicePort.source_origin, DevicePort.created_at).where(DevicePort.type != "sas"))).all():     # SAS 接的是磁碟櫃，不是網路
         out.add(_Port(*row))
     return out
 
@@ -344,60 +392,7 @@ async def _fdb_findings(session: AsyncSession, ports: _Ports, now: datetime,
     # 虛擬化：VM 的 MAC → 主機；VM 對應成的裝置 → 主機（virtual_machines.node 比對裝置名稱）
     vm_mac_host, vm_dev_host = await _vm_hosts(session)
 
-    out: list[Finding] = []
-    for (sw, pname), macs in by_port.items():
-        sw_port = ports.named(sw, pname)
-        if sw_port is None or sw_port.id in neighbor_ports or _is_switch_logical(sw_port):
-            continue
-        if any(len(mac_ports.get((sw, h), ())) > 1 for h in macs):
-            continue                              # 同一個 MAC 在這台交換器好幾個埠：上行或搬動中
-        ev_base = {"switch_port": pname, "macs": sorted(_colon(h) for h in macs)[:20], "mac_count": len(macs)}
-        if len(macs) == 1:
-            (h,) = macs
-            own = owners(h) - {sw}
-            if len(own) != 1:
-                continue
-            (dev,) = own
-            if dev in switches:
-                continue                          # 另一台交換器自己的 MAC：交給 fdb_uplink
-            nic = ports.nic_for(dev, h)
-            if nic is False:
-                continue                          # 同一個 MAC 好幾個實體埠（bond）
-            if nic is None and dev not in ip_owner.get(h, set()):
-                continue
-            out.append(Finding(sw_port.id, nic.id if isinstance(nic, _Port) else None, "fdb_single_mac", True,
-                               {"kind": "fdb_single_mac", **ev_base}, b_device=dev, b_mac=h))
-            continue
-        # 好幾個 MAC：全部是同一台虛擬化主機和它的 VM 才接
-        hosts: set[uuid.UUID] = set()
-        host_own: set[str] = set()
-        ok = True
-        for h in macs:
-            if h in vm_mac_host:
-                hosts.add(vm_mac_host[h])
-                continue
-            own = owners(h) - {sw}
-            if len(own) != 1:
-                ok = False
-                break
-            (dev,) = own
-            host = vm_dev_host.get(dev, dev)
-            hosts.add(host)
-            if host == dev:
-                host_own.add(h)
-        if not ok or len(hosts) != 1 or not host_own:
-            continue
-        (host,) = hosts
-        if host in switches:
-            continue
-        nics = {ports.nic_for(host, h) for h in host_own}
-        real = [n for n in nics if isinstance(n, _Port)]
-        if False in nics or len(real) != 1:
-            continue
-        out.append(Finding(sw_port.id, real[0].id, "fdb_vm_host", True, {"kind": "fdb_vm_host", **ev_base},
-                           b_device=host))
-
-    # 交換器之間只靠 MAC 表推出來的直連：只建議
+    # 交換器之間只靠 MAC 表推出來的直連。先算：上行埠背後的主機不是接在這個埠上
     from app.services.topology import uplink_pairs_from_fdb
     # 每台交換器自己的 MAC：掃一次 MAC 表就好（以前每台交換器各掃一次全部 MAC，2,000 台 × 4 萬個 MAC）
     own_macs: dict[str, set[str]] = {str(sw): set() for sw in switches}
@@ -411,7 +406,80 @@ async def _fdb_findings(session: AsyncSession, ports: _Ports, now: datetime,
                 own_macs[str(d)].add(h)
     str_by_port = {(str(sw), pname): macs for (sw, pname), macs in by_port.items()}
     sw_ids = {str(s) for s in switches}
-    for (a, b), (pa, pb) in uplink_pairs_from_fdb(str_by_port, own_macs, sw_ids, sw_ids, set()).items():
+    uplinks = uplink_pairs_from_fdb(str_by_port, own_macs, sw_ids, sw_ids, set())
+    uplink_ports = {end for (a, b), (pa, pb) in uplinks.items() for end in ((a, pa), (b, pb))}
+    taken = neighbor_ports | {ports.socket(p) for p in neighbor_ports}      # 鄰居資料講了接在哪裡的插孔
+    hypervisors = set(vm_mac_host.values()) | set(vm_dev_host.values())
+
+    out: list[Finding] = []
+    for (sw, pname), macs in by_port.items():
+        sw_port = ports.named(sw, pname)
+        if sw_port is None or ports.socket(sw_port.id) in taken or _is_switch_logical(sw_port):
+            continue
+        if any(len(mac_ports.get((sw, h), ())) > 1 for h in macs):
+            continue                              # 同一個 MAC 在這台交換器好幾個埠：上行或搬動中
+        ev_base = {"switch_port": pname, "macs": sorted(_colon(h) for h in macs)[:20], "mac_count": len(macs)}
+        if len(macs) == 1:
+            (h,) = macs
+            own = owners(h) - {sw}
+            if len(own) != 1:
+                continue
+            (dev,) = own
+            nic = ports.nic_for(dev, h)
+            if dev in switches:                   # 另一台交換器自己的 MAC：交給 fdb_uplink；管理埠是獨立的一個孔，可以接
+                if isinstance(nic, _Port) and _MGMT_NAME.match(nic.name.strip()):
+                    out.append(Finding(sw_port.id, nic.id, "fdb_mgmt", True, {"kind": "fdb_mgmt", **ev_base}, b_device=dev))
+                continue
+            if nic is False:
+                continue                          # 同一個 MAC 好幾個實體埠（bond）
+            if nic is None and dev not in ip_owner.get(h, set()):
+                continue
+            out.append(Finding(sw_port.id, nic.id if isinstance(nic, _Port) else None, "fdb_single_mac", True,
+                               {"kind": "fdb_single_mac", **ev_base}, b_device=dev, b_mac=h))
+            continue
+        if (str(sw), pname) in uplink_ports:
+            continue
+        # 好幾個 MAC：實體的只有同一台虛擬化主機的網卡才接
+        hosts: set[uuid.UUID] = set()
+        host_own: set[str] = set()
+        ok = True
+        for h in macs:
+            if h in vm_mac_host:
+                continue
+            own = owners(h) - {sw}
+            if own & vm_dev_host.keys():          # VM 對應成的裝置
+                continue
+            if not own & hypervisors and _is_virtual_mac(h):
+                continue
+            if len(own) != 1:
+                ok = False
+                break
+            (dev,) = own
+            hosts.add(dev)
+            host_own.add(h)
+        if not ok or len(hosts) != 1 or not host_own:
+            continue
+        (host,) = hosts
+        if host in switches or host not in hypervisors:
+            continue
+        nics = {ports.nic_for(host, h) for h in host_own}
+        real = [n for n in nics if isinstance(n, _Port)]
+        if False in nics or len(real) != 1:
+            continue
+        out.append(Finding(sw_port.id, real[0].id, "fdb_vm_host", True, {"kind": "fdb_vm_host", **ev_base},
+                           b_device=host))
+
+    # 同一張網卡在兩台交換器上都像是直接接著（中間那台的上行看不出來）：不挑，列成建議
+    # 鄰居資料說這個孔接在別的地方也一樣；還沒有埠的（只有 IP 記錄）用裝置加 MAC 認
+    claims: dict[Any, set[uuid.UUID]] = {}
+    for f in out:
+        claims.setdefault(f.b_port or (f.b_device, f.b_mac), set()).add(f.a_port)
+    for f in out:
+        if len(claims[f.b_port or (f.b_device, f.b_mac)]) > 1 or f.b_port is not None and ports.socket(f.b_port) in taken:
+            f.certain, f.reason = False, "conflicting_evidence"
+
+    # 交換器之間的直連：只建議
+    for (a, b), (pa, pb) in uplinks.items():
         port_a = ports.named(uuid.UUID(a), pa)
         port_b = ports.named(uuid.UUID(b), pb)
         if port_a is None or port_b is None or port_a.id in neighbor_ports or port_b.id in neighbor_ports:
@@ -544,6 +612,10 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
         for pid in rec.ends.values():
             by_port[pid] = [(c, o) for c, o in by_port.get(pid, []) if c != cid]
 
+    def lines_at(pid: uuid.UUID | None) -> list[tuple[uuid.UUID, uuid.UUID | None]]:
+        """這個插孔上的線；改過名稱的網卡，接在舊名稱上的也算。"""
+        return [x for q in ports.aliases(pid) for x in by_port.get(q, [])] if pid is not None else []
+
     for f in [x for x in findings if x.certain]:
         b_port = f.b_port
         if b_port is None and f.b_device is not None and f.b_mac:
@@ -551,9 +623,9 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
             b_port = hit.id if isinstance(hit, _Port) else None
         if b_port is not None and _pair(f.a_port, b_port) in dismissed:
             continue
-        a_cables = by_port.get(f.a_port, [])
-        b_cables = by_port.get(b_port, []) if b_port else []
-        same = [c for c, other in a_cables if b_port is not None and other == b_port]
+        a_cables, b_cables = lines_at(f.a_port), lines_at(b_port)
+        far = ports.aliases(b_port) if b_port is not None else []
+        same = [c for c, other in a_cables if other in far]
         if same:
             for cid in same:
                 rec = cables[cid]
@@ -565,6 +637,15 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
                     st["refreshed"] += 1
                 else:
                     st["confirmed_manual"] += 1
+            for cid, _ in list(a_cables) + list(b_cables):        # 以前畫在同一個孔上的另一條自動線收掉
+                if cid not in same and cid not in touched and cid in cables and cables[cid].source == "auto":
+                    retire(cid, "superseded")
+            continue
+        # 人接在主機板或擴充卡的孔上（還沒有對到是哪張網卡）：同一個交換器埠、同一台主機，就是同一條線
+        if b_port is not None and not b_cables and any(
+                cables[c].source == "manual" and o is not None and (q := ports.by_id.get(o)) is not None
+                and q.source_origin == _CARD_ORIGIN and q.device_id == ports.by_id[b_port].device_id for c, o in a_cables):
+            st["confirmed_manual"] += 1
             continue
         if any(cables[c].source == "manual" for c, _ in a_cables + b_cables):
             if b_port is not None:
@@ -575,6 +656,12 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
         for cid, _ in list(a_cables) + list(b_cables):
             if cid in cables and cables[cid].source == "auto" and cid not in touched:
                 retire(cid, "superseded")
+        if any(c in touched for c, _ in a_cables + b_cables):       # 這一輪已經確認過其中一端接著別的線：一個孔不會有兩條
+            if b_port is not None:
+                await _upsert_suggestion(session, Finding(f.a_port, b_port, f.kind, False, f.evidence,
+                                                          reason="conflicting_evidence"), now, sugg)
+            st["conflicts"] += 1
+            continue
         if b_port is None:
             b_port = uuid.uuid4()
             mac = _colon(f.b_mac or "")
@@ -596,6 +683,8 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
         touched.add(cid)
         st["created"] += 1
 
+    # 好幾台都說接著它、而它連一個埠都沒有：沒有兩端可以列成建議，記在衝突數
+    st["conflicts"] += len({(x.b_device, x.b_mac) for x in findings if not x.certain and x.b_port is None})
     for f in [x for x in findings if not x.certain and x.b_port is not None]:
         key = _pair(f.a_port, f.b_port)  # type: ignore[arg-type]
         if key in dismissed or any(other == f.b_port for _, other in by_port.get(f.a_port, [])):
@@ -628,11 +717,17 @@ async def run(session: AsyncSession, *, now: datetime | None = None) -> dict[str
     if retired:
         ev_of: dict[Any, Any] = {cid: ev for cid, ev in (await session.execute(select(Cable.id, Cable.evidence).where(
             in_values(Cable.id, list(retired))))).all()}
-        retired_rows = [{"id": str(cid), "reason": reason, "evidence": ev_of.get(cid)} for cid, reason in retired.items()]
+        gone: set[uuid.UUID] = set()
         for chunk in _chunks(list(retired)):
+            # 這一輪跑到一半有人把它改成手動的線：留著
+            chunk = list((await session.execute(select(Cable.id).where(
+                in_values(Cable.id, chunk), Cable.source == "auto").with_for_update())).scalars())
+            gone.update(chunk)
             await session.execute(delete(CableTermination).where(in_values(CableTermination.cable_id, chunk)))
             await session.execute(delete(Cable).where(in_values(Cable.id, chunk))
                                   .execution_options(synchronize_session=False))
+        retired_rows = [{"id": str(cid), "reason": reason, "evidence": ev_of.get(cid)} for cid, reason in retired.items() if cid in gone]
+        st["retired"] = len(gone)
     await _audit_batches(session, "auto_create", [
         {"id": str(c["id"]), "a_port_id": str(a["object_id"]), "b_port_id": str(b["object_id"]),
          "kind": (c["evidence"] or {}).get("kind")}

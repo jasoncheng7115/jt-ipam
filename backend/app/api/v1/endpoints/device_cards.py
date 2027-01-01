@@ -79,11 +79,12 @@ class CustomCard(StrictModel):
 
 
 class CardSource(StrictModel):
-    """選哪張卡，四選一。"""
+    """選哪張卡，四選一。`span`：PCIe 卡實際占幾槽（沒給就照卡片的規格）。"""
     card_model_id: uuid.UUID | None = None
     library: Annotated[str | None, Field(max_length=160)] = None
     builtin: Annotated[str | None, Field(max_length=64)] = None
     custom: CustomCard | None = None
+    span: Annotated[int | None, Field(ge=1, le=svc.MAX_CARD_SPAN)] = None
 
     @model_validator(mode="after")
     def _one(self) -> CardSource:
@@ -264,9 +265,10 @@ async def update_card(device_id: uuid.UUID, card_id: uuid.UUID, payload: CardPat
 @router.get("")
 async def pick_cards(_user: CurrentUser, session: Session, kind: CardKind,
                      q: Annotated[str, Query(max_length=100)] = "", page: Annotated[int, Query(ge=1, le=10_000)] = 1,
-                     limit: Annotated[int, Query(ge=1, le=100)] = 30) -> dict[str, Any]:
-    """裝得進某種插槽的卡：`used` 站台用過的（含幾張）、`builtin` 內建的、`library` 型號庫裡的（`q` 搜尋，分頁）。"""
-    return await svc.picker(session, kind, q, page=page, limit=limit)
+                     limit: Annotated[int, Query(ge=1, le=100)] = 30,
+                     card_type: Annotated[Literal["gpu", "rj45", "sfp", "qsfp", "fc", "sas", "boot", "other"] | None, Query(alias="type")] = None) -> dict[str, Any]:
+    """裝得進某種插槽的卡：`used` 站台用過的（含幾張）、`builtin` 內建的、`library` 型號庫裡的（含顯示卡；`q` 搜尋、`type` 只看一類、分頁）。"""
+    return await svc.picker(session, kind, q, page=page, limit=limit, card_type=card_type)
 
 
 @router.get("/summary")
@@ -274,6 +276,12 @@ async def cards_that_fit(_user: CurrentUser, session: Session, kind: CardKind, h
                          room: Annotated[int | None, Query(ge=1, le=20)] = None) -> dict[str, Any]:
     """滑過空插槽時的提示：裝得進去的卡共幾種、各類型幾種。`room`：外接槽從這一槽起連續空著幾槽，占更多槽的不算。"""
     return await svc.summary(session, kind, height, room)
+
+
+@router.get("/boards")
+async def board_panels(_user: CurrentUser, key: Annotated[list[str], Query(min_length=1, max_length=svc.MAX_BOARDS)]) -> dict[str, Any]:
+    """內建主機板背板的排列（`kind=mb` 的清單只有名稱與用途）。`key` 可以重複給，一次最多 100 片。"""
+    return {"panels": svc.board_panels(key)}
 
 
 @router.delete("/{model_id}", status_code=204)

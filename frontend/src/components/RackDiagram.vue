@@ -14,12 +14,14 @@ import { alignOf, supportOf } from "@/utils/stacking";
 import { finishColors, normalizeFinish, keyholeTile, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
-import { NCard, NEmpty, NAlert, NSpace, NTooltip, NButton, NButtonGroup, NIcon, NDropdown, NSlider, NPopover } from "naive-ui";
+import { NCard, NEmpty, NAlert, NSpace, NTooltip, NButton, NButtonGroup, NIcon, NDropdown, NPopover } from "naive-ui";
 import { otherFaceHints, type FaceHint } from "@/utils/rackOtherFace";
 import { groupBrackets, hasGroups, withoutGroups, type GroupBracket, type RackGroupInfo } from "@/utils/rackGroups";
 import type { RackDeviceSlot, RackDiagram, RackReservationSlot, RackSideDevice, RackTopDevice } from "@/api/racks";
 import { hasSideChannel, sideBoxes, sideText, topBoxes, type SideBox, type TopBox } from "@/utils/sideMount";
 import { cachedDeviceModel } from "@/api/deviceModels";
+import ZoomSlider from "@/components/ZoomSlider.vue";
+import { useZoomCentre } from "@/composables/useZoomCentre";
 import ModelPhoto from "@/components/ModelPhoto.vue";
 import { usePlateStyle } from "@/composables/usePlateStyle";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
@@ -34,7 +36,7 @@ import { rackPictures } from "@/utils/platePictures";
 import { deskFrame, exportRacksDrawio, exportRacksPng, exportRacksSvg,
   type ExportDiagram } from "@/utils/rackGraphicsExport";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
-import { ExportIcon, EyeIcon, EyeOffIcon, GroupIcon, RacksIcon, SyncIcon } from "@/icons";
+import { CancelIcon, ExportIcon, EyeIcon, EyeOffIcon, GroupIcon, RacksIcon, SyncIcon } from "@/icons";
 import { useExportBusy } from "@/composables/useExportBusy";
 
 // 機櫃中裝置名稱靠左、置中、靠右：全站預設在系統設定，工具列可以改自己的
@@ -122,7 +124,8 @@ const cardTitle = computed(() => desk.value ? t("racks.card_title_desk", { name:
 /** 整排並列時不顯示逐櫃工具列：上方已經有共用的一排，而且工具列的寬度會讓卡片
  *  收不進來（窄機櫃旁邊留一大片空白）。 */
 const showControls = computed(() => props.controls && !props.floorAlignTo);
-const ZOOM_MIN = 0.35;
+/** 放大縮小的範圍跟接線圖一樣；手機自動算的比例不會低於 35% */
+const ZOOM_MIN = 0.2, ZOOM_MAX = 2.5, MOBILE_ZOOM_MIN = 0.35;
 /**
  * 手機的預設比例依畫面算，不沿用桌機的 100%（使用者回報手機上太大）：取「寬度放得下、整座
  * 高度一個畫面看得完」的比例，上限 45%、下限 35%（42U 會落在 35%）。拉過拉桿就記住，
@@ -136,7 +139,7 @@ let zoomFromUser = false;
 let zoomAutoSetting = false;
 try {
   const v = Number(localStorage.getItem(ZOOM_KEY));
-  if (v >= ZOOM_MIN && v <= 1) { zoom.value = v; zoomFromUser = true; }
+  if (v >= ZOOM_MIN && v <= ZOOM_MAX) { zoom.value = v; zoomFromUser = true; }
 } catch { /* 隱私模式讀不到就用預設 */ }
 // flush: sync —— 自動套用時要能分辨「程式設的」與「使用者拉的」，非同步的 watch 會錯過旗標
 watch(zoom, (v: number) => {
@@ -389,10 +392,12 @@ interface Props {
   /** compact 並排時（儀表板）傳入該排最高那台的自然高度 px：整排用同一個縮放比例。
    *  不傳就各自縮到放得下 —— 高的被縮、矮的不縮，並排時大小比例就失真了（使用者回報）。 */
   fitTo?: number | null;
+  /** 標題列右邊有「關閉」（從平面圖打開的機櫃） */
+  closable?: boolean;
   /** 縮圖最多畫多高（px）；沒給就用預設。旁邊有表格時給表格的高度，把空間用滿 */
   maxHeight?: number | null;
 }
-const props = withDefaults(defineProps<Props>(), { showLegend: true, editable: false, floorAlignTo: 0, highlightId: null, compact: false, bare: false, face: null, controls: true, sharedZoom: null, fitTo: null, maxHeight: null });
+const props = withDefaults(defineProps<Props>(), { showLegend: true, editable: false, floorAlignTo: 0, highlightId: null, compact: false, bare: false, face: null, controls: true, sharedZoom: null, fitTo: null, maxHeight: null, closable: false });
 const faceView = ref<"front" | "rear">("front");   // 機櫃正面 / 背面切換
 // 打開時先顯示機櫃設定的「預設呈現面」（以前這個設定存了卻沒有作用，每次都從正面開始）
 watch(() => (props.diagram as any)?.rack_id, () => {
@@ -440,6 +445,9 @@ onMounted(() => {
   onBeforeUnmount(() => ro.disconnect());
 });
 const scrollEl = ref<HTMLElement | null>(null);
+/** 自己的工具列放大超過原尺寸時，圖在卡片裡面上下左右捲：捲軸在畫面裡，放大縮小也才能以看到的中心為準（整排的由外層處理） */
+const boxed = computed(() => showControls.value && props.sharedZoom == null && !props.compact && !narrow && zoom.value > 1);
+useZoomCentre(scrollEl, zoom, ".rack-zoom");
 /** 縮圖外框實際有多寬 */
 const availPx = ref(0);
 function autoFitMobile() {
@@ -450,7 +458,7 @@ function autoFitMobile() {
   if (!natW || !natH || !availW) return;
   const availH = Math.max(240, window.innerHeight - 170);   // 扣掉頂列、工具列與卡片標題
   const fit = Math.floor(Math.min(availW / natW, availH / natH) * 20) / 20;
-  const z = Math.min(MOBILE_ZOOM_MAX, Math.max(ZOOM_MIN, fit));
+  const z = Math.min(MOBILE_ZOOM_MAX, Math.max(MOBILE_ZOOM_MIN, fit));
   if (z === zoom.value) return;
   zoomAutoSetting = true;
   zoom.value = z;
@@ -493,6 +501,7 @@ const emit = defineEmits<{
   /** 點側邊的走線空間：直立安裝 */
   (e: "pick-side", side: "left" | "right", rackId: string, face: "front" | "rear"): void;
   (e: "pick-top", rackId: string, face: "front" | "rear"): void;
+  (e: "close"): void;
 }>();
 const hoveredId = ref<string | null>(null);   // hover 某 U → 整台裝置點亮+框線
 
@@ -866,36 +875,35 @@ function goGroup(id: string) {
 
 <template>
   <n-card v-if="diagram" class="rack-diagram-card" :class="{ 'rd-compact': compact, 'rd-bare': bare }"
-          :bordered="!bare">
+          v-fold="bare || compact ? undefined : `rack.${diagram.rack_id}`" :bordered="!bare">
     <!-- 卡片標題要有圖示（同全站；以前用 title 屬性放不進圖示） -->
     <template v-if="!bare" #header>
       <span class="rd-card-title"><n-icon :size="18"><RacksIcon /></n-icon>{{ cardTitle }}</span>
+    </template>
+    <template v-if="closable" #header-extra>
+      <n-button size="small" data-testid="rack-close" @click="emit('close')"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.close") }}</n-button>
     </template>
     <n-space vertical :size="12">
       <!-- 控制列：自標題列搬到內文最上方。
            用 flex 而不是 n-space：n-space 的每個項目是 block 包 inline-flex，靠 baseline
            對齊，而兩顆按鈕的 line-height 不同（22.4px vs 12px），就會差個 1~2px 對不齊。 -->
       <div v-if="showControls" class="rd-toolbar">
-        <n-button-group size="tiny">
-          <n-button :type="faceView === 'front' ? 'primary' : 'default'" @click="faceView = 'front'">
+        <n-button-group size="small">
+          <n-button :type="faceView === 'front' ? 'primary' : 'default'" :ghost="faceView === 'front'" @click="faceView = 'front'">
             {{ t("racks.face_front") }}
           </n-button>
-          <n-button :type="faceView === 'rear' ? 'primary' : 'default'" @click="faceView = 'rear'">
+          <n-button :type="faceView === 'rear' ? 'primary' : 'default'" :ghost="faceView === 'rear'" @click="faceView = 'rear'">
             {{ t("racks.face_rear") }}<span v-if="hasRear" style="margin-left:3px">•</span>
           </n-button>
         </n-button-group>
-        <span class="zoom-ctl" :title="t('rack_diagram.zoom')">
-          <n-slider v-model:value="zoom" :min="ZOOM_MIN" :max="1" :step="0.05"
-                    :format-tooltip="(v: number) => Math.round(v * 100) + '%'" style="width: 110px" />
-          <span class="zoom-ctl__val">{{ Math.round(zoom * 100) }}%</span>
-        </span>
-        <plate-style-picker v-if="hasPhotos" size="tiny" />
-        <rack-bezel-toggle v-if="hasPhotos" size="tiny" />
-        <rack-names-toggle v-if="hasPhotos" size="tiny" />
-        <rack-name-align-picker size="tiny" :has-photos="hasPhotos" />
-        <rack-groups-toggle v-if="hasGroups(diagram)" size="tiny" />
+        <zoom-slider v-model:value="zoom" :min="ZOOM_MIN" :max="ZOOM_MAX" />
+        <plate-style-picker v-if="hasPhotos" size="small" />
+        <rack-bezel-toggle v-if="hasPhotos" size="small" />
+        <rack-names-toggle v-if="hasPhotos" size="small" />
+        <rack-name-align-picker size="small" :has-photos="hasPhotos" />
+        <rack-groups-toggle v-if="hasGroups(diagram)" size="small" />
         <n-dropdown trigger="click" :options="exportOptions" :disabled="exporting" @select="onExport">
-          <n-button size="tiny" :loading="exporting" :disabled="exporting" :title="t('rack_diagram.export_svg_hint')">
+          <n-button size="small" :loading="exporting" :disabled="exporting" :title="t('rack_diagram.export_svg_hint')">
             <template #icon><n-icon><ExportIcon /></n-icon></template>
             {{ t("common.export") }}
           </n-button>
@@ -921,7 +929,7 @@ function goGroup(id: string) {
       />
 
       <!-- 比卡片寬（手機）時在這一層左右捲：以前整張溢出卡片、頁面又不能橫向捲，右半邊看不到 -->
-      <div v-else ref="scrollEl" class="rack-scroll">
+      <div v-else ref="scrollEl" class="rack-scroll" :class="{ 'rack-scroll--box': boxed }">
       <div v-if="$slots.name" class="rack-caption" :style="frameAt.w ? { marginLeft: frameAt.x * effZoom + 'px', width: frameAt.w * effZoom + 'px' } : undefined"><span><slot name="name" /></span></div>
       <div class="rack-zoom"
            :style="{ height: ownPx * effZoom + 'px', width: ownW * effZoom + 'px',
@@ -1640,9 +1648,6 @@ function goGroup(id: string) {
 /* 有工具列時才需要撐到工具列的寬度，否則按鈕會被擠到換行 */
 .rack-diagram-card:has(.rd-toolbar) { min-width: min(320px, 100%); }
 
-/* 顯示大小拉桿 */
-.zoom-ctl { display: flex; align-items: center; gap: 8px; }
-.zoom-ctl__val { font-size: 11px; opacity: 0.6; min-width: 32px; text-align: right; }
 /* 縮放：transform 會脫離版面流，外層要跟著縮高度，否則下面會留一大塊空白。
    ⚠️ **不可以 overflow:hidden** —— 那個高度只算了各層高度＋層板，沒算外框的 padding、
    邊框與柱腳往下突出的部分，一裁就把三種機架的「腳」都切掉了（看起來像最下一層之後
@@ -1659,6 +1664,7 @@ function goGroup(id: string) {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x pan-y;
 }
+.rack-scroll--box { overflow-y: auto; max-height: max(360px, calc(100vh - 190px)); }
 /* 縮圖一定放得下，不需要捲：機櫃比名稱窄時，名稱會撐出一條捲軸、還被切掉尾巴 */
 .rd-compact .rack-scroll { overflow: visible; }
 .rack-zoom > .rack-wrap {

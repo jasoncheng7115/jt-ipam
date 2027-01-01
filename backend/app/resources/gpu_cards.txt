@@ -1,0 +1,804 @@
+# 顯示卡與 GPU 加速卡：代號 ; 廠牌 ; 型號 ; 占幾槽 ; fh 全高、lp 半高 ; 輸出孔 ; 備註
+# 輸出孔從鎖螺絲那一端數起（dp mdp hdmi dvi vga usbc），/ 之後是第二槽，- 是沒有輸出。照規格表與實物照片寫。代號存在裝置上，寫了就不要改。
+gpu-leadtek-winfast-gt-1030-2g ; Leadtek ; WinFast GT 1030 2G ; 1 ; lp ; hdmi dvi ;
+gpu-leadtek-winfast-gt-610 ; Leadtek ; WinFast GT 610 ; 1 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gt-620-atx ; Leadtek ; WinFast GT 620 ATX ; 1 ; fh ; hdmi vga dvi ;
+gpu-leadtek-winfast-gt-620-low-profile ; Leadtek ; WinFast GT 620 Low Profile ; 1 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gt-640-gddr5 ; Leadtek ; WinFast GT 640 GDDR5 ; 2 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gt-640-low-profile ; Leadtek ; WinFast GT 640 Low Profile ; 1 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gt-710 ; Leadtek ; WinFast GT 710 ; 1 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gt-730 ; Leadtek ; WinFast GT 730 ; 1 ; lp ; vga hdmi dvi ;
+gpu-leadtek-winfast-gtx-1050-2g ; Leadtek ; WinFast GTX 1050 2G ; 2 ; fh ; hdmi dp dvi ;
+gpu-leadtek-winfast-gtx-1050-ti-4g ; Leadtek ; WinFast GTX 1050 Ti 4G ; 2 ; fh ; hdmi dp dvi ;
+gpu-leadtek-winfast-gtx-1070-8g ; Leadtek ; WinFast GTX 1070 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1060-hurricane-oc-6g ; Leadtek ; WinFast GTX 1060 HURRICANE OC 6G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1070-hurricane-oc-8g ; Leadtek ; WinFast GTX 1070 HURRICANE OC 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1070-ti-8g ; Leadtek ; WinFast GTX 1070 Ti 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1070-ti-hurricane-oc-8g ; Leadtek ; WinFast GTX 1070 Ti HURRICANE OC 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1080-8g ; Leadtek ; WinFast GTX 1080 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1080-hurricane-oc-8g ; Leadtek ; WinFast GTX 1080 HURRICANE OC 8G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1080-ti-hurricane-oc-11g ; Leadtek ; WinFast GTX 1080 Ti HURRICANE OC 11G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-1650-d5-4g ; Leadtek ; WinFast GTX 1650 D5 4G ; 2 ; fh ; hdmi dvi ;
+gpu-leadtek-winfast-gtx-1650-d6-4g ; Leadtek ; WinFast GTX 1650 D6 4G ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1650-d6-lp-4g ; Leadtek ; WinFast GTX 1650 D6 LP 4G ; 2 ; lp ; hdmi dp / dvi ;
+gpu-leadtek-winfast-gtx-1660-classic-6g ; Leadtek ; WinFast GTX 1660 CLASSIC 6G ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1660-super ; Leadtek ; WinFast GTX 1660 SUPER ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1660-super-classic-6g ; Leadtek ; WinFast GTX 1660 SUPER CLASSIC 6G ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1660-super-hurricane-6g ; Leadtek ; WinFast GTX 1660 SUPER HURRICANE 6G ; 3 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1660-ti-classic-6g ; Leadtek ; WinFast GTX 1660 Ti CLASSIC 6G ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-1660-ti-hurricane-6g ; Leadtek ; WinFast GTX 1660 Ti HURRICANE 6G ; 3 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-gtx-650-2g-gddr5 ; Leadtek ; WinFast GTX 650 2G GDDR5 ; 2 ; fh ; hdmi vga dvi ;
+gpu-leadtek-winfast-gtx-650 ; Leadtek ; WinFast GTX 650 ; 2 ; fh ; hdmi vga dvi ;
+gpu-leadtek-winfast-gtx-650-ti-1g ; Leadtek ; WinFast GTX 650 Ti 1G ; 2 ; fh ; hdmi vga dvi ;
+gpu-leadtek-winfast-gtx-650-ti-2g ; Leadtek ; WinFast GTX 650 Ti 2G ; 2 ; fh ; hdmi dp vga / dvi ;
+gpu-leadtek-winfast-gtx-650-ti-boost-1g ; Leadtek ; WinFast GTX 650 Ti Boost 1G ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-650-ti-boost-2g-oc ; Leadtek ; WinFast GTX 650 Ti Boost 2G OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-660 ; Leadtek ; WinFast GTX 660 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-670 ; Leadtek ; WinFast GTX 670 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-680 ; Leadtek ; WinFast GTX 680 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-960 ; Leadtek ; WinFast GTX 960 ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-960-hurricane ; Leadtek ; WinFast GTX 960 Hurricane ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-970 ; Leadtek ; WinFast GTX 970 ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-gtx-970-hurricane ; Leadtek ; WinFast GTX 970 Hurricane ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-leadtek-winfast-gtx-980-hurricane ; Leadtek ; WinFast GTX 980 Hurricane ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-rtx-2060-classic-6g-rev-a ; Leadtek ; WinFast RTX 2060 CLASSIC 6G Rev A ; 2 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2060-classic-6g-rev-b ; Leadtek ; WinFast RTX 2060 CLASSIC 6G Rev B ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-rtx-2060-hurricane-12g-rev-b ; Leadtek ; WinFast RTX 2060 Hurricane 12G Rev B ; 3 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2060-hurricane-6g-rev-a ; Leadtek ; WinFast RTX 2060 Hurricane 6G Rev A ; 3 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2060-hurricane-6g-rev-b ; Leadtek ; WinFast RTX 2060 Hurricane 6G Rev B ; 3 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-rtx-2060-super-classic-8g-rev-a ; Leadtek ; WinFast RTX 2060 SUPER CLASSIC 8G Rev A ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-rtx-2060-super-hurricane-8g-rev-a ; Leadtek ; WinFast RTX 2060 SUPER HURRICANE 8G Rev A ; 3 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-rtx-2070-classic-8g-rev-a ; Leadtek ; WinFast RTX 2070 CLASSIC 8G Rev A ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-rtx-2070-hurricane-8g ; Leadtek ; WinFast RTX 2070 Hurricane 8G ; 3 ; fh ; dp hdmi dp usbc / dp ;
+gpu-leadtek-winfast-rtx-2070-super-classic-8g ; Leadtek ; WinFast RTX 2070 SUPER CLASSIC 8G ; 2 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2070-super-hurricane-8g ; Leadtek ; WinFast RTX 2070 SUPER HURRICANE 8G ; 3 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2080-classic-8g ; Leadtek ; WinFast RTX 2080 CLASSIC 8G ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-leadtek-winfast-rtx-2080-hurricane-8g ; Leadtek ; WinFast RTX 2080 Hurricane 8G ; 3 ; fh ; dp hdmi dp usbc / dp ;
+gpu-leadtek-winfast-rtx-2080-super-classic-8g ; Leadtek ; WinFast RTX 2080 SUPER CLASSIC 8G ; 2 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2080-super-hurricane-8g ; Leadtek ; WinFast RTX 2080 SUPER HURRICANE 8G ; 3 ; fh ; dp hdmi dp dp ;
+gpu-leadtek-winfast-rtx-2080-ti-classic-11g ; Leadtek ; WinFast RTX 2080 Ti CLASSIC 11G ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-leadtek-winfast-rtx-2080-ti-hurricane-11g ; Leadtek ; WinFast RTX 2080 Ti Hurricane 11G ; 3 ; fh ; dp hdmi dp usbc / dp ;
+gpu-leadtek-winfast-rtx-3050-6g ; Leadtek ; WinFast RTX 3050 6G ; 2 ; fh ; dp hdmi dvi ;
+gpu-leadtek-winfast-rtx-3050-lp-6g ; Leadtek ; WinFast RTX 3050 LP 6G ; 2 ; lp ; hdmi dp ;
+gpu-leadtek-winfast-rtx-3050-hurricane-white-edition-8g ; Leadtek ; WinFast RTX 3050 HURRICANE WHITE EDITION 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-3060-hurricane-white-edition-12g ; Leadtek ; WinFast RTX 3060 HURRICANE WHITE EDITION 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-3060-ti-hurricane-8g ; Leadtek ; WinFast RTX 3060 Ti HURRICANE 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-3060-ti-hurricane-white-edition ; Leadtek ; WinFast RTX 3060 Ti HURRICANE WHITE EDITION 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-3070-ai-blower-8g-rev-b ; Leadtek ; WinFast RTX 3070 AI BLOWER 8G REV B ; 2 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-5060-hurricane-8gb ; Leadtek ; WinFast RTX 5060 HURRICANE 8GB ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-5060-ti-hurricane-16g-8gb ; Leadtek ; WinFast RTX 5060 Ti HURRICANE 16G / 8GB ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-5070-hurricane-12g ; Leadtek ; WinFast RTX 5070 HURRICANE 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-rtx-5070-ti-hurricane-16g ; Leadtek ; WinFast RTX 5070 Ti HURRICANE 16G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-leadtek-winfast-gt-630-4g ; Leadtek ; WinFast GT 630 4G ; 2 ; fh ; hdmi vga dvi ;
+gpu-nvidia-geforce-gtx-1070-founders-edition ; NVIDIA ; GeForce GTX 1070 Founders Edition ; 2 ; fh ; dp hdmi dp dp / dvi ; Founders Edition
+gpu-nvidia-geforce-gtx-1080-founders-edition ; NVIDIA ; GeForce GTX 1080 Founders Edition ; 2 ; fh ; dp hdmi dp dp / dvi ; Founders Edition
+gpu-nvidia-geforce-gtx-1080-ti-founders-edition ; NVIDIA ; GeForce GTX 1080 Ti Founders Edition ; 2 ; fh ; dp hdmi dp dp ; Founders Edition
+gpu-nvidia-geforce-gtx-980 ; NVIDIA ; GeForce GTX 980 ; 2 ; fh ; dp hdmi dp dp / dvi ; reference card
+gpu-nvidia-geforce-gtx-980-ti ; NVIDIA ; GeForce GTX 980 Ti ; 2 ; fh ; dp hdmi dp dp / dvi ; reference card
+gpu-leadtek-winfast-gtx-1060-6g ; Leadtek ; WinFast GTX 1060 6G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-leadtek-winfast-rtx-4060-hurricane-8g ; Leadtek ; WinFast RTX 4060 HURRICANE 8G ; 3 ; fh ; dp hdmi dp dp ;
+gpu-nvidia-a800-40gb-active ; NVIDIA ; A800 40GB Active ; 2 ; fh ; - ; no outputs
+gpu-nvidia-rtx-a1000 ; NVIDIA ; RTX A1000 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-a400 ; NVIDIA ; RTX A400 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-a5500 ; NVIDIA ; RTX A5500 ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-a4500 ; NVIDIA ; RTX A4500 ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-a2000 ; NVIDIA ; RTX A2000 ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-a2000-12gb ; NVIDIA ; RTX A2000 12GB ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-t400 ; NVIDIA ; T400 ; 1 ; lp ; mdp mdp mdp ;
+gpu-nvidia-t400-4gb ; NVIDIA ; T400 4GB ; 1 ; lp ; mdp mdp mdp ;
+gpu-nvidia-t600 ; NVIDIA ; T600 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-t1000 ; NVIDIA ; T1000 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-t1000-8gb ; NVIDIA ; T1000 8GB ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-a4000 ; NVIDIA ; RTX A4000 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-a5000 ; NVIDIA ; RTX A5000 ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-a6000 ; NVIDIA ; RTX A6000 ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-rtx-8000-passive ; NVIDIA ; Quadro RTX 8000 Passive ; 2 ; fh ; - ; passive, no outputs
+gpu-nvidia-quadro-rtx-6000-passive ; NVIDIA ; Quadro RTX 6000 Passive ; 2 ; fh ; - ; passive, no outputs
+gpu-nvidia-quadro-p2200 ; NVIDIA ; Quadro P2200 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-rtx-8000 ; NVIDIA ; Quadro RTX 8000 ; 2 ; fh ; dp dp dp usbc / dp ;
+gpu-nvidia-quadro-rtx-6000 ; NVIDIA ; Quadro RTX 6000 ; 2 ; fh ; dp dp dp usbc / dp ;
+gpu-nvidia-quadro-rtx-5000 ; NVIDIA ; Quadro RTX 5000 ; 2 ; fh ; dp dp dp usbc / dp ;
+gpu-nvidia-quadro-rtx-4000 ; NVIDIA ; Quadro RTX 4000 ; 1 ; fh ; dp dp dp usbc ;
+gpu-nvidia-quadro-gv100 ; NVIDIA ; Quadro GV100 ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-p620 ; NVIDIA ; Quadro P620 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-quadro-gp100 ; NVIDIA ; Quadro GP100 ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-p6000 ; NVIDIA ; Quadro P6000 ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-p5000 ; NVIDIA ; Quadro P5000 ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-p4000 ; NVIDIA ; Quadro P4000 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-p2000 ; NVIDIA ; Quadro P2000 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-p1000 ; NVIDIA ; Quadro P1000 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-quadro-p600 ; NVIDIA ; Quadro P600 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-quadro-p400 ; NVIDIA ; Quadro P400 ; 1 ; lp ; mdp mdp mdp ;
+gpu-nvidia-quadro-m2000 ; NVIDIA ; Quadro M2000 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-m6000-24gb ; NVIDIA ; Quadro M6000 24GB ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-m6000 ; NVIDIA ; Quadro M6000 ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-m4000 ; NVIDIA ; Quadro M4000 ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-quadro-m5000 ; NVIDIA ; Quadro M5000 ; 2 ; fh ; dp dp dp dp / dvi ;
+gpu-nvidia-quadro-k1200 ; NVIDIA ; Quadro K1200 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-quadro-k2200 ; NVIDIA ; Quadro K2200 ; 1 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-k620 ; NVIDIA ; Quadro K620 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-quadro-k420 ; NVIDIA ; Quadro K420 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-rtx-5880-ada-generation ; NVIDIA ; RTX 5880 Ada Generation ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-pro-2000-blackwell ; NVIDIA ; RTX PRO 2000 Blackwell ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-pro-4000-blackwell ; NVIDIA ; RTX PRO 4000 Blackwell ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-pro-4000-blackwell-sff-edition ; NVIDIA ; RTX PRO 4000 Blackwell SFF Edition ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-pro-4500-blackwell ; NVIDIA ; RTX PRO 4500 Blackwell ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-pro-5000-blackwell ; NVIDIA ; RTX PRO 5000 Blackwell ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-pro-6000-blackwell-max-q-workstation-edit ; NVIDIA ; RTX PRO 6000 Blackwell Max-Q Workstation Edition ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-pro-6000-blackwell-workstation-edition ; NVIDIA ; RTX PRO 6000 Blackwell Workstation Edition ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-2000-ada-generation ; NVIDIA ; RTX 2000 Ada Generation ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-4000-ada-generation ; NVIDIA ; RTX 4000 Ada Generation ; 1 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-4000-sff-ada-generation ; NVIDIA ; RTX 4000 SFF Ada Generation ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-rtx-4500-ada-generation ; NVIDIA ; RTX 4500 Ada Generation ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-5000-ada-generation ; NVIDIA ; RTX 5000 Ada Generation ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-rtx-6000-ada-generation ; NVIDIA ; RTX 6000 Ada Generation ; 2 ; fh ; dp dp dp dp ;
+gpu-asus-tuf-gtx1630-o4g-gaming ; ASUS ; TUF Gaming GeForce GTX 1630 OC Edition 4GB ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1630-O4G-GAMING
+gpu-asus-tuf-gtx1650-4g-gaming ; ASUS ; TUF Gaming GeForce GTX 1650 4GB ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1650-4G-GAMING
+gpu-asus-tuf-gtx1650-o4gd6-gaming ; ASUS ; TUF Gaming GeForce GTX 1650 OC Edition 4GB GDDR6 ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1650-O4GD6-GAMING
+gpu-asus-tuf-gtx1650s-o4g-gaming ; ASUS ; TUF Gaming GeForce GTX 1650 SUPER OC Edition 4GB ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1650S-O4G-GAMING
+gpu-asus-tuf-gtx1660s-o6g-gaming ; ASUS ; TUF Gaming GeForce GTX 1660 SUPER OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1660S-O6G-GAMING
+gpu-asus-tuf-gtx1660ti-o6g-evo-gaming ; ASUS ; TUF Gaming GeForce GTX 1660 Ti EVO OC Edition 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; TUF-GTX1660TI-O6G-EVO-GAMING
+gpu-asus-tuf-rtx3050-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 3050 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3050-O8G-GAMING
+gpu-asus-tuf-rtx3060-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 3060 OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3060-O12G-GAMING
+gpu-asus-tuf-rtx3060-o12g-v2-gaming ; ASUS ; TUF Gaming GeForce RTX 3060 V2 OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3060-O12G-V2-GAMING
+gpu-asus-tuf-rtx3060ti-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 3060 Ti OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3060TI-O8G-GAMING
+gpu-asus-tuf-rtx3060ti-o8g-v2-gaming ; ASUS ; TUF Gaming GeForce RTX 3060 Ti V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3060TI-O8G-V2-GAMING
+gpu-asus-tuf-rtx3060ti-o8gd6x-gaming ; ASUS ; TUF Gaming GeForce RTX 3060 Ti OC Edition 8GB GDDR6X ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3060TI-O8GD6X-GAMING
+gpu-asus-tuf-rtx3070-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 3070 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3070-O8G-GAMING
+gpu-asus-tuf-rtx3070-o8g-v2-gaming ; ASUS ; TUF Gaming GeForce RTX 3070 V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX3070-O8G-V2-GAMING
+gpu-asus-tuf-rtx3070ti-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 3070 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3070TI-O8G-GAMING
+gpu-asus-tuf-rtx3070ti-o8g-v2-gaming ; ASUS ; TUF Gaming GeForce RTX 3070 Ti V2 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3070TI-O8G-V2-GAMING
+gpu-asus-tuf-rtx3080-o10g-v2-gaming ; ASUS ; TUF Gaming GeForce RTX 3080 V2 OC Edition 10GB ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3080-O10G-V2-GAMING
+gpu-asus-tuf-rtx3080-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 3080 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3080-O12G-GAMING
+gpu-asus-tuf-rtx3080ti-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 3080 Ti OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3080TI-O12G-GAMING
+gpu-asus-tuf-rtx3090ti-24g-gaming ; ASUS ; TUF Gaming GeForce RTX 3090 Ti 24GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX3090TI-24G-GAMING
+gpu-asus-tuf-rtx4090-24g-og-gaming ; ASUS ; TUF Gaming GeForce RTX 4090 OG 24GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX4090-24G-OG-GAMING
+gpu-asus-tuf-rtx5060-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 5060 OC Edition 8GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RTX5060-O8G-GAMING
+gpu-asus-tuf-rtx5060ti-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 5060 Ti OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RTX5060TI-O16G-GAMING
+gpu-asus-tuf-rtx5060ti-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 5060 Ti OC Edition 8GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RTX5060TI-O8G-GAMING
+gpu-asus-tuf-rtx5070-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 5070 OC Edition 12GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5070-O12G-GAMING
+gpu-asus-tuf-rtx5070ti-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 5070 Ti OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5070TI-O16G-GAMING
+gpu-asus-tuf-rtx5080-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 5080 OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5080-O16G-GAMING
+gpu-asus-tuf-rtx5090-o32g-gaming ; ASUS ; TUF Gaming GeForce RTX 5090 OC Edition 32GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5090-O32G-GAMING
+gpu-asus-tuf-rx6500xt-o4g-gaming ; ASUS ; TUF Gaming Radeon RX 6500 XT OC Edition 4GB ; 3 ; fh ; hdmi dp ; TUF-RX6500XT-O4G-GAMING
+gpu-asus-tuf-rx6800-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 6800 OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX6800-O16G-GAMING
+gpu-asus-tuf-rx6800xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 6800 XT OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX6800XT-O16G-GAMING
+gpu-asus-tuf-rx6900xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 6900 XT OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX6900XT-O16G-GAMING
+gpu-asus-tuf-rx7600xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 7600 XT OC Edition 16GB ; 3 ; fh ; dp hdmi dp dp ; TUF-RX7600XT-O16G-GAMING
+gpu-asus-tuf-rx7700xt-o12g-gaming ; ASUS ; TUF Gaming Radeon RX 7700 XT OC Edition 12GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX7700XT-O12G-GAMING
+gpu-asus-tuf-rx7800xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 7800 XT OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX7800XT-O16G-GAMING
+gpu-asus-tuf-rx7900gre-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 7900 GRE OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX7900GRE-O16G-GAMING
+gpu-asus-tuf-rx7900xt-o20g-gaming ; ASUS ; TUF Gaming Radeon RX 7900 XT OC Edition 20GB ; 4 ; fh ; hdmi dp dp dp ; TUF-RX7900XT-O20G-GAMING
+gpu-asus-tuf-rx7900xtx-o24g-gaming ; ASUS ; TUF Gaming Radeon RX 7900 XTX OC Edition 24GB ; 4 ; fh ; hdmi dp dp dp ; TUF-RX7900XTX-O24G-GAMING
+gpu-asus-tuf-rx9060xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 9060 XT OC Edition 16GB ; 3 ; fh ; dp dp hdmi ; TUF-RX9060XT-O16G-GAMING
+gpu-asus-tuf-rx9070-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 9070 OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RX9070-O16G-GAMING
+gpu-asus-tuf-rx9070xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 9070 XT OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RX9070XT-O16G-GAMING
+gpu-asus-tuf-rtx4070tis-o16g-btf-white ; ASUS ; TUF Gaming GeForce RTX 4070 Ti SUPER BTF White OC Edition 16GB ; 4 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX4070TIS-O16G-BTF-WHITE
+gpu-asus-tuf-rtx5070ti-16g-btf-white ; ASUS ; TUF Gaming GeForce RTX 5070 Ti BTF White 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5070TI-16G-BTF-WHITE
+gpu-asus-tuf-rx6700xt-o12g-gaming ; ASUS ; TUF Gaming Radeon RX 6700 XT OC Edition 12GB ; 3 ; fh ; dp dp hdmi dp ; TUF-RX6700XT-O12G-GAMING
+gpu-asus-ats-rx9070gre-o12g ; ASUS ; AtS Radeon RX 9070 GRE OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; ATS-RX9070GRE-O12G
+gpu-asus-dual-gtx1650-4g ; ASUS ; Dual GeForce GTX 1650 4GB ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1650-4G
+gpu-asus-dual-gtx1650-4gd6-p-evo ; ASUS ; Dual GeForce GTX 1650 EVO 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1650-4GD6-P-EVO
+gpu-asus-dual-gtx1650-o4gd6-p-v2 ; ASUS ; Dual GeForce GTX 1650 V2 OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1650-O4GD6-P-V2
+gpu-asus-dual-gtx1660s-o6g-evo ; ASUS ; Dual GeForce GTX 1660 SUPER EVO OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; DUAL-GTX1660S-O6G-EVO
+gpu-asus-dual-gtx1660s-o6g-mini ; ASUS ; Dual GeForce GTX 1660 SUPER MINI OC Edition 6GB ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1660S-O6G-MINI
+gpu-asus-dual-rtx3050-o6g ; ASUS ; Dual GeForce RTX 3050 OC Edition 6GB ; 2 ; fh ; dp hdmi dvi ; DUAL-RTX3050-O6G
+gpu-asus-dual-rtx3050-o8g-v2 ; ASUS ; Dual GeForce RTX 3050 V2 OC Edition 8GB ; 2 ; fh ; dp hdmi dvi ; DUAL-RTX3050-O8G-V2
+gpu-asus-dual-rtx2060-6g-evo ; ASUS ; Dual GeForce RTX 2060 EVO 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-RTX2060-6G-EVO
+gpu-asus-dual-rtx3050-o8g ; ASUS ; Dual GeForce RTX 3050 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3050-O8G
+gpu-asus-dual-rtx3060-o12g-v2 ; ASUS ; Dual GeForce RTX 3060 V2 OC Edition 12GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060-O12G-V2
+gpu-asus-dual-rtx3060-o8g ; ASUS ; Dual GeForce RTX 3060 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060-O8G
+gpu-asus-dual-rtx3060ti-o8g-mini ; ASUS ; Dual GeForce RTX 3060 Ti MINI OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060TI-O8G-MINI
+gpu-asus-dual-rtx3060ti-o8gd6x ; ASUS ; Dual GeForce RTX 3060 Ti OC Edition 8GB GDDR6X ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060TI-O8GD6X
+gpu-asus-dual-rtx4060-o8g ; ASUS ; Dual GeForce RTX 4060 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060-O8G
+gpu-asus-dual-rtx4060-o8g-evo ; ASUS ; Dual GeForce RTX 4060 EVO OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060-O8G-EVO
+gpu-asus-dual-rtx4060-o8g-v2 ; ASUS ; Dual GeForce RTX 4060 V2 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX4060-O8G-V2
+gpu-asus-dual-rtx4060ti-o16g ; ASUS ; Dual GeForce RTX 4060 Ti OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O16G
+gpu-asus-dual-rtx4060ti-o16g-evo ; ASUS ; Dual GeForce RTX 4060 Ti EVO OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O16G-EVO
+gpu-asus-dual-rtx4060ti-o8g ; ASUS ; Dual GeForce RTX 4060 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O8G
+gpu-asus-dual-rtx4060ti-o8g-evo ; ASUS ; Dual GeForce RTX 4060 Ti EVO OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O8G-EVO
+gpu-asus-dual-rtx4060ti-o8g-ssd ; ASUS ; Dual GeForce RTX 4060 Ti SSD OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O8G-SSD
+gpu-asus-dual-rtx4070-o12g-evo ; ASUS ; Dual GeForce RTX 4070 EVO OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4070-O12G-EVO
+gpu-asus-dual-rtx4070-o12gd6-evo ; ASUS ; Dual GeForce RTX 4070 EVO OC Edition 12GB GDDR6 ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4070-O12GD6-EVO
+gpu-asus-dual-rtx4070s-o12g-evo ; ASUS ; Dual GeForce RTX 4070 SUPER EVO OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX4070S-O12G-EVO
+gpu-asus-dual-rtx5050-o8g ; ASUS ; Dual GeForce RTX 5050 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX5050-O8G
+gpu-asus-dual-rtx5060-o8g ; ASUS ; Dual GeForce RTX 5060 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060-O8G
+gpu-asus-dual-rtx5060ti-o16g ; ASUS ; Dual GeForce RTX 5060 Ti OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060TI-O16G
+gpu-asus-dual-rtx5060ti-o8g ; ASUS ; Dual GeForce RTX 5060 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060TI-O8G
+gpu-asus-dual-rtx5070-o12g ; ASUS ; Dual GeForce RTX 5070 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5070-O12G
+gpu-asus-dual-rtx3060ti-o8g ; ASUS ; Dual GeForce RTX 3060 Ti OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; DUAL-RTX3060TI-O8G
+gpu-asus-dual-rtx3060ti-o8g-v2 ; ASUS ; Dual GeForce RTX 3060 Ti V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; DUAL-RTX3060TI-O8G-V2
+gpu-asus-dual-rtx3070-o8g ; ASUS ; Dual GeForce RTX 3070 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; DUAL-RTX3070-O8G
+gpu-asus-dual-rtx4070-o12g ; ASUS ; Dual GeForce RTX 4070 OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RTX4070-O12G
+gpu-asus-dual-rtx4070s-o12g ; ASUS ; Dual GeForce RTX 4070 SUPER OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RTX4070S-O12G
+gpu-asus-dual-rtx4070tis-o16g ; ASUS ; Dual GeForce RTX 4070 Ti SUPER OC Edition 16GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RTX4070TIS-O16G
+gpu-asus-dual-rx560-4g ; ASUS ; Dual Radeon RX 560 4GB ; 2 ; fh ; hdmi dp dp ; DUAL-RX560-4G
+gpu-asus-dual-rx6600-8g ; ASUS ; Dual Radeon RX 6600 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6600-8G
+gpu-asus-dual-rx6600-8g-v2 ; ASUS ; Dual Radeon RX 6600 V2 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6600-8G-V2
+gpu-asus-dual-rx6600xt-o8g ; ASUS ; Dual Radeon RX 6600 XT OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6600XT-O8G
+gpu-asus-dual-rx6650xt-o8g ; ASUS ; Dual Radeon RX 6650 XT OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6650XT-O8G
+gpu-asus-dual-rx7600-o8g ; ASUS ; Dual Radeon RX 7600 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX7600-O8G
+gpu-asus-dual-rx7600-o8g-evo ; ASUS ; Dual Radeon RX 7600 EVO OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX7600-O8G-EVO
+gpu-asus-dual-rx7600-o8g-v2 ; ASUS ; Dual Radeon RX 7600 V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX7600-O8G-V2
+gpu-asus-dual-rx7600xt-o16g ; ASUS ; Dual Radeon RX 7600 XT OC Edition 16GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX7600XT-O16G
+gpu-asus-dual-rx6700xt-o12g ; ASUS ; Dual Radeon RX 6700 XT OC Edition 12GB ; 3 ; fh ; dp dp hdmi dp ; DUAL-RX6700XT-O12G
+gpu-asus-dual-rx7700xt-o12g ; ASUS ; Dual Radeon RX 7700 XT OC Edition 12GB ; 3 ; fh ; hdmi dp dp dp ; DUAL-RX7700XT-O12G
+gpu-asus-dual-rx7800xt-o16g ; ASUS ; Dual Radeon RX 7800 XT OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; DUAL-RX7800XT-O16G
+gpu-asus-dual-rx7900gre-o16g ; ASUS ; Dual Radeon RX 7900 GRE OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; DUAL-RX7900GRE-O16G
+gpu-asus-dual-rx9060xt-8g ; ASUS ; Dual Radeon RX 9060 XT 8GB ; 3 ; fh ; dp dp hdmi ; DUAL-RX9060XT-8G
+gpu-asus-ko-rtx3060-o12g-v2-gaming ; ASUS ; KO GeForce RTX 3060 V2 OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3060-O12G-V2-GAMING
+gpu-asus-ko-rtx3060ti-o8g-gaming ; ASUS ; KO GeForce RTX 3060 Ti OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3060TI-O8G-GAMING
+gpu-asus-ko-rtx3060ti-o8g-v2-gaming ; ASUS ; KO GeForce RTX 3060 Ti V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3060TI-O8G-V2-GAMING
+gpu-asus-ko-rtx3070-o8g-gaming ; ASUS ; KO GeForce RTX 3070 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3070-O8G-GAMING
+gpu-asus-ko-rtx3070-o8g-v2-gaming ; ASUS ; KO GeForce RTX 3070 V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3070-O8G-V2-GAMING
+gpu-asus-ph-550-2g ; ASUS ; Phoenix Radeon 550 2GB ; 2 ; fh ; dp hdmi dvi ; PH-550-2G
+gpu-asus-ph-gtx1650-o4g ; ASUS ; Phoenix GeForce GTX 1650 OC Edition 4GB ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650-O4G
+gpu-asus-ph-gtx1650-o4gd6-p-evo ; ASUS ; Phoenix GeForce GTX 1650 EVO OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650-O4GD6-P-EVO
+gpu-asus-ph-gtx1650-o4gd6-p-v2 ; ASUS ; Phoenix GeForce GTX 1650 V2 OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650-O4GD6-P-V2
+gpu-asus-ph-gtx1650s-o4g ; ASUS ; Phoenix GeForce GTX 1650 SUPER OC Edition 4GB ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650S-O4G
+gpu-asus-gt710-4h-sl-2gd5 ; ASUS ; GeForce GT 710 4H SL 2GB GDDR5 ; 1 ; fh ; hdmi hdmi hdmi hdmi ; GT710-4H-SL-2GD5
+gpu-asus-ph-gtx1660-o6g ; ASUS ; Phoenix GeForce GTX 1660 OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; PH-GTX1660-O6G
+gpu-asus-ph-gtx1660s-o6g ; ASUS ; Phoenix GeForce GTX 1660 SUPER OC Edition 6GB ; 2 ; fh ; dp hdmi dvi ; PH-GTX1660S-O6G
+gpu-asus-ph-rtx3050-8g-v2 ; ASUS ; Phoenix GeForce RTX 3050 V2 8GB ; 2 ; fh ; dp hdmi dvi ; PH-RTX3050-8G-V2
+gpu-asus-ph-rx550-4g-evo ; ASUS ; Phoenix Radeon RX 550 EVO 4GB ; 2 ; fh ; dp hdmi dvi ; PH-RX550-4G-EVO
+gpu-asus-ph-gtx1660ti-o6g ; ASUS ; Phoenix GeForce GTX 1660 Ti OC Edition 6GB ; 2 ; fh ; dp hdmi dvi / hdmi ; PH-GTX1660TI-O6G
+gpu-asus-ph-rtx3050-8g ; ASUS ; Phoenix GeForce RTX 3050 8GB ; 3 ; fh ; dp dp dp hdmi ; PH-RTX3050-8G
+gpu-asus-ph-rtx3050-8g-evo ; ASUS ; Phoenix GeForce RTX 3050 EVO 8GB ; 3 ; fh ; dp dp dp hdmi ; PH-RTX3050-8G-EVO
+gpu-asus-ph-rtx3060-12g ; ASUS ; Phoenix GeForce RTX 3060 12GB ; 3 ; fh ; dp dp dp hdmi ; PH-RTX3060-12G
+gpu-asus-ph-rtx3060-12g-v2 ; ASUS ; Phoenix GeForce RTX 3060 V2 12GB ; 3 ; fh ; dp dp dp hdmi ; PH-RTX3060-12G-V2
+gpu-asus-prime-rtx4070s-o12g ; ASUS ; Prime GeForce RTX 4070 SUPER OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX4070S-O12G
+gpu-asus-prime-rtx5050-o8g ; ASUS ; Prime GeForce RTX 5050 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5050-O8G
+gpu-asus-prime-rtx5060-o8g ; ASUS ; Prime GeForce RTX 5060 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5060-O8G
+gpu-asus-prime-rtx5060ti-o16g ; ASUS ; Prime GeForce RTX 5060 Ti OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5060TI-O16G
+gpu-asus-ph-rx6400-4g ; ASUS ; Phoenix Radeon RX 6400 4GB ; 2 ; fh ; hdmi dp ; PH-RX6400-4G
+gpu-asus-dual-rtx3060-o12g ; ASUS ; Dual GeForce RTX 3060 OC Edition 12GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060-O12G
+gpu-asus-dual-rx9060xt-16g ; ASUS ; Dual Radeon RX 9060 XT 16GB ; 3 ; fh ; dp dp hdmi ; DUAL-RX9060XT-16G
+gpu-asus-gt710-sl-1gd5-brk ; ASUS ; GeForce GT 710 SL BRK 1GB GDDR5 ; 1 ; lp ; vga hdmi dvi ; GT710-SL-1GD5-BRK
+gpu-asus-gt710-sl-2gd5-csm ; ASUS ; GeForce GT 710 SL CSM 2GB GDDR5 ; 1 ; lp ; vga hdmi dvi ; GT710-SL-2GD5-CSM
+gpu-asus-prime-rtx5060ti-o8g ; ASUS ; Prime GeForce RTX 5060 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5060TI-O8G
+gpu-asus-prime-rtx5070-o12g ; ASUS ; Prime GeForce RTX 5070 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5070-O12G
+gpu-asus-prime-rtx5070ti-o16g ; ASUS ; Prime GeForce RTX 5070 Ti OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5070TI-O16G
+gpu-asus-prime-rtx5080-o16g ; ASUS ; Prime GeForce RTX 5080 OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5080-O16G
+gpu-asus-prime-rtx5080-o16g-evo ; ASUS ; Prime GeForce RTX 5080 EVO OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX5080-O16G-EVO
+gpu-asus-prime-rx9070-o16g ; ASUS ; Prime Radeon RX 9070 OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RX9070-O16G
+gpu-asus-prime-rx9070-o16g-evo ; ASUS ; Prime Radeon RX 9070 EVO OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RX9070-O16G-EVO
+gpu-asus-prime-rx9070gre-o12g ; ASUS ; Prime Radeon RX 9070 GRE OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RX9070GRE-O12G
+gpu-asus-prime-rx9070gre-o12g-evo ; ASUS ; Prime Radeon RX 9070 GRE EVO OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RX9070GRE-O12G-EVO
+gpu-asus-prime-rx9070xt-o16g ; ASUS ; Prime Radeon RX 9070 XT OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RX9070XT-O16G
+gpu-asus-proart-rtx4060-o8g ; ASUS ; ProArt GeForce RTX 4060 OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4060-O8G
+gpu-asus-proart-rtx4060ti-o16g ; ASUS ; ProArt GeForce RTX 4060 Ti OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4060TI-O16G
+gpu-asus-proart-rtx4070-o12g ; ASUS ; ProArt GeForce RTX 4070 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4070-O12G
+gpu-asus-proart-rtx4070s-o12g ; ASUS ; ProArt GeForce RTX 4070 SUPER OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4070S-O12G
+gpu-asus-proart-rtx4070ti-o12g ; ASUS ; ProArt GeForce RTX 4070 Ti OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4070TI-O12G
+gpu-asus-proart-rtx4070tis-o16g ; ASUS ; ProArt GeForce RTX 4070 Ti SUPER OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4070TIS-O16G
+gpu-asus-proart-rtx4080-o16g ; ASUS ; ProArt GeForce RTX 4080 OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4080-O16G
+gpu-asus-proart-rtx4080s-o16g ; ASUS ; ProArt GeForce RTX 4080 SUPER OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PROART-RTX4080S-O16G
+gpu-asus-rtx3070-8g-ek ; ASUS ; GeForce RTX 3070 EK 8GB ; 1 ; fh ; dp dp dp hdmi ; RTX3070-8G-EK, water block
+gpu-asus-rtx3090-24g-ek ; ASUS ; GeForce RTX 3090 EK 24GB ; 1 ; fh ; dp dp dp hdmi ; RTX3090-24G-EK, water block
+gpu-asus-t1-rtx5060ti-o8g-gaming ; ASUS ; T1 GeForce RTX 5060 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; T1-RTX5060TI-O8G-GAMING
+gpu-asus-t1-rtx5070-o12g-gaming ; ASUS ; T1 GeForce RTX 5070 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; T1-RTX5070-O12G-GAMING
+gpu-asus-prime-rx9060xt-o16g ; ASUS ; Prime Radeon RX 9060 XT OC Edition 16GB ; 3 ; fh ; dp dp hdmi ; PRIME-RX9060XT-O16G
+gpu-asus-prime-rx9060xt-o8g ; ASUS ; Prime Radeon RX 9060 XT OC Edition 8GB ; 3 ; fh ; dp dp hdmi ; PRIME-RX9060XT-O8G
+gpu-asus-proart-rtx5070ti-o16g ; ASUS ; ProArt GeForce RTX 5070 Ti OC Edition 16GB ; 3 ; fh ; dp dp usbc hdmi ; PROART-RTX5070TI-O16G
+gpu-asus-rtx3050-o6g-lp-brk ; ASUS ; GeForce RTX 3050 LP BRK OC Edition 6GB ; 2 ; lp ; dp hdmi / dvi ; RTX3050-O6G-LP-BRK
+gpu-asus-rtx3070-o8g-noctua ; ASUS ; GeForce RTX 3070 Noctua OC Edition 8GB ; 4 ; fh ; dp hdmi dp dp / hdmi ; RTX3070-O8G-NOCTUA, cooler over 4 slots
+gpu-asus-rtx3080-o10g-noctua ; ASUS ; GeForce RTX 3080 Noctua OC Edition 10GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; RTX3080-O10G-NOCTUA, cooler over 4 slots
+gpu-asus-rtx4080-o16g-noctua ; ASUS ; GeForce RTX 4080 Noctua OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; RTX4080-O16G-NOCTUA, cooler over 4 slots
+gpu-asus-rtx4060-o8g-lp-brk ; ASUS ; GeForce RTX 4060 LP BRK OC Edition 8GB ; 2 ; lp ; dp hdmi hdmi / dp ; RTX4060-O8G-LP-BRK
+gpu-asus-rtx5060-o8g-lp-brk ; ASUS ; GeForce RTX 5060 LP BRK OC Edition 8GB ; 2 ; lp ; dp hdmi hdmi ; RTX5060-O8G-LP-BRK
+gpu-asus-turbo-ai-pro-r9700-32g ; ASUS ; Turbo Radeon AI PRO R9700 32GB ; 2 ; fh ; dp dp dp hdmi ; TURBO-AI-PRO-R9700-32G
+gpu-asus-tuf-rtx4060ti-o8g-gaming ; ASUS ; TUF Gaming GeForce RTX 4060 Ti OC Edition 8GB ; 4 ; fh ; dp dp dp hdmi ; TUF-RTX4060TI-O8G-GAMING
+gpu-asus-tuf-rtx4070-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 4070 OC Edition 12GB ; 4 ; fh ; dp hdmi dp dp ; TUF-RTX4070-O12G-GAMING
+gpu-asus-tuf-rtx4070s-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 4070 SUPER OC Edition 12GB ; 4 ; fh ; dp hdmi dp dp ; TUF-RTX4070S-O12G-GAMING
+gpu-asus-tuf-rtx4070ti-o12g-gaming ; ASUS ; TUF Gaming GeForce RTX 4070 Ti OC Edition 12GB ; 4 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX4070TI-O12G-GAMING
+gpu-asus-tuf-rtx4070tis-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 4070 Ti SUPER OC Edition 16GB ; 4 ; fh ; dp hdmi dp dp / hdmi ; TUF-RTX4070TIS-O16G-GAMING
+gpu-asus-tuf-rtx4080-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 4080 OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX4080-O16G-GAMING
+gpu-asus-tuf-rtx4080s-o16g-gaming ; ASUS ; TUF Gaming GeForce RTX 4080 SUPER OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX4080S-O16G-GAMING
+gpu-asus-tuf-rtx4090-o24g-gaming ; ASUS ; TUF Gaming GeForce RTX 4090 OC Edition 24GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX4090-O24G-GAMING
+gpu-asus-rtx4080s-o16g-noctua ; ASUS ; GeForce RTX 4080 SUPER Noctua OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; RTX4080S-O16G-NOCTUA, cooler over 4 slots
+gpu-asus-dual-rx6750xt-o12g ; ASUS ; Dual Radeon RX 6750 XT OC Edition 12GB ; 3 ; fh ; dp dp hdmi dp ; DUAL-RX6750XT-O12G
+gpu-asus-dual-rx6400-4g ; ASUS ; Dual Radeon RX 6400 4GB ; 2 ; fh ; hdmi dp ; DUAL-RX6400-4G
+gpu-asus-dual-rtx3070-o8g-v2 ; ASUS ; Dual GeForce RTX 3070 V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; DUAL-RTX3070-O8G-V2
+gpu-asus-rtx3080-10g-ek ; ASUS ; GeForce RTX 3080 EK 10GB ; 1 ; fh ; dp dp dp hdmi ; RTX3080-10G-EK, water block
+gpu-asus-proart-rtx5080-o16g ; ASUS ; ProArt GeForce RTX 5080 OC Edition 16GB ; 3 ; fh ; dp dp usbc hdmi ; PROART-RTX5080-O16G
+gpu-asus-proart-rtx5090-o32g ; ASUS ; ProArt GeForce RTX 5090 OC Edition 32GB ; 3 ; fh ; dp dp usbc hdmi ; PROART-RTX5090-O32G
+gpu-asus-rtx5080-o16g-noctua ; ASUS ; GeForce RTX 5080 Noctua OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; RTX5080-O16G-NOCTUA
+gpu-asus-tuf-rtx5080-o16g-btf-gaming ; ASUS ; TUF Gaming GeForce RTX 5080 BTF OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX5080-O16G-BTF-GAMING
+gpu-asus-tuf-rx6950xt-o16g-gaming ; ASUS ; TUF Gaming Radeon RX 6950 XT OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX6950XT-O16G-GAMING
+gpu-asus-ph-gtx1650-o4gd6 ; ASUS ; Phoenix GeForce GTX 1650 OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650-O4GD6
+gpu-asus-gt730-sl-2gd3-brk-evo ; ASUS ; GeForce GT 730 SL BRK EVO 2GB GDDR3 ; 2 ; lp ; vga hdmi dvi ; GT730-SL-2GD3-BRK-EVO
+gpu-asus-gt730-sl-2gd5-brk ; ASUS ; GeForce GT 730 SL BRK 2GB GDDR5 ; 2 ; lp ; vga hdmi dvi ; GT730-SL-2GD5-BRK
+gpu-asus-gt1030-2g-csm ; ASUS ; GeForce GT 1030 CSM 2GB ; 2 ; lp ; hdmi dvi ; GT1030-2G-CSM
+gpu-asus-gt730-4h-sl-2gd5 ; ASUS ; GeForce GT 730 4H SL 2GB GDDR5 ; 1 ; fh ; hdmi hdmi hdmi hdmi ; GT730-4H-SL-2GD5
+gpu-amd-radeon-rx-7900-xtx ; AMD ; Radeon RX 7900 XTX ; 3 ; fh ; hdmi dp usbc dp ; reference card
+gpu-amd-radeon-rx-7900-xt ; AMD ; Radeon RX 7900 XT ; 3 ; fh ; hdmi dp usbc dp ; reference card
+gpu-nvidia-tesla-p40 ; NVIDIA ; Tesla P40 ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-tesla-p100-pcie ; NVIDIA ; Tesla P100 PCIe ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-tesla-v100-pcie ; NVIDIA ; Tesla V100 PCIe ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-tesla-p4 ; NVIDIA ; Tesla P4 ; 1 ; lp ; - ; passive, data centre
+gpu-nvidia-tesla-t4 ; NVIDIA ; Tesla T4 ; 1 ; lp ; - ; passive, data centre
+gpu-nvidia-a2 ; NVIDIA ; A2 ; 1 ; lp ; - ; passive, data centre
+gpu-nvidia-a10 ; NVIDIA ; A10 ; 1 ; fh ; - ; passive, data centre
+gpu-nvidia-a16 ; NVIDIA ; A16 ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-a30 ; NVIDIA ; A30 ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-a40 ; NVIDIA ; A40 ; 2 ; fh ; dp dp dp ; passive, data centre
+gpu-nvidia-a100-40gb-pcie ; NVIDIA ; A100 40GB PCIe ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-a100-80gb-pcie ; NVIDIA ; A100 80GB PCIe ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-l4 ; NVIDIA ; L4 ; 1 ; lp ; - ; passive, data centre
+gpu-nvidia-l40 ; NVIDIA ; L40 ; 2 ; fh ; dp dp dp dp ; passive, data centre
+gpu-nvidia-l40s ; NVIDIA ; L40S ; 2 ; fh ; dp dp dp dp ; passive, data centre
+gpu-nvidia-h200-nvl ; NVIDIA ; H200 NVL ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-rtx-pro-4500-blackwell-server-edition ; NVIDIA ; RTX PRO 4500 Blackwell Server Edition ; 1 ; fh ; - ; passive, data centre
+gpu-nvidia-rtx-pro-6000-blackwell-server-edition ; NVIDIA ; RTX PRO 6000 Blackwell Server Edition ; 2 ; fh ; dp dp dp dp ; passive, data centre
+gpu-nvidia-rtx-pro-5500-blackwell-workstation-edition ; NVIDIA ; RTX PRO 5500 Blackwell Workstation Edition ; 2 ; fh ; dp dp dp dp ;
+gpu-nvidia-t1000e ; NVIDIA ; T1000E ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-t400e ; NVIDIA ; T400E ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-nvidia-quadro-k6000 ; NVIDIA ; Quadro K6000 ; 2 ; fh ; dp dp dvi / dvi ;
+gpu-asus-tuf-3-gtx1660s-o6g-gaming ; ASUS ; TUF Gaming GeForce GTX 1660 SUPER 3 OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; TUF-3-GTX1660S-O6G-GAMING
+gpu-asus-tuf-3-rx5700-o8g-evo-gaming ; ASUS ; TUF Gaming Radeon RX 5700 3 EVO OC Edition 8GB ; 3 ; fh ; dp dp hdmi dp ; TUF-3-RX5700-O8G-EVO-GAMING
+gpu-asus-tuf-gtx1650-o4gd6-p-v2-gaming ; ASUS ; TUF Gaming GeForce GTX 1650 V2 OC Edition 4GB GDDR6 ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1650-O4GD6-P-V2-GAMING
+gpu-asus-tuf-gtx1660-o6g-gaming ; ASUS ; TUF Gaming GeForce GTX 1660 OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; TUF-GTX1660-O6G-GAMING
+gpu-asus-tuf-rtx4070tis-o16g-og-gaming ; ASUS ; TUF Gaming GeForce RTX 4070 Ti SUPER OG OC Edition 16GB ; 4 ; fh ; dp dp dp hdmi / hdmi ; TUF-RTX4070TIS-O16G-OG-GAMING
+gpu-asus-tuf-rx7800xt-o16g-og-gaming ; ASUS ; TUF Gaming Radeon RX 7800 XT OG OC Edition 16GB ; 3 ; fh ; hdmi dp dp dp ; TUF-RX7800XT-O16G-OG-GAMING
+gpu-asus-dual-gtx1630-o4g ; ASUS ; Dual GeForce GTX 1630 OC Edition 4GB ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1630-O4G
+gpu-asus-dual-gtx1650-4gd6-p ; ASUS ; Dual GeForce GTX 1650 4GB GDDR6 ; 3 ; fh ; dp hdmi dvi ; DUAL-GTX1650-4GD6-P
+gpu-asus-dual-gtx1650-o4gd6-mini ; ASUS ; Dual GeForce GTX 1650 MINI OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; DUAL-GTX1650-O4GD6-MINI
+gpu-asus-dual-gtx1660-o6g-evo ; ASUS ; Dual GeForce GTX 1660 EVO OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; DUAL-GTX1660-O6G-EVO
+gpu-asus-dual-rtx2060-6g-mini ; ASUS ; Dual GeForce RTX 2060 MINI 6GB ; 2 ; fh ; dp hdmi dvi ; DUAL-RTX2060-6G-MINI
+gpu-asus-dual-rtx3050-o8g-si-v2 ; ASUS ; Dual GeForce RTX 3050 SI V2 OC Edition 8GB ; 2 ; fh ; dp hdmi dvi ; DUAL-RTX3050-O8G-SI-V2
+gpu-asus-ph-gtx1630-4g ; ASUS ; Phoenix GeForce GTX 1630 4GB ; 2 ; fh ; dp hdmi dvi ; PH-GTX1630-4G
+gpu-asus-ph-gtx1630-4g-evo ; ASUS ; Phoenix GeForce GTX 1630 EVO 4GB ; 2 ; fh ; dp hdmi dvi ; PH-GTX1630-4G-EVO
+gpu-asus-ph-gtx1650-o4gd6-p ; ASUS ; Phoenix GeForce GTX 1650 OC Edition 4GB GDDR6 ; 2 ; fh ; dp hdmi dvi ; PH-GTX1650-O4GD6-P
+gpu-asus-ph-rx550-2g-evo ; ASUS ; Phoenix Radeon RX 550 EVO 2GB ; 2 ; fh ; dp hdmi dvi ; PH-RX550-2G-EVO
+gpu-asus-dual-gtx1660ti-o6g ; ASUS ; Dual GeForce GTX 1660 Ti OC Edition 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-GTX1660TI-O6G
+gpu-asus-dual-gtx1660ti-o6g-evo ; ASUS ; Dual GeForce GTX 1660 Ti EVO OC Edition 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-GTX1660TI-O6G-EVO
+gpu-asus-dual-rtx2060-12g-evo ; ASUS ; Dual GeForce RTX 2060 EVO 12GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-RTX2060-12G-EVO
+gpu-asus-dual-rtx2060s-a8g-evo-v2 ; ASUS ; Dual GeForce RTX 2060 SUPER EVO V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-RTX2060S-A8G-EVO-V2
+gpu-asus-dual-rtx2070-8g-evo-v2 ; ASUS ; Dual GeForce RTX 2070 EVO V2 8GB ; 3 ; fh ; dp hdmi dvi / hdmi ; DUAL-RTX2070-8G-EVO-V2
+gpu-asus-tuf3-gtx1660-o6g-gaming ; ASUS ; TUF-3 GeForce GTX 1660 OC Edition 6GB ; 3 ; fh ; dp hdmi dvi ; TUF3-GTX1660-O6G-GAMING
+gpu-asus-dual-rtx2070-o8g-evo ; ASUS ; Dual GeForce RTX 2070 EVO OC Edition 8GB ; 3 ; fh ; dp hdmi hdmi dp / dvi ; DUAL-RTX2070-O8G-EVO
+gpu-asus-dual-rtx3050-o8g-si ; ASUS ; Dual GeForce RTX 3050 SI OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3050-O8G-SI
+gpu-asus-dual-rtx3060ti-o8g-mini-v2 ; ASUS ; Dual GeForce RTX 3060 Ti MINI V2 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3060TI-O8G-MINI-V2
+gpu-asus-dual-rtx3070-8g-si ; ASUS ; Dual GeForce RTX 3070 SI 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX3070-8G-SI
+gpu-asus-dual-rtx4060ti-o8g-v2 ; ASUS ; Dual GeForce RTX 4060 Ti V2 OC Edition 8GB ; 2 ; fh ; dp dp dp hdmi ; DUAL-RTX4060TI-O8G-V2
+gpu-asus-dual-rtx5060-o8g-a ; ASUS ; Dual GeForce RTX 5060 A OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060-O8G-A
+gpu-asus-dual-rtx5060-o8g-evo ; ASUS ; Dual GeForce RTX 5060 EVO OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060-O8G-EVO
+gpu-asus-dual-rtx5060ti-o16g-evo ; ASUS ; Dual GeForce RTX 5060 Ti EVO OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5060TI-O16G-EVO
+gpu-asus-dual-rtx5070-o12g-evo ; ASUS ; Dual GeForce RTX 5070 EVO OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; DUAL-RTX5070-O12G-EVO
+gpu-asus-prime-rtx4060ti-o8g ; ASUS ; Prime GeForce RTX 4060 Ti OC Edition 8GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX4060TI-O8G
+gpu-asus-prime-rtx4070tis-o16g ; ASUS ; Prime GeForce RTX 4070 Ti SUPER OC Edition 16GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX4070TIS-O16G
+gpu-asus-turbo-rtx3070ti-8g ; ASUS ; Turbo GeForce RTX 3070 Ti 8GB ; 2 ; fh ; dp dp dp hdmi ; TURBO-RTX3070TI-8G
+gpu-asus-turbo-rtx3080-10g ; ASUS ; Turbo GeForce RTX 3080 10GB ; 2 ; fh ; dp dp dp hdmi ; TURBO-RTX3080-10G
+gpu-asus-turbo-rtx3080-10g-v2 ; ASUS ; Turbo GeForce RTX 3080 V2 10GB ; 2 ; fh ; dp dp dp hdmi ; TURBO-RTX3080-10G-V2
+gpu-asus-turbo-rtx3070-8g ; ASUS ; Turbo GeForce RTX 3070 8GB ; 2 ; fh ; dp hdmi dp dp ; TURBO-RTX3070-8G
+gpu-asus-turbo-rtx3070-8g-v2 ; ASUS ; Turbo GeForce RTX 3070 V2 8GB ; 2 ; fh ; dp hdmi dp dp ; TURBO-RTX3070-8G-V2
+gpu-asus-dual-rx6600-8g-v3 ; ASUS ; Dual Radeon RX 6600 V3 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6600-8G-V3
+gpu-asus-dual-rx6650xt-o8g-v2 ; ASUS ; Dual Radeon RX 6650 XT V2 OC Edition 8GB ; 3 ; fh ; dp hdmi dp dp ; DUAL-RX6650XT-O8G-V2
+gpu-asus-dual-rx7900xt-o20g ; ASUS ; Dual Radeon RX 7900 XT OC Edition 20GB ; 3 ; fh ; hdmi dp dp dp ; DUAL-RX7900XT-O20G
+gpu-asus-dual-rx7900xtx-o24g ; ASUS ; Dual Radeon RX 7900 XTX OC Edition 24GB ; 3 ; fh ; hdmi dp dp dp ; DUAL-RX7900XTX-O24G
+gpu-asus-dual-rx9060-8g ; ASUS ; Dual Radeon RX 9060 8GB ; 3 ; fh ; dp dp hdmi ; DUAL-RX9060-8G
+gpu-asus-dual-rx6500xt-o4g-v2 ; ASUS ; Dual Radeon RX 6500 XT V2 OC Edition 4GB ; 2 ; fh ; hdmi dp ; DUAL-RX6500XT-O4G-V2
+gpu-asus-gt710-sl-2gd3-brk-evo ; ASUS ; GeForce GT 710 SL BRK EVO 2GB GDDR3 ; 2 ; lp ; vga hdmi dvi ; GT710-SL-2GD3-BRK-EVO
+gpu-asus-gt710-sl-2gd5-brk-evo ; ASUS ; GeForce GT 710 SL BRK EVO 2GB GDDR5 ; 2 ; lp ; vga hdmi dvi ; GT710-SL-2GD5-BRK-EVO
+gpu-asus-gtx1650-o4g-lp-brk ; ASUS ; GeForce GTX 1650 LP BRK OC Edition 4GB ; 2 ; lp ; dp hdmi / dvi ; GTX1650-O4G-LP-BRK
+gpu-asus-ko-rtx3060-o12g-gaming ; ASUS ; KO GeForce RTX 3060 OC Edition 12GB ; 3 ; fh ; dp hdmi dp dp / hdmi ; KO-RTX3060-O12G-GAMING
+gpu-asus-ph-gt1030-o2g ; ASUS ; Phoenix GeForce GT 1030 OC Edition 2GB ; 2 ; fh ; hdmi dvi ; PH-GT1030-O2G
+gpu-amd-radeon-rx-6800 ; AMD ; Radeon RX 6800 ; 2 ; fh ; hdmi dp dp usbc ; reference card
+gpu-amd-radeon-rx-6800-xt ; AMD ; Radeon RX 6800 XT ; 3 ; fh ; hdmi dp dp usbc ; reference card
+gpu-amd-radeon-rx-6900-xt ; AMD ; Radeon RX 6900 XT ; 3 ; fh ; hdmi dp dp usbc ; reference card
+gpu-asus-dual-rx6500xt-o4g ; ASUS ; Dual Radeon RX 6500 XT OC Edition 4GB ; 2 ; fh ; hdmi dp ; DUAL-RX6500XT-O4G
+gpu-asus-gt1030-sl-2g-brk ; ASUS ; GeForce GT 1030 SL BRK 2GB ; 2 ; lp ; hdmi dvi ; GT1030-SL-2G-BRK
+gpu-asus-gt1030-sl-2gd4-brk ; ASUS ; GeForce GT 1030 SL BRK 2GB GDDR4 ; 2 ; lp ; hdmi dvi ; GT1030-SL-2GD4-BRK
+gpu-asus-gt730-2gd3-brk-evo ; ASUS ; GeForce GT 730 BRK EVO 2GB GDDR3 ; 1 ; lp ; vga hdmi dvi ; GT730-2GD3-BRK-EVO
+gpu-asus-gt730-sl-2gd5-brk-e ; ASUS ; GeForce GT 730 SL BRK E 2GB GDDR5 ; 1 ; lp ; vga hdmi dvi ; GT730-SL-2GD5-BRK-E
+gpu-asus-prime-rtx4070-o12g ; ASUS ; Prime GeForce RTX 4070 OC Edition 12GB ; 3 ; fh ; dp dp dp hdmi ; PRIME-RTX4070-O12G
+gpu-asus-turbo-rtx4070-12g ; ASUS ; Turbo GeForce RTX 4070 12GB ; 2 ; fh ; dp dp dp hdmi ; TURBO-RTX4070-12G
+gpu-asus-gt710-sl-1gd5 ; ASUS ; GeForce GT 710 SL 1GB GDDR5 ; 1 ; fh ; vga hdmi dvi ; GT710-SL-1GD5
+gpu-asus-gt710-sl-2gd5 ; ASUS ; GeForce GT 710 SL 2GB GDDR5 ; 1 ; fh ; vga hdmi dvi ; GT710-SL-2GD5
+gpu-asus-gt710-sl-2gd5-brk ; ASUS ; GeForce GT 710 SL BRK 2GB GDDR5 ; 1 ; lp ; vga hdmi dvi ; GT710-SL-2GD5-BRK
+gpu-asus-tuf-gtx1660ti-o6g-gaming ; ASUS ; TUF Gaming GeForce GTX 1660 Ti OC Edition 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; TUF-GTX1660TI-O6G-GAMING
+gpu-asus-tuf3-gtx1660ti-o6g-gaming ; ASUS ; TUF-3 GeForce GTX 1660 Ti OC Edition 6GB ; 3 ; fh ; dp hdmi dvi / hdmi ; TUF3-GTX1660TI-O6G-GAMING
+gpu-amd-radeon-rx-6700-xt ; AMD ; Radeon RX 6700 XT ; 2 ; fh ; dp dp hdmi dp ; reference card
+gpu-nvidia-quadro-2000 ; NVIDIA ; Quadro 2000 ; 1 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-400 ; NVIDIA ; Quadro 400 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-quadro-410 ; NVIDIA ; Quadro 410 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-quadro-600 ; NVIDIA ; Quadro 600 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-quadro-5000 ; NVIDIA ; Quadro 5000 ; 2 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-6000 ; NVIDIA ; Quadro 6000 ; 2 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-k600 ; NVIDIA ; Quadro K600 ; 1 ; lp ; dp dvi ;
+gpu-nvidia-quadro-k2000 ; NVIDIA ; Quadro K2000 ; 1 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-k2000d ; NVIDIA ; Quadro K2000D ; 1 ; fh ; mdp dvi dvi ;
+gpu-nvidia-quadro-k4000 ; NVIDIA ; Quadro K4000 ; 1 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-k4200 ; NVIDIA ; Quadro K4200 ; 1 ; fh ; dp dp dvi ;
+gpu-nvidia-quadro-k5000 ; NVIDIA ; Quadro K5000 ; 2 ; fh ; dp dp dvi / dvi ;
+gpu-nvidia-quadro-k5200 ; NVIDIA ; Quadro K5200 ; 2 ; fh ; dp dp dvi / dvi ;
+gpu-elsa-geforce-gtx-1650-s.a.c ; ELSA ; GeForce GTX 1650 S.A.C ; 2 ; fh ; hdmi dp dp ;
+gpu-elsa-geforce-gtx-1650-s.a.c-ddr6 ; ELSA ; GeForce GTX 1650 S.A.C DDR6 ; 2 ; fh ; hdmi dp dp ;
+gpu-elsa-geforce-gtx-1650-sp ; ELSA ; GeForce GTX 1650 SP ; 1 ; fh ; hdmi dp dp ;
+gpu-elsa-geforce-gtx-1650-lp-ddr6 ; ELSA ; GeForce GTX 1650 LP DDR6 ; 2 ; lp ; hdmi dp / dvi ;
+gpu-elsa-geforce-gtx-1650-super-s.a.c ; ELSA ; GeForce GTX 1650 SUPER S.A.C ; 2 ; fh ; dp hdmi dvi ;
+gpu-elsa-geforce-gtx-1660-s.a.c ; ELSA ; GeForce GTX 1660 S.A.C ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-gtx-1660-super-s.a.c ; ELSA ; GeForce GTX 1660 SUPER S.A.C ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-gtx-1660-ti-s.a.c ; ELSA ; GeForce GTX 1660 Ti S.A.C ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-gt-710-lp-1gb ; ELSA ; GeForce GT 710 LP 1GB ; 1 ; lp ; vga hdmi dvi ;
+gpu-elsa-geforce-gt-710-lp-2gb-passive ; ELSA ; GeForce GT 710 LP 2GB Passive ; 1 ; lp ; vga hdmi dvi ;
+gpu-elsa-geforce-gt-610-x1-1gb ; ELSA ; GeForce GT 610 x1 1GB ; 1 ; lp ; hdmi dvi ;
+gpu-elsa-geforce-gt-720-lp-1gb ; ELSA ; GeForce GT 720 LP 1GB ; 1 ; lp ; vga hdmi dvi ;
+gpu-elsa-geforce-gt-730-lp-1gb ; ELSA ; GeForce GT 730 LP 1GB ; 1 ; lp ; vga hdmi dvi ;
+gpu-elsa-geforce-gt-730-2gb-qd-ddr5 ; ELSA ; GeForce GT 730 2GB QD DDR5 ; 1 ; fh ; hdmi hdmi hdmi hdmi ;
+gpu-elsa-geforce-gt-740-1gb-s.a.c ; ELSA ; GeForce GT 740 1GB S.A.C ; 2 ; fh ; hdmi dvi dvi ;
+gpu-elsa-geforce-gt-610-lp-rev2 ; ELSA ; GeForce GT 610 LP rev2 ; 1 ; lp ; vga hdmi dvi ;
+gpu-amd-radeon-pro-w7900 ; AMD ; Radeon PRO W7900 ; 3 ; fh ; dp dp dp mdp ;
+gpu-amd-radeon-pro-w7800 ; AMD ; Radeon PRO W7800 ; 2 ; fh ; dp dp dp mdp ;
+gpu-amd-radeon-pro-w7700 ; AMD ; Radeon PRO W7700 ; 2 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-w7600 ; AMD ; Radeon PRO W7600 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-w7500 ; AMD ; Radeon PRO W7500 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-w6800 ; AMD ; Radeon PRO W6800 ; 2 ; fh ; mdp mdp mdp mdp mdp mdp ;
+gpu-amd-radeon-pro-w6600 ; AMD ; Radeon PRO W6600 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-w6400 ; AMD ; Radeon PRO W6400 ; 1 ; lp ; dp dp ;
+gpu-amd-radeon-pro-w6300 ; AMD ; Radeon PRO W6300 ; 1 ; lp ; dp dp ;
+gpu-amd-radeon-pro-wx-3200 ; AMD ; Radeon Pro WX 3200 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-amd-radeon-pro-wx-2100 ; AMD ; Radeon Pro WX 2100 ; 1 ; lp ; mdp mdp dp ;
+gpu-nvidia-tesla-k80 ; NVIDIA ; Tesla K80 ; 2 ; fh ; - ; passive, data centre
+gpu-nvidia-tesla-m10 ; NVIDIA ; Tesla M10 ; 2 ; fh ; - ; passive, data centre
+gpu-amd-radeon-pro-wx-9100 ; AMD ; Radeon Pro WX 9100 ; 2 ; fh ; mdp mdp mdp mdp mdp mdp ;
+gpu-amd-radeon-pro-wx-7100 ; AMD ; Radeon Pro WX 7100 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-wx-5100 ; AMD ; Radeon Pro WX 5100 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-radeon-pro-wx-3100 ; AMD ; Radeon Pro WX 3100 ; 1 ; lp ; mdp mdp dp ;
+gpu-amd-firepro-w5100 ; AMD ; FirePro W5100 ; 1 ; fh ; dp dp dp dp ;
+gpu-amd-firepro-w4100 ; AMD ; FirePro W4100 ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-intel-arc-pro-b50 ; Intel ; Arc Pro B50 ; 2 ; lp ; mdp mdp mdp mdp ;
+gpu-asrock-radeon-rx-9060-xt-challenger-oc-16gb ; ASRock ; Radeon RX 9060 XT Challenger OC 16GB ; 2 ; fh ; dp dp hdmi ;
+gpu-pny-geforce-rtx-5060-ti-16gb-overclocked-dual-fan ; PNY ; GeForce RTX 5060 Ti 16GB Overclocked Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-9070-xt ; Sapphire ; Pulse Radeon RX 9070 XT ; 3 ; fh ; dp dp hdmi hdmi ;
+gpu-asrock-radeon-rx-9070-xt-steel-legend ; ASRock ; Radeon RX 9070 XT Steel Legend ; 3 ; fh ; dp dp dp hdmi ;
+gpu-acer-nitro-radeon-rx-9070-oc ; Acer ; Nitro Radeon RX 9070 OC ; 3 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-5070-founders-edition ; NVIDIA ; GeForce RTX 5070 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-5080-vanguard-soc-launch-edition ; MSI ; GeForce RTX 5080 Vanguard SOC Launch Edition ; 4 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-5080-founders-edition ; NVIDIA ; GeForce RTX 5080 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-5090-founders-edition ; NVIDIA ; GeForce RTX 5090 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-powercolor-fighter-radeon-rx-6500-xt-8gb ; PowerColor ; Fighter Radeon RX 6500 XT 8GB ; 2 ; fh ; hdmi dp ;
+gpu-sapphire-pure-radeon-rx-7900-gre ; Sapphire ; PURE Radeon RX 7900 GRE ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-powercolor-hellhound-radeon-rx-7900-gre ; PowerColor ; Hellhound Radeon RX 7900 GRE ; 3 ; fh ; hdmi dp dp dp ;
+gpu-asus-rog-strix-geforce-rtx-4080-super ; ASUS ; ROG Strix GeForce RTX 4080 SUPER ; 4 ; fh ; dp dp dp hdmi / hdmi ; two-slot bracket
+gpu-nvidia-geforce-rtx-4080-super-founders-edition ; NVIDIA ; GeForce RTX 4080 SUPER Founders Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-7600-xt ; Sapphire ; Pulse Radeon RX 7600 XT ; 3 ; fh ; dp hdmi hdmi dp ;
+gpu-xfx-speedster-qick319-radeon-rx-7600-xt-black ; XFX ; Speedster QICK319 Radeon RX 7600 XT Black ; 3 ; fh ; dp hdmi dp dp ;
+gpu-nvidia-geforce-rtx-4070-super-founders-edition ; NVIDIA ; GeForce RTX 4070 SUPER Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-radeon-rx-7600-gaming-oc-8g ; Gigabyte ; Radeon RX 7600 Gaming OC 8G ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-sapphire-pure-radeon-rx-7700-xt ; Sapphire ; PURE Radeon RX 7700 XT ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-xfx-speedster-qick319-radeon-rx-7700-xt-black ; XFX ; Speedster QICK319 Radeon RX 7700 XT Black ; 3 ; fh ; hdmi dp dp dp ;
+gpu-sapphire-pulse-radeon-rx-7700-xt ; Sapphire ; Pulse Radeon RX 7700 XT ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-xfx-speedster-merc319-radeon-rx-7800-xt-black ; XFX ; Speedster MERC319 Radeon RX 7800 XT Black ; 3 ; fh ; hdmi dp dp dp ;
+gpu-amd-radeon-rx-7800-xt ; AMD ; Radeon RX 7800 XT ; 3 ; fh ; hdmi dp dp dp ; reference card
+gpu-powercolor-hellhound-radeon-rx-7900-xtx ; PowerColor ; Hellhound Radeon RX 7900 XTX ; 3 ; fh ; hdmi dp dp dp ;
+gpu-zotac-gaming-geforce-rtx-4060-twin-edge-oc-white-edi ; Zotac ; Gaming GeForce RTX 4060 Twin Edge OC White Edition ; 2 ; fh ; dp hdmi dp dp ;
+gpu-gigabyte-geforce-rtx-4070-ti-gaming-oc-12g ; Gigabyte ; GeForce RTX 4070 Ti Gaming OC 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-7600 ; Sapphire ; Pulse Radeon RX 7600 ; 3 ; fh ; dp hdmi dp dp ;
+gpu-amd-radeon-rx-7600 ; AMD ; Radeon RX 7600 ; 2 ; fh ; dp hdmi dp dp ; reference card
+gpu-nvidia-geforce-rtx-4060-ti-founders-edition ; NVIDIA ; GeForce RTX 4060 Ti Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-4070-amp-airo ; Zotac ; Gaming GeForce RTX 4070 AMP AIRO ; 3 ; fh ; dp dp dp hdmi ;
+gpu-matrox-c900-4gb ; Matrox ; C900 4GB ; 1 ; fh ; hdmi hdmi hdmi hdmi hdmi hdmi hdmi hdmi hdmi ; nine mini HDMI
+gpu-matrox-c680 ; Matrox ; C680 ; 1 ; fh ; mdp mdp mdp mdp mdp mdp ;
+gpu-matrox-c420-lp ; Matrox ; C420 LP ; 1 ; lp ; mdp mdp mdp mdp ; fanless
+gpu-matrox-m9120 ; Matrox ; M9120 ; 1 ; fh ; dvi dvi ; fanless
+gpu-matrox-m9128-lp ; Matrox ; M9128 LP ; 1 ; lp ; dp dp ; fanless
+gpu-matrox-m9138-lp ; Matrox ; M9138 LP ; 1 ; lp ; mdp mdp mdp ; fanless
+gpu-matrox-m9148-lp ; Matrox ; M9148 LP ; 1 ; lp ; mdp mdp mdp mdp ; fanless
+gpu-matrox-m9188 ; Matrox ; M9188 ; 1 ; fh ; mdp mdp mdp mdp mdp mdp mdp mdp ;
+gpu-matrox-luma-pro-a310-quad ; Matrox ; LUMA Pro A310 Quad ; 1 ; lp ; mdp mdp mdp mdp ;
+gpu-matrox-luma-pro-a380-octal ; Matrox ; LUMA Pro A380 Octal ; 1 ; fh ; mdp mdp mdp mdp mdp mdp mdp mdp ;
+gpu-matrox-luma-pro-a380-quad ; Matrox ; LUMA Pro A380 Quad ; 1 ; fh ; dp dp dp dp ;
+gpu-matrox-millennium-g550-dvi-hd-15 ; Matrox ; Millennium G550 DVI/HD-15 ; 1 ; fh ; vga dvi ;
+gpu-matrox-millennium-g550-dual-dvi ; Matrox ; Millennium G550 Dual-DVI ; 1 ; fh ; dvi dvi ;
+gpu-matrox-millennium-g450-pci-dvi-hd-15 ; Matrox ; Millennium G450 PCI DVI/HD-15 ; 1 ; fh ; vga dvi ;
+gpu-matrox-millennium-g450-pci-dual-hd-15 ; Matrox ; Millennium G450 PCI Dual HD-15 ; 1 ; fh ; vga vga ;
+gpu-msi-geforce-rtx-4070-ventus-3x-12g ; MSI ; GeForce RTX 4070 Ventus 3X 12G ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-4070-founders-edition ; NVIDIA ; GeForce RTX 4070 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-7900-xt ; Sapphire ; Pulse Radeon RX 7900 XT ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-msi-geforce-rtx-4070-ti-suprim-x-12g ; MSI ; GeForce RTX 4070 Ti Suprim X 12G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-xfx-speedster-merc310-radeon-rx-7900-xt-black-editio ; XFX ; Speedster MERC310 Radeon RX 7900 XT Black Edition ; 3 ; fh ; hdmi dp dp dp ;
+gpu-msi-geforce-rtx-4080-gaming-x-trio-16g ; MSI ; GeForce RTX 4080 Gaming X Trio 16G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-4080-founders-edition ; NVIDIA ; GeForce RTX 4080 Founders Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-4090-founders-edition ; NVIDIA ; GeForce RTX 4090 Founders Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-nitro-radeon-rx-6750-xt ; Sapphire ; NITRO+ Radeon RX 6750 XT ; 3 ; fh ; dp dp hdmi dp ;
+gpu-msi-radeon-rx-6650-xt-gaming-x-8g ; MSI ; Radeon RX 6650 XT Gaming X 8G ; 3 ; fh ; dp hdmi dp dp ;
+gpu-msi-geforce-rtx-3050-gaming-x-8g ; MSI ; GeForce RTX 3050 Gaming X 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-6500-xt ; Sapphire ; Pulse Radeon RX 6500 XT ; 2 ; fh ; hdmi dp ;
+gpu-evga-geforce-rtx-3050-xc-black ; EVGA ; GeForce RTX 3050 XC Black ; 2 ; fh ; dp dp dp hdmi ;
+gpu-powercolor-fighter-radeon-rx-6600 ; PowerColor ; Fighter Radeon RX 6600 ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-gtx-1050-ti-4gb-lp ; ELSA ; GeForce GTX 1050 Ti 4GB LP ; 2 ; lp ; dp hdmi / dvi ;
+gpu-elsa-geforce-gtx-1060-6gb-s.a.c ; ELSA ; GeForce GTX 1060 6GB S.A.C ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1070-8gb-gladiac ; ELSA ; GeForce GTX 1070 8GB GLADIAC ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1070-8gb-st ; ELSA ; GeForce GTX 1070 8GB ST ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1070-ti-8gb-s.a.c ; ELSA ; GeForce GTX 1070 Ti 8GB S.A.C ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1080-8gb-gladiac ; ELSA ; GeForce GTX 1080 8GB GLADIAC ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1080-8gb-s.a.c ; ELSA ; GeForce GTX 1080 8GB S.A.C ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1080-8gb-st ; ELSA ; GeForce GTX 1080 8GB ST ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-1650-s.a.c-dual-ddr6 ; ELSA ; GeForce GTX 1650 S.A.C DUAL DDR6 ; 2 ; fh ; dp hdmi dvi ;
+gpu-elsa-geforce-gtx-1650-sp-v2 ; ELSA ; GeForce GTX 1650 SP V2 ; 1 ; fh ; hdmi dp dp ;
+gpu-elsa-geforce-gtx-660-s.a.c ; ELSA ; GeForce GTX 660 S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-750-ti-2gb-s.a.c ; ELSA ; GeForce GTX 750 Ti 2GB S.A.C ; 2 ; fh ; hdmi dvi dvi ;
+gpu-elsa-geforce-gtx-760-4gb-s.a.c ; ELSA ; GeForce GTX 760 4GB S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-770-4gb-hybrid ; ELSA ; GeForce GTX 770 4GB Hybrid ; 3 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-770-s.a.c ; ELSA ; GeForce GTX 770 S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-770-4gb-s.a.c ; ELSA ; GeForce GTX 770 4GB S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-780-hybrid ; ELSA ; GeForce GTX 780 Hybrid ; 3 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-780-s.a.c ; ELSA ; GeForce GTX 780 S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-780-ti-s.a.c ; ELSA ; GeForce GTX 780 Ti S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-950-2gb ; ELSA ; GeForce GTX 950 2GB ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-950-2gb-s.a.c-ss ; ELSA ; GeForce GTX 950 2GB S.A.C SS ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-960-2gb-s.a.c ; ELSA ; GeForce GTX 960 2GB S.A.C ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-960-2gb-s.a.c-ss ; ELSA ; GeForce GTX 960 2GB S.A.C SS ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-970-4gb-s.a.c ; ELSA ; GeForce GTX 970 4GB S.A.C ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-elsa-geforce-gtx-980-ti-6gb-s.a.c ; ELSA ; GeForce GTX 980 Ti 6GB S.A.C ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-gtx-980-ti-6gb-se ; ELSA ; GeForce GTX 980 Ti 6GB SE ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-elsa-geforce-rtx-2060-s.a.c ; ELSA ; GeForce RTX 2060 S.A.C ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-rtx-2060-s.a.c-v2 ; ELSA ; GeForce RTX 2060 S.A.C V2 ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-rtx-2060-super-s.a.c ; ELSA ; GeForce RTX 2060 SUPER S.A.C ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-rtx-2070-s.a.c ; ELSA ; GeForce RTX 2070 S.A.C ; 2 ; fh ; dp hdmi dp usbc / dvi ;
+gpu-elsa-geforce-rtx-2070-super-erazor-gaming ; ELSA ; GeForce RTX 2070 SUPER ERAZOR GAMING ; 2 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-rtx-2080-erazor-gaming ; ELSA ; GeForce RTX 2080 ERAZOR GAMING ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-elsa-geforce-rtx-2080-super-erazor-gaming ; ELSA ; GeForce RTX 2080 SUPER ERAZOR GAMING ; 3 ; fh ; dp hdmi dp dp ;
+gpu-elsa-geforce-rtx-2080-ti-erazor-gaming ; ELSA ; GeForce RTX 2080 Ti ERAZOR GAMING ; 3 ; fh ; dp hdmi dp usbc / dp ;
+gpu-elsa-geforce-rtx-2080-ti-st ; ELSA ; GeForce RTX 2080 Ti ST ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-elsa-geforce-rtx-3050-s.a.c ; ELSA ; GeForce RTX 3050 S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3060-ti-s.a.c-lhr ; ELSA ; GeForce RTX 3060 Ti S.A.C LHR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3080-ti-erazor ; ELSA ; GeForce RTX 3080 Ti ERAZOR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3080-ti-erazor-x ; ELSA ; GeForce RTX 3080 Ti ERAZOR X ; 3 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3090-lc ; ELSA ; GeForce RTX 3090 LC ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4060-ti-16gb-s.a.c ; ELSA ; GeForce RTX 4060 Ti 16GB S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4060-ti-8gb-s.a.c ; ELSA ; GeForce RTX 4060 Ti 8GB S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4070-s.a.c ; ELSA ; GeForce RTX 4070 S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4070-super-s.a.c ; ELSA ; GeForce RTX 4070 SUPER S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4070-ti-erazor ; ELSA ; GeForce RTX 4070 Ti ERAZOR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4070-ti-super-s.a.c ; ELSA ; GeForce RTX 4070 Ti SUPER S.A.C ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-4080-super-s.a.c-x3 ; ELSA ; GeForce RTX 4080 SUPER S.A.C X3 ; 2 ; fh ; dp dp dp hdmi ;
+gpu-inno3d-geforce-rtx-5060-twin-x2-oc ; Inno3D ; GeForce RTX 5060 Twin X2 OC ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-h100-pcie ; NVIDIA ; H100 PCIe ; 2 ; fh ; - ; passive, data centre
+gpu-pny-geforce-gtx-1660-ti-xlr8-gaming-overclocked-sing ; PNY ; GeForce GTX 1660 Ti XLR8 Gaming Overclocked Single Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-gtx-1650-super-gaming-overclocked-single ; PNY ; GeForce GTX 1650 SUPER Gaming Overclocked Single Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-gtx-1660-super-gaming-overclocked-single ; PNY ; GeForce GTX 1660 SUPER Gaming Overclocked Single Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-gtx-1660-xlr8-gaming-overclocked-single ; PNY ; GeForce GTX 1660 XLR8 Gaming Overclocked Single Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-gtx-1650-4gb-gddr6-single-fan ; PNY ; GeForce GTX 1650 4GB GDDR6 Single Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-rtx-2060-super-8gb-blower ; PNY ; GeForce RTX 2060 SUPER 8GB Blower ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-pny-geforce-rtx-2060-super-8gb-xlr8-gaming-dual-fan ; PNY ; GeForce RTX 2060 SUPER 8GB XLR8 Gaming Dual Fan ; 2 ; fh ; dp hdmi dp dp ;
+gpu-pny-geforce-gtx-1660-ti-6gb-blower ; PNY ; GeForce GTX 1660 Ti 6GB Blower ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-rtx-2080-ti-11gb-blower-v2 ; PNY ; GeForce RTX 2080 Ti 11GB Blower V2 ; 2 ; fh ; dp hdmi dp dp ;
+gpu-pny-geforce-rtx-2080-ti-11gb-blower ; PNY ; GeForce RTX 2080 Ti 11GB Blower ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-pny-geforce-rtx-2060-6gb-xlr8-gaming-overclocked ; PNY ; GeForce RTX 2060 6GB XLR8 Gaming Overclocked ; 2 ; fh ; dp hdmi / dvi ;
+gpu-pny-geforce-rtx-3090-24gb-xlr8-gaming-uprising-epic ; PNY ; GeForce RTX 3090 24GB XLR8 Gaming UPRISING EPIC-X RGB Triple Fan ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3080-10gb-xlr8-gaming-uprising-epic ; PNY ; GeForce RTX 3080 10GB XLR8 Gaming UPRISING EPIC-X RGB Triple Fan ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-ti-8gb-uprising-dual-fan ; PNY ; GeForce RTX 3060 Ti 8GB UPRISING Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-12gb-uprising-dual-fan ; PNY ; GeForce RTX 3060 12GB UPRISING Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3080-10gb-uprising-lhr ; PNY ; GeForce RTX 3080 10GB UPRISING LHR ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-ti-8gb-uprising-lhr ; PNY ; GeForce RTX 3060 Ti 8GB UPRISING LHR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3080-ti-12gb-uprising ; PNY ; GeForce RTX 3080 Ti 12GB UPRISING ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3070-ti-8gb-uprising ; PNY ; GeForce RTX 3070 Ti 8GB UPRISING ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-2060-12gb-dual-fan ; PNY ; GeForce RTX 2060 12GB Dual Fan ; 2 ; fh ; dp hdmi dp dp ;
+gpu-pny-geforce-rtx-3050-8gb-uprising-dual-fan ; PNY ; GeForce RTX 3050 8GB UPRISING Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3080-12gb-xlr8-gaming-uprising-lhr ; PNY ; GeForce RTX 3080 12GB XLR8 Gaming UPRISING LHR ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3080-12gb-uprising-lhr ; PNY ; GeForce RTX 3080 12GB UPRISING LHR ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3090-ti-24gb-xlr8-gaming-uprising ; PNY ; GeForce RTX 3090 Ti 24GB XLR8 Gaming UPRISING ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-gtx-1660-super-6gb-dual-fan ; PNY ; GeForce GTX 1660 SUPER 6GB Dual Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-rtx-3060-ti-8gb-verto-dual-fan-lhr ; PNY ; GeForce RTX 3060 Ti 8GB VERTO Dual Fan LHR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-ti-8gb-verto-dual-fan ; PNY ; GeForce RTX 3060 Ti 8GB VERTO Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-8gb-verto-dual-fan ; PNY ; GeForce RTX 3060 8GB VERTO Dual Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-4090-24gb-xlr8-gaming-verto-epic-x-r ; PNY ; GeForce RTX 4090 24GB XLR8 Gaming VERTO EPIC-X RGB ; 4 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-4080-16gb-xlr8-gaming-verto-epic-x-r ; PNY ; GeForce RTX 4080 16GB XLR8 Gaming VERTO EPIC-X RGB ; 4 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-4080-super-16gb-xlr8-gaming-verto-ep ; PNY ; GeForce RTX 4080 SUPER 16GB XLR8 Gaming VERTO EPIC-X RGB OC ; 4 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-4090-24gb-xlr8-gaming-uprising-epic ; PNY ; GeForce RTX 4090 24GB XLR8 Gaming UPRISING EPIC-X RGB ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-4060-8gb-xlr8-gaming-verto-epic-x-rg ; PNY ; GeForce RTX 4060 8GB XLR8 Gaming VERTO EPIC-X RGB Triple Fan ; 2 ; fh ; dp hdmi dp dp ;
+gpu-pny-geforce-rtx-3050-8gb-verto-dual-fan ; PNY ; GeForce RTX 3050 8GB VERTO Dual Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-pny-geforce-rtx-4060-8gb-verto-dual-fan-oc ; PNY ; GeForce RTX 4060 8GB VERTO Dual Fan OC ; 2 ; fh ; dp hdmi dp dp ;
+gpu-xfx-speedster-merc308-radeon-rx-6600-xt-black ; XFX ; Speedster MERC308 Radeon RX 6600 XT Black ; 3 ; fh ; dp hdmi dp dp ;
+gpu-msi-geforce-rtx-3070-ti-suprim-x-8g ; MSI ; GeForce RTX 3070 Ti Suprim X 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3070-ti-founders-edition ; NVIDIA ; GeForce RTX 3070 Ti Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3080-ti-founders-edition ; NVIDIA ; GeForce RTX 3080 Ti Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-3060-amp-white-edition ; Zotac ; Gaming GeForce RTX 3060 AMP White Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-gtx-1650-super-twin-fan ; Zotac ; Gaming GeForce GTX 1650 SUPER Twin Fan ; 2 ; fh ; dp hdmi dvi ;
+gpu-sapphire-nitro-radeon-rx-6700-xt ; Sapphire ; NITRO+ Radeon RX 6700 XT ; 3 ; fh ; dp dp hdmi dp ;
+gpu-gigabyte-geforce-rtx-3060-eagle-12g ; Gigabyte ; GeForce RTX 3060 Eagle 12G ; 2 ; fh ; dp hdmi dp hdmi ;
+gpu-xfx-speedster-merc319-radeon-rx-6700-xt ; XFX ; Speedster MERC319 Radeon RX 6700 XT ; 3 ; fh ; dp dp hdmi dp ;
+gpu-msi-radeon-rx-6700-xt-gaming-x-12g ; MSI ; Radeon RX 6700 XT Gaming X 12G ; 3 ; fh ; dp dp hdmi dp ;
+gpu-msi-geforce-rtx-3060-gaming-x-trio-12g ; MSI ; GeForce RTX 3060 Gaming X Trio 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3060-xc-black ; EVGA ; GeForce RTX 3060 XC Black ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3060-ti-founders-edition ; NVIDIA ; GeForce RTX 3060 Ti Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-xfx-speedster-merc319-radeon-rx-6800-xt ; XFX ; Speedster MERC319 Radeon RX 6800 XT ; 3 ; fh ; hdmi dp dp usbc ;
+gpu-msi-geforce-rtx-3080-suprim-x-10g ; MSI ; GeForce RTX 3080 Suprim X 10G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3070-xc3-black ; EVGA ; GeForce RTX 3070 XC3 Black ; 3 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3070-founders-edition ; NVIDIA ; GeForce RTX 3070 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3080-founders-edition ; NVIDIA ; GeForce RTX 3080 Founders Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-asrock-radeon-rx-5600-xt-phantom-gaming-oc ; ASRock ; Radeon RX 5600 XT Phantom Gaming OC ; 3 ; fh ; dp dp hdmi dp ;
+gpu-evga-geforce-rtx-2060-ko ; EVGA ; GeForce RTX 2060 KO ; 2 ; fh ; dp hdmi dvi ;
+gpu-nvidia-tesla-m60 ; NVIDIA ; Tesla M60 ; 2 ; fh ; - ;
+gpu-nvidia-tesla-m40 ; NVIDIA ; Tesla M40 ; 2 ; fh ; - ;
+gpu-powercolor-red-dragon-radeon-rx-5500-xt-8gb-gddr6 ; PowerColor ; Red Dragon Radeon RX 5500 XT 8GB GDDR6 ; 2 ; fh ; dvi dp hdmi ;
+gpu-gigabyte-geforce-gtx-1660-super-gaming-oc-6g ; Gigabyte ; GeForce GTX 1660 SUPER Gaming OC 6G ; 2 ; fh ; dp hdmi dp dp ;
+gpu-xfx-radeon-rx-5700-xt-thicc-iii-ultra ; XFX ; Radeon RX 5700 XT THICC III Ultra ; 3 ; fh ; dp dp hdmi dp ;
+gpu-gigabyte-radeon-rx-5700-xt-gaming-oc-8g ; Gigabyte ; Radeon RX 5700 XT Gaming OC 8G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-xfx-radeon-rx-5700-xt-thicc-ii-ultra ; XFX ; Radeon RX 5700 XT THICC II Ultra ; 3 ; fh ; dp dp hdmi dp ;
+gpu-msi-geforce-rtx-2070-super-gaming-x ; MSI ; GeForce RTX 2070 SUPER Gaming X ; 3 ; fh ; dp hdmi dp dp ;
+gpu-nvidia-geforce-rtx-2080-super-founders-edition ; NVIDIA ; GeForce RTX 2080 SUPER Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-msi-geforce-rtx-2060-super-gaming-x ; MSI ; GeForce RTX 2060 SUPER Gaming X ; 3 ; fh ; dp hdmi dp dp ;
+gpu-nvidia-geforce-rtx-2070-super-founders-edition ; NVIDIA ; GeForce RTX 2070 SUPER Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-nvidia-geforce-rtx-2060-super-founders-edition ; NVIDIA ; GeForce RTX 2060 SUPER Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dvi ;
+gpu-msi-geforce-gtx-1650-gaming-x-4g ; MSI ; GeForce GTX 1650 Gaming X 4G ; 2 ; fh ; hdmi dp dp ;
+gpu-zotac-gaming-geforce-gtx-1660 ; Zotac ; Gaming GeForce GTX 1660 ; 2 ; fh ; dp hdmi dp dp ;
+gpu-gigabyte-geforce-gtx-1660-ti-oc-6g ; Gigabyte ; GeForce GTX 1660 Ti OC 6G ; 2 ; fh ; dp hdmi dp dp ;
+gpu-evga-geforce-gtx-1660-ti-xc-ultra-gaming ; EVGA ; GeForce GTX 1660 Ti XC Ultra Gaming ; 2 ; fh ; dp hdmi dvi ;
+gpu-msi-geforce-gtx-1660-ti-ventus-xs-6g-oc ; MSI ; GeForce GTX 1660 Ti Ventus XS 6G OC ; 2 ; fh ; dp hdmi dp dp ;
+gpu-gigabyte-geforce-rtx-2060-gaming-oc-pro-6g ; Gigabyte ; GeForce RTX 2060 Gaming OC Pro 6G ; 2 ; fh ; dp hdmi dp / dp ;
+gpu-nvidia-geforce-rtx-2060-founders-edition ; NVIDIA ; GeForce RTX 2060 Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dvi ;
+gpu-gigabyte-geforce-rtx-2060-super-gaming-oc-8g ; Gigabyte ; GeForce RTX 2060 SUPER Gaming OC 8G ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-gigabyte-geforce-rtx-2060-super-windforce-oc-8g ; Gigabyte ; GeForce RTX 2060 SUPER Windforce OC 8G ; 2 ; fh ; dp hdmi dp dp ;
+gpu-amd-radeon-rx-5700-xt ; AMD ; Radeon RX 5700 XT ; 2 ; fh ; dp dp hdmi dp ; reference
+gpu-amd-radeon-rx-5700 ; AMD ; Radeon RX 5700 ; 2 ; fh ; dp dp hdmi dp ; reference
+gpu-elsa-geforce-rtx-3060-erazor ; ELSA ; GeForce RTX 3060 ERAZOR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3060-ti-erazor-lhr ; ELSA ; GeForce RTX 3060 Ti ERAZOR LHR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3070-erazor ; ELSA ; GeForce RTX 3070 ERAZOR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3070-erazor-x ; ELSA ; GeForce RTX 3070 ERAZOR X ; 3 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3070-ti-erazor ; ELSA ; GeForce RTX 3070 Ti ERAZOR ; 2 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3080-erazor-x ; ELSA ; GeForce RTX 3080 ERAZOR X ; 3 ; fh ; dp dp dp hdmi ;
+gpu-elsa-geforce-rtx-3090-erazor-x ; ELSA ; GeForce RTX 3090 ERAZOR X ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-2070-xc-gaming ; EVGA ; GeForce RTX 2070 XC Gaming ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-gigabyte-geforce-rtx-2070-windforce-8g ; Gigabyte ; GeForce RTX 2070 Windforce 8G ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-xfx-radeon-rx-580-fatboy-8gb ; XFX ; Radeon RX 580 Fatboy 8GB ; 3 ; fh ; dp dp dp hdmi / dvi ;
+gpu-nvidia-geforce-rtx-2070-founders-edition ; NVIDIA ; GeForce RTX 2070 Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dvi ;
+gpu-nvidia-geforce-rtx-2080-founders-edition ; NVIDIA ; GeForce RTX 2080 Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-nvidia-geforce-rtx-2080-ti-founders-edition ; NVIDIA ; GeForce RTX 2080 Ti Founders Edition ; 2 ; fh ; dp hdmi dp usbc / dp ;
+gpu-amd-radeon-rx-vega-64-liquid-cooled ; AMD ; Radeon RX Vega 64 Liquid Cooled ; 2 ; fh ; dp dp dp hdmi ; reference, with radiator
+gpu-asus-rog-strix-radeon-rx-570 ; ASUS ; ROG Strix Radeon RX 570 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-xfx-radeon-rx-570-rs-4gb ; XFX ; Radeon RX 570 RS 4GB ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-xfx-radeon-rx-580-gts-8gb ; XFX ; Radeon RX 580 GTS 8GB ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-msi-geforce-gtx-1060-aero-itx-6g-oc ; MSI ; GeForce GTX 1060 Aero ITX 6G OC ; 2 ; fh ; hdmi hdmi dp dp / dvi ;
+gpu-xfx-radeon-rx-460-4gb-slim ; XFX ; Radeon RX 460 4GB Slim ; 1 ; fh ; dp hdmi dvi ;
+gpu-xfx-radeon-rx-480-8gb-hard-swap-xxx ; XFX ; Radeon RX 480 8GB Hard Swap XXX ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-gigabyte-radeon-rx-480-g1-gaming-8g ; Gigabyte ; Radeon RX 480 G1 Gaming 8G ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-msi-geforce-gtx-1050-ti-gaming-x-4g ; MSI ; GeForce GTX 1050 Ti Gaming X 4G ; 2 ; fh ; dp hdmi dvi ;
+gpu-evga-geforce-gtx-1060-sc-gaming ; EVGA ; GeForce GTX 1060 SC Gaming ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-zotac-geforce-gtx-1060-amp-edition ; Zotac ; GeForce GTX 1060 AMP Edition ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-gigabyte-radeon-rx-460-windforce-oc-2g ; Gigabyte ; Radeon RX 460 Windforce OC 2G ; 2 ; fh ; dp hdmi dvi ;
+gpu-gigabyte-aorus-geforce-gtx-1060-xtreme-edition-6g-9g ; Gigabyte ; Aorus GeForce GTX 1060 Xtreme Edition 6G 9Gbps ; 3 ; fh ; dp dp dp hdmi / dvi ;
+gpu-asus-rog-strix-geforce-gtx-1080-11gbps ; ASUS ; ROG Strix GeForce GTX 1080 11Gbps ; 3 ; fh ; hdmi hdmi dp dp / dvi ;
+gpu-sapphire-nitro-radeon-rx-480-8gb ; Sapphire ; NITRO+ Radeon RX 480 8GB ; 2 ; fh ; dp dp hdmi hdmi / dvi ;
+gpu-xfx-radeon-rx-470-rs-black-edition ; XFX ; Radeon RX 470 RS Black Edition ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-evga-geforce-gtx-1070-sc-gaming-acx-3.0 ; EVGA ; GeForce GTX 1070 SC Gaming ACX 3.0 ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-nvidia-geforce-gtx-1060-founders-edition ; NVIDIA ; GeForce GTX 1060 Founders Edition ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-gigabyte-geforce-gtx-1070-g1-gaming-8g ; Gigabyte ; GeForce GTX 1070 G1 Gaming 8G ; 2 ; fh ; dp dp dp hdmi / dvi ;
+gpu-amd-radeon-rx-480 ; AMD ; Radeon RX 480 ; 2 ; fh ; dp dp dp hdmi ; reference
+gpu-asus-rog-strix-geforce-rtx-2080-oc ; ASUS ; ROG Strix GeForce RTX 2080 OC ; 3 ; fh ; dp dp hdmi usbc / hdmi ;
+gpu-sapphire-radeon-r9-380-4gb-itx-compact ; Sapphire ; Radeon R9 380 4GB ITX Compact ; 2 ; fh ; mdp mdp hdmi dvi ;
+gpu-msi-radeon-r9-390-gaming-8g ; MSI ; Radeon R9 390 Gaming 8G ; 3 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-geforce-gtx-950-gaming-2g ; MSI ; GeForce GTX 950 Gaming 2G ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-asus-strix-radeon-r7-370-4gb ; ASUS ; Strix Radeon R7 370 4GB ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-asus-strix-geforce-gtx-950 ; ASUS ; Strix GeForce GTX 950 ; 2 ; fh ; dp dvi hdmi / dvi ;
+gpu-sapphire-nitro-radeon-r7-370 ; Sapphire ; NITRO Radeon R7 370 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-xfx-radeon-r9-390-double-dissipation-core-edition ; XFX ; Radeon R9 390 Double Dissipation Core Edition ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-sapphire-nitro-radeon-r9-390 ; Sapphire ; NITRO Radeon R9 390 ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-powercolor-pcs-radeon-r9-380 ; PowerColor ; PCS+ Radeon R9 380 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-radeon-r9-380-gaming-2g ; MSI ; Radeon R9 380 Gaming 2G ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-titan-x ; NVIDIA ; GeForce GTX Titan X ; 2 ; fh ; dp hdmi dp dp / dvi ; Maxwell, reference
+gpu-zotac-geforce-gtx-970-amp-omega ; Zotac ; GeForce GTX 970 AMP Omega ; 3 ; fh ; dp hdmi dp dp / dvi ;
+gpu-asus-rog-matrix-radeon-r9-290x-platinum ; ASUS ; ROG Matrix Radeon R9 290X Platinum ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-asus-strix-geforce-gtx-960 ; ASUS ; Strix GeForce GTX 960 ; 2 ; fh ; dp hdmi dp dp / dvi ;
+gpu-xfx-radeon-r7-250e-core-edition ; XFX ; Radeon R7 250E Core Edition ; 1 ; fh ; dp hdmi dvi ;
+gpu-sapphire-radeon-r9-285-itx-compact ; Sapphire ; Radeon R9 285 ITX Compact ; 2 ; fh ; mdp mdp hdmi dvi ;
+gpu-sapphire-dual-x-radeon-r9-280-oc ; Sapphire ; Dual-X Radeon R9 280 OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-750-ti ; NVIDIA ; GeForce GTX 750 Ti ; 2 ; fh ; hdmi dvi dvi ; reference, mini HDMI, one-slot bracket with 1.5-slot cooler
+gpu-sapphire-radeon-r7-260x-2gb-oc ; Sapphire ; Radeon R7 260X 2GB OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-radeon-r9-270x-gaming-4g ; MSI ; Radeon R9 270X Gaming 4G ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-xfx-radeon-r9-290-double-dissipation-edition ; XFX ; Radeon R9 290 Double Dissipation Edition ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-sapphire-tri-x-radeon-r9-290 ; Sapphire ; Tri-X Radeon R9 290 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-powercolor-pcs-radeon-r9-270x ; PowerColor ; PCS+ Radeon R9 270X ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-sapphire-toxic-radeon-r9-280x ; Sapphire ; Toxic Radeon R9 280X ; 2 ; fh ; mdp mdp hdmi dvi / dvi ;
+gpu-msi-radeon-r9-270x-gaming-2g ; MSI ; Radeon R9 270X Gaming 2G ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-780-ti ; NVIDIA ; GeForce GTX 780 Ti ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-asus-rog-matrix-radeon-r9-280x-platinum ; ASUS ; ROG Matrix Radeon R9 280X Platinum ; 3 ; fh ; dp dp dp dp / dvi dvi ;
+gpu-asus-geforce-gtx-670-directcu-mini ; ASUS ; GeForce GTX 670 DirectCU Mini ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-geforce-gtx-760-hawk ; MSI ; GeForce GTX 760 Hawk ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-sapphire-dual-x-radeon-hd-7790 ; Sapphire ; Dual-X Radeon HD 7790 ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-geforce-gtx-780-gaming ; MSI ; GeForce GTX 780 Gaming ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-gigabyte-geforce-gtx-760-windforce-oc ; Gigabyte ; GeForce GTX 760 Windforce OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-evga-geforce-gtx-760-superclocked-acx ; EVGA ; GeForce GTX 760 Superclocked ACX ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-760 ; NVIDIA ; GeForce GTX 760 ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-sapphire-vapor-x-radeon-r9-290 ; Sapphire ; Vapor-X Radeon R9 290 ; 3 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-radeon-r9-290-gaming-4g ; MSI ; Radeon R9 290 Gaming 4G ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-evga-geforce-gtx-770-superclocked-acx ; EVGA ; GeForce GTX 770 Superclocked ACX ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-770 ; NVIDIA ; GeForce GTX 770 ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-nvidia-geforce-gtx-780 ; NVIDIA ; GeForce GTX 780 ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-msi-geforce-gtx-650-ti-boost-twin-frozr-2gb-oc ; MSI ; GeForce GTX 650 Ti Boost Twin Frozr 2GB OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-nvidia-geforce-gtx-650-ti-boost ; NVIDIA ; GeForce GTX 650 Ti Boost ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-asus-geforce-gtx-650-ti-directcu-ii-top ; ASUS ; GeForce GTX 650 Ti DirectCU II TOP ; 2 ; fh ; hdmi dvi vga / dvi ;
+gpu-msi-geforce-gtx-660-twin-frozr-2gb-oc ; MSI ; GeForce GTX 660 Twin Frozr 2GB OC ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-evga-geforce-gtx-660-superclocked-2gb ; EVGA ; GeForce GTX 660 Superclocked 2GB ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-sapphire-radeon-hd-7770-ghz-edition-flex ; Sapphire ; Radeon HD 7770 GHz Edition FleX ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-evga-geforce-gtx-660-ti-superclocked-2gb ; EVGA ; GeForce GTX 660 Ti Superclocked 2GB ; 2 ; fh ; dp hdmi dvi / dvi ;
+gpu-msi-radeon-r7770-power-edition-1gb ; MSI ; Radeon R7770 Power Edition 1GB ; 2 ; fh ; dp hdmi dvi ;
+gpu-xfx-radeon-r7790-black-edition-oc ; XFX ; Radeon R7790 Black Edition OC ; 2 ; fh ; hdmi dp dvi / dvi ;
+gpu-diamond-bizview-750 ; Diamond ; BizView 750 ; 1 ; lp ; mdp dvi ; 60-pin connector for two DVI, sold with both brackets
+gpu-powercolor-pcs-radeon-hd-7870-ghz-edition-2gb-gddr5 ; PowerColor ; PCS+ Radeon HD 7870 GHz Edition 2GB GDDR5 ; 2 ; fh ; mdp mdp hdmi dvi ;
+gpu-xfx-radeon-r7750-black-edition-double-d ; XFX ; Radeon R7750 Black Edition Double D ; 2 ; fh ; hdmi dp dvi / dvi ;
+gpu-nvidia-geforce-gtx-650-ti ; NVIDIA ; GeForce GTX 650 Ti ; 2 ; fh ; hdmi dvi dvi ; reference, mini HDMI, one-slot bracket with two-slot cooler
+gpu-nvidia-geforce-gtx-670 ; NVIDIA ; GeForce GTX 670 ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-nvidia-geforce-gtx-680 ; NVIDIA ; GeForce GTX 680 ; 2 ; fh ; dp hdmi dvi / dvi ; reference
+gpu-xfx-radeon-r7850-black-edition-oc ; XFX ; Radeon R7850 Black Edition OC ; 2 ; fh ; mdp mdp hdmi dvi / dvi ;
+gpu-xfx-radeon-r7870-black-edition-oc ; XFX ; Radeon R7870 Black Edition OC ; 2 ; fh ; mdp mdp hdmi dvi / dvi ;
+gpu-sapphire-radeon-hd-7750-ultimate ; Sapphire ; Radeon HD 7750 Ultimate ; 2 ; fh ; dp hdmi dvi ; passive
+gpu-sapphire-radeon-hd-7770-ghz-edition-oc ; Sapphire ; Radeon HD 7770 GHz Edition OC ; 2 ; fh ; mdp mdp hdmi dvi ;
+gpu-xfx-radeon-r7970-double-d-black-edition ; XFX ; Radeon R7970 Double D Black Edition ; 2 ; fh ; mdp mdp hdmi dvi ;
+gpu-intel-arc-a770-limited-edition ; Intel ; Arc A770 Limited Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-intel-arc-b580-limited-edition ; Intel ; Arc B580 Limited Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-nvidia-geforce-rtx-3090-founders-edition ; NVIDIA ; GeForce RTX 3090 Founders Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-gtx-1650-super-sc-ultra-gaming ; EVGA ; GeForce GTX 1650 SUPER SC Ultra Gaming ; 2 ; fh ; dp hdmi dvi ;
+gpu-gigabyte-geforce-rtx-3090-gaming-oc-24g ; Gigabyte ; GeForce RTX 3090 Gaming OC 24G ; 3 ; fh ; dp dp hdmi hdmi / dp ;
+gpu-gigabyte-geforce-rtx-3080-ti-eagle-12g ; Gigabyte ; GeForce RTX 3080 Ti Eagle 12G ; 3 ; fh ; dp dp hdmi hdmi / dp ;
+gpu-msi-radeon-rx-6600-xt-gaming-x-8g ; MSI ; Radeon RX 6600 XT Gaming X 8G ; 3 ; fh ; dp hdmi dp dp ;
+gpu-gigabyte-geforce-rtx-3060-gaming-oc-12g ; Gigabyte ; GeForce RTX 3060 Gaming OC 12G ; 2 ; fh ; dp hdmi dp hdmi ;
+gpu-evga-geforce-rtx-3070-ti-ftw3-ultra-gaming ; EVGA ; GeForce RTX 3070 Ti FTW3 Ultra Gaming ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3080-ftw3-ultra-hybrid-gaming ; EVGA ; GeForce RTX 3080 FTW3 Ultra Hybrid Gaming ; 2 ; fh ; dp dp dp hdmi ; with radiator
+gpu-gigabyte-radeon-rx-6500-xt-eagle-4g ; Gigabyte ; Radeon RX 6500 XT Eagle 4G ; 2 ; fh ; hdmi dp ;
+gpu-zotac-gaming-geforce-rtx-3090-trinity ; Zotac ; Gaming GeForce RTX 3090 Trinity ; 3 ; fh ; dp dp dp hdmi ;
+gpu-asus-rog-strix-geforce-rtx-3080-ti-o12g-gaming ; ASUS ; ROG Strix GeForce RTX 3080 Ti O12G Gaming ; 3 ; fh ; dp dp dp hdmi / hdmi ;
+gpu-asus-rog-strix-lc-geforce-rtx-3080-ti-o12g-gaming ; ASUS ; ROG Strix LC GeForce RTX 3080 Ti O12G Gaming ; 3 ; fh ; dp dp dp hdmi / hdmi ; with radiator
+gpu-nvidia-geforce-rtx-3090-ti-founders-edition ; NVIDIA ; GeForce RTX 3090 Ti Founders Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-nitro-radeon-rx-6950-xt-pure ; Sapphire ; NITRO+ Radeon RX 6950 XT Pure ; 4 ; fh ; hdmi dp dp dp ;
+gpu-asrock-radeon-rx-6750-xt-phantom-gaming-d-oc-12gb ; ASRock ; Radeon RX 6750 XT Phantom Gaming D OC 12GB ; 3 ; fh ; dp dp hdmi dp ;
+gpu-msi-geforce-rtx-3080-ti-ventus-3x-12g-oc ; MSI ; GeForce RTX 3080 Ti Ventus 3X 12G OC ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3090-ti-ftw3-ultra-gaming ; EVGA ; GeForce RTX 3090 Ti FTW3 Ultra Gaming ; 4 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-3060-ti-amp-white-edition ; Zotac ; Gaming GeForce RTX 3060 Ti AMP White Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-aorus-geforce-rtx-3060-ti-elite-8g ; Gigabyte ; Aorus GeForce RTX 3060 Ti Elite 8G ; 3 ; fh ; dp hdmi dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-3050-twin-edge-oc ; Zotac ; Gaming GeForce RTX 3050 Twin Edge OC ; 2 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-4080-16gb-suprim-x ; MSI ; GeForce RTX 4080 16GB Suprim X ; 4 ; fh ; dp dp dp hdmi ;
+gpu-intel-arc-a750-limited-edition ; Intel ; Arc A750 Limited Edition ; 2 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-4070-gaming-x-trio-12g ; MSI ; GeForce RTX 4070 Gaming X Trio 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-4090-suprim-x-24g ; MSI ; GeForce RTX 4090 Suprim X 24G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-msi-radeon-rx-7900-xtx-gaming-trio-classic-24g ; MSI ; Radeon RX 7900 XTX Gaming Trio Classic 24G ; 3 ; fh ; hdmi dp dp dp ;
+gpu-sapphire-nitro-radeon-rx-7800-xt-gaming-oc-16gb ; Sapphire ; NITRO+ Radeon RX 7800 XT Gaming OC 16GB ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-msi-geforce-rtx-4070-ti-gaming-slim-12g ; MSI ; GeForce RTX 4070 Ti Gaming Slim 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-4070-super-trinity-black-ed ; Zotac ; Gaming GeForce RTX 4070 SUPER Trinity Black Edition ; 3 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-4070-ti-super-16g-gaming-x-trio-whit ; MSI ; GeForce RTX 4070 Ti SUPER 16G Gaming X Trio White ; 3 ; fh ; dp dp dp hdmi ;
+gpu-asus-rog-strix-radeon-rx-7600-oc-edition ; ASUS ; ROG Strix Radeon RX 7600 OC Edition ; 3 ; fh ; dp hdmi dp dp ;
+gpu-evga-geforce-rtx-3080-ftw3-ultra-gaming ; EVGA ; GeForce RTX 3080 FTW3 Ultra Gaming ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3080-12gb-ftw3-ultra-gaming ; EVGA ; GeForce RTX 3080 12GB FTW3 Ultra Gaming ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3070-ti-xc3-ultra-gaming ; EVGA ; GeForce RTX 3070 Ti XC3 Ultra Gaming ; 3 ; fh ; dp dp dp hdmi ;
+gpu-evga-geforce-rtx-3080-ti-ftw3-ultra-hybrid-gaming ; EVGA ; GeForce RTX 3080 Ti FTW3 Ultra Hybrid Gaming ; 2 ; fh ; dp dp dp hdmi ; with radiator
+gpu-zotac-gaming-geforce-rtx-3070-amp-holo-lhr ; Zotac ; Gaming GeForce RTX 3070 AMP Holo LHR ; 3 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3060-12gb-xlr8-gaming-revel-epic-x-r ; PNY ; GeForce RTX 3060 12GB XLR8 Gaming Revel Epic-X RGB Single Fan ; 2 ; fh ; dp dp dp hdmi ;
+gpu-asus-rog-strix-geforce-rtx-4080-o16g-gaming-oc-editi ; ASUS ; ROG Strix GeForce RTX 4080 O16G Gaming OC Edition ; 4 ; fh ; dp dp dp hdmi / hdmi ;
+gpu-asrock-radeon-rx-7600-xt-steel-legend-16gb-oc ; ASRock ; Radeon RX 7600 XT Steel Legend 16GB OC ; 3 ; fh ; dp hdmi dp dp ;
+gpu-msi-geforce-rtx-4080-16gb-gaming-x-trio ; MSI ; GeForce RTX 4080 16GB Gaming X Trio ; 4 ; fh ; dp dp dp hdmi ;
+gpu-pny-geforce-rtx-3050-8gb-verto-dual-fan-3x-dp ; PNY ; GeForce RTX 3050 8GB Verto Dual Fan 3x DP ; 2 ; fh ; dp dp dp hdmi ; version with three DisplayPort
+gpu-sapphire-pulse-radeon-rx-7600-gaming-oc-8gb ; Sapphire ; PULSE Radeon RX 7600 Gaming OC 8GB ; 2 ; fh ; dp hdmi dp dp ;
+gpu-zotac-gaming-geforce-rtx-4060-8gb-twin-edge-oc-white ; Zotac ; Gaming GeForce RTX 4060 8GB Twin Edge OC White Edition ; 2 ; fh ; dp hdmi dp dp ;
+gpu-xfx-speedster-qick319-radeon-rx-7700-xt-black-editio ; XFX ; Speedster QICK319 Radeon RX 7700 XT Black Edition ; 3 ; fh ; hdmi dp dp dp ;
+gpu-xfx-speedster-qick309-radeon-rx-7600-xt-black-editio ; XFX ; Speedster QICK309 Radeon RX 7600 XT Black Edition ; 3 ; fh ; dp hdmi dp dp ;
+gpu-sapphire-nitro-radeon-rx-7900-gre-gaming-oc-16gb ; Sapphire ; NITRO+ Radeon RX 7900 GRE Gaming OC 16GB ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-gigabyte-geforce-rtx-4070-ti-super-windforce-oc-16g ; Gigabyte ; GeForce RTX 4070 Ti SUPER Windforce OC 16G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-4060-ti-gaming-x-slim-white-16g ; MSI ; GeForce RTX 4060 Ti Gaming X Slim White 16G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-radeon-rx-7600-xt-gaming-oc-16g ; Gigabyte ; Radeon RX 7600 XT Gaming OC 16G ; 3 ; fh ; hdmi hdmi dp dp ;
+gpu-sapphire-pulse-radeon-rx-7600-xt-16gb ; Sapphire ; PULSE Radeon RX 7600 XT 16GB ; 2 ; fh ; dp hdmi hdmi dp ;
+gpu-msi-geforce-rtx-4080-super-16g-expert ; MSI ; GeForce RTX 4080 SUPER 16G Expert ; 3 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-5070-ti-16g-vanguard-soc-launch-edit ; MSI ; GeForce RTX 5070 Ti 16G Vanguard SOC Launch Edition ; 4 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-nitro-radeon-rx-9070-xt ; Sapphire ; NITRO+ Radeon RX 9070 XT ; 4 ; fh ; dp dp hdmi hdmi ;
+gpu-xfx-quicksilver-radeon-rx-9070-xt-magnetic-air-editi ; XFX ; Quicksilver Radeon RX 9070 XT Magnetic Air Edition ; 4 ; fh ; dp dp dp hdmi ;
+gpu-xfx-swift-radeon-rx-9070-oc-white-triple-fan ; XFX ; Swift Radeon RX 9070 OC White Triple Fan ; 4 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-5070-12g-gaming-trio-oc ; MSI ; GeForce RTX 5070 12G Gaming Trio OC ; 3 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-5060-ti-gaming-oc-16g ; Gigabyte ; GeForce RTX 5060 Ti Gaming OC 16G ; 2 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-aorus-geforce-rtx-5080-master-16g ; Gigabyte ; Aorus GeForce RTX 5080 Master 16G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-xfx-swift-radeon-rx-9060-xt-oc-triple-fan-16gb ; XFX ; Swift Radeon RX 9060 XT OC Triple Fan 16GB ; 3 ; fh ; dp dp hdmi ;
+gpu-sapphire-nitro-radeon-rx-9060-xt-16gb ; Sapphire ; NITRO+ Radeon RX 9060 XT 16GB ; 3 ; fh ; dp hdmi hdmi ;
+gpu-msi-geforce-rtx-5060-8g-gaming-oc ; MSI ; GeForce RTX 5060 8G Gaming OC ; 2 ; fh ; dp dp dp hdmi ;
+gpu-xfx-quicksilver-radeon-rx-9070-oc ; XFX ; Quicksilver Radeon RX 9070 OC ; 4 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-5060-gaming-oc-8g ; Gigabyte ; GeForce RTX 5060 Gaming OC 8G ; 2 ; fh ; dp dp dp hdmi ;
+gpu-xfx-swift-radeon-rx-9070-xt-white-triple-fan ; XFX ; Swift Radeon RX 9070 XT White Triple Fan ; 4 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-5070-eagle-oc-ice-sff-12g ; Gigabyte ; GeForce RTX 5070 Eagle OC Ice SFF 12G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-5080-16g-expert-oc ; MSI ; GeForce RTX 5080 16G Expert OC ; 3 ; fh ; dp dp dp hdmi ;
+gpu-zotac-gaming-geforce-rtx-5050-solo ; Zotac ; Gaming GeForce RTX 5050 Solo ; 2 ; fh ; dp dp dp hdmi ;
+gpu-msi-geforce-rtx-5070-ti-16g-ventus-3x-pz-oc ; MSI ; GeForce RTX 5070 Ti 16G Ventus 3X PZ OC ; 3 ; fh ; dp dp dp hdmi ; power connector on the back
+gpu-xfx-swift-radeon-rx-9060-xt-oc-8gb ; XFX ; Swift Radeon RX 9060 XT OC 8GB ; 3 ; fh ; dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-5080-windforce-sff-16g ; Gigabyte ; GeForce RTX 5080 Windforce SFF 16G ; 3 ; fh ; dp dp dp hdmi ;
+gpu-sapphire-pulse-radeon-rx-9070-gre-gaming-oc ; Sapphire ; PULSE Radeon RX 9070 GRE Gaming OC ; 3 ; fh ; dp dp hdmi hdmi ;
+gpu-xfx-swift-radeon-rx-9070-gre-triple-fan ; XFX ; Swift Radeon RX 9070 GRE Triple Fan ; 3 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-5090-gaming-oc-32g ; Gigabyte ; GeForce RTX 5090 Gaming OC 32G ; 4 ; fh ; dp dp dp hdmi ;
+gpu-gigabyte-geforce-rtx-4060-oc-low-profile-8g ; Gigabyte ; GeForce RTX 4060 OC Low Profile 8G ; 2 ; lp ; hdmi hdmi dp / dp ; low-profile bracket spreads over three slots

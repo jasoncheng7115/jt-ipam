@@ -83,6 +83,20 @@ test("沒有底圖：設定房間、自動排列、物件、多選對齊、鍵�
     await page.getByTestId("fp-label").locator("input").fill("主要出入口");
     await page.getByTestId("fp-label").locator("input").blur();
 
+    // 第二扇門：加進來拖到右邊的牆，貼齊並轉成開向房間；沿著牆再拖一次，還是在牆上
+    const pbox = (await plan.locator("[data-floor-grid]").boundingBox())!;
+    await page.getByTestId("fp-add-object").click(); await page.locator(".n-dropdown-option", { hasText: "門" }).click();
+    const db = (await plan.locator("[data-swing]").last().boundingBox())!;
+    await page.mouse.move(db.x + db.width / 2, pbox.y + 2); await page.mouse.down();
+    await page.mouse.move(pbox.x + pbox.width - 60, pbox.y + pbox.height * 0.6, { steps: 8 }); await page.mouse.up();
+    await expect(page.getByTestId("fp-selection-bar")).toContainText("門");
+    await expect(page.getByTestId("fp-angle").locator("input")).toHaveValue("90");
+    await expect(plan.locator("[data-swing=right]")).toHaveCount(0);
+    await page.getByTestId("fp-swing-right").click(); await expect(plan.locator("[data-swing=right]")).toHaveCount(1);
+    await shot(page, "door");
+    await page.keyboard.press("Delete");
+    await page.getByTestId("fp-legend").locator("kbd", { hasText: "Ctrl" }).waitFor();
+
     // 拖一台出來，再 Shift 多選對齊
     const c = centre(b0);
     await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x - 40, c.y + 33, { steps: 6 });

@@ -5,8 +5,9 @@ import { useI18n } from "vue-i18n";
 import { NButton, NIcon, NInput, NInputNumber } from "naive-ui";
 import {
   AlignBottomIcon, AlignCenterIcon, AlignLeftIcon, AlignMiddleIcon, AlignRightIcon, AlignTopIcon, CloneIcon, DeleteIcon, DistributeHIcon, DistributeVIcon,
-  LineUpIcon, RotateIcon,
+  FloorDoorIcon, FloorDoorRightIcon, LineUpIcon, RotateIcon,
 } from "@/icons";
+import KeyHint from "@/components/KeyHint.vue";
 import { mod360, type AlignMode, type FloorItem } from "@/utils/floorplan";
 
 const props = defineProps<{ items: FloorItem[]; /** 畫布單位是公釐 */ real: boolean; title: string }>();
@@ -21,6 +22,7 @@ const ALIGN: { mode: AlignMode; icon: unknown }[] = [
   { mode: "left", icon: AlignLeftIcon }, { mode: "center", icon: AlignCenterIcon }, { mode: "right", icon: AlignRightIcon },
   { mode: "top", icon: AlignTopIcon }, { mode: "middle", icon: AlignMiddleIcon }, { mode: "bottom", icon: AlignBottomIcon },
 ];
+const SWING = [{ key: "left", flip: false, icon: FloorDoorIcon }, { key: "right", flip: true, icon: FloorDoorRightIcon }];
 const cm = (v: number) => Math.round(v / 10);
 </script>
 
@@ -35,6 +37,12 @@ const cm = (v: number) => Math.round(v / 10);
         <n-input-number size="small" :value="one.rot" :min="-360" :max="720" :step="15" :precision="0" style="width: 104px" :aria-label="t('floorplan.angle')"
                         data-testid="fp-angle" @update:value="(v) => v != null && emit('patch', { rot: mod360(v) }, true)"><template #suffix>°</template></n-input-number>
       </template>
+      <span v-if="object?.type === 'door'" class="grp" role="group" :aria-label="t('floorplan.door_swing')">
+        <n-button v-for="d in SWING" :key="d.key" size="small" quaternary :type="!!object.flip === d.flip ? 'primary' : 'default'" :aria-pressed="!!object.flip === d.flip"
+                  :title="t('floorplan.door_swing_hint')" :data-testid="`fp-swing-${d.key}`" @click="emit('patch', { flip: d.flip }, true)">
+          <template #icon><n-icon><component :is="d.icon" /></n-icon></template>{{ t(`floorplan.door_${d.key}`) }}
+        </n-button>
+      </span>
       <template v-if="object">
         <n-input size="small" :value="object.label ?? ''" :maxlength="64" :placeholder="t('floorplan.label')" style="width: 140px" data-testid="fp-label"
                  @update:value="(v) => emit('patch', { label: v || null }, false)" @blur="emit('commit')" @keydown.enter="($event.target as HTMLElement).blur()" />
@@ -61,7 +69,7 @@ const cm = (v: number) => Math.round(v / 10);
         <template #icon><n-icon><DeleteIcon /></n-icon></template>{{ t("floorplan.take_off") }}
       </n-button>
     </template>
-    <span v-else class="hint">{{ t("floorplan.edit_hint") }}</span>
+    <KeyHint v-else class="hint" :text="t('floorplan.edit_hint')" />
   </div>
 </template>
 

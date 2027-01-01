@@ -49,7 +49,7 @@ export interface Bay { size: "2.5" | "3.5" | "5.25" | "slim"; external: boolean;
 /** 可以裝卡的插槽（描述裡有寫代號的）。`upright`：直的槽 */
 export interface Slot { key: string; upright: boolean; x: number; y: number; w: number; h: number }
 /** 裝在某個插槽裡的卡；`ports` 照第幾孔排。外接槽的抽取架：`drives` 是 `6x2.5`、`ODD`，`span` 是占連續幾槽 */
-export interface SlotCard { bay_key: string; height?: string | null; ports: { type?: string | null; media?: string | null }[]; drives?: string | null; span?: number; /** 主機板的背板：零件與位置（board.ts） */ panel?: BoardPart[] | null }
+export interface SlotCard { bay_key: string; height?: string | null; ports: { type?: string | null; media?: string | null }[]; drives?: string | null; span?: number; /** 主機板的背板：零件與位置（board.ts）；顯示卡：擋板上的輸出孔，x 是第幾個、y 是第幾槽 */ panel?: BoardPart[] | null }
 /** 卡片上的一個插孔。不放進 sockets：那裡是給型號自己的埠配對用的 */
 export interface CardSocket { bay: string; no: number; kind: "rj" | "sfp" | "qsfp" | "sas" | "com"; x: number; y: number; w: number; h: number }
 export interface Plate { sockets: Socket[]; bays: Bay[]; slots: Slot[]; cardSockets: CardSocket[]; w: number; h: number; shapes: Shape[]; name: { x: number; y: number; size: number; max: number; fill: string } | null }
@@ -415,14 +415,25 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
    * 直插的卡從後面看，電路板在左、元件面朝右（主機板平放、插槽在 I/O 擋板右邊），孔跟著卡轉 90 度：網路孔的卡榫與燈號在電路板那一側（左），接點在右。
    * 網卡的電路板多半是半高的，裝在全高擋板上時孔集中在靠主機板的下半部。
    */
-  const card = (it: SlotCard, bay: string, kind: string, x: number, y: number, ww: number, hh: number) => {
-    const up = hh > ww && kind !== "nm", nm = kind === "nm", len = Math.min(up ? hh : ww, nm ? ww : BRACKET), thick = Math.min(up ? ww : hh, nm ? hh : 18.4);
+  const card = (it: SlotCard, bay: string, kind: string, x: number, y: number, ww: number, hh: number, row = 0) => {
+    const up = hh > ww && kind !== "nm", nm = kind === "nm", tower = !up && !nm && h > w * 1.2, len = Math.min(up ? hh : ww, nm ? ww : BRACKET), thick = Math.min(up ? ww : hh, nm ? hh : 18.4);
     const X = up ? x + (ww - thick) / 2 : x, Y = up ? y : y + (hh - thick) / 2, W = up ? thick : len, H = up ? len : thick, k = it.ports.map(cardConnector);
     if (!nm) put(2, "#9da2a7", rect(x, y, ww, hh, 1.2), METAL_EDGE);                                                   // 槽比擋板長：露出來的是機箱的框
     face(2, X + 0.4, Y + 0.4, W - 0.8, H - 0.8, "#dde0e3", METAL_EDGE, 1.2);
     if (nm) { put(4, "#1c1e21", hex(X + 5, Y + 3, W - 10, 7, 5)); put(4, "#2b2e32", disc(X + 4, Y + 13, 1.8) + disc(X + W - 4, Y + 13, 1.8)); }
-    else { put(4, "#2b2e32", up ? disc(X + W / 2, Y + 3, 1.3) : disc(X + 3, Y + H / 2, 1.3)); }                       // 固定螺絲
-    if (!k.length) {                                                                                                // 沒有網路孔的卡（顯示卡、開機碟）：只有散熱孔
+    else { put(4, "#2b2e32", up ? disc(X + W / 2, Y + 3, 1.3) : disc(tower ? X + W - 3 : X + 3, Y + H / 2, 1.3)); }                       // 固定螺絲
+    const outs = nm ? [] : (it.panel ?? []).filter((p) => p.y === row).sort((a, b) => a.x - b.x);
+    if (outs.length) {                                                                                              // 顯示卡：從鎖螺絲那一端排輸出孔，剩下的是散熱孔
+      // 橫放、螺絲在左、元件面朝上的樣子排好再轉：直的槽順時針 90 度，立著的機箱 180 度
+      const cx = X + W / 2, cy = Y + H / 2, sizes = outs.map((p) => BOARD_SIZE[p.k]), sum = sizes.reduce((a, [w1]) => a + w1, 0), room = len - 16, f = Math.min(1, (room - 2 * (outs.length - 1)) / sum), gap = Math.min(7, outs.length > 1 ? (room - sum * f) / (outs.length - 1) : 0);
+      spin = up ? { x: cx, y: cy, turn: ">" } : tower ? { x: cx, y: cy, turn: "^" } : null;
+      let at = cx - len / 2 + 9; const from = sockets.length;
+      outs.forEach((p, i) => { const pw = sizes[i][0] * f, ph = Math.min(sizes[i][1], thick - 2); io(p.k, at, cy - ph / 2 + 1, pw, ph, f); at += pw + gap; });
+      const left = cx + len / 2 - 5 - at;
+      if (left > 12) put(4, "#17191c", hex(at, cy - thick / 2 + 2.5, left, thick - 5, 4));
+      spin = null; sockets.length = from; return;
+    }
+    if (!k.length || row) {                                                                                                // 沒有網路孔的卡（顯示卡、開機碟）：只有散熱孔
       put(4, "#17191c", up ? hex(X + 3, Y + 8, W - 6, H - 14, 4) : hex(X + 8, Y + 2.5, W - 14, H - 5, 4)); return;
     }
     const pad = nm ? 4 : 5, room = (up ? H : W) - pad - 3, two = nm && k.length % 2 === 0 && k.length > (k[0] === "qsfp" ? 2 : 4), step = two ? 2 : 1;
@@ -437,6 +448,24 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
       if (i % step === step - 1) at += (sw + 1) * f;
     });
   };
+  /** 一個輸入輸出孔（主機板的背板、顯示卡的擋板）：左上角與大小，`f` 是縮放 */
+  const io = (kind: BoardPart["k"], px: number, py: number, pw: number, ph: number, f: number) => {
+    const mid = px + pw / 2, r = 3.1 * f;
+    const jack = (jx: number, jy: number, color: string) => { put(3, color, disc(jx, jy, r), "#5d6267", 0.4); put(4, HOLE, disc(jx, jy, r * 0.5)); };
+    const one = (what: string, oy: number, oh: number) => paint({ kind: what, n: 1, rows: 1, w: pw, h: oh }, px, oy, pw, oh);
+    if (kind === "usb2") { one("usb", py, ph * 0.47); one("usb", py + ph * 0.53, ph * 0.47); }
+    else if (kind === "ps2") { put(2, METAL, rect(px, py, pw, ph, 1.5), METAL_EDGE); put(3, "#6b56a5", `M${r1(mid)} ${r1(py + ph / 2 - pw * 0.42)}a${r1(pw * 0.42)} ${r1(pw * 0.42)} 0 0 0 0 ${r1(pw * 0.84)}z`); put(3, "#3f9a6a", `M${r1(mid)} ${r1(py + ph / 2 - pw * 0.42)}a${r1(pw * 0.42)} ${r1(pw * 0.42)} 0 0 1 0 ${r1(pw * 0.84)}z`); put(4, HOLE, [[-0.18, -0.12], [0.18, -0.12], [-0.2, 0.1], [0.2, 0.1], [-0.08, 0.22], [0.08, 0.22]].map(([a, b]) => disc(mid + a * pw, py + ph / 2 + b * pw, 0.7 * f)).join("")); }
+    else if (kind === "dvi") { put(2, METAL, rect(px, py, pw, ph, 1.6), METAL_EDGE); put(3, "#e9ebed", rect(px + pw * 0.13, py + 1.2 * f, pw * 0.74, ph - 2.4 * f, 1), "#7a8087"); put(4, HOLE, [0, 1, 2].flatMap((a) => Array.from({ length: 8 }, (_, i) => disc(px + pw * 0.2 + i * pw * 0.056, py + ph * (0.28 + a * 0.22), 0.45 * f))).join("") + rect(px + pw * 0.71, py + ph * 0.46, pw * 0.11, 0.8 * f)); }
+    else if (kind === "mdp") { put(2, METAL, `M${r1(px)} ${r1(py)}h${r1(pw)}v${r1(ph * 0.55)}l${r1(-pw * 0.16)} ${r1(ph * 0.45)}h${r1(-pw * 0.68)}l${r1(-pw * 0.16)} ${r1(-ph * 0.45)}z`, METAL_EDGE); put(3, HOLE, `M${r1(px + f)} ${r1(py + f)}h${r1(pw - 2 * f)}v${r1(ph * 0.34)}l${r1(-pw * 0.13)} ${r1(ph * 0.3)}h${r1(2 * f - pw * 0.74)}l${r1(-pw * 0.13)} ${r1(-ph * 0.3)}z`); put(4, "#8b9096", rect(px + pw * 0.28, py + ph * 0.4, pw * 0.44, 0.8 * f)); }
+    else if (kind === "audio1") jack(mid, py + ph / 2, "#26292d");
+    else if (kind === "audio2") ["#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 2, k));
+    else if (kind === "spdif") { put(3, "#26292d", rect(mid - r * 1.15, py + ph / 2 - r * 1.15, r * 2.3, r * 2.3, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(mid - r * 0.45, py + ph / 2 - r * 0.45, r * 0.9, r * 0.9)); }
+    else if (kind === "lpt") { put(2, METAL, rect(px, py, pw, ph, 1.6), METAL_EDGE); put(3, "#a8527c", `M${r1(px + pw * 0.12)} ${r1(py + 1 * f)}h${r1(pw * 0.76)}l${r1(-1.6 * f)} ${r1(ph - 2 * f)}h${r1(3.2 * f - pw * 0.76)}z`, "#5d3148"); put(4, HOLE, [0, 1].flatMap((a) => Array.from({ length: 13 - a }, (_, i) => disc(px + pw * (0.17 + a * 0.027) + i * pw * 0.055, py + ph * (0.36 + a * 0.28), 0.55 * f))).join("")); put(3, "#8b9096", disc(px + pw * 0.06, py + ph / 2, 1.5 * f) + disc(px + pw * 0.94, py + ph / 2, 1.5 * f)); }
+    else if (kind === "audio3") ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 3, k));
+    else if (kind === "audio5") { ["#e39a3b", "#26292d"].forEach((k, i) => jack(px + pw * 0.25, py + ph * (i + 0.5) / 3, k)); put(3, "#26292d", rect(px + pw * 0.25 - r, py + ph * 5 / 6 - r, 2 * r, 2 * r, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(px + pw * 0.25 - r * 0.4, py + ph * 5 / 6 - r * 0.4, r * 0.8, r * 0.8)); ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(px + pw * 0.75, py + ph * (i + 0.5) / 3, k)); }
+    else if (kind === "wifi") [0.22, 0.78].forEach((k) => { put(3, "#c9a24a", disc(mid, py + ph * k, 3.6 * f), "#8a6d2c", 0.5); put(4, "#e9d9a6", disc(mid, py + ph * k, 1.9 * f)); put(5, HOLE, disc(mid, py + ph * k, 0.7 * f)); });
+    else one(kind, py, ph);
+  };
   /** 主機板的背板，照實際大小放在開口中間。開口是直的（機箱立著）就整塊順時針轉 90 度：主機板在左、鍵盤滑鼠那一端在上 */
   const board = (panel: BoardPart[], bay: string, x: number, y: number, ww: number, hh: number) => {
     const up = hh > ww, f = Math.min(1, (up ? hh : ww) / BOARD_W, (up ? ww : hh) / BOARD_H), cx = x + ww / 2, cy = y + hh / 2, W = BOARD_W * f, H = BOARD_H * f, X = cx - W / 2, Y = cy - H / 2;
@@ -444,21 +473,8 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
     lift = 12; if (up) spin = { x: cx, y: cy, turn: ">" };
     put(1, "#d4d7da", rect(X, Y, W, H, 1), METAL_EDGE); put(2, "#ffffff40", rect(X + 1, Y + 0.6, W - 2, 0.8));
     for (const p of panel) {
-      const [pw, ph] = BOARD_SIZE[p.k].map((v) => v * f), px = X + p.x * f, py = Y + p.y * f, from = sockets.length, mid = px + pw / 2, r = 3.1 * f;
-      const jack = (jx: number, jy: number, color: string) => { put(3, color, disc(jx, jy, r), "#5d6267", 0.4); put(4, HOLE, disc(jx, jy, r * 0.5)); };
-      const one = (kind: string, oy: number, oh: number) => paint({ kind, n: 1, rows: 1, w: pw, h: oh }, px, oy, pw, oh);
-      if (p.k === "usb2") { one("usb", py, ph * 0.47); one("usb", py + ph * 0.53, ph * 0.47); }
-      else if (p.k === "ps2") { put(2, METAL, rect(px, py, pw, ph, 1.5), METAL_EDGE); put(3, "#6b56a5", `M${r1(mid)} ${r1(py + ph / 2 - pw * 0.42)}a${r1(pw * 0.42)} ${r1(pw * 0.42)} 0 0 0 0 ${r1(pw * 0.84)}z`); put(3, "#3f9a6a", `M${r1(mid)} ${r1(py + ph / 2 - pw * 0.42)}a${r1(pw * 0.42)} ${r1(pw * 0.42)} 0 0 1 0 ${r1(pw * 0.84)}z`); put(4, HOLE, [[-0.18, -0.12], [0.18, -0.12], [-0.2, 0.1], [0.2, 0.1], [-0.08, 0.22], [0.08, 0.22]].map(([a, b]) => disc(mid + a * pw, py + ph / 2 + b * pw, 0.7 * f)).join("")); }
-      else if (p.k === "dvi") { put(2, METAL, rect(px, py, pw, ph, 1.6), METAL_EDGE); put(3, "#e9ebed", rect(px + pw * 0.13, py + 1.2 * f, pw * 0.74, ph - 2.4 * f, 1), "#7a8087"); put(4, HOLE, [0, 1, 2].flatMap((a) => Array.from({ length: 8 }, (_, i) => disc(px + pw * 0.2 + i * pw * 0.056, py + ph * (0.28 + a * 0.22), 0.45 * f))).join("") + rect(px + pw * 0.71, py + ph * 0.46, pw * 0.11, 0.8 * f)); }
-      else if (p.k === "mdp") { put(2, METAL, `M${r1(px)} ${r1(py)}h${r1(pw)}v${r1(ph * 0.55)}l${r1(-pw * 0.16)} ${r1(ph * 0.45)}h${r1(-pw * 0.68)}l${r1(-pw * 0.16)} ${r1(-ph * 0.45)}z`, METAL_EDGE); put(3, HOLE, `M${r1(px + f)} ${r1(py + f)}h${r1(pw - 2 * f)}v${r1(ph * 0.34)}l${r1(-pw * 0.13)} ${r1(ph * 0.3)}h${r1(2 * f - pw * 0.74)}l${r1(-pw * 0.13)} ${r1(-ph * 0.3)}z`); put(4, "#8b9096", rect(px + pw * 0.28, py + ph * 0.4, pw * 0.44, 0.8 * f)); }
-      else if (p.k === "audio1") jack(mid, py + ph / 2, "#26292d");
-      else if (p.k === "audio2") ["#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 2, k));
-      else if (p.k === "spdif") { put(3, "#26292d", rect(mid - r * 1.15, py + ph / 2 - r * 1.15, r * 2.3, r * 2.3, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(mid - r * 0.45, py + ph / 2 - r * 0.45, r * 0.9, r * 0.9)); }
-      else if (p.k === "lpt") { put(2, METAL, rect(px, py, pw, ph, 1.6), METAL_EDGE); put(3, "#a8527c", `M${r1(px + pw * 0.12)} ${r1(py + 1 * f)}h${r1(pw * 0.76)}l${r1(-1.6 * f)} ${r1(ph - 2 * f)}h${r1(3.2 * f - pw * 0.76)}z`, "#5d3148"); put(4, HOLE, [0, 1].flatMap((a) => Array.from({ length: 13 - a }, (_, i) => disc(px + pw * (0.17 + a * 0.027) + i * pw * 0.055, py + ph * (0.36 + a * 0.28), 0.55 * f))).join("")); put(3, "#8b9096", disc(px + pw * 0.06, py + ph / 2, 1.5 * f) + disc(px + pw * 0.94, py + ph / 2, 1.5 * f)); }
-      else if (p.k === "audio3") ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 3, k));
-      else if (p.k === "audio5") { ["#e39a3b", "#26292d"].forEach((k, i) => jack(px + pw * 0.25, py + ph * (i + 0.5) / 3, k)); put(3, "#26292d", rect(px + pw * 0.25 - r, py + ph * 5 / 6 - r, 2 * r, 2 * r, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(px + pw * 0.25 - r * 0.4, py + ph * 5 / 6 - r * 0.4, r * 0.8, r * 0.8)); ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(px + pw * 0.75, py + ph * (i + 0.5) / 3, k)); }
-      else if (p.k === "wifi") [0.22, 0.78].forEach((k) => { put(3, "#c9a24a", disc(mid, py + ph * k, 3.6 * f), "#8a6d2c", 0.5); put(4, "#e9d9a6", disc(mid, py + ph * k, 1.9 * f)); put(5, HOLE, disc(mid, py + ph * k, 0.7 * f)); });
-      else one(p.k, py, ph);
+      const [pw, ph] = BOARD_SIZE[p.k].map((v) => v * f), px = X + p.x * f, py = Y + p.y * f, from = sockets.length;
+      io(p.k, px, py, pw, ph, f);
       const made = sockets.splice(from)[0];
       if (!isBoardSocket(p.k)) continue;
       no++;
@@ -470,6 +486,27 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
   /** 外接槽：先記著位置，全部畫完再畫抽取架（可能占好幾格）。沒寫代號的照種類由上到下編號 */
   const outer: { key: string; x: number; y: number; w: number; h: number }[] = [], cages = cards.filter((k) => /^(?:od|fd)\d/.test(k.bay_key));
   const under = new Set(cages.filter((k) => k.drives).flatMap((k) => spanned(k.bay_key, k.span)));
+  /** 占好幾槽的卡（顯示卡）：同一塊擋板，第一槽起連續的槽一起畫。位置不相鄰的槽照原本畫 */
+  const roomy: { key: string; kind: string; x: number; y: number; w: number; h: number; blank: () => void }[] = [], big = cards.filter((k) => /^pcie\d/.test(k.bay_key) && (k.span ?? 1) > 1);
+  const taken = new Set(big.flatMap((k) => spanned(k.bay_key, k.span)));
+  const spread = () => {
+    const done = new Set<string>();
+    for (const c of big) {
+      let last: (typeof roomy)[number] | undefined;
+      spanned(c.bay_key, c.span).forEach((key, row) => {
+        const o = roomy.find((k) => k.key === key), had = last;
+        if (!o || (row && !had) || cards.some((k) => k !== c && k.bay_key === key)) { last = undefined; return; }
+        if (had) {
+          const up = o.h > o.w, [near, far] = up ? [Math.abs(o.x - had.x) - had.w, Math.abs(o.y - had.y)] : [Math.abs(o.y - had.y) - had.h, Math.abs(o.x - had.x)];
+          if (near > 8 || far > 4) { last = undefined; return; }
+          // 同一塊擋板：兩槽中間的縫補起來
+          if (up) put(3, "#dde0e3", rect(Math.min(o.x + o.w, had.x + had.w) - 1.4, o.y + 4, near + 2.8, Math.min(o.h, BRACKET) - 8)); else put(3, "#dde0e3", rect(o.x + 4, Math.min(o.y + o.h, had.y + had.h) - 1.4, Math.min(o.w, BRACKET) - 8, near + 2.8));
+        }
+        done.add(key); card(c, key, o.kind, o.x, o.y, o.w, o.h, row); last = o;
+      });
+    }
+    for (const o of roomy) if (!done.has(o.key)) o.blank();
+  };
   const cage = (what: string, x: number, y: number, W: number, H: number) => {
     // 直立的槽（機箱立起來放）把整個抽取架轉 90 度：在橫的座標裡排，再換回來
     const up = H > W * 1.2, L = up ? H : W, T = up ? W : H;
@@ -516,6 +553,7 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
   const socket = (kind: Socket["kind"], x: number, y: number, ww: number, hh: number) => sockets.push({ kind, x: r1(x), y: r1(y), w: r1(ww), h: r1(hh) });
   /** 整面畫完：把抽取架畫進外接槽，並交出每一槽的位置（占好幾槽的合成一塊） */
   const fill = (): Slot[] => {
+    spread();
     const gone = new Set<string>();
     for (const o of outer) {
       if (gone.has(o.key)) continue;
@@ -548,6 +586,7 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
         const mine = key ? cards.find((k) => k.bay_key === key) : undefined, hint = inside && part(inside);
         if (key) slots.push({ key, upright: up || (it.kind === "mb" && sh > sw), x: r1(sx), y: r1(sy), w: r1(sw), h: r1(sh) });
         if (it.kind === "mb") { if (mine?.panel) board(mine.panel, key, sx, sy, sw, sh); else if (it.n > 1) put(2, "#17181a", rect(sx, sy, sw, sh, 1), METAL_EDGE); }
+        else if (taken.has(key)) roomy.push({ key, kind: it.kind, x: sx, y: sy, w: sw, h: sh, blank: () => (mine ? card(mine, key, it.kind, sx, sy, sw, sh) : paint({ ...it, slots: undefined, n: 1 }, sx, sy, sw, sh)) });
         else if (mine) card(mine, key, it.kind, sx, sy, sw, sh);
         else if (hint && /^(rj|sfp|qsfp)$/.test(hint.kind)) { put(2, "#b4b9be", rect(sx, sy, sw, sh, 1), METAL_EDGE); const full = Math.min(hint.w * 1.25, sw - 4); paint(hint, sx + (sw - full) / 2, sy, full, sh); }
         else paint({ ...it, slots: undefined, n: 1 }, sx, sy, sw, sh);

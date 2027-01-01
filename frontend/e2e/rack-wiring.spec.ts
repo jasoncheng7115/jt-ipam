@@ -59,13 +59,22 @@ test("接線圖：看線、接線、拖線、指定孔", async ({ page, request 
     await expect.poll(() => wrap.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeGreaterThan(50);
     await expect.poll(async () => { const c = (await wrap.boundingBox())!; return c.y + c.height; }).toBeLessThanOrEqual(1034);
     const wb = (await wrap.boundingBox())!;
+    // 「+」「−」放大縮小：看到的中心留在原地
+    {
+      const centre = () => wrap.evaluate((e) => { const b = e.getBoundingClientRect(), z = e.querySelector(".wc-size")!.getBoundingClientRect(); return [(b.left + e.clientWidth / 2 - z.left) / z.width, (b.top + e.clientHeight / 2 - z.top) / z.height]; });
+      await wrap.evaluate((e) => { e.scrollLeft = (e.scrollWidth - e.clientWidth) / 2; e.scrollTop = (e.scrollHeight - e.clientHeight) / 2; });
+      const was = await centre(); await page.getByTestId("zoom-in").click(); await page.getByTestId("zoom-in").click();
+      const mid = await centre(); expect(mid[0]).toBeCloseTo(was[0], 1); expect(mid[1]).toBeCloseTo(was[1], 1);
+      await page.getByTestId("zoom-out").click(); await page.getByTestId("zoom-out").click();
+    }
     // 整張卡片佔滿視窗高度，頁面本身不用捲
     await expect.poll(async () => { const c = (await page.locator(".n-card").first().boundingBox())!; return Math.round(c.y + c.height); }).toBe(1034);
     expect(await page.evaluate(() => [...document.querySelectorAll(".n-layout-scroll-container")].every((e) => e.scrollHeight - e.clientHeight < 2))).toBe(true);
     expect(await wrap.evaluate((e) => (e as HTMLElement).offsetHeight - e.clientHeight)).toBeGreaterThan(5);   // 水平捲軸看得到
     await page.screenshot({ path: `${DIR}/rack-wiring-zoom.png` });
+    const [sx, sy] = await wrap.evaluate((e) => [e.scrollLeft, e.scrollTop]);
     await page.mouse.move(wb.x + 30, wb.y + 300); await page.mouse.down(); await page.mouse.move(wb.x - 60, wb.y + 260, { steps: 5 }); await page.mouse.up();
-    expect(await wrap.evaluate((e) => [e.scrollLeft, e.scrollTop])).toEqual([90, 40].map((n) => expect.closeTo(n, -1)));
+    expect(await wrap.evaluate((e) => [e.scrollLeft, e.scrollTop])).toEqual([sx + 90, sy + 40].map((n) => expect.closeTo(n, -1)));
     await page.getByRole("button", { name: "符合寬度" }).click();
 
     // 線的起點就是插孔的中心
@@ -114,16 +123,22 @@ test("接線圖：看線、接線、拖線、指定孔", async ({ page, request 
     await page.mouse.move(5, 5);
     await page.screenshot({ path: `${DIR}/rack-wiring-3.png` });
 
+    // 主機的孔在背面：只看正面時不硬接在正面，標籤寫明在背面；兩面一起看就直接接到背面那一台
+    await expect(canvas.locator(`[data-tag="${c1}"]`)).toContainText("(背面)");
+    await page.locator(".n-radio-button", { hasText: "正面＋背面" }).click();
+    await expect(canvas.locator(`[data-tag="${c1}"]`)).toHaveCount(0);
+    await expect(page.getByTestId("wiring-keys").locator('[data-key="color"]')).toHaveCount(3);
+
     // 選一條：其他的變淡；拖直的那一段，放開就記住；恢復自動
     await page.locator(`[data-cable-row="${c1}"]`).click();
     await expect(page.getByTestId("wiring-current")).toContainText("PVE-1");
-    const path = canvas.locator(`[data-cable="${c1}"] path`).nth(2), before = await path.getAttribute("d");
-    const box = (await path.boundingBox())!, left = Number((/^M[\d.]+/.exec(before!)![0]).slice(1)) > 0;
-    expect(left).toBe(true);
-    // 側邊直的那一段：線的外緣中間
-    const canvasBox = (await canvas.locator("rect").nth(1).boundingBox())!, onLeft = box.x < canvasBox.x;
-    const x = onLeft ? box.x + 4 : box.x + box.width - 4, y = box.y + box.height / 2;
-    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + (onLeft ? -12 : 12), y, { steps: 4 }); await page.mouse.move(x + (onLeft ? -20 : 20), y, { steps: 4 }); await page.mouse.up();
+    // 直的那一段的中間（線分成正面與背面兩半，直的在兩座中間）
+    const grab = await canvas.locator(`[data-cable="${c1}"] path`).nth(2).evaluate((e: SVGPathElement) => {
+      const n = e.getTotalLength(), at = e.getScreenCTM()!; let best = [0, 0], from = 0;
+      for (let d = 2; d <= n; d += 2) { const a = e.getPointAtLength(d - 2), b = e.getPointAtLength(d); if (Math.abs(a.x - b.x) > 0.05) from = d; else if (d - from > best[1] - best[0]) best = [from, d]; }
+      const q = e.getPointAtLength((best[0] + best[1]) / 2).matrixTransform(at); return { x: q.x, y: q.y };
+    });
+    await page.mouse.move(grab.x, grab.y); await page.mouse.down(); await page.mouse.move(grab.x + 12, grab.y, { steps: 4 }); await page.mouse.move(grab.x + 20, grab.y, { steps: 4 }); await page.mouse.up();
     await expect(page.getByTestId("wiring-auto")).toBeVisible();
     const kept = (await get(`/wiring?rack_id=${racks[0]}`)).cables.find((c: { id: string }) => c.id === c1);
     expect(kept.route.out_mm).toBeGreaterThan(10); expect(kept.status).toBe("connected");

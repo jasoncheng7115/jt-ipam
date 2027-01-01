@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { useExportBusy } from "../useExportBusy";
+import { exportMask, useExportBusy } from "../useExportBusy";
 
 describe("useExportBusy（使用者 2026-10-08：選了檔案格式、正在處理時按鈕要反灰並轉圈）", () => {
   it("處理期間 exporting 為 true，而且先讓畫面畫出轉圈才開始做（同步的產檔也看得到）", async () => {
@@ -29,6 +29,15 @@ describe("useExportBusy（使用者 2026-10-08：選了檔案格式、正在處�
     const { exporting, run } = useExportBusy();
     await expect(run(() => { throw new Error("boom"); })).rejects.toThrow("boom");
     expect(exporting.value).toBe(false);
+  });
+
+  it("整個畫面蓋上「匯出中」，做完或出錯都會解除", async () => {
+    const { run } = useExportBusy();
+    await vi.waitFor(() => expect(exportMask.value).toBe(false), { timeout: 2000 });       // 前一個測試的收尾
+    const p = run(() => { throw new Error("boom"); });
+    expect(exportMask.value).toBe(true);
+    await expect(p).rejects.toThrow("boom");
+    await vi.waitFor(() => expect(exportMask.value).toBe(false), { timeout: 2000 });
   });
 
   it("處理中再選一次不會重複產檔", async () => {
