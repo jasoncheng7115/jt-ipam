@@ -46,7 +46,8 @@ async def query_leases(
     stmt = (select(L, st, IsoInsightSource.name, cast(Subnet.cidr, String))
             .join(IsoInsightSource, IsoInsightSource.id == L.source_id)
             .outerjoin(Subnet, Subnet.id == L.subnet_id))
-    if not getattr(user, "is_admin", False):
+    full, vis = bool(getattr(user, "is_admin", False)), None
+    if not full:
         vis = await visible_ids(session, user=user, object_type="subnet")
         stmt = stmt.where(L.subnet_id.is_not(None))      # 配對不到子網路的不屬於任何網路範圍
         if vis is not None:
@@ -83,9 +84,13 @@ async def query_leases(
                       "raw_count": le.raw_count, "match_status": le.match_status, "subnet_id": le.subnet_id,
                       "subnet_cidr": cidr, "ip_address_id": le.ip_address_id,
                       "first_observed_at": le.first_observed_at, "lease_observed_at": le.lease_observed_at})
-    srcs = (await session.execute(select(IsoInsightSource.id, IsoInsightSource.name, IsoInsightSource.last_commit_at,
-                                         IsoInsightSource.last_fetch_ok_at, IsoInsightSource.last_result)
-                                  .order_by(IsoInsightSource.name))).all()
+    # 來源清單：不是管理員就只列「有看得到的租約」的來源
+    src_q = select(IsoInsightSource.id, IsoInsightSource.name, IsoInsightSource.last_commit_at,
+                   IsoInsightSource.last_fetch_ok_at, IsoInsightSource.last_result).order_by(IsoInsightSource.name)
+    if not full:
+        own = select(L.source_id).where(L.subnet_id.is_not(None))
+        src_q = src_q.where(IsoInsightSource.id.in_(own if vis is None else own.where(in_values(L.subnet_id, vis))))  # bounded: 子查詢
+    srcs = (await session.execute(src_q)).all()
     return {"items": items, "total": total, "now": now,
             "sources": [{"id": i, "name": n, "last_commit_at": c, "last_fetch_ok_at": f, "last_result": r}
                         for i, n, c, f, r in srcs]}

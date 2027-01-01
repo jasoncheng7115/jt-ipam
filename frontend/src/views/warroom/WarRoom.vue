@@ -11,7 +11,7 @@
  * - 換頁動畫：換主題時標題與內容一起滑入（前進往左、後退往右），同主題換資料頁只換內容；
  *   降低動畫時直接切換。頁尾上緣的進度線是距離下次自動換頁的時間
  * - 連不上時保留上一次的資料，並標「顯示的是 HH:MM 的資料」，不假裝即時
- * - 進入方式：一般登入，或網址帶 ?display=<顯示權杖>（存進這個分頁後立刻從網址列拿掉）
+ * - 進入方式：一般登入，或網址帶 #display=<顯示權杖>（不會送到伺服器；1.0.44 以前的連結是 ?display=，照樣可用；存進這個分頁後立刻從網址列拿掉）
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
 import { keyAction, warroomKeyRows } from "@/utils/warroomKeys";
@@ -298,12 +298,19 @@ function onMouse() {
   operatorTimer = setTimeout(() => { operator.value = false; }, 4000);
 }
 
+/** 網址帶來的顯示權杖：存起來並從網址列拿掉（也不會進瀏覽紀錄）。有帶才回 true */
+async function takeDisplayToken(): Promise<boolean> {
+  const q = new URLSearchParams(route.hash.slice(1)).get("display") || route.query.display;
+  if (typeof q !== "string" || !q) return false;
+  setDisplayToken(q);
+  await router.replace({ query: {}, hash: "" });
+  return true;
+}
+// 已經開著戰情室的分頁又貼上新連結：只有 # 後面不同，瀏覽器不會重新載入 → 換好權杖自己重新載入
+watch(() => route.hash, async () => { if (await takeDisplayToken()) window.location.reload(); });
+
 async function ensureAccess(): Promise<boolean> {
-  const q = route.query.display;
-  if (typeof q === "string" && q) {
-    setDisplayToken(q);
-    await router.replace({ query: {} });          // 權杖不留在網址列（也不會進瀏覽紀錄）
-  }
+  await takeDisplayToken();
   if (displayToken()) return true;
   const auth = useAuthStore();
   if (!auth.isAuthenticated && !(await auth.ensureSession())) {

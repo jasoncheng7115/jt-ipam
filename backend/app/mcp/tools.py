@@ -217,15 +217,16 @@ async def find_free_ip(
         "subnet_id": str(subnet.id),
         "cidr": str(subnet.cidr),
         "ip": ip,
-        "skipped_in_use": await _skipped_in_use(session, subnet),
+        "skipped_in_use": await _skipped_in_use(session, user, subnet),
     }
 
 
-async def _skipped_in_use(session: AsyncSession, subnet: Any) -> list[dict[str, Any]]:
+async def _skipped_in_use(session: AsyncSession, user: User, subnet: Any) -> list[dict[str, Any]]:
     """沒有 IP 記錄、但看得到在用而被跳過的位址（指示計的「未納管」）。要講出來：不說的話模型會以為系統
     沒有這份資料，又自己去 ping 一輪（使用者 11-02）。"""
     from app.services.unmanaged import for_subnet
-    rows = sorted(await for_subnet(session, subnet.id), key=lambda e: ipaddress.ip_address(e["ip"]))
+    limited = await visible_ids(session, user=user, object_type="subnet") is not None
+    rows = sorted(await for_subnet(session, subnet.id, limited=limited), key=lambda e: ipaddress.ip_address(e["ip"]))
     return [{k: e.get(k) for k in ("ip", "sources", "last_seen_at", "mac", "hostname")} for e in rows[:50]]
 
 
@@ -328,7 +329,7 @@ async def find_free_ips(
         "consecutive": consecutive,
         "found": len(ips),
         "ips": ips,
-        "skipped_in_use": await _skipped_in_use(session, subnet),
+        "skipped_in_use": await _skipped_in_use(session, user, subnet),
         "note": (
             "fewer free IPs than requested" if len(ips) < count and not consecutive
             else ("no consecutive run of that size" if consecutive and not ips else "ok")
@@ -920,10 +921,13 @@ async def list_racks(
     rows = (await session.execute(
         stmt.order_by(Rack.seq.asc().nulls_last(), Rack.name).limit(limit))).all()
     from app.services.rack import (
+        DESK_LEVELS,
         RACK_SLOTS,
+        desk_row_name,
         has_open_top,
         level_heights_mm,
         placeable_levels,
+        rack_defaults,
         uses_rack_units,
     )
     # 所有機櫃的裝置一次查完（以前一櫃一個 SQL，五百櫃就是五百次）
@@ -974,8 +978,11 @@ async def list_racks(
             "placeable_rows": placeable,
             "level_heights_mm": (
                 [int(x) for x in level_heights_mm(kind, rack.row_height_mm,
-                                                  rack.level_heights, int(rack.u_height or 0))]
+                                                  rack.level_heights, int(rack.u_height or 0), board_mm=rack.board_mm)]
                 if levels else None),
+            # 辦公桌：兩個位置用名字說，不是「第 1 層／第 2 層」；row_height_mm 是桌面離地高度
+            **({"row_names": {str(u): desk_row_name(kind, u) for u in range(1, DESK_LEVELS + 1)}, "leg_type": rack.leg_type or "fixed", "casters": bool(rack.casters),
+                "desk_height_mm": rack.row_height_mm or int(rack_defaults(kind)[1])} if kind == "desk" else {}),
             "location": loc_name, "device_count": len(devs),
             "reservations": [{"name": r.name, "u_position": r.u_position, "u_size": r.u_size, "rack_face": r.rack_face,
                               "expires_at": r.expires_at.isoformat() if r.expires_at else None} for r in resv],
@@ -1135,6 +1142,8 @@ async def list_devices(
     custs = await _name_map(session, Customer.name, [d.customer_id for d in rows])
     locs = await _name_map(session, Location.name, [d.location_id for d in rows])
     racks = await _name_map(session, Rack.name, [d.rack_id for d in rows])
+    kinds = await _name_map(session, Rack.kind, [d.rack_id for d in rows])
+    from app.services.rack import desk_row_name
     gids = {d.group_id for d in rows if d.group_id}
     groups = {g.id: g for g in (await session.execute(
         select(DeviceGroup).where(DeviceGroup.id.in_(gids)))).scalars().all()} if gids else {}   # bounded: ≤ limit
@@ -1160,6 +1169,7 @@ async def list_devices(
             "location": locs.get(d.location_id),
             "rack": racks.get(d.rack_id),
             "u_position": d.u_position, "u_size": d.u_size, "rack_face": d.rack_face,
+            **({"rack_row_name": desk_row_name("desk", d.u_position)} if kinds.get(d.rack_id) == "desk" else {}),
             # 同一列可以左右並排、也可以上下疊放：少了這四個欄位，同一層的兩台在
             # AI 眼裡是同一個位置（60 格網格，整列＝0/60）
             "rack_slot": d.rack_slot, "rack_slot_span": d.rack_slot_span,
@@ -1183,6 +1193,8 @@ async def _device_group(session: AsyncSession, dev: Device, vis_dev: set[uuid.UU
         return None
     members = [m for m in await members_of(session, g.id) if vis_dev is None or m.id in vis_dev]
     racks = await _name_map(session, Rack.name, [m.rack_id for m in members])
+    kinds = await _name_map(session, Rack.kind, [m.rack_id for m in members])
+    from app.services.rack import desk_row_name
     rep = next((m.name for m in members if m.id == g.representative_id), None)
     ips = (await session.execute(select(IPAddress.id, IPAddress.ip).where(IPAddress.device_group_id == g.id)
                                  .order_by(IPAddress.ip))).all()
@@ -1190,7 +1202,8 @@ async def _device_group(session: AsyncSession, dev: Device, vis_dev: set[uuid.UU
         "name": g.name, "kind": g.kind, "role": dev.group_role, "order": dev.group_order,
         "representative": rep,
         "members": [{"name": m.name, "role": m.group_role, "order": m.group_order, "rack": racks.get(m.rack_id),
-                     "u_position": m.u_position} for m in members],
+                     "u_position": m.u_position,
+                     **({"rack_row_name": desk_row_name("desk", m.u_position)} if kinds.get(m.rack_id) == "desk" else {})} for m in members],
         "shared_ips": [_host(ip) for iid, ip in ips if vis_ip is None or iid in vis_ip],
     }
 
@@ -1271,7 +1284,7 @@ async def get_device(
     if dev.rack_id:
         rk = await session.get(Rack, dev.rack_id)
         if rk is not None:
-            from app.services.rack import placeable_levels, uses_rack_units
+            from app.services.rack import desk_row_name, placeable_levels, uses_rack_units
             rk_loc = loc if (loc is not None and loc.id == rk.location_id) else (
                 await session.get(Location, rk.location_id) if rk.location_id else None)
             rack_info = {
@@ -1282,6 +1295,7 @@ async def get_device(
                 "uses_levels": not uses_rack_units(getattr(rk, "kind", None)),
                 "placeable_rows": placeable_levels(getattr(rk, "kind", None),
                                                    int(rk.u_height or 0)),
+                **({"row_name": desk_row_name(rk.kind, dev.u_position)} if rk.kind == "desk" else {}),
             }
     # 主要 IP 與虛實：與 REST 裝置詳細資料同一套判斷
     from app.api.v1.endpoints.devices import _resolve_device_ips
@@ -1295,30 +1309,49 @@ async def get_device(
     port_macs = [str(m) for (m,) in (await session.execute(
         select(DevicePort.mac_address).where(DevicePort.device_id == dev.id,
                                              DevicePort.mac_address.is_not(None)).limit(10))).all()]
-    virt_vm = await vm_match_for(session, ip=primary_ip, macs=port_macs or None)
+    from app.services.unmanaged import device_ip_is_enough
+    virt_vm = await vm_match_for(session, ip=primary_ip, macs=port_macs or None,
+                                 ip_clear=await device_ip_is_enough(session, user, dev.id, primary_ip), user=user, customer_id=dev.customer_id)
     if virt_vm:
         is_virtual = True
     # 電源埠 ↔ 插座（NetBox 風）
     pports = list((await session.execute(
         select(DevicePowerPort).where(DevicePowerPort.device_id == dev.id)
     )).scalars().all())
-    outlets = await _name_map(session, PowerOutlet.label, [pp.outlet_id for pp in pports])
-    power_ports = [{"name": pp.name, "max_watts": pp.max_watts, "outlet": outlets.get(pp.outlet_id)}
+    # 插座在哪台 PDU／UPS 上（接線圖的電力線）：只說「Outlet 5」答不出「插在哪」
+    plugged = {o.id: o for o in (await session.execute(select(PowerOutlet).where(
+        in_values(PowerOutlet.id, {pp.outlet_id for pp in pports if pp.outlet_id})))).scalars()} if any(pp.outlet_id for pp in pports) else {}
+    pdu_names = await _visible_device_names(session, user, [o.source_device_id for o in plugged.values()])
+    power_ports = [{"name": pp.name, "max_watts": pp.max_watts, "outlet": o.label if (o := plugged.get(pp.outlet_id)) else None,
+                    **({"on_device": pdu_names[o.source_device_id], "socket": o.model_outlet} if o and o.source_device_id in pdu_names else {})}
                    for pp in pports]
+    # 這台就是 PDU／UPS：它的插座供電給誰
+    fed = (await session.execute(
+        select(PowerOutlet.model_outlet, PowerOutlet.label, DevicePowerPort.device_id, DevicePowerPort.name)
+        .join(DevicePowerPort, DevicePowerPort.outlet_id == PowerOutlet.id)
+        .where(PowerOutlet.source_device_id == dev.id).order_by(PowerOutlet.model_outlet, PowerOutlet.label).limit(200))).all()
+    fed_names = await _visible_device_names(session, user, [r[2] for r in fed])
+    supplies = [{"socket": hole or label, "device": fed_names[did], "power_port": pn} for hole, label, did, pn in fed if did in fed_names]
     # 連接埠（裝置頁「連接埠」面板）：名稱、類型、MAC、說明、接到哪台的哪個埠（對端看不到就不給名稱）
     port_total = int(await session.scalar(
         select(func.count()).select_from(DevicePort).where(DevicePort.device_id == dev.id)) or 0)
     peer = DevicePort.__table__.alias("peer")
     port_rows = (await session.execute(
         select(DevicePort.name, DevicePort.type, DevicePort.mac_address, DevicePort.description,
-               peer.c.name, peer.c.device_id)
+               peer.c.name, peer.c.device_id, DevicePort.id)
         .outerjoin(peer, peer.c.id == DevicePort.peer_port_id)
         .where(DevicePort.device_id == dev.id)
         .order_by(DevicePort.position.asc().nulls_last(), DevicePort.name).limit(200))).all()
     peer_devs = await _visible_device_names(session, user, [r[5] for r in port_rows])
-    ports = [{"name": n, "type": t, "mac": m, "description": d,
-              "peer_device": peer_devs.get(pd), "peer_port": pn if pd in peer_devs else None}
-             for n, t, m, d, pn, pd in port_rows]
+    cabled = await _port_cables(session, user, [r[6] for r in port_rows])
+    # 空的欄位不列：48 埠的交換器光是一堆 null 就把模型的上下文吃掉一半
+    ports = [{"name": n, "type": t, **{k: v for k, v in (
+                  ("mac", m), ("description", d), ("peer_device", peer_devs.get(pd)),
+                  ("peer_port", pn if pd in peer_devs else None), ("cable", cabled.get(pid))) if v}}
+             for n, t, m, d, pn, pd, pid in port_rows]
+    # 空的孔直接給（收成範圍、放在前面）：連接埠清單很長會被截斷，模型就說「無法判斷哪些是空的」
+    from app.mcp.cabling_tools import free_ranges
+    unused = free_ranges([(n, t) for n, t, _m, _d, _pn, pd, pid in port_rows if pd in (None, dev.id) and pid not in cabled])      # 配線架正背面互相對接，不算接了線
     from app.services.device_cards import card_name, device_cards
     cards = [{"slot": b["label"], "card": card_name(b["card"]["card"]), **({"drives": b["card"]["card"]["drives"]} if b["card"]["card"]["drives"] else {}), "serial": b["card"]["serial"], "notes": b["card"]["notes"],
               "ports": [p["name"] for p in b["card"]["ports"]]} for b in (await device_cards(session, dev))["bays"] if b["card"]]
@@ -1332,7 +1365,7 @@ async def get_device(
         "id": str(dev.id), "name": dev.name, "type": dev.type, "type_source": dev.type_source,
         "fqdn": dev.fqdn, "primary_ip": primary_ip, "is_virtual": is_virtual, "virt_vm": virt_vm,
         "vendor": dev.vendor, "model": dev.model, "serial": dev.serial, **_lifecycle(dev),
-        "description": dev.description,
+        "description": dev.description, "free_ports": unused,
         "customer": cust.name if cust else None,
         "location": loc.name if loc else None,
         # 機櫃 U 位資訊（讓 AI 能判斷占位 / 剩餘空間）
@@ -1354,7 +1387,7 @@ async def get_device(
                 for o, cidr in ips],
         "vlans": [{"number": n, "name": nm} for n, nm in vlans],
         "ports": ports, "port_count": port_total, "ports_truncated": port_total > len(ports),
-        "power_ports": power_ports, "cards": cards,
+        "power_ports": power_ports, **({"supplies_power_to": supplies} if supplies else {}), "cards": cards,
         # 目前涵蓋這台裝置的維護（維護中不告警）
         "maintenance": await _maintenance(session, "device", dev.id),
         # 上面跑的 VM、接的電路、VPN 通道、向供應商租用（全域資料）
@@ -2182,13 +2215,10 @@ async def get_ip_history(
     # 重疊網段裡同一個位址可能是別的單位的機器（2026-10-07 稽核；規則同 unmanaged.for_subnet）
     arp_stmt = select(ARPEntry).where(ARPEntry.ip == ip)
     if vis is not None and ipa is not None:
-        others = await session.scalar(text("""
-            SELECT count(*) FROM subnets o, subnets s
-             WHERE s.id = :sid AND o.id <> s.id AND o.archived_at IS NULL
-               AND o.cidr >>= CAST(:ip AS inet) AND masklen(o.cidr) >= masklen(s.cidr)
-        """), {"sid": ipa.subnet_id, "ip": ip})
+        from app.services.unmanaged import sole_container
+        sole = await sole_container(session, ipa.subnet_id, ip)
         arp_stmt = arp_stmt.where(or_(ARPEntry.subnet_id == ipa.subnet_id,
-                                      and_(ARPEntry.subnet_id.is_(None), literal(not others))))
+                                      and_(ARPEntry.subnet_id.is_(None), literal(sole))))
     # 一個 MAC 一筆：誰回報過（哪台設備的 ARP 表、哪個介面）、幾個回報者、是否疑似讀壞或過期快取 ——
     # 以前一列一筆原始紀錄、最多 20 筆、沒有來源，看不出「這個 MAC 只有路由器看過一次」（2026-10-09 回饋）
     if can_see_global_evidence:
@@ -2230,9 +2260,11 @@ async def get_ip_history(
                            "hostname": o.hostname})
 
     # DHCP 觀測（掃描代理看到誰在回應 DHCP —— 非法 DHCP 調查用）
+    dh_stmt = select(DHCPSighting).where(DHCPSighting.server_ip == ip)
+    if vis is not None:            # 觀測有記在哪個子網路看到的：只給看得到的（網段重複時另一邊的不給）
+        dh_stmt = dh_stmt.where(in_values(DHCPSighting.subnet_id, vis))
     sightings = [] if not can_see_global_evidence else list((await session.execute(
-        select(DHCPSighting).where(DHCPSighting.server_ip == ip)
-        .order_by(DHCPSighting.last_seen_at.desc()).limit(5))).scalars().all())
+        dh_stmt.order_by(DHCPSighting.last_seen_at.desc()).limit(5))).scalars().all())
     if len(sightings) >= 5:
         truncated["dhcp_server_sighting"] = 5
     for d in sightings:
@@ -2370,7 +2402,7 @@ async def get_ip_detail(session: AsyncSession, *, user: User, ip: str) -> dict[s
         # RustDesk Server（開源版）：對應到這個 IP 的 RustDesk ID 與線上狀態（不帶連線網址）
         "rustdesk": await _rustdesk_brief(session, obj.id),
         # Kubernetes：哪個叢集的節點、哪個 Service／Pod 在用、哪些網域名稱指向它（同 IP 詳細頁的卡片）
-        "kubernetes": await _k8s_brief(session, obj.id),
+        "kubernetes": await _k8s_brief(session, obj.id, user),
         # OS 偵測（依來源優先序 scanner/librenms/wazuh 解析）+ 探測項目
         **_os,
         "effective_probes": await _effective_probes(session, sub, obj),
@@ -2484,7 +2516,7 @@ async def list_subnet_ips(
     extra: dict[str, Any] = {}
     if off == 0:
         # 看得到在用、但沒有記錄的位址（指示計的「未納管」，前 50 個）：問「這個網段哪些 IP 在用」時也算
-        extra["unmanaged"] = await _skipped_in_use(session, sub)
+        extra["unmanaged"] = await _skipped_in_use(session, user, sub)
     return {
         "subnet": str(sub.cidr),
         "count": len(rows),
@@ -3830,9 +3862,9 @@ async def list_vms(
     return {"scope": scope, "count": total, **_page_meta(total, len(out)), "vms": out}
 
 
-async def _k8s_brief(session: AsyncSession, ip_id: Any) -> dict[str, Any] | None:
+async def _k8s_brief(session: AsyncSession, ip_id: Any, user: User) -> dict[str, Any] | None:
     from app.services import k8s as k8s_svc
-    out = await k8s_svc.by_ip(session, ip_id)
+    out = await k8s_svc.by_ip(session, ip_id, user=user)
     return out if any(out.values()) else None
 
 
@@ -4141,12 +4173,46 @@ async def list_contacts(session: AsyncSession, *, user: User, limit: int = 200) 
     } for c in rows]}
 
 
-async def list_cables(session: AsyncSession, *, user: User, limit: int = 200) -> dict[str, Any]:
+async def _port_cables(session: AsyncSession, user: User, port_ids: list[Any]) -> dict[Any, dict[str, Any]]:
+    """連接埠 → 接在上面的纜線與另一端（另一端的裝置看不到就不給名稱）。只看對接欄位的話，
+    用纜線接的埠看起來像沒接，AI 就回答「沒有任何接線」（2027-01-01 實測）。"""
+    from app.models.physical import Cable, CableTermination, DevicePort
+    if not port_ids:
+        return {}
+    mine, far = CableTermination, CableTermination.__table__.alias("far")
+    fport = DevicePort.__table__.alias("fport")
+    rows = (await session.execute(
+        select(mine.object_id, Cable.label, Cable.status, far.c.object_type, far.c.object_id, far.c.port_label, fport.c.name, fport.c.device_id)
+        .join(Cable, Cable.id == mine.cable_id)
+        .outerjoin(far, and_(far.c.cable_id == mine.cable_id, far.c.id != mine.id))
+        .outerjoin(fport, and_(far.c.object_type == "device_port", fport.c.id == far.c.object_id))
+        .where(mine.object_type == "device_port", in_values(mine.object_id, port_ids),
+               Cable.status.in_(("connected", "planned"))))).all()
+    devs = await _visible_device_names(session, user, [r[7] or (r[4] if r[3] == "device" else None) for r in rows])
+    out: dict[Any, dict[str, Any]] = {}
+    for pid, label, status, kind, oid, end_name, pname, did in rows:
+        name = devs.get(did or (oid if kind == "device" else None))
+        out[pid] = {"label": label, "status": status, "to": " ".join(filter(None, [name, pname or end_name])) if name else None}
+    return out
+
+
+async def list_cables(session: AsyncSession, *, user: User, limit: int = 200, device: str | None = None) -> dict[str, Any]:
     """佈線 / 纜線清單：線標、類型、顏色、長度、狀態、說明，以及兩端接到哪台裝置的哪個埠。"""
-    from app.models.physical import Cable
-    total = await _count_rows(session, select(Cable))
+    from app.models.physical import Cable, CableTermination, DevicePort
+    stmt = select(Cable)
+    if text := str(device or "").strip():
+        devs = select(Device.id).where(Device.name.icontains(text, autoescape=True))
+        ports = select(DevicePort.id).where(DevicePort.device_id.in_(devs))
+        stmt = stmt.where(Cable.id.in_(select(CableTermination.cable_id).where(or_(
+            and_(CableTermination.object_type == "device_port", CableTermination.object_id.in_(ports)),
+            and_(CableTermination.object_type == "device", CableTermination.object_id.in_(devs))))))
+    total = await _count_rows(session, stmt)
+    if text and not total:                      # 把機櫃名稱當裝置查：回「0 條」會被說成「沒有接線」
+        from app.models.location import Rack
+        if await session.scalar(select(Rack.id).where(func.lower(Rack.name) == text.lower()).limit(1)):
+            raise IPAMToolError(f"{text} is a rack, not a device: call get_rack_wiring with racks (all racks in question at once)")
     rows = list((await session.execute(
-        select(Cable).order_by(Cable.created_at.desc()).limit(_clamp_limit(limit)))).scalars().all())
+        stmt.order_by(Cable.created_at.desc()).limit(_clamp_limit(limit)))).scalars().all())
     ends = await _cable_ends(session, [c.id for c in rows])
     return {"count": total, **_page_meta(total, len(rows)), "cables": [{
         "id": str(c.id), "label": c.label, "type": c.type, "color": c.color,
@@ -4290,7 +4356,8 @@ async def list_power(
         fstmt = fstmt.where(PowerFeed.rack_id == rid)
         pstmt = pstmt.where(PowerPanel.id.in_(select(PowerFeed.panel_id).where(PowerFeed.rack_id == rid)))
         # 插座掛在饋線上，或直接標在這個機櫃
-        in_rack = or_(PowerOutlet.feed_id.in_(rack_feeds), PowerOutlet.rack_id == rid)
+        in_rack = or_(PowerOutlet.feed_id.in_(rack_feeds), PowerOutlet.rack_id == rid,
+                      PowerOutlet.source_device_id.in_(select(Device.id).where(Device.rack_id == rid)))
         ostmt = ostmt.where(in_rack)
         ppstmt = ppstmt.where(or_(DevicePowerPort.outlet_id.in_(select(PowerOutlet.id).where(in_rack)),
                                   DevicePowerPort.device_id.in_(select(Device.id).where(Device.rack_id == rid))))
@@ -4318,7 +4385,8 @@ async def list_power(
     rack_names = await _names_for_ids(session, Rack, {f.rack_id for f in feeds} | {o.rack_id for o in outlets})
     dev_names = await _names_for_ids(session, Device, {pp.device_id for pp in pports}
                                    | {pp.device_id for lst in by_outlet.values() for pp in lst}
-                                   | {o.device_id for o in outlets})
+                                   | {o.device_id for o in outlets}
+                                   | {o.source_device_id for o in linked_outlets.values()})
     # 規劃電力（issue #54，交接包 physical-v1.2；畫面上的迴路表格、機櫃電力卡片是同一份計算）。
     # 總數由後端完整計算，不受這裡的 limit 影響；AI 不要自己從截斷的清單加總
     from app.services.power_scenario import preview_failure
@@ -4362,6 +4430,8 @@ async def list_power(
             "id": str(o.id), "label": o.label, "feed": feed_names.get(o.feed_id), "rack": rack_names.get(o.rack_id),
             "description": o.description,
             **({"device": dev_names.get(o.device_id)} if o.device_id else {}),
+            # 插座在哪台 PDU／UPS 的哪一孔
+            **({"on_device": dev_names.get(o.source_device_id), "socket": o.model_outlet} if o.source_device_id else {}),
             "power_ports": [{"device": dev_names.get(pp.device_id), "name": pp.name, "max_watts": pp.max_watts}
                             for pp in by_outlet.get(o.id, [])],
         } for o in outlets],
@@ -4369,6 +4439,8 @@ async def list_power(
             "device": dev_names.get(pp.device_id), "name": pp.name, "max_watts": pp.max_watts,
             "outlet": linked_outlets[pp.outlet_id].label if pp.outlet_id in linked_outlets else None,
             "feed": feed_names.get(linked_outlets[pp.outlet_id].feed_id) if pp.outlet_id in linked_outlets else None,
+            **({"on_device": dev_names.get(src), "socket": linked_outlets[pp.outlet_id].model_outlet}
+               if pp.outlet_id in linked_outlets and (src := linked_outlets[pp.outlet_id].source_device_id) else {}),
             "description": pp.description,
         } for pp in pports],
     }
@@ -5144,7 +5216,7 @@ async def list_connection_targets(
         # PVE 主控台要對應得到 Proxmox 的 VM/CT 才算可用（與 REST 的 novnc_available 相同）
         kept = []
         for ip in targets:
-            if ip.id in found.consoles and ip.novnc_enabled and (tgt := await resolve_pve_target(session, ip)) is not None:
+            if ip.id in found.consoles and ip.novnc_enabled and (tgt := await resolve_pve_target(session, ip, user=user)) is not None:
                 pve[ip.id] = tgt
                 kept.append(ip)
         targets = kept
@@ -5174,7 +5246,7 @@ async def list_connection_targets(
     items = []
     for ip in page:
         if ip.novnc_enabled and ip.id not in pve:
-            pve[ip.id] = await resolve_pve_target(session, ip)
+            pve[ip.id] = await resolve_pve_target(session, ip, user=user)
         sub = subs.get(ip.subnet_id)
         dev = devs.get(ip.device_id) if ip.device_id else None
         cust_id = ip.customer_id or (sub[2] if sub else None)
@@ -6285,18 +6357,18 @@ TOOLS: dict[str, dict[str, Any]] = {
     },
     "list_cables": {
         "fn": list_cables,
-        "description": "List cables (佈線：線標、類型、顏色、長度、狀態、說明、來源) with both ends resolved to device name and port name. For the full path through patch panels use cable_trace.",
-        "parameters": {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
+        "description": "List cables (佈線) with both ends as device and port name. For racks use get_rack_wiring; for the full path through patch panels cable_trace.",
+        "parameters": {"type": "object", "properties": {"device": {"type": "string", "description": "name contains"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "cable_trace": {
         "fn": cable_trace,
-        "description": "Trace one cable: label, type, color, length, status, description, which device/port each end connects to, and the multi-hop path end to end (following further cables and passing through patch panel front/rear ports). Provide cable_id.",
+        "description": "Trace one cable by cable_id: its fields, both ends, and the multi-hop path end to end (through further cables and patch panel front/rear ports).",
         "parameters": {"type": "object", "properties": {"cable_id": {"type": "string"}}, "required": ["cable_id"]},
     },
     "list_power": {
         "fn": list_power,
         "description": (
-            "Power: panels, feeds, outlets with the device power supplies plugged in, and device power ports. "
+            "Power: panels, feeds, outlets (on which PDU / UPS) and the device power supplies in them. "
             "rack_id for one rack. fail_feeds (ids or names) simulates those feeds losing power."),
         "parameters": {"type": "object", "properties": {"rack_id": {"type": "string"}, "fail_feeds": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
@@ -6347,12 +6419,18 @@ TOOLS.update(ISOINSIGHT_TOOLS)
 from app.mcp.ui_tools import UI_TOOLS  # noqa: E402
 
 TOOLS.update(UI_TOOLS)
+# 接線圖：看接線、規劃一批線、照規劃建立
+from app.mcp.cabling_tools import CABLING_TOOLS  # noqa: E402
+
+TOOLS.update(CABLING_TOOLS)
 
 MUTATING_TOOLS: frozenset[str] = frozenset({
     "allocate_ip", "update_ip", "create_subnet", "create_device",
     "approve_ip_request", "reject_ip_request",
     # IP 變更評估：建立計畫、開始分析、存 AI 草擬的待辦（都不改來源資料，但會寫入計畫）
     "impact_create_plan", "impact_start_run", "impact_accept_task_draft",
+    # 照規劃票建立纜線（plan_cabling 只試接、不寫入）
+    "apply_cabling",
 })
 
 
@@ -6379,7 +6457,7 @@ GLOBAL_READ_TOOLS: frozenset[str] = frozenset({
     # Kubernetes 的節點、佔用位址、集區、名稱（REST /k8s 的唯讀檢視是 require_global_read）
     "list_k8s",
     "list_arp", "list_fdb", "list_circuits", "list_domains", "list_providers", "list_asns",
-    "list_tenants", "list_contacts", "list_ssids", "list_cables", "cable_trace",
+    "list_tenants", "list_contacts", "list_ssids", "list_cables", "cable_trace", "get_rack_wiring",
     "list_power",
     # get_topology 不在這裡（2026-10-09）：與 REST /topology 相同，只被授權部分物件的帳號也看得到
     # 自己範圍內的那一塊（build_topology 的 scope_limited）
@@ -6423,6 +6501,8 @@ ADMIN_TOOLS: frozenset[str] = frozenset({
     "list_wazuh_agents", "wazuh_missing_agents", "list_ocs_computers",
     # RustDesk 整合頁（REST /rustdesk）只給 admin
     "list_rustdesk_peers", "list_rustdesk_audit",
+    # 規劃接線：只有管理員能建立纜線（REST POST /wiring/connect），規劃也只給管理員
+    "plan_cabling",
 })
 
 
@@ -6594,6 +6674,15 @@ async def allowed_tool_names(session: AsyncSession, user: User) -> set[str]:
     return allowed
 
 
+async def describe_action(user: User, name: str, args: dict[str, Any]) -> str:
+    """確認卡、結果與稽核用的說明。接線要列出真的會接哪幾條，內容取自伺服器存的規劃，不用模型的說法。"""
+    if name == "apply_cabling":
+        from app.mcp.cabling_tools import describe_ticket
+        if text := await describe_ticket(user, str((args or {}).get("ticket") or "")):
+            return text
+    return summarize_action(name, args)
+
+
 def summarize_action(name: str, args: dict[str, Any]) -> str:
     """給前端確認卡用的人類可讀摘要（繁中）。"""
     a = args or {}
@@ -6623,4 +6712,6 @@ def summarize_action(name: str, args: dict[str, Any]) -> str:
         return "開始一次 IP 變更評估的分析（唯讀）"
     if name == "impact_accept_task_draft":
         return f"把 {len(a.get('indices') or [])} 個 AI 草擬的待辦存進計畫"
+    if name == "apply_cabling":
+        return "照規劃建立一批纜線"
     return f"執行 {name}"

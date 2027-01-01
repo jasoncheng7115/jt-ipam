@@ -67,7 +67,7 @@ write_status() {
         # (jtipam) cannot measure them; System check's storage usage reads this line instead
         echo "total_bytes=$(du -sb "$BACKUP_DIR" 2>/dev/null | cut -f1)"
     } > "$STATUS_FILE.tmp"
-    chown jtipam:jtipam "$STATUS_FILE.tmp" 2>/dev/null || true
+    chgrp jtipam "$STATUS_FILE.tmp" 2>/dev/null || true
     chmod 0640 "$STATUS_FILE.tmp"
     mv -f "$STATUS_FILE.tmp" "$STATUS_FILE"
 }
@@ -112,8 +112,15 @@ PG_PORT="${POSTGRES_PORT:-5432}"
 DATE_STAMP="$(date +%F)"
 TARGET_DIR="$BACKUP_DIR/$DATE_STAMP"
 
-install -d -m 0700 -o jtipam -g jtipam "$BACKUP_DIR" 2>/dev/null || \
+# Owned by root: this script writes here as root, so nobody else may be able to replace a path in it
+# with a link. The jtipam group may list it and read last-run (System diagnostics).
+install -d -m 0750 -o root -g jtipam "$BACKUP_DIR" 2>/dev/null || \
   install -d -m 0700 "$BACKUP_DIR"
+if [[ -L "$TARGET_DIR" ]]; then
+    echo "FATAL: $TARGET_DIR is a symbolic link" | tee -a "$ERR_FILE" >&2
+    TARGET_DIR=""
+    exit 1
+fi
 install -d -m 0700 "$TARGET_DIR"
 
 echo "[$(date -Iseconds)] backup starting → $TARGET_DIR"
@@ -157,18 +164,49 @@ fi
 # ── 4. Encrypt (when a backup passphrase is set in the web UI) ──
 # exit 0 = encrypted (plain directory removed), 3 = no passphrase set (stay plain; the diagnostics
 # page warns), anything else = failure: keep the plain copy and fail this run so it is noticed.
+# The application (its code and packages belong to the service account) never runs as root: it gets the
+# packed backup on stdin and returns the encrypted one on stdout; root only reads and writes the files.
+as_app_owner() {
+    local owner home
+    owner="$(stat -c %U "$APP_DIR")"
+    if [[ $(id -u) -eq 0 && "$owner" != root && "$owner" != UNKNOWN ]]; then
+        # HOME must follow: with root's, the database driver looks in /root/.postgresql and is refused
+        home="$(getent passwd "$owner" | cut -d: -f6)"
+        setpriv --reuid="$owner" --regid="$(id -g "$owner")" --init-groups -- env HOME="${home:-/}" "$@"
+    else
+        "$@"
+    fi
+}
 if [[ -x "$APP_DIR/.venv/bin/python" ]]; then
+    ENC_FILE="$BACKUP_DIR/jt-ipam-${DATE_STAMP}.jtbak"
+    rm -f "$ENC_FILE.partial"
     set +e
-    ENC_OUT="$(cd "$APP_DIR" && PYTHONDONTWRITEBYTECODE=1 bash -c \
-        "set -a; source '$ENV_FILE'; set +a; exec .venv/bin/python -m app.cli.backup_encrypt '$TARGET_DIR'" 2>>"$ERR_FILE")"
+    ( umask 077; cd "$APP_DIR" && tar -C "$BACKUP_DIR" -cf - "$DATE_STAMP" | as_app_owner env PYTHONDONTWRITEBYTECODE=1 bash -c \
+        "set -a; source '$ENV_FILE'; set +a; exec .venv/bin/python -m app.cli.backup_encrypt --stdin '$DATE_STAMP'" \
+        > "$ENC_FILE.partial" 2>>"$ERR_FILE"
+      rc=("${PIPESTATUS[@]}")
+      # "no passphrase" ends before reading everything, so tar may have failed with a broken pipe: that is fine
+      [[ ${rc[1]} -eq 0 && ${rc[0]} -ne 0 ]] && exit 90
+      exit "${rc[1]}" )
     ENC_RC=$?
     set -e
+    # the plain copy is removed below: only when the encrypted one has really reached the disk
+    if [[ $ENC_RC -eq 0 ]] && ! sync "$ENC_FILE.partial" 2>>"$ERR_FILE"; then ENC_RC=91; fi
     if [[ $ENC_RC -eq 0 ]]; then
+        mv -f "$ENC_FILE.partial" "$ENC_FILE"
+        rm -rf "$TARGET_DIR"
         ENCRYPTED=1
         TARGET_DIR=""          # gone; nothing for the failure trap to clean up
-        echo "  encrypted: ${ENC_OUT#encrypted	}"
+        echo "  encrypted: $ENC_FILE"
+    else
+        rm -f "$ENC_FILE.partial"
+    fi
+    if [[ $ENC_RC -eq 0 ]]; then
+        :
     elif [[ $ENC_RC -ne 3 ]]; then
-        echo "backup encryption failed (exit $ENC_RC); the plain copy was kept" | tee -a "$ERR_FILE" >&2
+        # say why: the last line that is not tar complaining about the closed pipe
+        ENC_WHY="$(grep -v "^tar: " "$ERR_FILE" | tail -n 1 | cut -c1-200)"
+        echo "backup encryption failed (exit $ENC_RC${ENC_WHY:+: $ENC_WHY}); the plain copy was kept" | tee -a "$ERR_FILE" >&2
         exit 1
     fi
 fi

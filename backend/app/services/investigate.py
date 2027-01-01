@@ -150,6 +150,23 @@ class _Ctx:
         return str(self.ipa.mac) if self.ipa.mac else None
 
 
+    _sole: bool | None = None
+
+    async def customer_id(self) -> Any:
+        from app.services.unmanaged import owner_of
+        return await owner_of(self.session, self.ipa.subnet_id, self.ipa.customer_id)
+
+    async def ip_is_enough(self) -> bool:
+        """外部系統的資料只靠 IP 對到這個位址時，可不可以給：各單位的網段可以重複，只被授權部分子網路的帳號
+        要這個子網路是唯一裝得下這個 IP 的最細一層，否則可能是別人那台的資料。"""
+        if not self.restricted:
+            return True
+        if self._sole is None:
+            from app.services.unmanaged import sole_container
+            self._sole = bool(await sole_container(self.session, self.ipa.subnet_id, self.ip))
+        return self._sole
+
+
 Section = Callable[[_Ctx], Awaitable[Any]]
 
 
@@ -214,9 +231,17 @@ async def _sec_wazuh(c: _Ctx) -> dict[str, Any] | None:
 async def _sec_librenms(c: _Ctx) -> dict[str, Any] | None:
     """以前只認裝置關聯：IP 沒掛裝置時，LibreNMS 明明在監控它（primary_ip 就是它），調查卻說沒有。"""
     from app.models.librenms import LibreNMSDevice
-    conds = [LibreNMSDevice.primary_ip == c.ip]
+    conds = []
+    if await c.ip_is_enough():
+        by_ip = LibreNMSDevice.primary_ip == c.ip
+        if c.restricted:       # 已經關聯到另一台裝置的，不是這個位址的資料
+            by_ip = and_(by_ip, or_(LibreNMSDevice.jt_ipam_device_id.is_(None),
+                                    LibreNMSDevice.jt_ipam_device_id == c.ipa.device_id))
+        conds.append(by_ip)
     if c.ipa.device_id:
         conds.append(LibreNMSDevice.jt_ipam_device_id == c.ipa.device_id)
+    if not conds:
+        return None
     rows = (await c.session.execute(select(LibreNMSDevice).where(or_(*conds)).limit(5))).scalars().all()
     if not rows:
         return None
@@ -237,7 +262,8 @@ async def _sec_zabbix(c: _Ctx) -> list[dict[str, Any]] | None:
         .join(ZabbixInstance, ZabbixInstance.id == ZabbixHost.instance_id)
         # 依位址比對時，已經對到別筆記錄（重疊網段的另一個）的不算
         .where(or_(ZabbixHost.jt_ipam_address_id == c.ipa.id,
-                   and_(ZabbixHost.ip == c.ip, ZabbixHost.jt_ipam_address_id.is_(None))))
+                   and_(ZabbixHost.ip == c.ip, ZabbixHost.jt_ipam_address_id.is_(None),
+                        literal(await c.ip_is_enough()))))
         .order_by(ZabbixHost.last_seen_at.desc().nulls_last()).limit(5)
     )).all()
     return [_compact({
@@ -252,7 +278,8 @@ async def _sec_checkmk(c: _Ctx) -> list[dict[str, Any]] | None:
         select(CheckmkHost, CheckmkInstance.name)
         .join(CheckmkInstance, CheckmkInstance.id == CheckmkHost.instance_id)
         .where(or_(CheckmkHost.jt_ipam_address_id == c.ipa.id,
-                   and_(CheckmkHost.ip == c.ip, CheckmkHost.jt_ipam_address_id.is_(None))))
+                   and_(CheckmkHost.ip == c.ip, CheckmkHost.jt_ipam_address_id.is_(None),
+                        literal(await c.ip_is_enough()))))
         .order_by(CheckmkHost.last_seen_at.desc().nulls_last()).limit(5)
     )).all()
     return [_compact({
@@ -265,22 +292,23 @@ async def _sec_k8s(c: _Ctx) -> list[dict[str, Any]] | None:
     """Kubernetes：這個位址是哪個叢集的節點、哪個 Service／Pod 在用、哪些網域名稱指向它。"""
     from app.models.k8s import K8sCluster, K8sHostname, K8sNode, K8sServiceIP
     out: list[dict[str, Any]] = []
+    sole = literal(await c.ip_is_enough())          # 沒對應到 IP 記錄的，網段重複時可能是別的單位的叢集
     for n, cname in (await c.session.execute(
             select(K8sNode, K8sCluster.name).join(K8sCluster, K8sCluster.id == K8sNode.cluster_id)
             .where(or_(K8sNode.jt_ipam_address_id == c.ipa.id,
-                       and_(K8sNode.ip == c.ip, K8sNode.jt_ipam_address_id.is_(None)))).limit(5))).all():
+                       and_(K8sNode.ip == c.ip, K8sNode.jt_ipam_address_id.is_(None), sole))).limit(5))).all():
         out.append(_compact({"kind": "node", "cluster": cname, "name": n.name, "roles": n.roles, "ready": n.ready,
                              "kubelet_version": n.kubelet_version, "last_seen_at": _dt(n.synced_at)}))
     for s, cname in (await c.session.execute(
             select(K8sServiceIP, K8sCluster.name).join(K8sCluster, K8sCluster.id == K8sServiceIP.cluster_id)
             .where(or_(K8sServiceIP.jt_ipam_address_id == c.ipa.id,
-                       and_(K8sServiceIP.ip == c.ip, K8sServiceIP.jt_ipam_address_id.is_(None)))).limit(10))).all():
+                       and_(K8sServiceIP.ip == c.ip, K8sServiceIP.jt_ipam_address_id.is_(None), sole))).limit(10))).all():
         out.append(_compact({"kind": s.kind, "cluster": cname, "name": f"{s.namespace}/{s.name}",
                              "last_seen_at": _dt(s.synced_at)}))
     for h, cname in (await c.session.execute(
             select(K8sHostname, K8sCluster.name).join(K8sCluster, K8sCluster.id == K8sHostname.cluster_id)
             .where(or_(K8sHostname.jt_ipam_address_id == c.ipa.id,
-                       and_(K8sHostname.ip == c.ip, K8sHostname.jt_ipam_address_id.is_(None))))
+                       and_(K8sHostname.ip == c.ip, K8sHostname.jt_ipam_address_id.is_(None), sole)))
             .order_by(K8sHostname.host).limit(10))).all():
         out.append(_compact({"kind": h.kind, "cluster": cname, "name": f"{h.namespace}/{h.name}", "host": h.host,
                              "last_seen_at": _dt(h.synced_at)}))
@@ -334,7 +362,8 @@ async def _sec_identity(c: _Ctx) -> dict[str, Any] | None:
     from app.services.mac_history import is_random_mac
 
     ipa = c.ipa
-    facts = await ipam_facts(c.session, ipa)
+    facts = await ipam_facts(c.session, ipa, by_ip=await c.ip_is_enough(), limited=c.restricted, user=c.user,
+                             customer_id=await c.customer_id())
     kind, reason = resolve_kind(ipa.device_kind, facts, os_family=ipa.os_family)
     random = is_random_mac(c.mac) if c.mac else None
     out = _compact({
@@ -417,7 +446,8 @@ async def _sec_virtualization(c: _Ctx) -> dict[str, Any] | None:
     from app.models.virt import VirtCluster, VirtualMachine, VMInterface
     from app.services.fw_lookup import vm_match_for
 
-    m = await vm_match_for(c.session, ip=c.ip, macs=[c.mac] if c.mac else None)
+    m = await vm_match_for(c.session, ip=c.ip, ip_clear=await c.ip_is_enough(), macs=[c.mac] if c.mac else None, user=c.user,
+                           customer_id=await c.customer_id())   # 同 IP 詳細資料
     if m is not None:
         return _compact(m)
     vm = (await c.session.execute(

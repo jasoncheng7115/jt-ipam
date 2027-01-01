@@ -47,6 +47,49 @@ $TASK_NAME = "jt-ipam-cert-agent"
 
 function Write-Step { param([string] $Message) Write-Host "==> $Message" -ForegroundColor Cyan }
 
+function Test-TrustedOwner {
+    <# SYSTEM, Administrators, TrustedInstaller, the account running this installer, or a member of Administrators. #>
+    param([string] $Path)
+    $sid = (Get-Acl -LiteralPath $Path).GetOwner([Security.Principal.SecurityIdentifier]).Value
+    $ok = @("S-1-5-18", "S-1-5-32-544", "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464",
+        [Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
+    if ($ok -contains $sid) { return $true }
+    try { return @(Get-LocalGroupMember -SID "S-1-5-32-544" -ErrorAction Stop | ForEach-Object { $_.SID.Value }) -contains $sid }
+    catch { return $false }
+}
+
+function Protect-DataDir {
+    <# Any user may create folders under C:\ProgramData, and files in folders created there. The scheduled task reads this
+       folder as SYSTEM (the config names commands to run), so it must not come from, or stay writable by, an ordinary user. #>
+    foreach ($p in @($DATA_DIR) + @(Get-ChildItem -LiteralPath $DATA_DIR -Force | ForEach-Object { $_.FullName })) {
+        $item = Get-Item -LiteralPath $p -Force
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not (Test-TrustedOwner -Path $p)) {
+            throw "$p was not created by an administrator. Check what it contains, delete $DATA_DIR and run this installer again."
+        }
+    }
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.SetOwner((New-Object Security.Principal.SecurityIdentifier "S-1-5-32-544"))
+    foreach ($sid in @("S-1-5-18", "S-1-5-32-544")) {
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier $sid), "FullControl", "ContainerInherit,ObjectInherit", "None", "Allow")))
+    }
+    Set-Acl -LiteralPath $DATA_DIR -AclObject $acl
+}
+
+# The config holds the agent key: only SYSTEM and Administrators may read it.
+function Protect-Config {
+    # Well-known SIDs rather than names, which are localized on non-English Windows.
+    $acl = Get-Acl -LiteralPath $CONFIG_PATH
+    $acl.SetAccessRuleProtection($true, $false)   # stop inheriting; drop inherited entries
+    foreach ($rule in @($acl.Access)) { $null = $acl.RemoveAccessRule($rule) }
+    foreach ($sid in @("S-1-5-18", "S-1-5-32-544")) {   # SYSTEM, Administrators
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier $sid), "FullControl", "Allow")))
+    }
+    Set-Acl -LiteralPath $CONFIG_PATH -AclObject $acl
+}
+
 function Invoke-Native {
     <# $ErrorActionPreference = "Stop" plus `2>&1` on a native command makes anything the
        command writes to stderr a *terminating* error in Windows PowerShell 5.1 -- so
@@ -140,9 +183,13 @@ Write-Step "Creating directories"
 foreach ($d in @($INSTALL_DIR, $DATA_DIR)) {
     if (-not (Test-Path -LiteralPath $d)) { $null = New-Item -ItemType Directory -Path $d -Force }
 }
+Protect-DataDir
 
 Write-Step "Downloading agent from $Server"
-$resp = Invoke-WebRequest -Uri "$Server/api/v1/cert-agents/agent.ps1" -UseBasicParsing -TimeoutSec 30
+# What comes back runs as SYSTEM: over https, never follow a redirect to another place
+$noRedirect = @{}; if ($Server -like "https:*") { $noRedirect = @{ MaximumRedirection = 0 } }
+$resp = Invoke-WebRequest -Uri "$Server/api/v1/cert-agents/agent.ps1" -UseBasicParsing -TimeoutSec 30 @noRedirect
+if ([int]$resp.StatusCode -ge 300) { throw "$Server answered with a redirect; use the address it points to" }
 [IO.File]::WriteAllBytes($AGENT_PATH, $resp.RawContentStream.ToArray())
 
 if (Test-Path -LiteralPath $CONFIG_PATH) {
@@ -191,20 +238,15 @@ REMOVE_OLD_CERT=false
 #   DEPLOY_3_KEY=C:\apps\ssl\site.key
 #   DEPLOY_3_RELOAD=powershell -Command "Restart-Service MyApp"
 "@
+    # private before the key goes in, not after
+    Set-Content -LiteralPath $CONFIG_PATH -Value "" -Encoding UTF8
+    Protect-Config
     Set-Content -LiteralPath $CONFIG_PATH -Value $config -Encoding UTF8
     Remove-Item -LiteralPath (Join-Path $DATA_DIR "trust") -Force -ErrorAction SilentlyContinue
 }
 
 Write-Step "Restricting permissions on the config (it holds the agent key)"
-# Well-known SIDs rather than names, which are localized on non-English Windows.
-$acl = Get-Acl -LiteralPath $CONFIG_PATH
-$acl.SetAccessRuleProtection($true, $false)   # stop inheriting; drop inherited entries
-foreach ($rule in @($acl.Access)) { $null = $acl.RemoveAccessRule($rule) }
-foreach ($sid in @("S-1-5-18", "S-1-5-32-544")) {   # SYSTEM, Administrators
-    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
-        (New-Object Security.Principal.SecurityIdentifier $sid), "FullControl", "Allow")))
-}
-Set-Acl -LiteralPath $CONFIG_PATH -AclObject $acl
+Protect-Config
 
 Write-Step "Registering the daily scheduled task ($Time)"
 # Register-ScheduledTask rather than schtasks.exe: schtasks takes the whole command as a

@@ -88,8 +88,10 @@ def expand_targets(raw: str | list[str]) -> list[str]:
                 net = ipaddress.ip_network(p, strict=False)
             except ValueError as exc:
                 raise NetDiagError(f"不是有效的網段：{p}", code="nd_bad_cidr", value=p) from exc
-            hosts = list(net.hosts()) or [net.network_address]
-            if len(out) + len(hosts) > MAX_TARGETS:
+            # 先看數量再展開：大網段（尤其 IPv6）一展開就把記憶體用完。+2＝網段與廣播位址，hosts() 不含
+            big = net.num_addresses > MAX_TARGETS + 2
+            hosts = [] if big else list(net.hosts()) or [net.network_address]
+            if big or len(out) + len(hosts) > MAX_TARGETS:
                 raise NetDiagError(
                     f"{p} 展開後超過上限（最多 {MAX_TARGETS} 個目標）",
                     code="nd_cidr_too_big", value=p, max=MAX_TARGETS,
@@ -1231,12 +1233,14 @@ async def http_check(url: str, *, timeout: float = 10.0, max_redirects: int = 5,
     current = url
     t0 = time.monotonic()
     try:
-        async with guarded_client(timeout=timeout, verify=verify_tls, http2=False,
-                                  check=_diag_check) as client:
+        # 只要狀態與標頭：內容不下載（對方可以回一份沒有盡頭的）；整條轉址鏈共用一個期限
+        async with asyncio.timeout(timeout * 2), guarded_client(timeout=timeout, verify=verify_tls, http2=False,
+                                                                check=_diag_check) as client:
             for _ in range(max_redirects + 1):
                 # 每一跳都先檢查目標（轉址可以把人帶去本機或雲端中繼資料位址）
                 await _assert_diag_http_target(current)
-                r = await client.get(current)
+                async with client.stream("GET", current) as r:
+                    pass
                 if r.is_redirect and r.headers.get("location"):
                     res.redirects.append(HttpHop(url=current, status=r.status_code,
                                                  location=r.headers["location"]))

@@ -45,7 +45,7 @@ async def exposure_path(
 ) -> dict[str, Any]:
     ip = await _ip_or_404(session, user, address_id, "read")
     level = await get_object_permission(session, user=user, object_type="subnet", object_id=ip.subnet_id)
-    return {"paths": await build_paths(session, ip), "manual_hops": await manual_hops(session, ip.id),
+    return {"paths": await build_paths(session, user, ip), "manual_hops": await manual_hops(session, ip.id),
             "can_edit": has_permission(level, "write")}
 
 

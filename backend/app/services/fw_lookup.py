@@ -481,7 +481,6 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
     from app.models.nat import NATTranslation
     from app.models.pfsense import PfSenseFirewall
     from app.models.subnet import Subnet
-    from app.models.wazuh import WazuhAgent
     from app.services.public_dns import attach_to_surface, nat_public_side, port_aliases
 
     items: list[dict[str, Any]] = []
@@ -507,11 +506,9 @@ async def attack_surface(session: AsyncSession, *, limit: int | None = 500,
             return {"registered": False}
         sub = await session.get(Subnet, ipa.subnet_id)
         cust = (await session.get(Customer, sub.customer_id)) if (sub and sub.customer_id) else None
-        wa = (await session.execute(
-            select(WazuhAgent).where(WazuhAgent.ip == str(ipa.ip)).limit(1))).scalars().first()
-        from app.services.wazuh import agent_represents_ip
-        if wa is not None and not agent_represents_ip(wa, ipa):
-            wa = None      # 舊登記：位址已經換了設備或 agent 早已失聯（2026-10-12）
+        from app.services.wazuh import agent_represents_ip, agents_for_address
+        # 舊登記（位址已經換了設備或 agent 早已失聯）不算（2026-10-12）
+        wa = next((a for a in await agents_for_address(session, ipa) if agent_represents_ip(a, ipa)), None)
         return {
             "registered": True, "ip": str(ipa.ip), "ip_id": str(ipa.id),
             "hostname": ipa.hostname, "status": ipa.effective_status,
@@ -739,12 +736,14 @@ async def is_virtual_guest(session: AsyncSession, ip: str | None, mac: str | Non
 PROXMOX_GUEST_OUI = "bc:24:11:"
 
 
-async def virtual_guest_kind(session: AsyncSession, ip: str | None, mac: str | None = None) -> str | None:
+async def virtual_guest_kind(session: AsyncSession, ip: str | None, mac: str | None = None, *,
+                             user: Any = None, customer_id: Any = None, ip_clear: bool = True) -> str | None:
     """"ct"（LXC 容器）、"vm"（KVM 虛擬機或其他平台的虛擬機）或 None（不知道，不代表實體機）。
 
     容器一定是 Linux；虛擬機可能是防火牆、Windows（同一個網段裡就有好幾台），判讀時要分開。網卡是 Proxmox 指派的
     MAC（bc:24:11）時，就算盤點沒對到也是 PVE 上的虛擬機或容器（192.0.2.82 的 TrueNAS 虛擬機，對抗式驗證 2026-10-05）。"""
-    m = await vm_match_for(session, ip=ip, macs=[mac] if mac else None) if (ip or mac) else None
+    m = await vm_match_for(session, ip=ip, macs=[mac] if mac else None, user=user, customer_id=customer_id,
+                           ip_clear=ip_clear) if (ip or mac) else None
     if m is not None:
         return "ct" if m.get("kind") == "ct" else "vm"
     if mac and str(mac).lower().startswith(PROXMOX_GUEST_OUI):
@@ -764,8 +763,15 @@ async def vm_mac_conflict(session: AsyncSession, vm_id: Any, mac: Any) -> bool:
 
 
 async def vm_match_for(session: AsyncSession, *, ip: str | None = None,
-                       macs: list[str] | None = None) -> dict[str, Any] | None:
+                       macs: list[str] | None = None, user: Any = None,
+                       customer_id: Any = None, ip_clear: bool = True) -> dict[str, Any] | None:
     """這個 IP／這些 MAC 是不是虛擬化平台回報的某台 VM。
+
+    `user`、`customer_id`：把結果給使用者看的地方要帶（`customer_id`＝這個 IP 或裝置所屬的單位）。各單位的網段可以重複，
+    只靠 IP 會對到別的單位的 VM：兩邊的單位都有設定且不同就不算；叢集有單位、這邊沒有時，只有看得到那個叢集的人才給。
+
+    `ip_clear=False`：這個 IP 分不出是哪一段網路的（見 unmanaged.ip_is_enough）。只靠 IP 對到的 VM，要它的叢集就是這個單位的、
+    或這個人看得到那個叢集才算；MAC 對到的不受影響。
 
     對應鏈：VMInterface.primary_ip == ip，或 VMInterface.mac ∈ macs。
     比對得到才回 {vm, cluster, platform}；比對不到回 None ——
@@ -787,6 +793,20 @@ async def vm_match_for(session: AsyncSession, *, ip: str | None = None,
         select(VMInterface, VirtualMachine)
         .join(VirtualMachine, VMInterface.vm_id == VirtualMachine.id)
         .where(or_(*conds)).limit(8))).all()
+    if rows and (user is not None or customer_id is not None or not ip_clear):
+        from app.core.sqlin import in_values
+        owners = dict((await session.execute(select(VirtCluster.id, VirtCluster.customer_id).where(
+            in_values(VirtCluster.id, {r[1].cluster_id for r in rows})))).tuples().all())
+        seen = None
+        if (customer_id is None and any(owners.values())) or (not ip_clear and user is not None):
+            from app.services.permission import virt_scope
+            seen = await virt_scope(session, user)
+        rows = [r for r in rows if (o := owners.get(r[1].cluster_id)) is None or o == customer_id
+                or (customer_id is None and (seen is None or r[1].cluster_id in seen))]
+        if not ip_clear:
+            rows = [r for r in rows if (r[0].mac and str(r[0].mac).lower() in want)
+                    or (customer_id is not None and owners.get(r[1].cluster_id) == customer_id)
+                    or (user is not None and (seen is None or r[1].cluster_id in seen))]
     # 只有 IP 對到、而兩邊的 MAC 都知道卻不同 → DHCP 位址換了主人，不是這台 VM（2026-10-05 iPhone 被標成
     # vm-lab-02 虛擬機）。MAC 對到的優先
     row = next((r for r in rows if r[0].mac and str(r[0].mac).lower() in want), None) or next(

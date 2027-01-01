@@ -640,6 +640,10 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 # 已自行 git pull、不想再拉：  sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
+> **網路有管制的站台**：升級需要對外 HTTPS 連到 `github.com`、`pypi.org`、`files.pythonhosted.org`。網頁介面的套件來自
+> `registry.npmjs.org`；不開放也可以，會改用 `release-assets.githubusercontent.com` 上同一版建置好的檔案，或用
+> `--frontend-tarball` 指定手上的檔案。走代理時執行 `sudo HTTPS_PROXY=http://<代理>:<埠> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade`。
+
 等同的手動步驟（需要時逐步執行）：
 
 ```bash

@@ -20,7 +20,7 @@ from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin
+from app.api.v1.dependencies import CurrentUser, no_readonly_reveal, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.ui_error import ui_detail
@@ -366,7 +366,7 @@ async def get_graylog_dsv_ep(
     return _out(await get_graylog_dsv(session))
 
 
-@admin_router.get("/graylog-dsv/token")
+@admin_router.get("/graylog-dsv/token", dependencies=[Depends(no_readonly_reveal)])
 async def reveal_graylog_dsv_token(
     user: CurrentUser,
     request: Request,

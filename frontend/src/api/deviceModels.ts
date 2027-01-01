@@ -6,7 +6,7 @@ import { LONG_OP_TIMEOUT_MS } from "@/api/integrations";
 export interface ModelPort { name: string; type: string; media?: string | null; label?: string | null; rear?: string | null }
 export interface ModelPower { name: string; media?: string | null; label?: string | null; max_w?: number | null }
 /** 插槽。`key` 在一個型號裡不重複，`position` 是連接埠名稱範本 {module} 的值，`height` 是全高 fh、半高 lp */
-export interface ModelBay { key: string; name: string; kind: "pcie" | "ocp" | "boss" | "uplink" | "od" | "fd" | "psu" | "other"; position?: string; side?: "front" | "rear"; height?: "fh" | "lp" }
+export interface ModelBay { key: string; name: string; kind: "pcie" | "ocp" | "boss" | "uplink" | "od" | "fd" | "mb" | "psu" | "other"; position?: string; side?: "front" | "rear"; height?: "fh" | "lp" }
 /** shape（非機架式的外形）、blades（刀鋒槽數）只用來畫圖。bays 以前只存名稱 */
 export interface ModelComponents { ports: ModelPort[]; power: ModelPower[]; outlets: ModelPower[]; shape?: string | null; bays?: (string | ModelBay)[] | null; blades?: number | null;
   /** 整台的規劃用電與來源：spec＝原廠寫的最大耗電、psu＝用電源額定估的 */

@@ -162,6 +162,8 @@ _PER_OBJECT_TOOLS = frozenset({
     # IP 變更評估：計畫依根目標的可見性、結果依 Viewer 逐筆過濾（services/change_impact/access.py）
     "impact_list_plans", "impact_get_run", "impact_list_findings", "impact_get_evidence",
     "impact_prepare_scenario", "impact_create_plan", "impact_start_run", "impact_accept_task_draft",
+    # 接線：MUTATING_TOOLS（限管理員），票只有規劃的那個人能用
+    "apply_cabling",
 })
 # 純計算 / 外部查詢，不碰本站資料 → 不需要可見範圍
 _STATELESS_TOOLS = frozenset({

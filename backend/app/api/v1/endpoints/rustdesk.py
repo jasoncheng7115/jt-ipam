@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.api.v1.dependencies import CurrentUser, require_admin
+from app.api.v1.dependencies import CurrentUser, no_readonly_reveal, require_admin
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.sqlin import in_values
@@ -170,7 +170,7 @@ async def rotate_agent_key(
     return RustDeskServerCreated(**_read(inst).model_dump(), agent_key=raw)
 
 
-@router.get("/servers/{server_id}/agent-key")
+@router.get("/servers/{server_id}/agent-key", dependencies=[Depends(no_readonly_reveal)])
 async def get_agent_key(
     server_id: uuid.UUID, user: CurrentUser, request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],

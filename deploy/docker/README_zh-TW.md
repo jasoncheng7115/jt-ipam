@@ -135,10 +135,11 @@ docker compose down -v             # 停止並刪除資料（⚠️ 連 DB 一�
 
 ## 備份
 
-資料都在 `pgdata` volume，備份範例：
+資料庫在 `pgdata` volume，上傳的檔案（平面圖）在 `appdata`，兩個都要備份：
 
 ```bash
 docker compose exec -T postgres pg_dump -U jt_ipam jt_ipam | gzip > jt-ipam-$(date +%F).sql.gz
+docker compose exec -T backend tar cz -C /var/lib/jt-ipam . > jt-ipam-files-$(date +%F).tar.gz
 ```
 
 ## 與 systemd 版的差異 / 注意事項
@@ -147,4 +148,5 @@ docker compose exec -T postgres pg_dump -U jt_ipam jt_ipam | gzip > jt-ipam-$(da
 - 未包含 Graylog DSV 的明文 8088 埠（容器內建議直接用 HTTPS 那條 DSV 網址）。
 - GeoIP / OUI 等排程更新未內建，需要可自行加 cron 或另跑。
 - 強制 HTTPS：app 會送 Secure cookie、公開 URL 為 https，請勿改成純 http 對外。
-- 後端與同步容器以非特權帳號 `jtipam`（uid 10001）執行，只擁有 `/var/lib/jt-ipam`。若要把它掛成 volume，請讓 uid 10001 可以寫入。
+- 後端與同步容器以非特權帳號 `jtipam`（uid 10001）執行，只擁有 `/var/lib/jt-ipam`（`appdata` volume）。若要改掛別的位置，請讓 uid 10001 可以寫入。
+- **從 1.0.43 或更舊的版本更新**：上傳的平面圖原本放在後端容器裡面。第一次更新前先存出來：`docker compose cp backend:/var/lib/jt-ipam/uploads ./uploads-before-update`，更新後再放回去：`docker compose cp ./uploads-before-update/. backend:/var/lib/jt-ipam/uploads`，以及 `docker compose exec -u 0 backend chown -R 10001:10001 /var/lib/jt-ipam/uploads`。

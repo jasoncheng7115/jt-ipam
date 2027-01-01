@@ -37,7 +37,7 @@ const LIGHT: FloorTheme = {
   select: "#2563eb", guide: "#db2777", bad: "#dc3c3d", warn: "#fbb315", good: "#8fd3a6", unknown: "#d7dce4",
   ramp: ["#cce3fd", "#9dc8f7", "#6aabf1", "#2370cd", "#0f4a96"],
   kinds: { rack: "#9dc8f7", industrial: "#f6b48d", lackrack: "#7fdcc7", shelf: "#f8d27f", wire_shelf: "#f4b6d0",
-           angle_shelf: "#8ecb99", wood_shelf: "#b9abf2", kallax: "#f3a5a5" },
+           angle_shelf: "#8ecb99", wood_shelf: "#b9abf2", kallax: "#f3a5a5", desk: "#d3bd95" },
   object: {
     door: { fill: "#ffffff", stroke: "#64748b" }, wall: { fill: "#94a3b8", stroke: "#64748b" }, column: { fill: "#cbd5e1", stroke: "#64748b" },
     cooling: { fill: "#e0f2fe", stroke: "#0284c7" }, panel: { fill: "#fef3c7", stroke: "#b45309" }, ups: { fill: "#fef3c7", stroke: "#b45309" },
@@ -53,7 +53,7 @@ const DARK: FloorTheme = {
   select: "#60a5fa", guide: "#f472b6", bad: "#c93a3e", warn: "#d99a10", good: "#1f7a4d", unknown: "#35445a",
   ramp: ["#0f4a96", "#2370cd", "#338ced", "#6aabf1", "#b6d5f8"],
   kinds: { rack: "#1f5fa8", industrial: "#a5501f", lackrack: "#0c7f6c", shelf: "#94680a", wire_shelf: "#a13c67",
-           angle_shelf: "#1c7a35", wood_shelf: "#5b4bb0", kallax: "#a34348" },
+           angle_shelf: "#1c7a35", wood_shelf: "#5b4bb0", kallax: "#a34348", desk: "#6d5a38" },
   object: {
     door: { fill: "#111c2b", stroke: "#93a4bd" }, wall: { fill: "#5b6d87", stroke: "#93a4bd" }, column: { fill: "#3b4c66", stroke: "#93a4bd" },
     cooling: { fill: "#0c3248", stroke: "#38bdf8" }, panel: { fill: "#3c2f10", stroke: "#fbbf24" }, ups: { fill: "#3c2f10", stroke: "#fbbf24" },
@@ -89,7 +89,7 @@ export function powerBins(max: number): number[] {
   return Array.from({ length: Math.ceil(max / step) }, (_, i) => step * (i + 1));
 }
 
-const KINDS = ["rack", "industrial", "lackrack", "shelf", "wire_shelf", "angle_shelf", "wood_shelf", "kallax"];
+const KINDS = ["rack", "industrial", "lackrack", "shelf", "wire_shelf", "angle_shelf", "wood_shelf", "kallax", "desk"];
 
 export function colorize(by: ColorBy, racks: { id: string; kind?: string | null }[], stats: Map<string, RackStat>, T: FloorTheme): Colored {
   const fill = new Map<string, string>();

@@ -62,6 +62,15 @@ def test_detail_pages_say_open_a_row_and_custom_setting_rows_are_read() -> None:
     assert ss["menu"] == ["管理", "系統設定"], "系統設定頁是自訂排版（<label>），也要讀得到"
 
 
+def test_card_titles_and_radio_buttons_are_read() -> None:
+    """標題寫成範本的卡片（系統設定的每一組）與切換鈕也要找得到：以前問「每日備份加密在哪」會說沒有。"""
+    m = ui_map.search(["每日備份加密"], "zh-TW", is_admin=True)["matches"][0]
+    assert (m["menu"], m["type"], m["label"]) == (["管理", "系統設定"], "section", "每日備份加密")
+    m = ui_map.search(["電力線"], "zh-TW")["matches"][0]
+    assert (m["menu"], m["label"]) == (["機櫃"], "電力線")
+    assert "設備圖與擴充槽" in {x["label"] for x in ui_map.search(["擴充槽"], "zh-TW")["matches"]}
+
+
 def test_every_routed_page_is_placed() -> None:
     """新頁面不在選單、不是詳細頁、也沒說明為何不列 → 失敗（不然 AI 永遠找不到它）。"""
     pages, _ = ui_map.build()

@@ -25,11 +25,32 @@ test("用權杖網址開一次，瀏覽器關掉重開（沒有權杖的網址�
   const { token } = await (await request.post("/api/v1/system/warroom/token", { headers: H, data: { days: 1 } })).json();
   try {
     // 第一天：用完整網址開
+    // 1.0.44 以前給的連結（?display=）照樣可用
+    const old = await browser.newContext();
+    const p0 = await old.newPage();
+    await p0.goto(`/warroom?display=${encodeURIComponent(token)}`);
+    await expect(p0.locator(".wr-title h1")).toBeVisible({ timeout: 20_000 });
+    await expect(p0).not.toHaveURL(/display=/);
+    await old.close();
     const day1 = await browser.newContext();
     const p1 = await day1.newPage();
-    await p1.goto(`/warroom?display=${encodeURIComponent(token)}`);
+    const sent: string[] = [];
+    p1.on("request", (r) => sent.push(`${r.url()} ${r.headers().referer ?? ""}`));
+    await p1.goto(`/warroom#display=${encodeURIComponent(token)}`);
     await expect(p1.locator(".wr-title h1")).toBeVisible({ timeout: 20_000 });
     await expect(p1).not.toHaveURL(/display=/);                    // 網址列不留權杖
+    expect(sent.filter((u) => u.split("#")[0].includes(token))).toEqual([]);   // 也沒有送到伺服器的網址裡
+    // 同一個分頁再貼一次新連結（只有 # 後面不同，瀏覽器不會自己重新載入）：權杖換掉、畫面重新載入、網址列乾淨
+    const { token: next } = await (await request.post("/api/v1/system/warroom/token", { headers: H, data: { days: 1 } })).json();
+    expect(next).not.toBe(token);
+    await p1.evaluate(() => { (window as unknown as { old?: boolean }).old = true; });
+    const used: string[] = [];
+    p1.on("request", (r) => { if (r.url().includes("/api/v1/warroom/")) used.push(JSON.stringify(r.headers())); });
+    await p1.evaluate((u) => { location.href = u; }, `/warroom#display=${encodeURIComponent(next)}`);
+    await expect.poll(() => p1.evaluate(() => (window as unknown as { old?: boolean }).old ?? false).catch(() => true)).toBe(false);
+    await expect(p1.locator(".wr-title h1")).toBeVisible({ timeout: 20_000 });
+    await expect(p1).not.toHaveURL(/display=/);
+    expect(used.at(-1)).toContain(next);
     const state = await day1.storageState();
     await day1.close();
     // 隔天：瀏覽器重開，還原的是沒有權杖的網址

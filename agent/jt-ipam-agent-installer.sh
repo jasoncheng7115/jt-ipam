@@ -103,7 +103,7 @@ if [[ -f "$(dirname "$0")/jt_ipam_agent.py" ]]; then
 else
   # curl | bash mode: download the latest agent from the server (overwrites existing)
   echo "    downloading agent from ${JT_IPAM_URL}"
-  curl -fsSL ${CURL_TLS[@]+"${CURL_TLS[@]}"} "${JT_IPAM_URL}/api/v1/scan-agents/agent.py" -o "$DEST/jt_ipam_agent.py"
+  curl -fsSL --proto-redir =https ${CURL_TLS[@]+"${CURL_TLS[@]}"} "${JT_IPAM_URL}/api/v1/scan-agents/agent.py" -o "$DEST/jt_ipam_agent.py"
   chmod 0755 "$DEST/jt_ipam_agent.py"
 fi
 

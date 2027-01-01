@@ -83,6 +83,7 @@ troubleshooting_url() {
         *)                 echo "${DOCS_BASE}/troubleshooting.html?lang=en" ;;
     esac
 }
+HELP_ANCHOR=""       # the entry of the troubleshooting page that fits (e.g. "#qa-npm-blocked")
 HELP_HINT=1          # set to 0 around an exit that is a user choice, not a failure
 _HINT_SHOWN=0
 print_help_hint() {
@@ -90,11 +91,28 @@ print_help_hint() {
     [[ "${_HINT_SHOWN}" == "1" ]] && return 0
     _HINT_SHOWN=1
     echo >&2
-    echo -e "\033[1;36mInstall / upgrade troubleshooting:\033[0m $(troubleshooting_url)" >&2
+    echo -e "\033[1;36mInstall / upgrade troubleshooting:\033[0m $(troubleshooting_url)${HELP_ANCHOR}" >&2
     echo    "  Health check on this host:  sudo bash $0 doctor" >&2
+}
+# Set once an upgrade has stopped the services AND checked the migrated data: from then on the new code and the
+# database fit together, so whatever fails later (building the web UI, an nginx file, Ctrl-C) must not leave the
+# site down. Until 2026-12-31 it did: the packages of the web UI could not be downloaded and nothing started again.
+RESUME_SERVICES=()
+resume_services_on_exit() {
+    (( ${#RESUME_SERVICES[@]} )) || return 0
+    local u failed=0
+    for u in "${RESUME_SERVICES[@]}"; do systemctl start "$u" 2>/dev/null || failed=1; done
+    if (( failed )); then
+        warn "The upgrade did not finish, and not every service could be started again: systemctl start ${RESUME_SERVICES[*]}"
+    else
+        warn "The upgrade did not finish, but the site is running again (database: new version, web pages: previous version)."
+        warn "Solve the problem above and run the upgrade again to complete it."
+    fi
+    RESUME_SERVICES=()
 }
 on_exit_hint() {
     local rc=$?
+    [[ $rc -eq 0 ]] || resume_services_on_exit
     # 2 = usage / unknown command; it has already printed the usage text.
     [[ $rc -eq 0 || $rc -eq 2 ]] || print_help_hint
 }
@@ -120,7 +138,7 @@ install_rdp_optional() {
         # Usual cause: a Python newer than the wheels aardwolf publishes (GitHub issues #39, #42).
         # Nothing depends on it any more -- guacd serves RDP and VNC.
         local pyver
-        pyver="$("$bd/.venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "?")"
+        pyver="$(sudo -u "$u" "$bd/.venv/bin/python" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo "?")"
         log "aardwolf (optional fallback engine) not installed: its prebuilt wheels cover CPython 3.9-3.13 and this host runs Python ${pyver} (or is offline). RDP / VNC use guacd; nothing else is affected. (pip output: ${pip_log})"
     fi
     # Python side of the FreeRDP engine (screen capture + input injection). These are small,
@@ -151,7 +169,8 @@ ensure_kerberos_support() {
             return 0
         fi
     fi
-    if "$bd/.venv/bin/python" -c 'import kerberos' >/dev/null 2>&1; then
+    # as the owner of the environment: what it holds belongs to the service account and must not run as root
+    if sudo -u "$u" "$bd/.venv/bin/python" -c 'import kerberos' >/dev/null 2>&1; then
         log "Kerberos for WinRM present (kinit, pykerberos)"
         return 0
     fi
@@ -323,6 +342,8 @@ ensure_freerdp_if_selected() {
 # Shared with relay nodes (agent/jt-ipam-relay-node-installer.sh), which install the same two components.
 # shellcheck source=guacd/install.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guacd/install.sh"
+# shellcheck source=frontend-package.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/frontend-package.sh"
 # shellcheck source=sunshine-gateway/install.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sunshine-gateway/install.sh"
 
@@ -534,42 +555,20 @@ ensure_build_memory() {
 # Build the frontend as root with a clean toolchain, then hand ownership back to $2.
 # Why as root: avoids (a) stale corepack pnpm shims pinned to an old /usr/bin/node, and
 # (b) sudo -u / PAM failures when the owner is a nologin system account on restrictive hosts.
-# $1 = frontend dir, $2 = owner (user:group), $3 = install | upgrade (how ensure_node may fall back)
+# $1 = frontend dir, $2 = owner (user:group), $3 = install | upgrade, $4 = prebuilt web UI given by hand (optional).
+# Where the packages come from, and what happens when they cannot be downloaded: scripts/frontend-package.sh
 build_frontend() {
-    local fdir="$1" owner="$2" pnpm_bin
-    ensure_node "${3:-install}"
+    local fdir="$1" owner="$2" mode="${3:-install}"
+    prepare_frontend "$(dirname "$fdir")" "$mode" "${4:-}" || die "The web UI could not be built (see above)."
     cd "$fdir"
-    # drop stale corepack pnpm shims (they may hardcode an old node path → v12 errors)
-    rm -f /usr/bin/pnpm /usr/local/bin/pnpm 2>/dev/null || true
-
-    # Install pnpm and VERIFY it runs. This used to be `>/dev/null 2>&1 || true` followed by a
-    # fallback to the literal path /usr/local/bin/pnpm — when the install failed (a customer hit
-    # this on Debian 12) the build died with "no such file or directory" and the actual npm error
-    # had been thrown away. Keep the error, and try the other ways of getting pnpm before giving up.
-    local pnpm_log; pnpm_log="$(mktemp)"
-    npm install -g --prefix /usr/local pnpm@9 >"$pnpm_log" 2>&1 \
-        || npm install -g pnpm@9 >>"$pnpm_log" 2>&1 \
-        || { command -v corepack >/dev/null 2>&1 && corepack enable pnpm >>"$pnpm_log" 2>&1; } \
-        || true
-    hash -r 2>/dev/null || true
-    pnpm_bin="$(command -v pnpm || true)"
-    if [[ -z "$pnpm_bin" ]] || ! "$pnpm_bin" --version >/dev/null 2>&1; then
-        warn "Could not install pnpm; last output was:"
-        sed 's/^/    /' "$pnpm_log" >&2 || true
-        rm -f "$pnpm_log"
-        die "pnpm is required to build the frontend.\n  Install it manually and re-run:\n    sudo npm install -g pnpm@9   # or: curl -fsSL https://get.pnpm.io/install.sh | sh -"
+    if [[ "$FRONTEND_READY" == prebuilt ]]; then
+        place_frontend "$fdir"
+        chown -R "$owner" dist 2>/dev/null || true
+        selinux_label_dist
+        return 0
     fi
-    rm -f "$pnpm_log"
-    log "Using pnpm $("$pnpm_bin" --version) (node $(node -v))"
-
-    # CI=true: when node_modules was laid out by another pnpm version/config, pnpm asks
-    # "The modules directory will be removed and reinstalled. Proceed?" and, with no terminal
-    # (upgrade over SSH, cron, systemd), takes no answer as "no" and installs nothing; the build
-    # then fails on the new dependency (2026-10-05, tweetnacl on the production host).
-    HOME=/var/lib/jt-ipam CI=true "$pnpm_bin" install --frozen-lockfile \
-        || HOME=/var/lib/jt-ipam CI=true "$pnpm_bin" install
     ensure_build_memory
-    if ! HOME=/var/lib/jt-ipam "$pnpm_bin" run build; then
+    if ! HOME=/var/lib/jt-ipam "$PNPM_BIN" run build; then
         # a failed upgrade must not leave the site down because we paused the backend for the build
         if (( BUILD_PAUSED_BACKEND == 1 )); then
             systemctl start jt-ipam-backend.service 2>/dev/null || true
@@ -609,7 +608,7 @@ BINDCAP
 # <ExecStart>: No such file or directory" — which reads as "the script is missing" and sends
 # people looking in the wrong place entirely (a customer lost time to exactly this).
 ensure_unit_dirs() {
-    install -d -m 0700 /var/backups/jt-ipam 2>/dev/null || true
+    install -d -m 0750 -o root -g jtipam /var/backups/jt-ipam 2>/dev/null || install -d -m 0700 /var/backups/jt-ipam 2>/dev/null || true
     install -d -m 0755 /etc/jt-ipam 2>/dev/null || true
 }
 
@@ -633,11 +632,14 @@ patch_nginx_token_logging() {
     local site=/etc/nginx/sites-available/jt-ipam
     [[ -f "$site" ]] || return 0
     command -v nginx >/dev/null 2>&1 || return 0
-    grep -q 'jtipam_noquery' "$site" && return 0
+    local need_log=0 need_wr=0
+    grep -q 'jtipam_noquery' "$site" || need_log=1
+    grep -q 'location = /warroom {' "$site" || need_wr=1
+    (( need_log || need_wr )) || return 0
     local bak="${site}.pre-noquery.bak"
     cp -p "$site" "$bak" 2>/dev/null || true
-    log "Keeping DSV / rack-embed tokens out of the nginx access log…"
-    awk '
+    log "Keeping tokens in query strings out of the nginx access log…"
+    (( need_log )) && awk '
       !fmt && /^server[[:space:]]*\{/ {
         print "# Requests whose query string carries a token (Graylog DSV lookups, rack embed SVG) are logged without it.";
         print "log_format jtipam_noquery \047$remote_addr - $remote_user [$time_local] \"$request_method $uri $server_protocol\" \047";
@@ -663,8 +665,21 @@ patch_nginx_token_logging() {
         print nxt;
       }
     ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    # war room display links made before 1.0.44 (2027-01-01); newer links keep the token out of the request
+    (( need_wr )) && awk '
+      !done && /location \/api\/ \{/ {
+        print "    # Display links made before 1.0.44 carry the token of the war room in the query string: not logged.";
+        print "    location = /warroom {";
+        print "        access_log /var/log/nginx/access.log jtipam_noquery;";
+        print "        try_files /index.html =404;";
+        print "    }";
+        print "";
+        done = 1;
+      }
+      { print }
+    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
     if apply_nginx_config; then
-        log "nginx access log no longer records DSV / rack-embed tokens."
+        log "nginx access log no longer records tokens in query strings."
     else
         warn "nginx -t failed after the access-log patch; restoring previous config."
         cp -p "$bak" "$site" 2>/dev/null || true
@@ -694,6 +709,7 @@ patch_nginx_readyz_phpipam() {
     local need_ready=0 need_php=0 need_embed=0 need_429=0
     grep -q 'location = /readyz' "$site" || need_ready=1
     grep -q 'location /api/phpipam/user/ {' "$site" && need_php=1
+    grep -qF 'location ~ ^/api/phpipam/[^/]+/user/ {' "$site" && need_php=1      # without the trailing slash it is the same login
     grep -q 'embed\\.svg' "$site" || need_embed=1
     grep -q '@rate_limited' "$site" || need_429=1
     (( need_ready || need_php || need_embed || need_429 )) || return 0
@@ -701,7 +717,8 @@ patch_nginx_readyz_phpipam() {
     cp -p "$site" "$bak" 2>/dev/null || true
     if (( need_php )); then
         log "Fixing nginx phpIPAM login rate-limit location…"
-        sed -i 's#location /api/phpipam/user/ {#location ~ ^/api/phpipam/[^/]+/user/ {#' "$site"
+        sed -i -e 's#location /api/phpipam/user/ {#location ~ ^/api/phpipam/[^/]+/user/?$ {#' \
+               -e 's#location ~ ^/api/phpipam/\[^/\]+/user/ {#location ~ ^/api/phpipam/[^/]+/user/?$ {#' "$site"
     fi
     if (( need_ready )); then
         log "Adding nginx /readyz location (was answered by the SPA)…"
@@ -1329,6 +1346,7 @@ Commands:
                  --sunshine-tarball <file>                install the Sunshine gateway (optional, browser remote
                                                           desktop) from this moonlight-web-<arch>-….tar.gz instead
                                                           of downloading it -- for offline hosts
+                 --frontend-tarball <file>                use this prebuilt web UI instead of building it (see upgrade)
   doctor       check a running install and print an exact fix for anything wrong
   harden-audit give the audit table to a NOLOGIN role (install and upgrade do this; run it after a restore)
   sbom         print this install's software bill of materials (CycloneDX 1.5 JSON): the Python packages
@@ -1344,6 +1362,9 @@ Commands:
                  --recog-zip <file>                       update the Recog fingerprint database from this file
                                                           instead of checking GitHub
                  --sunshine-tarball <file>                use this file for the Sunshine gateway (optional)
+                 --frontend-tarball <file>                use this prebuilt web UI (jt-ipam-frontend-<version>.tar.gz
+                                                          from the GitHub release) -- for hosts that can reach
+                                                          neither the npm registry nor GitHub downloads
   uninstall    stop and remove systemd units/timers + nginx site (keeps data by default)
                  --purge                                  also dropdb + remove config/uploads/system user
                  --yes                                    skip interactive confirmation when using --purge
@@ -1944,12 +1965,14 @@ cmd_install() {
     local GUACD_TARBALL=""      # guacd 是必要元件，一定會裝（GitHub issue #42）
     local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
     local SUNSHINE_TARBALL=""   # Sunshine Gateway（選用）：同上
+    local FRONTEND_TARBALL=""   # 已建置好的前端：連不到 npm 也連不到 GitHub 的主機用手上的檔案
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --tls-mode) TLS_MODE="$2"; shift 2 ;;
             --recog-zip) RECOG_ZIP="$(readlink -f "$2")"; shift 2 ;;
             --sunshine-tarball) SUNSHINE_TARBALL="$(readlink -f "$2")"; shift 2 ;;
+            --frontend-tarball) FRONTEND_TARBALL="$(readlink -f "$2")"; shift 2 ;;
             --with-freerdp) WITH_FREERDP=1; shift ;;
             --with-guacd) shift ;;                     # 舊參數，保留相容（guacd 一定會裝）
             --guacd-tarball) GUACD_TARBALL="$(readlink -f "$2")"; shift 2 ;;
@@ -2151,6 +2174,7 @@ BACKEND_TLS_KEY_FILE=${TLS_DIR}/server.key"
             PUBLIC_URL="https://${PUBLIC_FQDN}:${BIND_PORT_DIRECT}"
         fi
 
+        ( umask 077; : > "$ENV_FILE" )        # nobody else can read it while it is being written
         cat > "$ENV_FILE" <<EOF
 # Auto-generated — $(date -Iseconds) (TLS mode: ${TLS_MODE})
 APP_ENV=production
@@ -2234,7 +2258,7 @@ EOF
 
     # -- 8. frontend build (as root with a clean toolchain, then chown back) --
     log "Building frontend…"
-    build_frontend "$FRONTEND_DIR" "$JTIPAM_USER:$JTIPAM_GROUP"
+    build_frontend "$FRONTEND_DIR" "$JTIPAM_USER:$JTIPAM_GROUP" install "$FRONTEND_TARBALL"
 
     # -- 9. TLS certificate --
     # Unified cert paths: /etc/jt-ipam/tls/server.{crt,key}
@@ -2779,7 +2803,7 @@ cmd_doctor() {
         fi
     else
         _bad "/var/backups/jt-ipam is missing — the backup unit will fail at 226/NAMESPACE" \
-             "sudo install -d -m 0700 /var/backups/jt-ipam"
+             "sudo install -d -m 0750 -g jtipam /var/backups/jt-ipam"
     fi
     local sync_res
     sync_res="$(systemctl show jt-ipam-sync.service -p Result --value 2>/dev/null)"
@@ -2832,7 +2856,7 @@ cmd_doctor() {
     fi
     # aardwolf is optional now; only a problem when a console is explicitly set to it
     if [[ "$rdp_engine" == "aardwolf" || "$vnc_engine" == "builtin" ]]; then
-        if "$BACKEND_DIR/.venv/bin/python" -c 'import aardwolf' 2>/dev/null; then
+        if sudo -u "${JTIPAM_USER:-jtipam}" "$BACKEND_DIR/.venv/bin/python" -c 'import aardwolf' 2>/dev/null; then
             _ok "aardwolf present (RDP engine: $rdp_engine, VNC engine: $vnc_engine)"
         else
             _bad "a console is set to the built-in aardwolf engine (RDP: $rdp_engine, VNC: $vnc_engine) but aardwolf is not installed" \
@@ -2910,11 +2934,13 @@ cmd_upgrade() {
     local GUACD_TARBALL=""      # guacd 是必要元件：每次升級都會裝上／更新
     local RECOG_ZIP=""          # Recog 指紋庫（選用）：離線主機用手上的發佈檔
     local SUNSHINE_TARBALL=""   # Sunshine Gateway（選用）：同上
+    local FRONTEND_TARBALL=""   # 已建置好的前端：連不到 npm 也連不到 GitHub 的主機用手上的檔案
     local _prev=""
     for arg in "$@"; do
       if [[ "$_prev" == "--guacd-tarball" ]]; then GUACD_TARBALL="$(readlink -f "$arg")"; _prev=""; continue; fi
       if [[ "$_prev" == "--recog-zip" ]]; then RECOG_ZIP="$(readlink -f "$arg")"; _prev=""; continue; fi
       if [[ "$_prev" == "--sunshine-tarball" ]]; then SUNSHINE_TARBALL="$(readlink -f "$arg")"; _prev=""; continue; fi
+      if [[ "$_prev" == "--frontend-tarball" ]]; then FRONTEND_TARBALL="$(readlink -f "$arg")"; _prev=""; continue; fi
       case "$arg" in
         --no-pull) DO_PULL=0 ;;
         --force|-f) FORCE=1 ;;
@@ -2922,6 +2948,7 @@ cmd_upgrade() {
         --guacd-tarball) _prev="--guacd-tarball" ;;
         --recog-zip) _prev="--recog-zip" ;;
         --sunshine-tarball) _prev="--sunshine-tarball" ;;
+        --frontend-tarball) _prev="--frontend-tarball" ;;
       esac
     done
 
@@ -2931,7 +2958,8 @@ cmd_upgrade() {
 
     # Run git / pip / pnpm as the repo owner (avoid root touching jtipam's files and venv)
     local JTIPAM_USER="${JTIPAM_USER:-$(stat -c '%U' "$ROOT")}"
-    as_user() { sudo -u "$JTIPAM_USER" "$@"; }
+    # the proxy of the person running this (sudo HTTPS_PROXY=… jt-ipam.sh upgrade) goes along to git and pip
+    as_user() { sudo --preserve-env=HTTPS_PROXY,HTTP_PROXY,NO_PROXY,https_proxy,http_proxy,no_proxy -u "$JTIPAM_USER" "$@"; }
 
     ver_of() { grep -m1 '"version"' "$ROOT/frontend/package.json" | sed -E 's/.*"version"\s*:\s*"([^"]+)".*/\1/'; }
     alembic_head() {
@@ -3022,7 +3050,7 @@ cmd_upgrade() {
     # So: hand over to the new copy exactly once, skipping the pull it already did.
     if [[ "$OLD_REV" != "$NEW_REV" && "${JT_IPAM_UPGRADE_REEXEC:-0}" != "1" ]]; then
         log "The upgrade script itself was updated (${OLD_REV} -> ${NEW_REV}); continuing with the new version…"
-        export JT_IPAM_UPGRADE_REEXEC=1
+        export JT_IPAM_UPGRADE_REEXEC=1 JT_IPAM_UPGRADE_FROM="$OLD_REV"
         exec bash "$ROOT/scripts/jt-ipam.sh" upgrade --no-pull "${UPGRADE_ARGS[@]}"
     fi
 
@@ -3031,7 +3059,20 @@ cmd_upgrade() {
     # schema already migrated under a backend still running the old code. Falls back to an
     # existing Node >= 20 when 22 cannot be installed -- see ensure_node. The call in
     # build_frontend is then a no-op.
-    ensure_node upgrade
+    # The packages of the web UI too (2026-12-31): a site whose network does not allow the npm registry must hear
+    # about it here, while nothing has changed yet, and not after the services were stopped.
+    if ! prepare_frontend "$ROOT" upgrade "$FRONTEND_TARBALL"; then
+        local _from="${JT_IPAM_UPGRADE_FROM:-}"
+        # handed over by a script from before 2026-12-31, which did not pass it on: git keeps where the pull started
+        [[ -z "$_from" && "${JT_IPAM_UPGRADE_REEXEC:-0}" == 1 ]] && _from="$(as_user git -C "$ROOT" rev-parse --verify --quiet ORIG_HEAD || true)"
+        if [[ -n "$_from" ]] && as_user git -C "$ROOT" reset --hard --quiet "$_from"; then
+            warn "Nothing was changed: the source is back at $(ver_of), and the database and the services were not touched."
+        else
+            warn "The database and the services were not touched."
+        fi
+        systemctl is-active --quiet "$SVC" || warn "$SVC is not running; start it with: sudo systemctl start $SVC"
+        exit 1
+    fi
 
     # -- 3. back up the database (use the existing script if present) --
     if [[ -x "$ROOT/scripts/jt-ipam-backup.sh" ]]; then
@@ -3055,7 +3096,13 @@ cmd_upgrade() {
     # 相依套件一起升到最新（--upgrade-strategy eager）：以前只裝缺的，已經裝著的一律不動 → 升級上來的站台
     # 一直停在舊版，帶著已公開的弱點（11-25：正式站台 Authlib 1.7.2、pyasn1 0.6.4…），而全新安裝與 CI 的
     # pip-audit 拿的都是最新版，看不出來。現在升級後與全新安裝是同一組版本
-    ( cd "$ROOT/backend"; as_user .venv/bin/pip install --quiet --upgrade --upgrade-strategy eager -e . )
+    if ! ( cd "$ROOT/backend"; as_user .venv/bin/pip install --quiet --upgrade --upgrade-strategy eager -e . ); then
+        warn "The Python packages could not be updated (see above). If the messages speak of a timeout, a connection or a"
+        warn "proxy, this host cannot reach  pypi.org  and  files.pythonhosted.org : allow HTTPS to both, or run"
+        warn "  sudo HTTPS_PROXY=http://<proxy>:<port> bash scripts/jt-ipam.sh upgrade"
+        warn "The database and the services were not touched; run the upgrade again afterwards."
+        exit 1
+    fi
     install_rdp_optional
     ensure_kerberos_support
     ensure_freerdp_if_selected
@@ -3121,6 +3168,7 @@ cmd_upgrade() {
         die "upgrade data check failed; do not open the site for writes before the report is resolved."
     fi
     log "Upgrade data check passed (report: $CHECK_DIR/report.json)"
+    RESUME_SERVICES=("$SVC" "${PAUSED_TIMERS[@]}")
 
     # -- 5b. Recog fingerprint database (optional): install if missing, update if GitHub has a newer release --
     install_recog_db "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
@@ -3131,7 +3179,7 @@ cmd_upgrade() {
 
     # -- 6. frontend build (as root with a clean toolchain, then chown back) --
     log "Building frontend…"
-    build_frontend "$ROOT/frontend" "$JTIPAM_USER:$JTIPAM_USER" upgrade
+    build_frontend "$ROOT/frontend" "$JTIPAM_USER:$JTIPAM_USER" upgrade "$FRONTEND_TARBALL"
 
     # -- 6b. ensure nginx forwards WebSocket (SSH terminal); idempotent, safe no-op if already present --
     patch_nginx_websocket
@@ -3181,6 +3229,7 @@ cmd_upgrade() {
     log "Restarting $SVC…"
     systemctl restart "$SVC"
     systemctl is-active --quiet "$SVC" || die "$SVC did not come up after restart; check journalctl -u $SVC"
+    RESUME_SERVICES=()
     # background timers paused for the data check
     for t in "${PAUSED_TIMERS[@]}"; do systemctl start "$t" 2>/dev/null || warn "could not restart $t"; done
     for t in "${INTERRUPTED_JOBS[@]}"; do log "Running $t again (the upgrade had interrupted it)"; systemctl start --no-block "$t" 2>/dev/null || true; done

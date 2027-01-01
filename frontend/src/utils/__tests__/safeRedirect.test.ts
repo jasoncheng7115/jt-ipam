@@ -17,6 +17,9 @@ describe("safeNextPath（登入後的 ?next= 只接受本站路徑）", () => {
     "evil.example",
     "",
     "/login",
+    "/a/..//evil.example/phish",     // 正規化之後才變成 // 開頭
+    "/a/%2e%2e//evil.example/phish",
+    "/.//evil.example/phish",
   ])("不接受 %s", (bad) => {
     expect(safeNextPath(bad, ORIGIN)).toBe("/");
   });

@@ -1,0 +1,7 @@
+# Checks the maintainer runs before a release on a private test host. There is no public log for them.
+# <version> ; <check> ; <zh-TW> ; <date> ; <result>
+1.0.44 ; Full test run on a new, empty site (type check, lint, unit, backend, browser) ; 在全新的空白站台執行整套測試（型別、語法、單元、後端、瀏覽器） ; 2027-01-01 ; 7,041 backend, 2,091 web UI and 512 browser tests passed; 86 browser tests skipped (most need console servers or integrations that this site does not have)
+1.0.44 ; ZAP baseline scan of a running site, not signed in ; 對執行中的站台做 ZAP baseline 掃描（未登入） ; 2027-01-01 ; FAIL 0, WARN 0, PASS 56
+1.0.44 ; New installation on Ubuntu 26.04, Ubuntu 24.04 and Rocky Linux 9, followed by the system check ; 在 Ubuntu 26.04、Ubuntu 24.04 與 Rocky Linux 9 全新安裝，並執行系統檢查 ; 2027-01-01 ; passed
+1.0.44 ; Upgrade from 1.0.43 on Debian 12 with data, before and after compared ; 在 Debian 12 從 1.0.43 帶資料升級，比對前後 ; 2027-01-01 ; passed
+1.0.44 ; Installation without a PostgreSQL cluster, without IPv6 and with a broken locale ; 沒有 PostgreSQL 叢集、沒有 IPv6、語系設定損壞時的安裝 ; 2027-01-01 ; passed

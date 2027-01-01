@@ -6,6 +6,7 @@ A09 — 結構化日誌與 request id。
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -25,6 +26,7 @@ from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.core.middleware import (
     AccessLogMiddleware,
+    BodyLimitMiddleware,
     RequestIDMiddleware,
     SecurityHeadersMiddleware,
 )
@@ -143,6 +145,8 @@ def _mount_spa(app: FastAPI) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     log = structlog.get_logger("app")
+    if os.environ.get("OUTBOUND_ALLOW_HOSTS"):
+        log.warning("outbound_allow_hosts_ignored", hint="this setting never limited anything and was removed; use OUTBOUND_ALLOW_PRIVATE=false with OUTBOUND_ALLOW_CIDRS")
     settings = get_settings()
     log.info("starting", env=settings.app_env, debug=settings.app_debug)
     # 啟動時 best-effort 清除超過保留天數的 AI chat 歷程（部署/重啟頻繁，足以當定期清理）
@@ -286,6 +290,7 @@ def create_app() -> FastAPI:
     )
 
     # ── Middleware（執行順序：最後加的先跑）──
+    app.add_middleware(BodyLimitMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIDMiddleware)
@@ -296,7 +301,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         # 前端送的自訂標頭都要列（tests/test_cors_custom_headers.py 守著）：前後端不同源時少一個，
         # 預檢就 400、瀏覽器根本不送請求，畫面只看到「連線失敗」
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "If-Match", "Idempotency-Key", "X-Warroom-Token"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "If-Match", "Idempotency-Key", "X-Warroom-Token", "X-Requested-With"],
         # 下載檔名（SBOM、憑證）在 Content-Disposition；不同源時沒公開，前端讀不到就只能用預設檔名
         expose_headers=["X-Request-ID", "Content-Disposition"],
         max_age=600,

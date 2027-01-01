@@ -1225,8 +1225,10 @@ async def _cross_cluster(session: AsyncSession, clusters: dict[Any, tuple[str, b
 
 # ─────────────────── 單一 IP ───────────────────
 
-async def by_ip(session: AsyncSession, ip_id: uuid.UUID) -> dict[str, Any]:
-    """IP 詳細頁的卡片與 AI 的 get_ip_detail 共用（呼叫端要先確認對這筆 IP 有讀取權）。"""
+async def by_ip(session: AsyncSession, ip_id: uuid.UUID, *, user: Any) -> dict[str, Any]:
+    """IP 詳細頁的卡片與 AI 的 get_ip_detail 共用（呼叫端要先確認對這筆 IP 有讀取權）。
+
+    Pod 網段是「位址剛好落在裡面」推出來的，不是對應關係：網段可以重複，所以只給看得到整份清單的帳號。"""
     from app.models.address import IPAddress
 
     def iso(v: Any) -> str | None:
@@ -1240,7 +1242,8 @@ async def by_ip(session: AsyncSession, ip_id: uuid.UUID) -> dict[str, Any]:
                                  .order_by(K8sHostname.host))).scalars().all()
     pod_networks: list[dict[str, Any]] = []
     ip_text = await session.scalar(select(func.host(IPAddress.ip)).where(IPAddress.id == ip_id))
-    if ip_text and not nodes and not svcs:
+    from app.services.permission import has_global_read
+    if ip_text and not nodes and not svcs and await has_global_read(session, user):
         addr = ipaddress.ip_address(str(ip_text))
         for r in (await session.execute(select(K8sCidr).where(K8sCidr.kind == "pod"))).scalars().all():
             net = ipaddress.ip_network(str(r.cidr), strict=False)

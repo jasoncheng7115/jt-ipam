@@ -43,9 +43,10 @@ async def manual_hops(session: AsyncSession, address_id: uuid.UUID) -> list[dict
              "label": h.label, "note": h.note} for h, name in rows]
 
 
-async def _target_hops(session: AsyncSession, target: IPAddress, port: str | None) -> list[dict[str, Any]]:
+async def _target_hops(session: AsyncSession, user: Any, target: IPAddress, port: str | None) -> list[dict[str, Any]]:
     """交換器埠＋內部主機（兩段都看內部主機的 MAC / IP）。"""
     from app.services.fw_lookup import vm_match_for
+    from app.services.unmanaged import ip_is_enough, owner_of
     from app.services.warroom.hints import switch_port_of
     out: list[dict[str, Any]] = []
     mac = str(target.mac) if target.mac else None
@@ -55,7 +56,9 @@ async def _target_hops(session: AsyncSession, target: IPAddress, port: str | Non
             out.append({"kind": "switch", "label": sw["switch"], "port": sw["port"], "vlan": sw.get("vlan"),
                         "auto": True})
     dev = await session.get(Device, target.device_id) if target.device_id else None
-    vm = await vm_match_for(session, ip=_host(target.ip), macs=[mac] if mac else None)
+    enough = await ip_is_enough(session, user, target.subnet_id, _host(target.ip))
+    vm = await vm_match_for(session, ip=_host(target.ip), ip_clear=enough, macs=[mac] if mac else None, user=user,
+                            customer_id=await owner_of(session, target.subnet_id, target.customer_id))
     out.append({"kind": "target", "label": _host(target.ip), "port": port, "address_id": str(target.id),
                 "hostname": target.hostname,
                 "device": {"id": str(dev.id), "name": dev.name} if dev else None,
@@ -64,7 +67,7 @@ async def _target_hops(session: AsyncSession, target: IPAddress, port: str | Non
     return out
 
 
-async def _tunnel_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, Any]]:
+async def _tunnel_paths(session: AsyncSession, user: Any, ip: IPAddress) -> list[dict[str, Any]]:
     """經過 Cloudflare Tunnel 連到這個 IP 的：同一條 tunnel、同一個內部埠一條路徑，名稱併在一起。"""
     from app.services.cloudflare_tunnel import load, opens
     groups: dict[tuple[uuid.UUID, int | None], dict[str, Any]] = {}
@@ -87,13 +90,13 @@ async def _tunnel_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, 
         if t.host is not None and t.host.ip_id != ip.id:
             hops.append({"kind": "cloudflared", "label": t.host.ip, "hostname": t.host.hostname,
                          "address_id": str(t.host.ip_id), "auto": True})
-        hops += manual + await _target_hops(session, ip, _ports(port, None))
+        hops += manual + await _target_hops(session, user, ip, _ports(port, None))
         paths.append({"id": f"tunnel:{tid}:{port or ''}", "nat_id": None, "nat_name": t.name, "protocol": "tcp",
                       "via": "tunnel", "hops": hops, "editable_address_id": str(ip.id)})
     return paths
 
 
-async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, Any]]:
+async def build_paths(session: AsyncSession, user: Any, ip: IPAddress) -> list[dict[str, Any]]:
     """這個 IP 參與的每一條對外轉發（它是內部目標，或它是外部位址）與每一條 Tunnel 各畫一條路徑。停用的 NAT 不算。"""
     from app.mcp.tools import _firewall_name_map, _sync_origin
     from app.services.circuit_links import circuits_carrying
@@ -103,7 +106,7 @@ async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, An
             NATTranslation.disabled.is_(False),
             NATTranslation.type.in_(("port_forward", "one_to_one")))   # bounded: 兩個常數
         .order_by(NATTranslation.name).limit(MAX_PATHS))).scalars())
-    tunnels = await _tunnel_paths(session, ip)
+    tunnels = await _tunnel_paths(session, user, ip)
     if not nats:
         return tunnels
     fw_names = await _firewall_name_map(session)
@@ -124,7 +127,7 @@ async def build_paths(session: AsyncSession, ip: IPAddress) -> list[dict[str, An
         ]
         if target is not None:
             hops += [{**h, "auto": False} for h in await manual_hops(session, target.id)]
-            hops += await _target_hops(session, target, _ports(n.dst_port, n.dst_port_to))
+            hops += await _target_hops(session, user, target, _ports(n.dst_port, n.dst_port_to))
         else:
             hops.append({"kind": "target", "label": n.redirect_alias, "port": _ports(n.dst_port, n.dst_port_to),
                          "unresolved": True, "auto": True})

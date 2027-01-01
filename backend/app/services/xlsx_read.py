@@ -20,7 +20,7 @@ MAX_UNCOMPRESSED = 64 * 1024 * 1024
 _NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
 _R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
-_CELL_REF = re.compile(r"^([A-Z]+)(\d+)$")
+_CELL_REF = re.compile(r"^([A-Z]{1,3})([0-9]{1,7})$")
 
 
 class XlsxError(ValueError):

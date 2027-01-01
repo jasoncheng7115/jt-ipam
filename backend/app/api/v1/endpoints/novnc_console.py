@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser
 from app.core.audit import append_audit
 from app.core.config import get_settings
-from app.core.console_guard import note_ticket, ticket_fields, watch_console
+from app.core.console_guard import claim_ticket, ticket_fields, watch_console
 from app.core.db import SessionLocal, get_session
 from app.core.rate_limit import _redis_client
 from app.core.security import envelope_decrypt
@@ -109,7 +109,7 @@ async def issue_novnc_ticket(
         raise HTTPException(status_code=404, detail="Address not found")
     if not await can_use_novnc(session, user=user, ip=ip):
         raise HTTPException(status_code=403, detail=ui_detail("console_pve_forbidden", "無 PVE 主控台連線權限"))
-    target = await pvec.resolve_pve_target(session, ip)
+    target = await pvec.resolve_pve_target(session, ip, user=user)
     if target is None:
         raise HTTPException(status_code=409, detail=ui_detail("console_pve_no_vm", "此 IP 未對應到 Proxmox VE 的 VM/CT"))
 
@@ -176,8 +176,7 @@ async def _redeem(ticket: str, address_id: uuid.UUID) -> dict[str, Any] | None:
     if not ticket:
         return None
     raw = await take_once(_redis_client(), _ticket_key(ticket))
-    note_ticket(raw)
-    if not raw:
+    if not await claim_ticket(raw):
         return None
     try:
         data = json.loads(raw)
@@ -277,7 +276,14 @@ async def novnc_ws(websocket: WebSocket, address_id: uuid.UUID, ticket: str = ""
             async for frame in pve_ws:
                 await websocket.send_bytes(frame if isinstance(frame, (bytes, bytearray)) else frame.encode())
 
-        await asyncio.gather(browser_to_pve(), pve_to_browser(), return_exceptions=True)
+        # 任一端結束就收另一端：瀏覽器關掉之後 PVE 可能很久都不送東西，等它會一直佔著名額
+        pumps = [asyncio.create_task(browser_to_pve()), asyncio.create_task(pve_to_browser())]
+        try:
+            await asyncio.wait(pumps, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for t in pumps:
+                t.cancel()
+            await asyncio.gather(*pumps, return_exceptions=True)
     except Exception:
         pass
     finally:

@@ -12,9 +12,10 @@
 // 現在幾何直接吃後端給的 render_* 像素值，與畫面同一套。
 import { RACK_OTHER_COLOR, rackTypeColor as colorFor } from "@/utils/rackColors";
 import { boardList } from "@/utils/rackSlots";
+import { deskShapes, deskSvg, type DeskShape } from "@/utils/deskFrame";
 import { finishColors, normalizeFinish, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { saveBlob } from "@/utils/saveFile";
-import { drawioObject, pictureSvg, svgToPng, type Picture } from "@/utils/platePictures";
+import { drawioObject, escHtmlLabel, pictureSvg, svgToPng, type Picture } from "@/utils/platePictures";
 import { groupBrackets } from "@/utils/rackGroups";
 import { sideBoxes, topBoxes, type SideMount, type TopMount } from "@/utils/sideMount";
 
@@ -54,6 +55,13 @@ export interface ExportDiagram {
   rowsLabel?: string;
   /** 開放頂那一列的標籤（預設「頂」）。 */
   topLabel?: string;
+  /** 列的名稱，代替列號（辦公桌的「桌下」「桌面」） */
+  rowNames?: Record<number, string>;
+  /** 辦公桌的桌腳，以及畫哪一面（手控器只在正面、走線槽只在背面；預設正面） */
+  leg_type?: string | null;
+  /** 辦公桌有沒有輪子 */
+  casters?: boolean | null;
+  viewFace?: "front" | "rear";
 }
 
 export interface RowBox {
@@ -71,9 +79,9 @@ export interface RowBox {
 const SLOTS = 60;                     // 與後端 rack.py 的 RACK_SLOTS 一致
 const GEO = { gutter: 32, pad: 12, headerH: 30 };
 const COL_GAP = 40;                   // 機櫃之間的水平間距
-const SHELF_KINDS = new Set(["shelf", "wire_shelf", "wood_shelf", "angle_shelf", "kallax"]);
+const SHELF_KINDS = new Set(["shelf", "wire_shelf", "wood_shelf", "angle_shelf", "kallax", "desk"]);
 /** 兩側的外框／立柱／桌腳就是 render_side_px 本身（不另外畫導軌或側架） */
-const SIDE_IS_FRAME = new Set(["angle_shelf", "kallax", "lackrack"]);
+const SIDE_IS_FRAME = new Set(["angle_shelf", "kallax", "lackrack", "desk"]);
 
 function esc(s: string): string {
   return String(s ?? "")
@@ -239,6 +247,12 @@ function sideWidth(kind: string | null | undefined): number {
   return SHELF_KINDS.has(kind || "") ? 12 : 8;
 }
 
+/** 辦公桌的形狀（mm）、每 mm 幾 px、桌面上緣的 y。畫面（RackDiagram）、匯出、接線圖都叫這支 */
+export function deskFrame(d: Pick<ExportDiagram, "kind" | "finish" | "leg_type" | "casters">, rows: Pick<RowBox, "y" | "h" | "board">[], colW: number, face: "front" | "rear"): { shapes: DeskShape[]; k: number; y: number } {
+  const k = 250 / 482.6, top = rows[0], last = rows[rows.length - 1], y = top.y + top.h - top.board;
+  return { k, y, shapes: deskShapes(colW / k, (last.y + last.h - y) / k, top.board / k, d.leg_type, finishColors(d.kind, d.finish), face, !!d.casters) };
+}
+
 /** 三種新型態的外觀（SVG）。回 [畫在裝置下面的, 畫在裝置上面的]，與後端 rack_svg.py 同一套畫法。 */
 function newKindSvg(d: ExportDiagram, rows: RowBox[], rackLeft: number, colW: number, side: number,
                     top: number, h: number, defs: Set<string>): [string[], string[]] {
@@ -296,6 +310,9 @@ function newKindSvg(d: ExportDiagram, rows: RowBox[], rackLeft: number, colW: nu
     for (const r of rows.filter((x) => x.board > 0)) {
       under.push(`<rect class="lack-top" x="${rackLeft - side}" y="${top + r.y + r.h - slab}" width="${colW + 2 * side}" height="${slab}" fill="${c.wood}" stroke="${c.line}" stroke-width="1"/>`);
     }
+  } else if (kind === "desk") {
+    const f = deskFrame(d, rows, colW, d.viewFace ?? "front");
+    under.push(deskSvg(f.shapes, f.k, rackLeft, top + f.y));
   }
   return [under, over];
 }
@@ -325,6 +342,24 @@ function nameChip(name: string, p: Picture, x: number, y: number, align: RackNam
   const cx = x + p.w / 2, cy = y + p.h / 2, left = turned || align === "center" ? cx - w / 2 : align === "right" ? x + p.w - w - 4 : x + 4;
   const fit = wide > long ? ` textLength="${Math.max(1, w - 6)}" lengthAdjust="spacingAndGlyphs"` : "";
   return `<g${turned ? ` transform="rotate(-90 ${cx} ${cy})"` : ""}><rect x="${left}" y="${cy - 7}" width="${w}" height="14" rx="3" fill="#14171c" fill-opacity="0.78"/><text x="${left + w / 2}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${size}" font-weight="bold" fill="#ffffff"${fit}>${esc(name)}</text></g>`;
+}
+
+/**
+ * 層架與 LackRack 的骨架（立柱、層板、桌面、格子）：接線圖與匯出圖用同一份畫法。機櫃（有外殼的）回 null。
+ * 座標單位 px，原點是設備區左上角；`edge`＝立柱或外框伸出設備區多寬。內容只有數字與顏色，沒有使用者輸入的文字。
+ */
+export function openFrameSvg(d: ExportDiagram, face?: "front" | "rear"): { under: string; over: string; edge: number; rows: RowBox[] } | null {
+  const kind = d.kind ?? "", fresh = SIDE_IS_FRAME.has(kind), rows = rowBoxes(d);
+  if ((!fresh && !SHELF_KINDS.has(kind)) || !rows.length) return null;
+  const colW = colWidth(d), h = rows[rows.length - 1].y + rows[rows.length - 1].h, side = sidePx(d);
+  if (fresh) {
+    const defs = new Set<string>(), [under, over] = newKindSvg(face ? { ...d, viewFace: face } : d, rows, 0, colW, side, 0, h, defs);
+    return { under: (defs.size ? `<defs>${[...defs].join("")}</defs>` : "") + under.join(""), over: over.join(""), edge: side, rows };
+  }
+  const sw = sideWidth(kind), post = postSpan(d), out: string[] = [];
+  for (const r of rows) if (r.board > 0) out.push(`<rect class="shelf-board" x="0" y="${r.y + r.h - r.board}" width="${colW}" height="${r.board}" fill="${boardColor(kind)}"/>`);
+  for (const x of [-sw, colW]) out.push(`<rect class="shelf-post" x="${x}" y="${post.y}" width="${sw}" height="${post.h}" fill="${postColor(kind)}" stroke="#8a8f95" stroke-width="0.5"/>`);
+  return { under: out.join(""), over: "", edge: sw, rows };
 }
 
 export function buildRacksSvg(
@@ -381,7 +416,7 @@ export function buildRacksSvg(
 
     for (const r of rows) {
       const y = top + r.y;
-      const num = r.isTop ? (d.topLabel ?? "頂") : String(r.u);
+      const num = r.isTop ? (d.topLabel ?? "頂") : d.rowNames?.[r.u] ?? String(r.u);
       // 置中在那一列自己的空間（扣掉底下那片板；機櫃最下面那一 U 底下是底座）
       p.push(`<text x="${rackLeft - sw - side - 4}" y="${y + (r.h - r.board) / 2 + 4}" font-size="10" text-anchor="end" fill="#666">${esc(num)}</text>`);
       if (fresh) {
@@ -529,9 +564,12 @@ export function buildRacksDrawio(
         for (const r of rows.filter((x) => x.board > 0)) {
           box("lt", rackLeft - side, top + r.y + r.h - slab, colW + 2 * side, slab, `fillColor=${c.wood};strokeColor=${c.line};`);
         }
+      } else if (kind === "desk") {
+        const f = deskFrame(d, rows, colW, d.viewFace ?? "front");
+        for (const s of f.shapes) box("dk", rackLeft + s.x * f.k, top + f.y + s.y * f.k, s.w * f.k, s.h * f.k, `fillColor=${s.fill};strokeColor=${s.line ?? "none"};${s.r ? `rounded=1;absoluteArcSize=1;arcSize=${Number((s.r * 2 * f.k).toFixed(1))};` : ""}`);
       }
     }
-    cells.push(`<mxCell id="t${n++}" value="${esc(`${d.name} (${label})`)}" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=14;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side}" y="${pad}" width="${colW + 2 * side}" height="20" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="t${n++}" value="${escHtmlLabel(`${d.name} (${label})`)}" style="text;html=1;align=left;verticalAlign=middle;fontStyle=1;fontSize=14;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side}" y="${pad}" width="${colW + 2 * side}" height="20" as="geometry"/></mxCell>`);
     // draw.io 只認六位數的色碼
     const cab = Object.fromEntries(Object.entries(finishColors(CABINET.has(kind) ? kind : "rack", CABINET.has(kind) ? d.finish : null)).map(([k, v]) => [k, v.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3")]));
     if (!shelf && !fresh && side > 0) {
@@ -557,8 +595,8 @@ export function buildRacksDrawio(
     }
     for (const r of rows) {
       const y = top + r.y;
-      const num = r.isTop ? (d.topLabel ?? "頂") : String(r.u);
-      cells.push(`<mxCell id="u${n++}" value="${esc(num)}" style="text;html=1;align=right;verticalAlign=middle;fontSize=10;fontColor=#666666;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side - 28}" y="${y}" width="24" height="${r.h - r.board}" as="geometry"/></mxCell>`);
+      const num = r.isTop ? (d.topLabel ?? "頂") : d.rowNames?.[r.u] ?? String(r.u);
+      cells.push(`<mxCell id="u${n++}" value="${escHtmlLabel(num)}" style="text;html=1;align=right;verticalAlign=middle;fontSize=10;fontColor=#666666;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side - 28}" y="${y}" width="24" height="${r.h - r.board}" as="geometry"/></mxCell>`);
       if (shelf && !fresh && board > 0) {
         cells.push(`<mxCell id="b${n++}" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${boardColor(kind)};strokeColor=none;" vertex="1" parent="1"><mxGeometry x="${rackLeft}" y="${y + r.h - board}" width="${colW}" height="${board}" as="geometry"/></mxCell>`);
       }
@@ -569,7 +607,7 @@ export function buildRacksDrawio(
         cells.push(drawioObject(`td${n++}`, b.pic, x, y, { label: d.hideNames ? "" : b.d.name, name: b.d.name, type: b.d.type, model: b.d.photo?.name ?? undefined, back: b.pic.back ? colorFor(b.d.type) : undefined }));
         continue;
       }
-      cells.push(`<mxCell id="td${n++}" value="${esc(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="${b.w}" height="${b.h}" as="geometry"/></mxCell>`);
+      cells.push(`<mxCell id="td${n++}" value="${escHtmlLabel(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="${b.w}" height="${b.h}" as="geometry"/></mxCell>`);
     }
     for (const b of sideBoxes(d.side_devices ?? [], rows, side, colW + 2 * sw, "front")) {
       const pic = d.pictures?.[b.d.device_id ?? ""];
@@ -577,7 +615,7 @@ export function buildRacksDrawio(
         cells.push(drawioObject(`sd${n++}`, pic, rackLeft + pic.x, top + rows[0].y + pic.y, { label: "", name: b.d.name, type: b.d.type, model: b.d.photo?.name ?? undefined }));
         continue;
       }
-      cells.push(`<mxCell id="sd${n++}" value="${esc(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;horizontal=0;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side + b.x + 1}" y="${top + b.y}" width="${b.w - 2}" height="${b.h}" as="geometry"/></mxCell>`);
+      cells.push(`<mxCell id="sd${n++}" value="${escHtmlLabel(b.d.name)}" style="rounded=0;whiteSpace=wrap;html=1;horizontal=0;fillColor=${colorFor(b.d.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="${rackLeft - sw - side + b.x + 1}" y="${top + b.y}" width="${b.w - 2}" height="${b.h}" as="geometry"/></mxCell>`);
     }
     for (const dev of drawOrder(d)) {
       const b = deviceBox(d, dev, colW);
@@ -588,7 +626,7 @@ export function buildRacksDrawio(
         cells.push(drawioObject(`dev${n++}`, pic, rackLeft + pic.x, top + rows[0].y + pic.y, { label: d.hideNames ? "" : dev.name ?? "", name: dev.name ?? "", type: dev.type, model: dev.photo?.name ?? undefined, back: pic.back ? colorFor(dev.type) : undefined, align }));
         continue;
       }
-      cells.push(`<mxCell id="dev${n++}" value="${esc(dev.name ?? "")}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(dev.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;align=${align};spacingLeft=6;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="${rackLeft + b.x + 1}" y="${top + b.y + 1}" width="${Math.max(1, b.w - 2)}" height="${Math.max(1, b.h - 2)}" as="geometry"/></mxCell>`);
+      cells.push(`<mxCell id="dev${n++}" value="${escHtmlLabel(dev.name ?? "")}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=${colorFor(dev.type)};strokeColor=#000000;fontColor=#ffffff;fontStyle=1;align=${align};spacingLeft=6;spacingRight=6;" vertex="1" parent="1"><mxGeometry x="${rackLeft + b.x + 1}" y="${top + b.y + 1}" width="${Math.max(1, b.w - 2)}" height="${Math.max(1, b.h - 2)}" as="geometry"/></mxCell>`);
     }
     for (const f of kallaxOver) f();
     // 裝置群組：右開的括線（只畫上、右、下三邊）＋標籤
@@ -596,7 +634,7 @@ export function buildRacksDrawio(
     const railX = rackLeft + colW + sw + side + 6;
     for (const m of marks) {
       cells.push(`<mxCell id="grp${n++}" value="" style="shape=partialRectangle;whiteSpace=wrap;html=1;left=0;top=1;right=1;bottom=1;fillColor=none;strokeColor=${m.color};strokeWidth=2;" vertex="1" parent="1"><mxGeometry x="${railX + m.lane * GROUP_LANE_PX}" y="${top + m.y}" width="6" height="${m.h}" as="geometry"/></mxCell>`);
-      cells.push(`<mxCell id="gl${n++}" value="${esc(m.label)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=${m.color};fillOpacity=15;strokeColor=${m.color};fontColor=#1f2937;fontStyle=1;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="${railX + lanes * GROUP_LANE_PX + 4}" y="${top + m.y + m.h / 2 - 9}" width="${GROUP_LABEL_PX - 8}" height="18" as="geometry"/></mxCell>`);
+      cells.push(`<mxCell id="gl${n++}" value="${escHtmlLabel(m.label)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=${m.color};fillOpacity=15;strokeColor=${m.color};fontColor=#1f2937;fontStyle=1;fontSize=11;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="${railX + lanes * GROUP_LANE_PX + 4}" y="${top + m.y + m.h / 2 - 9}" width="${GROUP_LABEL_PX - 8}" height="18" as="geometry"/></mxCell>`);
     }
   }
   return (

@@ -133,6 +133,9 @@ test("防火牆規則劣化：短欄依內容、說明欄拿到剩下的寬度�
   expect((await cell.boundingBox())!.height, "1440 寬時說明應該一行放得下").toBeLessThan(lineH * 2 + 16);
 
   // 拖拉「來源」的右緣 +80px → 變寬約 80px
+  // 頁籤切換的動畫還沒停、位置還在動時抓不到把手：等表格停住
+  let was = "";
+  await expect.poll(async () => { const q = JSON.stringify(await th("來源").boundingBox()), same = q === was; was = q; return same; }, { intervals: [150] }).toBe(true);
   const before = await w("來源");
   const handle = th("來源").locator(".n-data-table-resize-button");
   const hb = (await handle.boundingBox())!;
@@ -141,6 +144,7 @@ test("防火牆規則劣化：短欄依內容、說明欄拿到剩下的寬度�
   await page.mouse.move(hb.x + hb.width / 2 + 40, hb.y + hb.height / 2, { steps: 4 });
   await page.mouse.move(hb.x + hb.width / 2 + 80, hb.y + hb.height / 2, { steps: 4 });
   await page.mouse.up();
+  await expect.poll(() => w("來源")).toBeGreaterThan(before + 60);
   const after = await w("來源");
   expect(after - before).toBeGreaterThan(60);
   expect(after - before).toBeLessThan(100);

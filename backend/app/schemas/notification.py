@@ -60,6 +60,12 @@ class WebhookRead(StrictModel):
     last_attempt_at: datetime | None
     last_success_at: datetime | None
     last_error: str | None
+    #: 自訂標頭只給名稱：值常常是對方系統的金鑰，清單（唯讀權杖也讀得到）不給
     headers: dict[str, Any] | None
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("headers")
+    @classmethod
+    def _mask(cls, v: dict[str, Any] | None) -> dict[str, Any] | None:
+        return dict.fromkeys(v, "***") if v else v

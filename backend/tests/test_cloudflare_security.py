@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -213,7 +214,7 @@ async def test_tunnel_services_say_whether_a_login_is_needed(db_session) -> None
     rows = {i["port"]: i for i in await attack_surface(db_session) if i["via"] == "tunnel"}
     assert rows[80]["public_names"][0]["login"] == {"kind": "login", "app": "Wiki", "paths": []}
     assert rows[81]["public_names"][0]["login"]["kind"] == "none"
-    paths = {p["id"].rpartition(":")[2]: p["hops"][1]["access"] for p in await build_paths(db_session, ipa)}
+    paths = {p["id"].rpartition(":")[2]: p["hops"][1]["access"] for p in await build_paths(db_session, SimpleNamespace(is_admin=True), ipa)}
     assert paths == {"80": True, "81": False, "22": False}
     found = [f for f in await audit.findings(db_session) if f["kind"] == "tunnel_admin_open"]
     assert [(f["name"], f["value"]) for f in found] == [("ssh.example.com", "ssh://10.20.0.5:22")]
@@ -224,7 +225,7 @@ async def test_tunnel_services_say_whether_a_login_is_needed(db_session) -> None
     t = (await load(db_session))[0]
     assert [x.open_to_all for x in t.services] == [False, None, None]
     assert not [f for f in await audit.findings(db_session) if f["kind"] == "tunnel_admin_open"]
-    paths = {p["id"].rpartition(":")[2]: p["hops"][1]["access"] for p in await build_paths(db_session, ipa)}
+    paths = {p["id"].rpartition(":")[2]: p["hops"][1]["access"] for p in await build_paths(db_session, SimpleNamespace(is_admin=True), ipa)}
     assert paths == {"80": True, "81": None, "22": None}
 
 

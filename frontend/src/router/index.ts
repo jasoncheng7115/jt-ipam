@@ -101,6 +101,7 @@ const routes: RouteRecordRaw[] = [
       { path: "change-impact/:id", name: "change_impact_plan", component: () => import("@/views/ChangeImpactPlan.vue") },
       { path: "hostname-precedence", name: "hostname_precedence", component: () => import("@/views/HostnamePrecedence.vue"), meta: { admin: true } },
       { path: "racks", name: "racks", component: () => import("@/views/Racks.vue") },
+      { path: "racks/wiring", name: "rack-wiring", component: () => import("@/views/RackWiring.vue") },
       { path: "requests", name: "requests", component: () => import("@/views/IPRequests.vue") },
       { path: "requests/:id", name: "request-detail", component: () => import("@/views/IPRequestDetail.vue") },
       { path: "tools", name: "tools", component: () => import("@/views/Tools.vue") },

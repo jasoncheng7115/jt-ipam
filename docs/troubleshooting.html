@@ -674,6 +674,32 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade      # (or: install)</code></p
         </p>
       </article>
 
+      <article class="qa" id="qa-npm-blocked">
+        <h3>
+          <span class="zh">registry.npmjs.org 連不到（ETIMEDOUT、FetchError）：公司網路不開放 npm</span>
+          <span class="en">registry.npmjs.org cannot be reached (ETIMEDOUT, FetchError): the network does not allow npm</span>
+          <span class="ja">registry.npmjs.org に接続できない（ETIMEDOUT、FetchError）：社内ネットワークで npm が許可されていない</span>
+        </h3>
+        <p>
+          <span class="zh">建置網頁介面需要從 npm 下載套件。這台主機連不到 npm 時，升級會改用 GitHub Release 上同一版建置好的網頁介面，不必開放 npm。兩邊都連不到時，升級在動資料庫與停止服務之前就停下來，網站照常運作；下面任選一種作法再重跑：</span>
+          <span class="en">Building the web UI downloads packages from npm. When this host cannot reach npm, the upgrade uses the prebuilt web UI of the same version from the GitHub release instead, so npm does not have to be allowed. When neither can be reached, the upgrade stops before it touches the database or any service and the site keeps running. Choose one of these and run it again:</span>
+          <span class="ja">Web 画面のビルドには npm からのパッケージ取得が必要です。npm に接続できない場合、アップグレードは GitHub Release にある同じ版のビルド済み Web 画面を使うため、npm を許可する必要はありません。どちらにも接続できない場合は、データベースやサービスに触れる前に停止し、サイトは動き続けます。次のいずれかを行って再実行してください：</span>
+        </p>
+        <pre><code># <span class="zh">1) 開放 HTTPS 到 registry.npmjs.org，或 github.com 與 release-assets.githubusercontent.com</span><span class="en">1) allow HTTPS to registry.npmjs.org, or to github.com and release-assets.githubusercontent.com</span><span class="ja">1) registry.npmjs.org、または github.com と release-assets.githubusercontent.com への HTTPS を許可</span>
+sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
+# <span class="zh">2) 走公司的代理</span><span class="en">2) go through the proxy of this network</span><span class="ja">2) 社内プロキシを経由</span>
+sudo HTTPS_PROXY=http://proxy.example.com:3128 bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
+# <span class="zh">3) 在別台電腦從 GitHub Release 下載 jt-ipam-frontend-&lt;版本&gt;.tar.gz，複製過來</span><span class="en">3) download jt-ipam-frontend-&lt;version&gt;.tar.gz from the GitHub release elsewhere and copy it here</span><span class="ja">3) 別の PC で GitHub Release から jt-ipam-frontend-&lt;版&gt;.tar.gz を取得し、コピー</span>
+sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --frontend-tarball /path/to/jt-ipam-frontend-&lt;version&gt;.tar.gz</code></pre>
+        <p>
+          <span class="zh">1.0.43 以前的版本是在停止服務之後才下載套件，失敗後網站會停著。先把服務開回來，之後再升級：</span>
+          <span class="en">Up to 1.0.43 the packages were downloaded after the services had been stopped, and the site stayed down when that failed. Start the services first, then upgrade again:</span>
+          <span class="ja">1.0.43 以前は、サービス停止後にパッケージを取得していたため、失敗するとサイトが止まったままになります。先にサービスを起動し、その後アップグレードしてください：</span>
+        </p>
+        <pre><code>sudo systemctl start jt-ipam-backend
+systemctl list-unit-files 'jt-ipam-*.timer' --state=enabled --no-legend | awk '{print $1}' | xargs sudo systemctl start</code></pre>
+      </article>
+
       <article class="qa" id="qa-pnpm">
         <h3>
           <span class="zh">pnpm is required to build the frontend / <code>/usr/local/bin/pnpm: No such file or directory</code></span>

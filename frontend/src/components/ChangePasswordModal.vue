@@ -3,7 +3,7 @@
 import { computed, ref, watch } from "vue";
 import { NModal, NCard, NForm, NFormItem, NInput, NButton, NSpace, NIcon, useMessage } from "naive-ui";
 import { useI18n } from "vue-i18n";
-import { apiClient } from "@/api/client";
+import { apiClient, apiErrMsg } from "@/api/client";
 import { LockIcon, SaveIcon, CancelIcon } from "@/icons";
 
 const props = defineProps<{ show: boolean }>();
@@ -43,7 +43,7 @@ async function submit() {
       same_password: t("account.same_pw"),
       external_auth: t("account.external_auth"),
     };
-    msg.error(map[code] ?? t("account.pw_change_failed"));
+    msg.error(typeof code === "string" ? (map[code] ?? t("account.pw_change_failed")) : apiErrMsg(e));
   } finally {
     busy.value = false;
   }

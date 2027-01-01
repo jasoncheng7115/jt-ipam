@@ -121,6 +121,8 @@ class CardModel(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     description: Mapped[str | None] = mapped_column(Text)
     #: 5.25 吋、3.5 吋外接槽的配件裝什麼：`6x2.5`、`4xM.2`、`ODD`；NULL＝面板上看不到（內部轉接架），或不是這種配件
     drives: Mapped[str | None] = mapped_column(String(16))
+    #: 主機板的背板：[{k, x, y, n, m}]（board_panels）；不是背板的卡是 NULL
+    panel: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
     #: 占連續幾槽（3 顆 3.5 吋的抽取架占兩個 5.25 吋槽）
     span: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1", nullable=False)
 

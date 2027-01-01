@@ -795,6 +795,9 @@ async def sync_site_models(session: AsyncSession) -> int:
         if bays and (not mine or any(isinstance(b, str) for b in mine)):       # 畫面上改不到插槽，不會蓋掉使用者填的
             m.components = {**(m.components or {}), "bays": bays}
             n += 1
+        elif new := [b for b in bays or [] if b.get("kind") == "mb" and not any(x.get("key") == b["key"] for x in mine)]:
+            m.components = {**(m.components or {}), "bays": [*mine, *new]}     # 主機板的開口是後來才有的
+            n += 1
     for m, e in (await session.execute(
             select(DeviceModel, DeviceLibraryEntry).join(DeviceLibraryEntry, DeviceLibraryEntry.slug == DeviceModel.library_slug)
             .where(DeviceModel.customized.is_(False)))).all():

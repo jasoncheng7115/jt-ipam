@@ -2,9 +2,10 @@
 import type { ModelComponents, ModelPower } from "@/api/deviceModels";
 
 /** 插槽名稱 → 種類；看不出來的回 null */
-export function bayKind(name: string): "psu" | "fan" | "pcie" | "drive" | "od" | "fd" | "slim" | "card" | null {
+export function bayKind(name: string): "psu" | "fan" | "pcie" | "drive" | "od" | "fd" | "slim" | "card" | "mb" | null {
   if (/5\.25/.test(name)) return "od";
   if (/external 3\.5/i.test(name)) return "fd";
+  if (/^motherboard\b/i.test(name)) return "mb";
   if (/^slim bay/i.test(name)) return "slim";
   if (/^(psu|psm|pem|ps[-# ]?[\dabc]|pwr|power(?! tray)|pm ?\d|ps\d|piu|pdm\d)|^\d+\/(?:pt\d-)?p[sm][-\d]/i.test(name)) return "psu";
   if (/fan|^(?:\d+\/)?ft\d|^f\d$|cooling|blower/i.test(name)) return "fan";

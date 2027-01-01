@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref, watch } from "vue";
-import { RACK_SLOTS, WIDTH_PARTS, spanFor, slotFor, posFor, rackDefaults, usesLevels, boardDefault, rackPixelHeight, slotNotation, RACK_FLOOR_MM } from "@/utils/rackSlots";
+import { RACK_SLOTS, WIDTH_PARTS, spanFor, slotFor, posFor, rackDefaults, usesLevels, boardDefault, rackPixelHeight, slotNotation, RACK_FLOOR_MM, DESK_HEIGHT_MM, DESK_WIDTH_MM, deskRowText, isDesk, rackRowNames, rackRowsText } from "@/utils/rackSlots";
 import { FINISHES } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
 import {
@@ -22,10 +22,11 @@ import {
   useMessage,
   type DataTableColumns,
   type DataTableRowKey,
+  NSlider,
   NSwitch,
 } from "naive-ui";
 import { NIcon } from "naive-ui";
-import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, LocationsIcon, PinIcon, CheckIcon, CopyIcon, RestoreIcon, ReservedIcon, SearchIcon, SettingsIcon } from "@/icons";
+import { RacksIcon, DeleteIcon, PlusIcon, EditIcon, SaveIcon, CancelIcon, LocationsIcon, PinIcon, CheckIcon, CopyIcon, RestoreIcon, ReservedIcon, SearchIcon, SettingsIcon, CableInferIcon } from "@/icons";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
 import { rackPictures } from "@/utils/platePictures";
 import { exportRacksSvg, exportRacksPng, exportRacksDrawio } from "@/utils/rackGraphicsExport";
@@ -46,12 +47,12 @@ import { usePlateStyle } from "@/composables/usePlateStyle";
 import RackSpaceModal from "@/components/RackSpaceModal.vue";
 import RackReservationModal, { type ReservationDraft } from "@/components/RackReservationModal.vue";
 import { listReservations, type Reservation } from "@/api/rackSpace";
-import { RACK_DEVICE_TYPES, rackTypeFill } from "@/utils/rackColors";
+import { RACK_DEVICE_TYPES, rackTypeFill, rackTypeHex } from "@/utils/rackColors";
 import RackFloorPlan from "@/components/RackFloorPlan.vue";
 import {
   getRackDiagram, getRackEmbedConfig, rackEmbedUrl, revealRackEmbedToken,
   type RackDiagram as RD, type RackEmbedConfig,
-  rackLevelOp, type RackLevelPlan, type RackKind, type RackFinish,
+  rackLevelOp, type RackLevelPlan, type RackKind, type RackFinish, type RackLegType,
 } from "@/api/racks";
 import { bulkDeleteRacks, listLocations, listDevices, updateDevice, type Location, type Device } from "@/api/basic";
 import { useAuthStore } from "@/stores/auth";
@@ -65,6 +66,8 @@ interface Rack {
   u_height: number;
   kind?: RackKind;
   finish?: RackFinish | null;
+  leg_type?: RackLegType | null;
+  casters?: boolean | null;
   width_mm?: number | null;
   row_height_mm?: number | null;
   depth_mm?: number | null;
@@ -85,6 +88,8 @@ const msg = useMessage();
 const auth = useAuthStore();
 const router = useRouter();
 const route = useRoute();
+/** 接線圖：帶上現在看的那一座，或整個機房（最多 8 座） */
+function goWiring() { router.push({ name: "rack-wiring", query: { rack: roomId.value ? roomDiagrams.value.slice(0, 8).map((d) => d.rack_id) : [selected.value ?? route.query.rack ?? []].flat() } }); }
 function goRooms() { router.push({ name: "locations" }); }
 // 釘選機房（存 localStorage，每瀏覽器）：進機櫃頁時預設先看釘選的機房
 const PINNED_ROOM_KEY = "jt_pinned_room";
@@ -296,7 +301,7 @@ const form = ref({
   name: "", u_height: 42, location_id: null as string | null, description: "",
   seq: null as number | null,
   kind: "rack" as RackKind,
-  finish: null as RackFinish | null,
+  finish: null as RackFinish | null, leg_type: null as RackLegType | null, casters: false,
   width_mm: null as number | null, row_height_mm: null as number | null,
   level_heights: null as number[] | null,
   board_mm: null as number | null, floor_mm: null as number | null,
@@ -307,7 +312,7 @@ const form = ref({
 function openCreate() {
   editing.value = null;
   form.value = { name: "", u_height: 42, location_id: roomId.value, description: "",
-    seq: null, kind: "rack", finish: null, width_mm: null, row_height_mm: null, level_heights: null,
+    seq: null, kind: "rack", finish: null, leg_type: null, casters: false, width_mm: null, row_height_mm: null, level_heights: null,
     board_mm: null, floor_mm: null,
     depth_mm: null, numbering: "top-down", face: "front", expose_svg: false };
   resetLevelRows();
@@ -317,7 +322,7 @@ function openEdit(r: Rack) {
   editing.value = r;
   form.value = {
     name: r.name, u_height: r.u_height, location_id: r.location_id, description: r.description ?? "",
-    kind: (r as any).kind ?? "rack", finish: r.finish ?? null,
+    kind: (r as any).kind ?? "rack", finish: r.finish ?? null, leg_type: r.leg_type ?? null, casters: !!r.casters,
     row_height_mm: (r as any).row_height_mm ?? null,
     level_heights: ((r as any).level_heights ?? null) as number[] | null,
     board_mm: (r as any).board_mm ?? null, floor_mm: (r as any).floor_mm ?? null,
@@ -367,7 +372,13 @@ const kindOpts = computed(() => [
   { label: t("racks.kind_angle_shelf"), value: "angle_shelf" },
   { label: t("racks.kind_wood_shelf"), value: "wood_shelf" },
   { label: t("racks.kind_kallax"), value: "kallax" },
+  { label: t("racks.kind_desk"), value: "desk" },
 ]);
+/** 辦公桌固定兩層（桌下、桌面）：表單改問桌腳與桌面高度，不問層數、層高、編號方向 */
+const desk = computed(() => isDesk(form.value.kind));
+const deskHeight = computed({ get: () => form.value.row_height_mm ?? kindDefaults.value.row, set: (v: number | null) => { form.value.row_height_mm = v; } });
+/** 固定腳常見 73、75 公分；升降桌常見的坐姿與站姿 */
+const DESK_HEIGHTS = computed(() => (form.value.leg_type === "adjustable" ? [730, 1050, 1100] : [730, 750]));
 /** 表面顏色：只有外觀會因顏色而不同的型態才有（角鋼的黑／白／鍍鋅、KALLAX、LACK） */
 const finishOpts = computed(() => (FINISHES[form.value.kind] ?? []).map((v) => ({
   label: t(`racks.finish_${v}`), value: v,
@@ -443,7 +454,7 @@ const levelRows = ref<LevelRow[]>([]);
 let spareRows: SpareRow[] = [];
 const rowFill = () => form.value.row_height_mm || kindDefaults.value.row;
 /** 開啟編輯時的層數；新增或原本不是層架的，沒有「原本那一層」可言 */
-const levelsBefore = computed(() => (editing.value && usesLevels((editing.value as any).kind) && kindUsesLevels.value ? editing.value.u_height : 0));
+const levelsBefore = computed(() => (editing.value && usesLevels((editing.value as any).kind) && kindUsesLevels.value && !desk.value && !isDesk(editing.value.kind) ? editing.value.u_height : 0));
 function resetLevelRows() {
   const mm = form.value.level_heights;
   perLevel.value = Array.isArray(mm) && mm.length > 0;
@@ -459,9 +470,7 @@ watch(perLevel, (on) => {
   if (on && !form.value.level_heights?.length) levelRows.value = levelRows.value.map((r) => ({ ...r, mm: rowFill() }));
 });
 /** 「16U」或「4 層」——與 RackDiagram 的標題同一套字。 */
-function rowsText(n: number, kind?: string | null): string {
-  return usesLevels(kind) ? t("racks.rows_levels", { n }) : `${n}U`;
-}
+const rowsText = (n: number, kind?: string | null): string => rackRowsText(n, kind, t);
 // 快捷尺寸也要跟著型態：機櫃是 60/80 公分寬，層架市面上是 90/120/150 公分。
 // 木質層架給 IKEA IVAR 的實際尺寸：層板有 42×30 / 42×50 / 83×30 / 83×50 四種組合。
 const WIDTH_PRESETS = computed(() => {
@@ -472,6 +481,7 @@ const WIDTH_PRESETS = computed(() => {
   // KALLAX：1～5 欄（外寬＝65＋350×欄數）
   if (k === "kallax") return [415, 765, 1115, 1465, 1815];
   if (k === "lackrack") return [550];
+  if (k === "desk") return [1200, 1400, 1600, 1800];
   return kindUsesLevels.value ? [900, 1200, 1500] : [600, 800];
 });
 const DEPTH_PRESETS = computed(() => {
@@ -480,6 +490,7 @@ const DEPTH_PRESETS = computed(() => {
   if (k === "angle_shelf") return [300, 450, 600];
   if (k === "kallax") return [390];
   if (k === "lackrack") return [550];
+  if (k === "desk") return [600, 700, 800];
   return kindUsesLevels.value ? [450, 600, 750] : [600, 800, 1000, 1100, 1200];
 });
 
@@ -491,14 +502,18 @@ const DEPTH_PRESETS = computed(() => {
 // 換成 IVAR 時列數不會跟著換；現在逐型態列出，只要值還是「上一個型態的預設」就換。
 const DEFAULT_ROWS: Record<string, number> = {
   rack: 42, industrial: 42, lackrack: 8, shelf: 4, wire_shelf: 4, wood_shelf: 6,
-  angle_shelf: 3, kallax: 4,
+  angle_shelf: 3, kallax: 4, desk: 2,
 };
-watch(() => form.value.kind, (now, was) => {
-  if (!was || now === was) return;
+watch([form, () => form.value.kind], ([f, now], [prev, was]) => {
+  // 打開表單（整份換掉）不算換種類：存著的高度、寬度與桌腳不可以被預設值蓋掉
+  if (f !== prev || !was || now === was) return;
   const untouched = form.value.u_height === (DEFAULT_ROWS[was] ?? 42);
   if (untouched) form.value.u_height = DEFAULT_ROWS[now] ?? 42;
   // 顏色只對有顏色選項的型態有意義；換到別的型態時不要帶著一個不適用的值
   if (form.value.finish && !(FINISHES[now] ?? []).includes(form.value.finish)) form.value.finish = null;
+  // 辦公桌的「每層高度」是桌面離地高度，跟層高是兩回事：換進換出都回到新型態的預設
+  if (isDesk(now) || isDesk(was)) Object.assign(form.value, { row_height_mm: null, width_mm: null, level_heights: null, board_mm: null, floor_mm: null, leg_type: isDesk(now) ? "fixed" : null, casters: false });
+  if (isDesk(now)) { form.value.u_height = DEFAULT_ROWS.desk; perLevel.value = false; }
 });
 /** 離地高度留白時會用的值（提示文字）：KALLAX 直接落地、LackRack 桌下約 44mm */
 const kindFloor = computed(() => RACK_FLOOR_MM[form.value.kind] ?? 0);
@@ -519,6 +534,8 @@ async function submitRack() {
     ...(order ? { level_order: order } : {}),
     board_mm: form.value.board_mm ?? null,
     floor_mm: form.value.floor_mm ?? null,
+    leg_type: desk.value ? (form.value.leg_type ?? "fixed") : null,
+    casters: desk.value ? form.value.casters : null,
     finish: FINISHES[form.value.kind] ? (form.value.finish ?? null) : null,
     width_mm: form.value.width_mm ?? null,
     depth_mm: form.value.depth_mm ?? null,
@@ -716,7 +733,8 @@ const pickUsesLevels = computed(() => {
     .find((x) => x && (x as any).rack_id === id);
   return usesLevels((d as any)?.kind);
 });
-const pickPosLabel = computed(() => pickEmptyU.value == null ? "" :
+const pickDesk = computed(() => isDesk([diagram.value, roomFocus.value, ...roomDiagrams.value].find((x) => x?.rack_id === pickRackId.value)?.kind));
+const pickPosLabel = computed(() => pickEmptyU.value == null ? "" : pickDesk.value ? deskRowText(pickEmptyU.value, t) :
   (pickUsesLevels.value ? t("racks.level_at", { n: pickEmptyU.value })
                         : t("racks.level_at_u", { n: pickEmptyU.value })));
 const pickDeviceId = ref<string | null>(null);
@@ -780,6 +798,8 @@ async function onPickEmpty(u: number, rackId: string, slot?: number) {
     pickParts.value = fit;
     pickPos.value = posFor(slot, fit);
   }
+  // 辦公桌很寬、東西並排放：預設四分之一寬，從點到的那一段開始
+  if (pickDesk.value) { pickParts.value = 4; pickPos.value = Math.min(4, Math.ceil((slot ?? 0) / spanFor(4)) + 1); }
   showDevicePick.value = true;
   try {
     const r = await listDevices();
@@ -865,7 +885,7 @@ function doMergedExport(key: string): unknown {
     if (!roomDiagrams.value.length) return;
     // 文案（「9 層」「頂」）在這裡翻好再交給匯出器 —— utils 不碰 i18n
     const diags = roomDiagrams.value.map((d: any) => ({
-      ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"),
+      ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"), rowNames: rackRowNames(d.kind, t), viewFace: mergedFace.value,
       pictures: rackPictures(document.querySelector<HTMLElement>(`.rack-row [data-rack="${d.rack_id}"]`), plateStyle.value === "line"), hideNames: !showNames.value,
     }));
     const fname = "room-racks";
@@ -881,12 +901,12 @@ function doMergedExport(key: string): unknown {
   const cols: ExportColumn[] = [
     { key: "rack", label: t("nav.racks") },
     { key: "name", label: t("cols.name") },
-    { key: "type", label: t("cols.type") },
+    { key: "type", label: t("cols.type"), value: (r) => t(`devices.type_${r.type}`, String(r.type ?? "")), fill: (r) => rackTypeHex(r.type) },
     // 同一排可能混著機櫃與層架，標題用中性的「層／U」，實際單位看 rack 欄
     { key: "u_position", label: `${t("racks.levels")} / U` },
-    { key: "u_size", label: "Size" },
+    { key: "u_size", label: t("racks.size") },
     { key: "slot", label: t("devices.rack_width") },
-    { key: "rack_face", label: t("racks.face") },
+    { key: "rack_face", label: t("racks.face"), value: (r) => t(`racks.face_${r.rack_face === "rear" ? "rear" : "front"}`) },
     { key: "primary_ip", label: "IP" },
   ];
   const rows = roomDiagrams.value.flatMap((d: any) =>
@@ -894,7 +914,7 @@ function doMergedExport(key: string): unknown {
       rack: d.name,
       name: dev.name,
       type: dev.type,
-      u_position: dev.u_position,
+      u_position: isDesk(d.kind) ? deskRowText(dev.u_position, t) : dev.u_position,
       u_size: dev.u_size,
       slot: slotNotation(dev),
       rack_face: dev.rack_face ?? "front",
@@ -920,6 +940,7 @@ function doMergedExport(key: string): unknown {
       <n-space align="center">
         <n-select
           v-model:value="roomId"
+          filterable
           :options="locationOptions"
           :placeholder="t('racks.room_placeholder')"
           style="width: 260px"
@@ -934,6 +955,7 @@ function doMergedExport(key: string): unknown {
         <span style="opacity: .4">{{ t("racks.or") }}</span>
         <n-select
           v-model:value="selected"
+          filterable
           :options="rows.map((r) => ({ label: `${r.name} (${rowsText(r.u_height, (r as any).kind)})`, value: r.id }))"
           :placeholder="t('racks.select_placeholder')"
           style="width: 280px"
@@ -946,6 +968,10 @@ function doMergedExport(key: string): unknown {
         <n-button size="small" data-testid="rack-find-space" @click="showSpace = true">
           <template #icon><n-icon><SearchIcon /></n-icon></template>
           {{ t("rack_space.title") }}
+        </n-button>
+        <n-button size="small" data-testid="rack-wiring" @click="goWiring">
+          <template #icon><n-icon><CableInferIcon /></n-icon></template>
+          {{ t("wiring.title") }}
         </n-button>
         <n-space v-if="roomId" align="center" :size="6" :wrap-item="false" style="margin-left:8px">
           <span style="font-size:13px; opacity:.75">{{ t("racks.view_mode") }}</span>
@@ -1096,7 +1122,7 @@ function doMergedExport(key: string): unknown {
         <n-form-item :label="t('racks.kind')">
           <n-select v-model:value="form.kind" :options="kindOpts" style="width: 100%" />
           <template #feedback>
-            <span class="field-hint">{{ t("racks.kind_hint") }}</span>
+            <span class="field-hint">{{ t(desk ? "racks.kind_hint_desk" : "racks.kind_hint") }}</span>
           </template>
         </n-form-item>
         <n-form-item v-if="hasPreset" :label="t('racks.preset')">
@@ -1113,7 +1139,34 @@ function doMergedExport(key: string): unknown {
           <n-select v-model:value="form.finish" :options="finishOpts" clearable
                     :placeholder="finishOpts[0]?.label" style="width: 100%" />
         </n-form-item>
-        <n-form-item :label="kindUsesLevels ? t('racks.level_numbering') : t('racks.numbering')">
+        <n-form-item v-if="desk" :label="t('racks.leg_type')">
+          <n-radio-group :value="form.leg_type ?? 'fixed'" data-testid="desk-leg-type" @update:value="(v: RackLegType) => (form.leg_type = v)">
+            <n-radio-button value="fixed">{{ t("racks.leg_fixed") }}</n-radio-button>
+            <n-radio-button value="adjustable">{{ t("racks.leg_adjustable") }}</n-radio-button>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item v-if="desk" :label="t('racks.casters')">
+          <n-radio-group v-model:value="form.casters" data-testid="desk-casters">
+            <n-radio-button :value="false">{{ t("racks.casters_off") }}</n-radio-button>
+            <n-radio-button :value="true">{{ t("racks.casters_on") }}</n-radio-button>
+          </n-radio-group>
+        </n-form-item>
+        <n-form-item v-if="desk" :label="t('racks.desk_height')">
+          <div class="dim-field">
+            <div class="desk-height">
+              <n-slider v-model:value="deskHeight" :min="DESK_HEIGHT_MM[0]" :max="DESK_HEIGHT_MM[1]" :step="10" :format-tooltip="(v: number) => `${v} mm`" data-testid="desk-height-slider" />
+              <n-input-number v-model:value="deskHeight" :min="DESK_HEIGHT_MM[0]" :max="DESK_HEIGHT_MM[1]" :step="10" :precision="0" data-testid="desk-height">
+                <template #suffix>mm</template>
+              </n-input-number>
+            </div>
+            <div class="preset-chips">
+              <span class="preset-chips__label">{{ t("racks.common") }}</span>
+              <button v-for="h in DESK_HEIGHTS" :key="h" type="button" class="preset-chip" :class="{ 'preset-chip--on': deskHeight === h }" @click="deskHeight = h">{{ h }}</button>
+            </div>
+            <span class="field-hint">{{ t("racks.desk_height_hint") }}</span>
+          </div>
+        </n-form-item>
+        <n-form-item v-if="!desk" :label="kindUsesLevels ? t('racks.level_numbering') : t('racks.numbering')">
           <div style="width: 100%">
             <n-select v-model:value="form.numbering" :options="numberingOpts" />
             <span class="field-hint">{{ t("racks.numbering_hint") }}</span>
@@ -1128,7 +1181,7 @@ function doMergedExport(key: string): unknown {
             <span class="field-hint">{{ t("racks.default_face_hint") }}</span>
           </div>
         </n-form-item>
-        <n-form-item :label="kindUsesLevels ? t('racks.levels') : t('racks.u_height')">
+        <n-form-item v-if="!desk" :label="kindUsesLevels ? t('racks.levels') : t('racks.u_height')">
           <div style="width: 100%">
             <div class="level-count-row">
               <n-input-number v-model:value="form.u_height" :min="1" :max="99" style="flex: 1 1 0; min-width: 0" />
@@ -1146,19 +1199,19 @@ function doMergedExport(key: string): unknown {
             <span v-if="editing && isAdmin" class="field-hint">{{ t("racks.level_ops_hint") }}</span>
           </div>
         </n-form-item>
-        <n-form-item v-if="kindUsesLevels" :label="t('racks.board_mm')">
+        <n-form-item v-if="kindUsesLevels && !desk" :label="t('racks.board_mm')">
           <n-input-number v-model:value="form.board_mm" :min="0" :max="200" :step="1"
                           clearable :placeholder="String(Math.round(kindBoard))" style="width: 100%">
             <template #suffix>mm</template>
           </n-input-number>
         </n-form-item>
-        <n-form-item v-if="kindUsesLevels" :label="t('racks.floor_mm')">
+        <n-form-item v-if="kindUsesLevels && !desk" :label="t('racks.floor_mm')">
           <n-input-number v-model:value="form.floor_mm" :min="0" :max="1000" :step="5"
                           clearable :placeholder="String(kindFloor)" style="width: 100%">
             <template #suffix>mm</template>
           </n-input-number>
         </n-form-item>
-        <n-form-item v-if="kindUsesLevels" :label="t('racks.row_height_mm')">
+        <n-form-item v-if="kindUsesLevels && !desk" :label="t('racks.row_height_mm')">
           <div style="width: 100%">
             <!-- 開關放在輸入欄「上面」：先決定要不要逐層，再填值。
                  用 n-switch 與同一張表單的「對外嵌入」一致（n-checkbox 沒 import，
@@ -1179,7 +1232,7 @@ function doMergedExport(key: string): unknown {
         </n-form-item>
         <n-form-item :label="t('racks.width_mm')">
           <div class="dim-field">
-            <n-input-number v-model:value="form.width_mm" :min="100" :max="2000" :step="50"
+            <n-input-number v-model:value="form.width_mm" :min="desk ? DESK_WIDTH_MM[0] : 100" :max="2000" :step="50"
                             clearable :placeholder="String(kindDefaults.width)" style="width: 100%">
               <template #suffix>mm</template>
             </n-input-number>
@@ -1195,7 +1248,7 @@ function doMergedExport(key: string): unknown {
         <n-form-item :label="t('racks.depth_mm')">
           <div class="dim-field">
             <n-input-number v-model:value="form.depth_mm" :min="100" :max="3000" :step="50"
-                            clearable placeholder="1000" style="width: 100%">
+                            clearable :placeholder="desk ? '700' : '1000'" style="width: 100%">
               <template #suffix>mm</template>
             </n-input-number>
             <div class="preset-chips">
@@ -1211,7 +1264,7 @@ function doMergedExport(key: string): unknown {
                           :placeholder="t('racks.seq_ph')" style="width: 100%" />
         </n-form-item>
         <n-form-item :label="t('nav.locations')">
-          <n-select v-model:value="form.location_id" :options="locationOptions"
+          <n-select v-model:value="form.location_id" :options="locationOptions" filterable
                     clearable :placeholder="t('racks.room_placeholder')" />
         </n-form-item>
         <n-form-item :label="t('common.description')">
@@ -1310,7 +1363,7 @@ function doMergedExport(key: string): unknown {
       </n-form-item>
       <SideMountFields v-if="pickSide" v-model:value="pickSide" :rack-height="pickRackHeight" />
       <template v-else>
-      <n-form-item v-if="!pickTop" :label="pickUsesLevels ? t('devices.level_size') : t('racks.u_size')">
+      <n-form-item v-if="!pickTop && !pickDesk" :label="pickUsesLevels ? t('devices.level_size') : t('racks.u_size')">
         <n-input-number v-model:value="pickDeviceSize" :min="1" :max="20" style="width: 140px" />
       </n-form-item>
       <n-form-item :label="t('devices.rack_width')">
@@ -1416,6 +1469,9 @@ function doMergedExport(key: string): unknown {
 .preset-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .level-count-row { display: flex; align-items: center; gap: 8px; }
 .level-ops-btn { flex: 0 0 auto; }
+.desk-height { display: flex; align-items: center; gap: 12px; }
+.desk-height > :first-child { flex: 1 1 auto; }
+.desk-height > :last-child { flex: 0 0 130px; }
 .preset-chips {
   display: flex;
   align-items: center;

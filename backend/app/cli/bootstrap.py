@@ -64,6 +64,14 @@ async def _create_admin(username: str, email: str, password: str, force: bool) -
             # 否則使用者明明帶了新 email，卻看到舊 email 沒變。
             target.username = username
             target.email = email
+            # 重設密碼多半是因為外洩：跟網頁上由管理員重設一樣，所有登入一律撤銷
+            from app.core.audit import append_audit
+            from app.services import sessions as sessions_service
+            n = await sessions_service.revoke_all(session, target, reason="password_reset", cutoff=True)
+            await append_audit(
+                session, actor_user_id=None, actor_ip=None, actor_user_agent="jt-ipam CLI",
+                object_type="user", object_id=str(target.id), action="password_reset",
+                diff={"username": username, "sessions_revoked": n, "via": "cli"}, request_id=None)
             await session.commit()
             print(f"[ok] updated existing user → admin: {target.username} ({target.email})")
             return 0

@@ -105,7 +105,7 @@ def _bash(script: str) -> subprocess.CompletedProcess[str]:
 def test_pinned_agent_talks_only_to_the_pinned_server(tmp_path) -> None:
     srv = _Https(tmp_path)
     other_pin = "sha256//" + base64.b64encode(hashlib.sha256(b"someone else").digest()).decode()
-    fn = _extract_bash_function(AGENT_SH.read_text(), "build_curl")
+    fn = "\n".join(_extract_bash_function(AGENT_SH.read_text(), n) for n in ("auth_curl", "build_curl"))
     try:
         def run(pin: str, verify: str = "true") -> subprocess.CompletedProcess[str]:
             return _bash(textwrap.dedent(f"""
@@ -127,7 +127,7 @@ def test_pinned_agent_talks_only_to_the_pinned_server(tmp_path) -> None:
 def _self_update_script(tmp: Path, new_agent: str, sig_b64: str, *, openssl: bool = True) -> str:
     src = AGENT_SH.read_text()
     pub = re.search(r"(AGENT_SIGNING_PUBKEY='.*?')", src, re.S).group(1)
-    funcs = "\n".join(_extract_bash_function(src, n) for n in ("log", "verify_sig", "self_update"))
+    funcs = "\n".join(_extract_bash_function(src, n) for n in ("log", "verify_sig", "not_older", "self_update"))
     (tmp / "served").mkdir(exist_ok=True)
     (tmp / "served" / "agent.sh").write_text(new_agent)
     (tmp / "served" / "agent.sh.sig").write_text(sig_b64)
@@ -136,7 +136,7 @@ def _self_update_script(tmp: Path, new_agent: str, sig_b64: str, *, openssl: boo
     nossl = "command() { [ \"$2\" = openssl ] && return 1; builtin command \"$@\"; }" if not openssl else ""
     return textwrap.dedent(f"""
         set -u
-        DEBUG=0; AUTO_UPDATE=true; SELF="{tmp}/self.sh"; ARGS=(); API=http://jt
+        DEBUG=0; AGENT_VERSION=0.4.178; AUTO_UPDATE=true; SELF="{tmp}/self.sh"; ARGS=(); API=http://jt
         {pub}
         {funcs}
         fake_curl() {{ local out="" url=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift 2;; *) url="$1"; shift;; esac; done
@@ -158,7 +158,7 @@ def _sign(data: bytes) -> str:
 
 @NEED_TOOLS
 def test_self_update_installs_only_a_signed_agent(tmp_path) -> None:
-    new = "#!/bin/bash\necho NEW\n"
+    new = "#!/bin/bash\nAGENT_VERSION=0.4.1000\necho NEW\n"
     ok = _bash(_self_update_script(tmp_path, new, _sign(new.encode())))
     assert "NEW" in ok.stdout and "signature verified" in ok.stdout, ok.stdout + ok.stderr
 
@@ -168,8 +168,16 @@ def test_self_update_installs_only_a_signed_agent(tmp_path) -> None:
 
 
 @NEED_TOOLS
+@pytest.mark.parametrize("version", ["AGENT_VERSION=0.4.99\n", ""])
+def test_self_update_refuses_an_older_signed_agent(tmp_path, version) -> None:
+    older = f"#!/bin/bash\n{version}echo OLDER\n"
+    r = _bash(_self_update_script(tmp_path, older, _sign(older.encode())))
+    assert "older than this one" in r.stdout and "after=echo OLD\n" in r.stdout, r.stdout + r.stderr
+
+
+@NEED_TOOLS
 def test_self_update_without_openssl_does_not_replace_the_agent(tmp_path) -> None:
-    new = "#!/bin/bash\necho NEW\n"
+    new = "#!/bin/bash\nAGENT_VERSION=0.4.1000\necho NEW\n"
     r = _bash(_self_update_script(tmp_path, new, _sign(new.encode()), openssl=False))
     assert "openssl is not installed" in r.stdout and "after=echo OLD" in r.stdout, r.stdout + r.stderr
 

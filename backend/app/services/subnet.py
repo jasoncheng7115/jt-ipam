@@ -178,7 +178,8 @@ async def rebuild_subnet_hierarchy(session: AsyncSession) -> int:
                 {"m": str(master) if master else None, "s": str(sid)},
             )
             changed += 1
-    # 子網段繼承上層「單位」：master 有 customer、子網段 customer 為空時補上。
+    # 子網段繼承上層「單位」：master 有 customer、子網段 customer 為空時補上。只在同一個區段裡繼承 ——
+    # 單位也是授權的來源，跨區段繼承會讓別的區段的子網路因為 CIDR 剛好被包住而換了歸屬（2027-01 源碼審查）。
     # 由淺到深反覆執行，支援多層串接（祖→父→孫），直到沒有可補的為止。
     while True:
         res = await session.execute(text(
@@ -186,6 +187,7 @@ async def rebuild_subnet_hierarchy(session: AsyncSession) -> int:
             UPDATE subnets AS c SET customer_id = p.customer_id
               FROM subnets AS p
              WHERE c.master_subnet_id = p.id
+               AND c.section_id = p.section_id
                AND c.customer_id IS NULL
                AND p.customer_id IS NOT NULL
             """
@@ -226,8 +228,8 @@ async def seen_in_use(session: AsyncSession, subnet: Subnet) -> list[str]:
 
     配發「下一個可用」時要跳過（使用者 11-02：另一支 AI 用 MCP 找空位，拿到的位址其實有回應、有 ARP）。
     指示計早就畫出來了，只是算可用位址的地方從沒用到。"""
-    from app.services.unmanaged import for_subnet
-    return [e["ip"] for e in await for_subnet(session, subnet.id)]
+    from app.services.unmanaged import for_subnet, used_elsewhere
+    return sorted({e["ip"] for e in await for_subnet(session, subnet.id)} | set(await used_elsewhere(session, subnet.id)))
 
 
 async def find_first_free_address(
@@ -236,8 +238,7 @@ async def find_first_free_address(
 ) -> str | None:
     """找出 subnet 內第一個可用 IP（host）。
 
-    為了支援 /16 等大網段，不在 Python 層列舉；改用 SQL 過濾既有 IP，
-    再 generate_series 產生候選 host 並 LIMIT 1。
+    大網段不列舉：第一個可用的一定是網段的第一個，或緊接在已用位址、保留範圍後面，只比這些候選。
 
     對 IPv4：跳過 network / broadcast（/31、/32 特例除外）。
     對 IPv6：只跳過 ::（subnet anycast）。
@@ -250,7 +251,6 @@ async def find_first_free_address(
         else:
             first = int(net.network_address) + 1
             last = int(net.broadcast_address) - 1
-        # 用 PG generate_series + EXCEPT 找空位
         sql = text(
             """
             WITH used AS (
@@ -266,15 +266,22 @@ async def find_first_free_address(
                 UNION
                 -- 看得到在用、只是 IPAM 沒有記錄（未納管）的也不給
                 SELECT unnest(CAST(:seen AS inet[]))
+            ), blocked AS (
+                -- 用途是保留或 DHCP 的範圍不給（issue #56）
+                SELECT host(start_ip)::inet AS a, host(end_ip)::inet AS b
+                  FROM ip_ranges WHERE subnet_id = :sid AND purpose = ANY(:purposes)
+            ), cand AS (
+                -- 第一個可用的位址，不是網段的第一個，就是緊接在某個已用位址或保留範圍後面：
+                -- 只看這些，不必把整個網段列舉一遍（/8 有一千六百多萬個）
+                SELECT CAST(:base AS inet) AS ip
+                UNION SELECT ip + 1 FROM used WHERE ip >= CAST(:base AS inet) AND ip < CAST(:last AS inet)
+                UNION SELECT b + 1 FROM blocked WHERE b >= CAST(:base AS inet) AND b < CAST(:last AS inet)
             )
-            SELECT host(CAST(:base AS inet) + g) AS candidate
-              FROM generate_series(0, :span) AS g
-             WHERE (CAST(:base AS inet) + g) NOT IN (SELECT ip FROM used)
-               -- 用途是保留或 DHCP 的範圍不給（issue #56）
-               AND NOT EXISTS (
-                   SELECT 1 FROM ip_ranges r
-                    WHERE r.subnet_id = :sid AND r.purpose = ANY(:purposes)
-                      AND (CAST(:base AS inet) + g) BETWEEN host(r.start_ip)::inet AND host(r.end_ip)::inet)
+            SELECT host(c.ip) AS candidate
+              FROM cand c
+             WHERE NOT EXISTS (SELECT 1 FROM used u WHERE u.ip = c.ip)
+               AND NOT EXISTS (SELECT 1 FROM blocked r WHERE c.ip BETWEEN r.a AND r.b)
+             ORDER BY c.ip
              LIMIT 1
             """
         )
@@ -283,7 +290,7 @@ async def find_first_free_address(
             {
                 "sid": str(subnet.id),
                 "base": str(ipaddress.IPv4Address(first)),
-                "span": last - first,
+                "last": str(ipaddress.IPv4Address(last)),
                 "purposes": list(NO_AUTO_ALLOCATE_PURPOSES),
                 "seen": await seen_in_use(session, subnet),
             },

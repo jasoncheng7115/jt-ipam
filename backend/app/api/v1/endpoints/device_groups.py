@@ -67,22 +67,30 @@ async def _visible(session: AsyncSession, user: Any, object_type: str) -> set[uu
     return await visible_ids(session, user=user, object_type=object_type)
 
 
-async def _out(session: AsyncSession, g: DeviceGroup, vis_dev: set[uuid.UUID] | None = None) -> dict[str, Any]:
+async def _out(session: AsyncSession, g: DeviceGroup, vis_dev: set[uuid.UUID] | None = None,
+               vis_ip: set[uuid.UUID] | None = None, vis_rack: set[uuid.UUID] | None = None) -> dict[str, Any]:
+    """`vis_*`：這個帳號看得到的裝置、IP 與機櫃（None＝全部）。看得到一台成員不代表看得到群組的共用 IP 或它放的機櫃。"""
     members = await svc.members_of(session, g.id)
     if vis_dev is not None:
         members = [m for m in members if m.id in vis_dev]
     from app.models.location import Rack
-    racks = {r.id: r.name for r in (await session.execute(select(Rack).where(
+    racks = {r.id: (r.name, r.kind) for r in (await session.execute(select(Rack).where(
         in_values(Rack.id, [m.rack_id for m in members if m.rack_id])))).scalars().all()} if any(
         m.rack_id for m in members) else {}
+    if vis_rack is not None:
+        racks = {k: v for k, v in racks.items() if k in vis_rack}
     ips = list((await session.execute(select(IPAddress).where(IPAddress.device_group_id == g.id)
                                       .order_by(IPAddress.ip))).scalars().all())
+    if vis_ip is not None:
+        ips = [ip for ip in ips if ip.id in vis_ip]
+    rep = g.representative_id if vis_dev is None or g.representative_id in vis_dev else None
     return {
         "id": str(g.id), "name": g.name, "kind": g.kind, "description": g.description,
-        "representative_id": str(g.representative_id) if g.representative_id else None,
+        "representative_id": str(rep) if rep else None,
         "members": [{"device_id": str(m.id), "name": m.name, "type": m.type, "role": m.group_role,
-                     "order": m.group_order, "rack_id": str(m.rack_id) if m.rack_id else None,
-                     "rack_name": racks.get(m.rack_id), "u_position": m.u_position} for m in members],
+                     "order": m.group_order, "rack_id": str(m.rack_id) if m.rack_id in racks else None,
+                     "rack_name": racks.get(m.rack_id, (None, None))[0], "rack_kind": racks.get(m.rack_id, (None, None))[1],
+                     "u_position": m.u_position if m.rack_id in racks else None} for m in members],
         "shared_ips": [{"id": str(ip.id), "ip": str(ip.ip).split("/")[0], "subnet_id": str(ip.subnet_id)}
                        for ip in ips],
         "created_at": g.created_at, "updated_at": g.updated_at,
@@ -93,7 +101,9 @@ async def _out(session: AsyncSession, g: DeviceGroup, vis_dev: set[uuid.UUID] | 
 async def list_groups(user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
     vis = await _visible(session, user, "device")
     groups = (await session.execute(select(DeviceGroup).order_by(DeviceGroup.name))).scalars().all()
-    items = [await _out(session, g, vis) for g in groups]
+    vis_ip = await _visible(session, user, "ip")
+    vis_rack = await _visible(session, user, "rack")
+    items = [await _out(session, g, vis, vis_ip, vis_rack) for g in groups]
     items = [i for i in items if vis is None or i["members"]]
     return {"items": items, "total": len(items)}
 
@@ -103,7 +113,7 @@ async def get_group(group_id: uuid.UUID, user: CurrentUser,
                     session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
     g = await session.get(DeviceGroup, group_id)
     vis = await _visible(session, user, "device")
-    out = await _out(session, g, vis) if g is not None else None
+    out = await _out(session, g, vis, await _visible(session, user, "ip"), await _visible(session, user, "rack")) if g is not None else None
     if out is None or (vis is not None and not out["members"]):
         raise HTTPException(404, detail=ui_detail("device_group_not_found", "Device group not found"))
     return out

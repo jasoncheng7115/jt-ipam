@@ -34,7 +34,7 @@ export const OBJECT_SIZES: Record<FloorObjectType, { w: number; h: number }> = {
 const FLAT = new Set<FloorObjectType>(["cold_aisle", "hot_aisle", "text", "door"]);
 export const isFlat = (i: FloorItem) => i.kind === "object" && !!i.type && FLAT.has(i.type);
 
-const SHELF_DEPTH: Record<string, number> = { shelf: 450, wire_shelf: 450, wood_shelf: 300, angle_shelf: 450, kallax: 390, lackrack: 550 };
+const SHELF_DEPTH: Record<string, number> = { shelf: 450, wire_shelf: 450, wood_shelf: 300, angle_shelf: 450, kallax: 390, lackrack: 550, desk: 700 };
 const LEGACY_W = 1100;
 
 export const mod360 = (d: number) => ((Math.round(d) % 360) + 360) % 360;

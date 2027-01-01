@@ -15,19 +15,22 @@ export function useDeviceOptions(pageSize = 50, debounceMs = 250) {
 
   const label = (name: string, type?: string | null) => (type ? `${name} (${type})` : name);
 
+  let round = 0;
   async function search(q?: string) {
+    const mine = ++round;                              // 較早的查詢可能比較晚回來：只收最後一次的
     loading.value = true;
     try {
       const res = await listDevices({ page: 1, pageSize, q: q || undefined });
+      if (mine !== round) return;
       options.value = res.items.map((d) => {
         const l = label(d.name, d.type);
         labels.set(d.id, l);
         return { label: l, value: d.id };
       });
     } catch {
-      options.value = [];
+      if (mine === round) options.value = [];
     } finally {
-      loading.value = false;
+      if (mine === round) loading.value = false;
     }
   }
 
@@ -38,7 +41,9 @@ export function useDeviceOptions(pageSize = 50, debounceMs = 250) {
   }
 
   async function ensure(id?: string | null) {
-    if (!id || labels.has(id)) return;
+    if (!id || options.value.some((o) => o.value === id)) return;
+    const known = labels.get(id);                      // 看過、但選項重新載入後不在裡面：不必再問一次
+    if (known) { options.value = [{ label: known, value: id }, ...options.value]; return; }
     try {
       const d = await getDevice(id);
       const l = label(d.name, d.type);

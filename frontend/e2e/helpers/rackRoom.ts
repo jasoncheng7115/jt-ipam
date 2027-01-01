@@ -9,5 +9,6 @@ export async function pickSampleRoom(page: Page, rackName = "KALLAX-24"): Promis
   test.skip(!rack, `需要 seed_e2e 的 ${rackName}`);
   const room = await (await page.request.get(`/api/v1/locations/${rack.location_id}`, { headers })).json();
   await page.locator(".n-base-selection").first().click();
+  await page.keyboard.type(room.name);                                       // 選單只畫看得到的幾列：機房多的時候要先搜尋
   await page.locator(".n-base-select-option").filter({ hasText: room.name }).first().click();
 }

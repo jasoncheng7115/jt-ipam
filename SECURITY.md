@@ -80,6 +80,20 @@ neutralised in practice by the surrounding controls.
 - **Net effect:** at most cosmetic CSS tampering, never code execution or data
   theft. Tracked in `deploy/zap-baseline.conf`.
 
+### Other choices a source code review points out
+
+- **A device's own attributes**: an account that may read a device also sees its primary IP, MAC addresses, rack and
+  location names, even without a grant for that subnet, rack or location. They are what the device page is about. The
+  subnet, rack or location itself stays closed.
+- **OIDC**: when the ID token cannot be validated, the identity is read from the provider's UserInfo endpoint with the
+  access token just received over TLS. Some providers sign in ways that cannot be checked locally.
+- **Host names in non-HTTP protocols** (LDAP, SMTP, SSH and similar) are resolved and checked before the connection, and
+  the protocol library resolves them again. Such addresses are entered by administrators; TLS and host keys identify the
+  server. HTTP connects to the address that was checked.
+- **The checkout belongs to the service account**, while `sudo scripts/jt-ipam.sh upgrade` runs from it as root and
+  builds the web UI as root. The service cannot write there: its systemd unit mounts the program directory read-only.
+  Whoever gains that account outside the sandbox could prepare an upgrade, so treat it like an administrator account.
+
 ## Release gate
 
 Before every release we run a ZAP scan (HTTP + behind the public reverse proxy)
@@ -99,6 +113,13 @@ Download SBOM, or `sudo /opt/jt-ipam/scripts/jt-ipam.sh sbom`. It lists the Pyth
 on that host (backend dependencies are minimum versions, so what pip installed can be newer than at
 release time) and the npm packages bundled into the web UI. For every version tag, CI attaches an SBOM
 of the release build to the GitHub Release, validated against the CycloneDX 1.5 schema.
+
+## Security report of each release
+
+From 1.0.44 on, every GitHub Release carries `jt-ipam-security-<version>.md` (and `_zh-TW.md`): results of the automated checks
+and tests, accepted dependency findings with their end dates, ZAP and CodeQL results, the AI source code review by OpenAI Codex,
+the regression tests of every published advisory, and what was not checked. It is written by `security/report.py` from the CI run
+of the released commit. These are the project's own checks, not a certification.
 
 <a id="scan-scope"></a>
 ## Source code scanning scope

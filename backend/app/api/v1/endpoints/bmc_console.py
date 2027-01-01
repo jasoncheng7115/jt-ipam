@@ -24,8 +24,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser
 from app.core.audit import append_audit
 from app.core.console_guard import (
+    claim_ticket,
     console_target_blocked,
-    note_ticket,
     require_console_target,
     ticket_fields,
     watch_console,
@@ -86,8 +86,7 @@ async def _redeem_ticket(ticket: str, address_id: uuid.UUID) -> uuid.UUID | None
     if not ticket:
         return None
     raw = await take_once(_redis_client(), _ticket_key(ticket))
-    note_ticket(raw)
-    if not raw:
+    if not await claim_ticket(raw):
         return None
     try:
         data = json.loads(raw)

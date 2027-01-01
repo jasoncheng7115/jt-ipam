@@ -24,6 +24,7 @@ from app.core.sqlin import in_values
 from app.models.device import Device
 from app.models.device_model import CardModel, DeviceCard, DeviceModel, ModuleLibraryEntry
 from app.models.physical import Cable, CableTermination, DevicePort
+from app.services import board_panels as boards
 from app.services import device_library as lib
 from app.services.device_bays import parse as parse_bays
 from app.services.device_models import ModelError
@@ -31,11 +32,11 @@ from app.services.device_models import ModelError
 #: 裝卡時新建的埠。有這個標記的埠，拆卡時才會刪掉；LibreNMS 對帳也不會把它認領走
 CARD_ORIGIN = "card"
 #: 可以裝卡的插槽種類（電源模組是另一個階段的事）
-CARD_KINDS = ("pcie", "ocp", "boss", "uplink", "od", "fd")
+CARD_KINDS = ("pcie", "ocp", "boss", "uplink", "od", "fd", "mb")
 #: 裝磁碟抽取架、光碟機的外接槽
 DRIVE_KINDS = ("od", "fd")
 #: 抽取架裝什麼
-DRIVES = re.compile(r"(?:\d{1,2}x(?:2\.5|3\.5|M\.2|E3\.S))|ODD")
+DRIVES = re.compile(r"(?:\d{1,2}x(?:2\.5|3\.5|M\.2|E3\.S))|ODD|READER|USB|FAN|LCD|DRAWER")
 ACCESSORIES = Path(__file__).resolve().parent.parent / "resources" / "drive_accessories.txt"
 MAX_CUSTOM_PORTS = 16
 MAX_CUSTOM_DRIVES = 12
@@ -91,6 +92,7 @@ def _builtins() -> dict[str, dict[str, Any]]:
         out[f"sas-{n}"] = {"kind": "pcie", **_net(n, "sff-8644"), "model": f"SAS HBA, {n} x SFF-8644"}
     out["gpu-fh"] = {"kind": "pcie", "model": "GPU", "height": "fh", "ports": []}
     out["gpu-lp"] = {"kind": "pcie", "model": "GPU", "height": "lp", "ports": []}
+    out |= {f"mb-{k}": {"kind": "mb", "model": b["name"], "ports": boards.ports_of(b["panel"]), "panel": b["panel"], "group": b["group"]} for k, b in boards.PANELS.items()}
     return {**out, **_accessories()}
 
 
@@ -102,7 +104,7 @@ def card_view(c: Any, **more: Any) -> dict[str, Any]:
     g = c.get if isinstance(c, dict) else lambda k, d=None: getattr(c, k, d)
     cid = g("id")
     return {"id": str(cid) if cid else None, "manufacturer": g("manufacturer") or "", "model": g("model"), "part_number": g("part_number"),
-            "kind": g("kind"), "height": g("height"), "ports": list(g("ports") or []), "drives": g("drives"), "span": g("span") or 1, "customized": bool(g("customized")),
+            "kind": g("kind"), "height": g("height"), "ports": list(g("ports") or []), "drives": g("drives"), "span": g("span") or 1, "panel": g("panel"), "customized": bool(g("customized")),
             "description": str(g("description") or "").split("\\n")[0].strip() or None, **more}         # 上游有些說明帶著字面的 \\n 與後面的連結文字
 
 
@@ -116,6 +118,8 @@ def card_name(c: Any) -> str:
 def bay_label(bay: dict[str, Any]) -> str:
     """插槽的短名，也是連接埠預設名稱的開頭：PCIe3、NDC1、OCP1、FlexLOM、BOSS1、Uplink1。"""
     kind, name = bay["kind"], str(bay.get("name") or "")
+    if kind == "mb":
+        return "Motherboard"
     if kind in DRIVE_KINDS:                                        # 5.25" Bay 1 本來就短，也不會拿來當埠名
         return name
     tail = bay["key"][len(kind):] if bay["key"].startswith(kind) else ""
@@ -141,6 +145,8 @@ def reach(bays: list[dict[str, Any]], key: str, span: int) -> list[str]:
 def default_names(bay: dict[str, Any], ports: list[dict[str, Any]]) -> list[str]:
     """卡片的孔預設叫什麼。交換器的模組照規格的範本（`TenGigabitEthernet{vc_position:1}/{module}/1`），
     其他一律是「插槽-第幾孔」：同一張卡裝在不同槽，名稱才不會撞。"""
+    if bay["kind"] == "mb":                                        # 主機板背板的孔自己有名字（LAN 1、IPMI）
+        return [str(p.get("name") or f"Port {i}")[:255] for i, p in enumerate(ports, 1)]
     label = bay_label(bay)
     plain = [f"{label}-{i}" for i in range(1, len(ports) + 1)]
     if bay["kind"] != "uplink":
@@ -184,7 +190,7 @@ async def resolve_card(session: AsyncSession, src: dict[str, Any]) -> dict[str, 
         c = await session.get(CardModel, src["card_model_id"])
         if c is None:
             raise missing
-        return {"id": c.id, **{k: getattr(c, k) for k in ("manufacturer", "model", "part_number", "kind", "height", "ports", "library_key", "customized", "description", "drives", "span")}}
+        return {"id": c.id, **{k: getattr(c, k) for k in ("manufacturer", "model", "part_number", "kind", "height", "ports", "library_key", "customized", "description", "drives", "span", "panel")}}
     if src.get("library"):
         e = await session.get(ModuleLibraryEntry, src["library"])
         if e is None or e.kind not in CARD_KINDS:
@@ -197,9 +203,15 @@ async def resolve_card(session: AsyncSession, src: dict[str, Any]) -> dict[str, 
         b = BUILTIN.get(src["builtin"])
         if b is None:
             raise missing
-        return {"manufacturer": "", "part_number": None, "height": None, "description": None, "drives": None, "span": 1, **b,
+        return {"manufacturer": "", "part_number": None, "height": None, "description": None, "drives": None, "span": 1, **{k: v for k, v in b.items() if k != "group"},
                 "library_key": f"builtin:{src['builtin']}", "customized": False}
     c = src["custom"]
+    if c.get("panel") is not None:                                  # 主機板背板：名稱與每個零件的位置
+        panel = boards.clean(c["panel"])
+        if error := boards.problem(panel):
+            raise ModelError({"board_too_many": "零件太多", "board_port_repeated": "連接埠的名稱重複", "board_out_of_plate": "有零件超出背板"}[error], code=error, status=422)
+        return {"manufacturer": "", "part_number": None, "description": None, "kind": "mb", "height": None, "ports": boards.ports_of(panel), "model": c["name"].strip(),
+                "drives": None, "span": 1, "panel": panel, "library_key": boards.custom_key(c["name"].strip(), panel), "customized": True}
     if c.get("drives"):                                             # 磁碟抽取架：幾顆、多大、占幾槽
         n, size, span = c["drives"], c["size"], c.get("span") or 1
         return {"manufacturer": "", "part_number": None, "description": None, "kind": c["kind"], "height": None, "ports": [], "model": drives_name(n, size),
@@ -234,7 +246,7 @@ async def picker(session: AsyncSession, kind: str, q: str, *, page: int, limit: 
                                   .offset((page - 1) * limit).limit(limit))).scalars().all() if total else []
     return {
         "used": [card_view(c, used=int(n)) for c, n in used],
-        "builtin": [card_view(b, builtin=k) for k, b in BUILTIN.items() if b["kind"] == kind],
+        "builtin": [card_view(b, builtin=k, **({"group": b["group"]} if "group" in b else {})) for k, b in BUILTIN.items() if b["kind"] == kind],
         "library": {"total": total, "page": page, "limit": limit, "items": [
             card_view({"manufacturer": e.manufacturer, "model": e.model, "part_number": e.part_number, "kind": e.kind,
                        "ports": (e.data or {}).get("ports"), "description": (e.data or {}).get("description")}, library=e.slug) for e in rows]},
@@ -269,7 +281,7 @@ def _speed(media: str) -> str:
 def _drive_type(drives: str | None) -> str:
     if not drives:
         return "bracket"
-    return {"2.5": "d25", "3.5": "d35", "M.2": "dm2", "E3.S": "de3"}.get(drives.partition("x")[2], "odd")
+    return {"2.5": "d25", "3.5": "d35", "M.2": "dm2", "E3.S": "de3"}.get(drives.partition("x")[2], "odd" if drives == "ODD" else "panel")
 
 
 async def _drive_summary(session: AsyncSession, kind: str, room: int | None) -> dict[str, Any]:
@@ -282,9 +294,9 @@ async def _drive_summary(session: AsyncSession, kind: str, room: int | None) -> 
         if room is None or span <= room:
             t = _drive_type(drives)
             n[t] += 1
-            if drives and t != "odd":
+            if drives and t not in ("odd", "panel"):
                 counts[t].add(int(drives.partition("x")[0]))
-    types = [{"type": t, "n": n[t], "speeds": [f"{c} x" for c in sorted(counts[t])]} for t in ("d25", "d35", "dm2", "de3", "odd", "bracket") if n[t]]
+    types = [{"type": t, "n": n[t], "speeds": [f"{c} x" for c in sorted(counts[t])]} for t in ("d25", "d35", "dm2", "de3", "odd", "panel", "bracket") if n[t]]
     return {"total": sum(n.values()), "types": types}
 
 
@@ -382,11 +394,11 @@ async def cards_of_many(session: AsyncSession, device_ids: set[uuid.UUID]) -> di
     """好幾台一次查（機櫃圖）：只帶畫圖用得到的。"""
     out: dict[uuid.UUID, list[dict[str, Any]]] = defaultdict(list)
     if device_ids:
-        for did, cid, bay, kind, height, maker, model, ports, drives, span in (await session.execute(
+        for did, cid, bay, kind, height, maker, model, ports, drives, span, panel in (await session.execute(
                 select(DeviceCard.device_id, DeviceCard.id, DeviceCard.bay_key, CardModel.kind, CardModel.height, CardModel.manufacturer,
-                       CardModel.model, CardModel.ports, CardModel.drives, CardModel.span).join(CardModel, CardModel.id == DeviceCard.card_model_id)
+                       CardModel.model, CardModel.ports, CardModel.drives, CardModel.span, CardModel.panel).join(CardModel, CardModel.id == DeviceCard.card_model_id)
                 .where(in_values(DeviceCard.device_id, device_ids)).order_by(DeviceCard.bay_key))).all():
-            out[did].append({"id": str(cid), "bay_key": bay, "kind": kind, "height": height, "name": f"{maker} {model}".strip(), "drives": drives, "span": span,
+            out[did].append({"id": str(cid), "bay_key": bay, "kind": kind, "height": height, "name": f"{maker} {model}".strip(), "drives": drives, "span": span, **({"panel": panel} if panel else {}),
                              "ports": [{"type": p.get("type"), "media": p.get("media")} for p in ports or []]})
     return out
 
@@ -478,6 +490,8 @@ async def _fit(session: AsyncSession, dev: Device, bay_key: str, src: dict[str, 
     if not src.get("custom"):
         return src
     bay = await _slot(session, dev, bay_key, None)
+    if (bay["kind"] == "mb") != (src["custom"].get("panel") is not None):
+        raise ModelError("這張卡裝不進這種插槽", code="card_wrong_slot", slot=bay["name"], card=src["custom"].get("name") or bay_label(bay))
     if (bay["kind"] in DRIVE_KINDS) != bool(src["custom"].get("drives")):
         raise ModelError("這張卡裝不進這種插槽", code="card_wrong_slot", slot=bay["name"], card=drives_name(src["custom"]["drives"], src["custom"]["size"])
                          if src["custom"].get("drives") else f"{src['custom']['ports']} x {MEDIA[src['custom']['media']]}")
@@ -587,23 +601,35 @@ async def _write_ports(session: AsyncSession, dev: Device, card: DeviceCard, nam
     await session.flush()
 
 
-def _rename(plan: Plan, ports: list[DevicePort], old: list[str], new: list[str], everyone: list[DevicePort], *, dry_run: bool) -> None:
-    """只改仍是預設名稱的埠；整合匯入的名稱是系統上的真名，不改。新名稱有人用就保留原名。"""
+def _rename(plan: Plan, ports: list[tuple[int, DevicePort]], old: list[str], new: list[str], everyone: list[DevicePort], *, dry_run: bool) -> None:
+    """只改仍是預設名稱的埠；整合匯入的名稱是系統上的真名，不改。新名稱有人用就保留原名。`ports` 是（新的第幾孔, 埠）。"""
     taken = {p.name for p in everyone}
-    for p in ports:
-        i = (p.card_port or 0) - 1
-        if not (0 <= i < len(old) and i < len(new)) or p.name != old[i] or new[i] == old[i] or p.source_origin not in (None, CARD_ORIGIN):
+    for no, p in ports:
+        i, j = (p.card_port or 0) - 1, no - 1
+        if not (0 <= i < len(old) and 0 <= j < len(new)) or p.name != old[i] or new[j] == old[i] or p.source_origin not in (None, CARD_ORIGIN):
             continue
-        if new[i] in taken:
+        if new[j] in taken:
             plan.name_kept.append(p.name)
             continue
-        taken.add(new[i])
-        plan.renamed.append({"port_id": str(p.id), "from": p.name, "to": new[i]})
+        taken.add(new[j])
+        plan.renamed.append({"port_id": str(p.id), "from": p.name, "to": new[j]})
         for row in plan.ports:
             if row["port_id"] == str(p.id):
-                row["name"] = new[i]
+                row["name"] = new[j]
         if not dry_run:
-            p.name = new[i]
+            p.name = new[j]
+
+
+def _carry(kind: str, old: list[dict[str, Any]], new: list[dict[str, Any]]) -> dict[int, int]:
+    """換卡時舊的第幾孔變成新的第幾孔。一般的卡照編號；主機板的背板可以增減與重排，先認同名的，剩下的同一種接頭照順序。"""
+    if kind != "mb":
+        return {i: i for i in range(1, min(len(old), len(new)) + 1)}
+    out: dict[int, int] = {}
+    for same in (lambda a, b: str(a["name"]).lower() == str(b["name"]).lower(), lambda a, b: a.get("type") == b.get("type") and connector(a) == connector(b)):
+        for i, a in enumerate(old, 1):
+            if i not in out and (hit := next((j for j, b in enumerate(new, 1) if j not in out.values() and same(a, b)), None)):
+                out[i] = hit
+    return out
 
 
 async def install(session: AsyncSession, dev: Device, bay_key: str, src: dict[str, Any], *, serial: str | None = None, notes: str | None = None,
@@ -646,7 +672,7 @@ async def move(session: AsyncSession, dev: Device, card: DeviceCard, bay_key: st
     plan = Plan(slot=f"{src['name']} -> {dst['name']}", card=card_view(cm))
     mine = sorted((p for p in everyone if p.card_id == card.id), key=lambda p: p.card_port or 0)
     plan.ports = [{"no": p.card_port, "name": p.name, "type": p.type, "action": "keep", "port_id": str(p.id)} for p in mine]
-    _rename(plan, mine, default_names(src, cm.ports), default_names(dst, cm.ports), everyone, dry_run=dry_run)
+    _rename(plan, [(p.card_port or 0, p) for p in mine], default_names(src, cm.ports), default_names(dst, cm.ports), everyone, dry_run=dry_run)
     if not dry_run:
         card.bay_key = bay_key
         await session.flush()
@@ -662,16 +688,16 @@ async def replace(session: AsyncSession, dev: Device, card: DeviceCard, src: dic
     bay = await _slot(session, dev, card.bay_key, spec, moving=card.id)
     everyone = await _all_ports(session, dev)
     mine = sorted((p for p in everyone if p.card_id == card.id), key=lambda p: p.card_port or 0)
-    n = len(spec["ports"])
-    stay, extra = [p for p in mine if (p.card_port or 0) <= n], [p for p in mine if (p.card_port or 0) > n]
+    to = _carry(bay["kind"], old.ports, spec["ports"])
+    stay, extra = [p for p in mine if (p.card_port or 0) in to], [p for p in mine if (p.card_port or 0) not in to]
     plan = Plan(slot=bay["name"], card=card_view(spec))
     was, now = default_names(bay, old.ports), default_names(bay, spec["ports"])
-    kept = {p.card_port or 0: p for p in stay}
+    kept = {to[p.card_port or 0]: p for p in stay}
     picks = _assign(plan, now, spec["ports"], everyone, {}, kept, card.id, {p.id for p in extra})
     cables = await _cables_of(session, [p.id for p in stay])
-    plan.connector_changed = [p.name for no, p in kept.items() if cables.get(p.id) and no <= len(old.ports) and connector(old.ports[no - 1]) != connector(spec["ports"][no - 1])]
+    plan.connector_changed = [p.name for no, p in kept.items() if cables.get(p.id) and connector(old.ports[(p.card_port or 1) - 1]) != connector(spec["ports"][no - 1])]
     await _release(session, plan, extra, delete_cables=delete_cables, dry_run=dry_run, user_id=user_id)
-    _rename(plan, stay, was, now, everyone, dry_run=dry_run)
+    _rename(plan, sorted(kept.items()), was, now, everyone, dry_run=dry_run)
     if not dry_run:
         card.card_model_id, card.serial, card.notes = (await _store(session, spec)).id, serial, notes
         for no, p in kept.items():

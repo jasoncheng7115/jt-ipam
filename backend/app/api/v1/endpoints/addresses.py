@@ -417,7 +417,7 @@ async def list_unmanaged(
     """
     await _require_subnet_perm(session, user, subnet_id, "read")
     from app.services.unmanaged import for_subnet
-    rows = await for_subnet(session, subnet_id)
+    rows = await for_subnet(session, subnet_id, limited=await visible_ids(session, user=user, object_type="subnet") is not None)
     macs = [r["mac"] for r in rows if r.get("mac")]
     vendors = await vendor_map(session, macs) if macs else {}
     for r in rows:
@@ -513,7 +513,7 @@ async def _fill_pve_console(session: AsyncSession, obj: IPAddress, out: Any, use
     from app.services.pve_console import resolve_pve_target
     out.novnc_available = await can_use_novnc(session, user=user, ip=obj)
     out.bmc_available = await can_use_bmc(session, user=user, ip=obj)
-    tgt = await resolve_pve_target(session, obj)
+    tgt = await resolve_pve_target(session, obj, user=user)
     if tgt is not None:
         from app.schemas.address import PveConsoleTarget
         out.pve = PveConsoleTarget(kind=tgt.kind, node=tgt.node, vmid=tgt.vmid, cluster=tgt.cluster_name)
@@ -946,8 +946,11 @@ async def get_address(
     await _enrich_special_flags(session, [out], [obj])
     # 虛擬化對應：IP 或 MAC 命中 VM 網卡 → 標示為虛擬機（顯示用，不寫回資料）
     from app.services.fw_lookup import vm_match_for
-    out.virt_vm = await vm_match_for(session, ip=str(obj.ip).split("/")[0],
-                                     macs=[str(obj.mac)] if obj.mac else None)
+    from app.services.unmanaged import ip_is_enough, owner_of
+    ip_text = str(obj.ip).split("/")[0]
+    out.virt_vm = await vm_match_for(session, ip=ip_text, ip_clear=await ip_is_enough(session, user, obj.subnet_id, ip_text),
+                                     macs=[str(obj.mac)] if obj.mac else None, user=user,
+                                     customer_id=await owner_of(session, obj.subnet_id, obj.customer_id))
     from app.services.system_config import get_liveness_config
     out.liveness_rule = await get_liveness_config(session)
     out.seen_integrations = await _seen_integrations(session)

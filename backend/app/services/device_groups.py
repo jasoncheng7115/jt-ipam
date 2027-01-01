@@ -131,15 +131,20 @@ async def check_ip_device(session: AsyncSession, ip: IPAddress, device_id: Any) 
                          ip=str(ip.ip), group=g.name if g else "")
 
 
-async def summaries(session: AsyncSession, devices: list[Device]) -> dict[uuid.UUID, dict[str, Any]]:
-    """設備 → 群組摘要（id、name、kind、role、order、member_count、representative）。"""
+async def summaries(session: AsyncSession, devices: list[Device], *,
+                    visible: set[uuid.UUID] | None) -> dict[uuid.UUID, dict[str, Any]]:
+    """設備 → 群組摘要（id、name、kind、role、order、member_count、representative）。
+
+    `visible`：這個帳號看得到的裝置（None＝全部）；成員數只算看得到的，不透露還有幾台看不到。"""
     gids = {d.group_id for d in devices if d.group_id}
     if not gids:
         return {}
     groups = {g.id: g for g in (await session.execute(
         select(DeviceGroup).where(in_values(DeviceGroup.id, list(gids))))).scalars().all()}
     counts: dict[uuid.UUID, int] = {}
-    for (gid,) in (await session.execute(select(Device.group_id).where(in_values(Device.group_id, list(gids))))).all():
+    for did, gid in (await session.execute(select(Device.id, Device.group_id).where(in_values(Device.group_id, list(gids))))).all():
+        if visible is not None and did not in visible:
+            continue
         counts[gid] = counts.get(gid, 0) + 1
     out: dict[uuid.UUID, dict[str, Any]] = {}
     for d in devices:

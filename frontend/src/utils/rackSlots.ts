@@ -57,6 +57,8 @@ export const RACK_DEFAULTS: Record<string, { width: number; row: number }> = {
   kallax: { width: 765, row: 335 },
   // LackRack：LACK 邊桌 55 公分寬，裝的是 19 吋設備（列＝U）
   lackrack: { width: 550, row: 44 },
+  // 辦公桌：row 是桌面離地高度，不是一層的淨空高
+  desk: { width: 1400, row: 730 },
 };
 
 /**
@@ -67,18 +69,42 @@ export const RACK_DEFAULTS: Record<string, { width: number; row: number }> = {
 export const RACK_BOARD_MM: Record<string, number> = {
   rack: 0, industrial: 0, shelf: 20, wire_shelf: 35, wood_shelf: 18,
   // 角鋼層架＝50mm 鋼橫桿＋9mm 夾板；KALLAX 是內隔板（外框 40mm 另計）
-  angle_shelf: 59, kallax: 15, lackrack: 0,
+  angle_shelf: 59, kallax: 15, lackrack: 0, desk: 25,
 };
 export function boardDefault(kind: string | null | undefined): number {
   return RACK_BOARD_MM[kind || "rack"] ?? 0;
 }
 
 /** 以「層」計的型態。多一種層架時只改這裡，標籤、表單、圖都會跟著對。 */
-const LEVEL_KINDS = new Set(["shelf", "wire_shelf", "wood_shelf", "angle_shelf", "kallax"]);
+const LEVEL_KINDS = new Set(["shelf", "wire_shelf", "wood_shelf", "angle_shelf", "kallax", "desk"]);
+
+type Tr = (key: string, args?: Record<string, unknown>) => string;
+/** 辦公桌的尺寸範圍（mm），與後端 rack.py 的 DESK_* 一致。`row_height_mm` 存的是桌面離地高度 */
+export const DESK_HEIGHT_MM = [600, 1300] as const;
+export const DESK_WIDTH_MM = [800, 2000] as const;
+export const DESK_TOP_SPACE_MM = 600;
+export const isDesk = (kind: string | null | undefined): boolean => kind === "desk";
+/** 辦公桌的兩個位置用名字說，不是「第 1 層、第 2 層」 */
+export const deskRowText = (u: number, t: Tr): string => t(u > 1 ? "racks.desk_top" : "racks.desk_under");
+/** 匯出圖的列名（utils 不碰翻譯，由畫面帶進去）；別的型態照列號 */
+export const rackRowNames = (kind: string | null | undefined, t: Tr): Record<number, string> | undefined =>
+  (isDesk(kind) ? { 1: deskRowText(1, t), 2: deskRowText(2, t) } : undefined);
+/** 「16U」「4 層」「辦公桌」：標題、清單、匯出都叫這支 */
+export const rackRowsText = (n: number, kind: string | null | undefined, t: Tr): string =>
+  (isDesk(kind) ? t("racks.card_desk") : usesLevels(kind) ? t("racks.rows_levels", { n }) : `${n}U`);
+/** 「R1 U3」「DESK 桌面」：清單裡寫裝置在哪裡 */
+export const rackSpotText = (name: string, kind: string | null | undefined, u: number | null | undefined, t: Tr): string =>
+  (!u ? name : `${name} ${isDesk(kind) ? deskRowText(u, t) : `U${u}`}`);
+/** 第 u 層的淨空高（mm） */
+export function levelMm(r: { kind?: string | null; row_height_mm?: number | null; level_heights?: number[] | null; board_mm?: number | null } | null | undefined, u: number): number {
+  const d = rackDefaults(r?.kind);
+  if (isDesk(r?.kind)) return u > 1 ? DESK_TOP_SPACE_MM : (r?.row_height_mm || d.row) - (r?.board_mm ?? boardDefault("desk"));
+  return r?.level_heights?.[u - 1] || r?.row_height_mm || d.row;
+}
 
 /** 離地高度的預設（mm）。沒列的型態沒填就是 0。必須與後端 _DEFAULT_FLOOR_MM 一致。
  *  KALLAX 沒有腳直接落地；LackRack 桌面下裝滿 8U 之後底下還有約 44mm。 */
-export const RACK_FLOOR_MM: Record<string, number> = { angle_shelf: 10, kallax: 0, lackrack: 44 };
+export const RACK_FLOOR_MM: Record<string, number> = { angle_shelf: 10, kallax: 0, lackrack: 44, desk: 0 };
 
 /** 型態的預設值（未知型態一律當標準機櫃）。 */
 export function rackDefaults(kind: string | null | undefined) {

@@ -45,6 +45,7 @@ DETAIL_PARENTS: dict[str, str] = {
     "vpn-detail": "vpn-tunnels",
     "adv-domain-detail": "adv-domains",
     "maintenance-detail": "maintenance",
+    "rack-wiring": "racks",
 }
 
 #: 有頁面元件、但不在選單上也不是詳細頁的路由（理由）。新增頁面沒歸類時，測試會失敗。
@@ -198,6 +199,10 @@ def _parse_component(path: Path) -> _Parsed:
                         lab = _first_t(content)
                         if lab:
                             elements.append(Element(cap, lab, open_tabs(), kind_ctx()))
+                    elif cap == "title-slot":
+                        lab = _first_t(content)
+                        if lab:
+                            elements.append(Element("section", lab, open_tabs(), kind_ctx()))
                     elif cap == "label-slot" or cap == "label-text":
                         lab = _first_t(content)
                         if lab:
@@ -228,6 +233,8 @@ def _parse_component(path: Path) -> _Parsed:
             elif re.search(r"(?:^|\s)(?:#label|v-slot:label)\b", attrs) and stack and \
                     stack[-1]["tag"].startswith("n-form-item") and not stack[-1].get("labelled"):
                 frame["capture"] = "label-slot"
+            elif re.search(r"(?:^|\s)(?:#header|v-slot:header)(?:[\s>=/]|$)", attrs) and stack and stack[-1]["tag"] in ("n-card", "n-collapse-item"):
+                frame["capture"] = "title-slot"              # 標題寫成範本（圖示＋文字、系統設定的每一組）
             cond = re.search(r'v-(?:else-)?if="([^"]*)"', attrs)
             if cond:
                 k = _KIND_RE.search(cond.group(1))
@@ -238,7 +245,7 @@ def _parse_component(path: Path) -> _Parsed:
             if lab:
                 frame["labelled"] = True
                 elements.append(Element("field", lab, open_tabs(), kind_ctx()))
-        elif low in ("n-checkbox", "n-radio"):
+        elif low in ("n-checkbox", "n-radio", "n-radio-button"):
             lab = _label_from_attr(attrs, "label")
             if lab:
                 elements.append(Element("option", lab, open_tabs(), kind_ctx()))

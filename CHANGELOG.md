@@ -4,6 +4,134 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.44] - 2027-01-01
+
+### Added
+- **Rack wiring diagram**: the “Wiring” button on the rack page draws the recorded cables on the real sockets of the device pictures.
+  - See: click a cable and its whole path lights up while the others fade; hover over a socket to see where it goes.
+  - Connect: click two sockets, or drag from one to the other. Enter a number to connect a whole row at once with numbered labels; if one of them cannot be connected, none is.
+  - Route: cables are spread over both sides of the rack and short jumpers go straight. Drag a cable to move it; the place is kept, and you can go back to automatic at any time.
+  - Look at network cables, at power cables or at both; the page starts with network cables.
+  - Power: click an outlet of a PDU or UPS, then the power supply of a server, and it is connected, with undo. Drag an end to move it, or unplug it. Each PDU has its own color, so you see at once whether both supplies of a server hang on the same one.
+  - An outlet that was only registered on a feed can be dragged to its socket on the PDU and is remembered; the feed and the device stay as they are.
+  - Click a device to see only its cables; the others fade and the list shows just those.
+  - Hold the space bar and drag to move the view, no matter what is under the pointer.
+  - Up to 8 racks at once, or front and rear side by side.
+  - Export as SVG, PNG and draw.io (devices and cables are objects you can edit, and cables follow a device you move), and the list as CSV, Excel, OpenDocument, Markdown or plain text.
+  - The page opens for viewing; administrators choose Edit to connect, move or drag cables and to change how they are drawn.
+  - Drag the end of a cable to another socket to move it, with undo.
+  - Cables to another rack go over the top, under the bottom or straight across, for all of them or one by one.
+  - A cable end whose socket is not known yet (hollow dot) can be dragged to the socket it is really in, with undo.
+  - Empty PCIe slots and the 5.25 and 3.5 inch bays at the front can be clicked too: install or change a network card or a drive cage right in the diagram.
+  - Ports that do not show which socket they are, such as eno1 on a server, are listed: click one, then its socket in the picture, and it is remembered. When only one socket is possible it is assumed and marked with an orange question mark.
+  - Cables found automatically, assumed sockets and unknown sockets each have their own mark, with a key.
+  - Devices whose model lists no ports, such as many storage systems, can be cabled on the sockets seen in the picture, and you can name the port while connecting.
+  - Devices that are not full depth show their rear panel when nothing is mounted behind them, so the sockets there can be used.
+  - Wooden, wire and angle iron shelves, KALLAX and LackRack are drawn as they are, with the cables outside the posts.
+  - Devices on top of the rack and vertical PDUs beside it are drawn as they are, and their sockets can be connected like any other.
+  - When zoomed in, choosing a cable in the list scrolls the picture to its end, and dragging a cable to the edge scrolls the picture along.
+- **Motherboard back panels**: self-built machines now show the network ports of their motherboard, and you can connect cables to them.
+  - Choose the board by model: 250 motherboards, 50 each for desktop, Mini-ITX, workstation, server and industrial, with the ports placed as in the manual or on photos (for example Supermicro X11SDV-8C+-TLN2F, ASRock Rack X570D4I-2T and Supermicro X13SAZ-F).
+  - For other boards there are 38 general back panels.
+  - Pick the closest one, then drag, add or delete parts in the picture and set port names and speeds until it matches the real board.
+  - Parts snap to their neighbours while you drag, with guide lines; hold Alt to place them freely.
+  - Search the templates by maker or model.
+  - A changed panel is remembered, so the next machine of the same kind can use it directly.
+  - When you change or replace a panel, ports with the same name and their cables stay. Sockets can also be matched to ports the system already has.
+  - Click the opening of the chassis on the device page or in the wiring diagram to choose one.
+  - **95 PC cases** in the model library with front and rear drawn like the real ones, for general, workstation, NAS and gaming builds: METALFISH S5 MAX, Lian Li, In Win, Cooler Master, Thermaltake, SilverStone, FSP, Jonsbo, Fractal Design, Phanteks, Corsair, NZXT, ASUS, Antec and others. Motherboard, expansion cards and bay accessories are chosen on the drawing.
+  - 68 chassis now have the position of their expansion slots or motherboard opening, so the sockets of a network card show up in the picture and can be connected.
+- **99 Innovision chassis**: rack-mount from 1U to 8U, tower, NAS (2 to 8 bays, including the NAS06J), wall-mount and GPU chassis with front and rear drawn like the real ones; chassis with a door can be shown closed.
+- **41 U-NAS models**: bare NAS chassis (NSC and HSC series) and complete desktop and rack units from 2 to 36 bays. The rack units and some desktop units have a front drawing only.
+- **More accessories for 5.25 and 3.5 inch bays**: card readers, front USB and audio panels, fan controllers, displays and drawers, drawn in the picture as well; the list can be searched.
+- **An office desk as a kind of rack**: companies without a rack can show the machines standing on or below a desk as they are.
+  - The places are the desk top and the floor below; devices stand side by side or stacked on both.
+  - Fixed or height-adjustable legs: when you change the height, the legs and the top move in the drawing and the devices keep their size; casters are optional.
+  - Top in light wood, walnut, white or black, frame in white, black or grey; 800 to 2000 mm wide, 600 to 1300 mm high.
+  - The rear view shows the cross beam and the cable tray; exports, embedded images, the wiring diagram, the floor plan and the AI chat know it too.
+- **Plan cabling from the AI chat and MCP**: for example "connect ports 1 to 16 of SW-01 to PP-A01, labels from A01-01".
+  - Ask what a device in a rack is connected to, which devices have no cable, which cables run between two racks and which ports are still free.
+  - "Any two free ports" works: the system picks them and lists them on the confirmation card. A cable with one end in a console port is pointed out.
+  - The cables are checked and listed first, and created together after you confirm; if one cannot be connected, none are created.
+  - It only adds cables and never moves or deletes one. Planning and creating need an administrator; a read-only MCP key can only look.
+
+### Changed
+- **Styled Excel and OpenDocument exports**: a dark heading row, grid lines, alternate row shading and column widths that fit the content; the heading row stays in view and has filters, printing fits one page wide in landscape, and numbers are stored as numbers. Lists from the rack and wiring pages also color the device type and the cable. This applies to the exports of every page.
+- **The wiring diagram stays smooth in full racks**: while you zoom, move the view or point at cables, the pictures of the devices are no longer drawn again each time.
+- **AI chat and MCP know the power cords of the wiring diagram**: a device shows which PDU or UPS and which socket each of its power supplies is plugged into, and a PDU shows what it supplies. Asking where something is in the web UI also finds the cards of the system settings and the switches of a page.
+- IP change assessment: assessing a PDU or UPS lists the devices plugged into it.
+- Rack page: the room and rack lists can be searched by typing, so sites with many rooms no longer need to scroll.
+- **Sites whose network does not allow npm can upgrade**: when `registry.npmjs.org` cannot be reached, the upgrade uses the prebuilt web UI of the same version from the GitHub release.
+  - When neither can be reached, a few lines say which address is blocked and what can be done, instead of pages of retries.
+  - Hosts without any Internet access can use a file at hand with `--frontend-tarball`.
+  - Sites behind a proxy: the setting in `sudo HTTPS_PROXY=… jt-ipam.sh upgrade` now also reaches git and pip.
+
+### Fixed
+- Embedded rack images use the colour set for the rack; they were always drawn in the default colour.
+- **A stricter sign-in** (from the source code review of this version; upgrading soon is recommended):
+  - The user name and password sign-in of the phpIPAM compatible API no longer accepts accounts that need two-factor authentication; use an API token created in the web interface. It also has the same rate limit as the web sign-in.
+  - Wrong passwords sent at the same moment are all counted towards the lock. RADIUS is asked about the account that was found, also when signing in with an e-mail address.
+  - Signing out also works when the web UI and the API have different addresses; one sign-in request can be at most 1 MB.
+  - Signing in to LDAP with an e-mail address checks that the account found is the person the directory verified.
+  - A SAML response must answer a sign-in started in the same browser and works once; a sign-in that is under way during the upgrade has to be started again. Opening jt-ipam from the portal of the identity provider starts a normal sign-in by itself.
+  - Wrong codes are no longer forgotten when the password is entered again; wrong passwords while changing the password, turning off two-factor authentication or creating recovery codes count as well and lock the account.
+  - Resetting a password or two-factor authentication, or signing a user out, also ends sign-ins that were not finished; resetting the administrator password on the command line signs out all devices.
+  - Codes and recovery codes work once even when sent twice at the same time; a session is revoked for reuse only when a real earlier token comes back.
+- **A security report with every version**: from this version on, every release carries a security report in English and Traditional Chinese: the results of the automated checks and tests, the exceptions for dependencies and when they end, the results of ZAP and CodeQL, the source code review, the regression tests of each published advisory, and what was not checked. The source code review is done by OpenAI Codex.
+- **Consoles** (from the source code review of this version):
+  - A console opened with an API token ends when the token is revoked or expires.
+  - While a remote file is being overwritten, the temporary file can only be read by its owner; if the original permissions cannot be set, the file is not replaced.
+  - A noVNC connection ends as soon as the browser is closed and no longer occupies a place.
+  - One instruction and the number of streams sent by a browser have a limit, in jt-ipam and in relay nodes (1.0.1).
+  - A relay node only connects to the address that was checked.
+  - When the last step of overwriting a remote file fails, no temporary file is left behind.
+  - Overwriting a remote file keeps its owner and group; if the group cannot be kept and others could then read it, the file is not replaced.
+  - SSH and SFTP with a password use only that password, never a key of the service account.
+  - Consoles of virtual machines are found by MAC address only within the same customer, and not when two machines share one.
+  - The display of the FreeRDP engine needs a cookie.
+- **Administration and tools** (from the source code review of this version):
+  - Read-only API tokens cannot read agent keys, the MCP key or embed tokens, nor download the private key of a certificate. Header values of webhooks are no longer shown after saving.
+  - Tokens and webhook URLs of notification channels are no longer written to the audit log. Changes made earlier are still in it: if the audit log is forwarded to another system, replace them once.
+  - Changes to SSO settings, the AI triage of an IP and the AI analysis of a firewall change are now recorded in the audit log (they were not saved before).
+  - A grant for all firewalls or all clusters no longer shows devices and IPs the account has no permission for; maintenance schedules only answer for objects the account can see; device groups do not name racks, and the Cloudflare Tunnel layer does not show subnets, that the account cannot see.
+  - Network tools check the size of a network before expanding it, and the HTTP check does not download the content.
+  - Finding the next free IP is fast in very large subnets too.
+  - Checking a custom field against its pattern stops after two seconds; imported workbooks, GeoIP archives and uploads have size limits.
+  - Names in draw.io exports are always plain text.
+- **Installation and deployment** (from the source code review of this version):
+  - The TV link of the war room carries its token after the #, so it does not reach the log of the web server. Older links keep working, and their token is no longer logged.
+  - The scheduled updates of GeoIP, OUI, Recog and the model library can only write their own data.
+  - Agents refuse to update themselves to an older version (scan agent 1.24.2, RustDesk agent 1.4.2, relay node 1.0.2) and do not follow a redirect to another server; neither do their installers with the agent key. The install commands shown in the web UI only follow HTTPS redirects.
+  - An SNMP collection stops at 32 MB per query.
+  - Files with secrets are private from the moment they are created; the upgrade no longer runs Python of the service account as root.
+  - `OUTBOUND_ALLOW_HOSTS`, which never limited anything, was removed. Use `OUTBOUND_ALLOW_PRIVATE=false` with `OUTBOUND_ALLOW_CIDRS`.
+  - Docker: the database uses an account that is not an administrator (new installations), the client address is taken from the connection, and the pages cannot be embedded by other sites.
+  - **Docker: uploaded floor plans are now kept in a volume.** They were lost when the containers were recreated. Save them before updating from an older version, see `deploy/docker/README.md`.
+- **AI and investigation** (from the source code review of this version):
+  - Accounts with only some subnets do not see data that is matched by address only when another customer, VRF or section has a larger network around it. This includes the virtual machine shown for an address or a device.
+  - The next free address also skips addresses that were seen in use in a parent or child subnet of the same VRF.
+  - Investigating an address no longer shows accounts with only some subnets the monitoring, virtual machine, Kubernetes, Wazuh and DHCP data of the same address in an overlapping network.
+  - A local MCP connection (stdio) checks its token on every request and ends as soon as the token is revoked or expires.
+  - Confirming the same IP change draft again creates only one plan.
+  - Text that looks like a formula is exported to CSV as plain text.
+- **Backups and certificate agents** (from the source code review of this version; Linux agent 0.4.181 and Windows agent 1.3.2, updated automatically):
+  - The daily backup is encrypted by the service account instead of root, and the backup directory belongs to root.
+  - When the backup passphrase cannot be read, the backup fails and the system check says so, instead of writing plain files.
+  - Restoring an encrypted backup always creates new private files, and a damaged file can no longer ask for excessive memory.
+  - The certificate agents prepare private files where only administrators can reach them and never open what somebody else put in the output directory; the Linux agent keeps its copies for the rollback in its own private directory. The Windows installer stops when its data folder was created by an ordinary user.
+  - Private key files get their permissions before any content is written, the agent key no longer appears in the arguments of curl, and Zimbra files are staged in a new directory that belongs to root.
+- **Permissions are applied the same way everywhere** (from the source code review of this version; upgrading soon is recommended):
+  - A subnet takes the customer of its parent only within the same section. Creating a larger subnet used to move subnets without a customer in other sections as well.
+  - A grant on all racks, all locations or all customers covers the devices, subnets and sections that are really under them, so lists and single objects agree.
+  - Shared addresses, the representative and members in other racks of a device group are listed only when you may see them, and only those are counted.
+  - The name list of the war room and the sources of ISOinsight leases show only what the account may see.
+  - The “virtual machine” mark of an address or device no longer matches a machine of another customer with the same address range.
+  - Subnets in the topology always follow your subnet permissions, also for accounts that may read the infrastructure.
+- A failed package download during an upgrade left the site down: the packages are now fetched before the database or any service is touched, and when that fails the upgrade stops while the site keeps running.
+- If any step fails after the services were stopped, the backend and the scheduled jobs are started again.
+- Searchable device and IP lists: opening the same record for editing a second time could show an ID instead of the name, and fast typing could leave the results of an earlier search.
+- The AI chat could say a device has no cables although it does: the device details now include the cable on each port and its other end. `get_device` over MCP no longer lists empty port fields.
+
 ## [1.0.43] - 2026-12-31
 
 ### Changed

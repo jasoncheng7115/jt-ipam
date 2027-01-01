@@ -184,7 +184,7 @@ async def chat_confirm(
         IPAMToolError,
         authorize_tool,
         call_tool,
-        summarize_action,
+        describe_action,
     )
     if payload.tool not in MUTATING_TOOLS or payload.tool not in TOOLS:
         raise HTTPException(status_code=400, detail="not a confirmable action")
@@ -193,6 +193,7 @@ async def chat_confirm(
     denied = await authorize_tool(session, user, payload.tool)
     if denied is not None:
         raise HTTPException(status_code=403, detail=denied)
+    title = await describe_action(user, payload.tool, payload.args)
     try:
         result = await call_tool(session, user, payload.tool, payload.args)
     except IPAMToolError as exc:
@@ -206,12 +207,12 @@ async def chat_confirm(
         actor_ip=request.client.host if request.client else None,
         actor_user_agent=request.headers.get("user-agent"),
         object_type="ai", object_id=None, action="ai_tool_exec",
-        diff={"tool": payload.tool, "summary": summarize_action(payload.tool, payload.args)},
+        diff={"tool": payload.tool, "summary": title},
         request_id=getattr(request.state, "request_id", None),
     )
     await session.commit()
     return {"ok": True, "tool": payload.tool,
-            "title": summarize_action(payload.tool, payload.args), "result": result}
+            "title": title, "result": result}
 
 
 @router.post("/chat/stream")

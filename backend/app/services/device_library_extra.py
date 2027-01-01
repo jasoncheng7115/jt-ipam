@@ -45,6 +45,8 @@ POWER = {"c14": "iec-60320-c14", "c20": "iec-60320-c20", "c6": "iec-60320-c6", "
          "l1520p": "nema-l15-20p", "l1530p": "nema-l15-30p", "l2120p": "nema-l21-20p", "l2130p": "nema-l21-30p", "cs8365": "cs8365c",
          "cee16n": "iec-60309-3p-n-e-6h", "cee32n": "iec-60309-3p-n-e-6h", "cee63n": "iec-60309-3p-n-e-6h"}
 OUTLET = {"c13": "iec-60320-c13", "c19": "iec-60320-c19", "n515r": "nema-5-15r", "n520r": "nema-5-20r", "l630r": "nema-l6-30r", "schuko": "ita-f"}
+#: 機殼上主機板背板的開口。代號固定是 mb1（設備圖的 `mb@…:mb1`）
+BOARD_BAY = "Motherboard 1"
 _BAYS = {"drives": "Drive Bay {}", "sff": "2.5\" Drive Bay {}", "od": "5.25\" Bay {}", "fd": "External 3.5\" Bay {}", "slim": "Slim Bay {}", "pcie": "PCIe Slot {}", "cards": "Slot {}", "fans": "Fan {}", "psus": "PSU {}"}
 
 
@@ -553,6 +555,8 @@ def parse_line(line: str) -> list[dict[str, Any]]:
             bays += [_BAYS[k].format(i + 1) for i in range(int(v))]
         else:
             raise ValueError(f"unknown option {opt!r}")
+    if not net and not con and "PCIe Slot 1" in bays:                # 只有外殼的機殼：連接埠在使用者自己裝的主機板上
+        bays.append(BOARD_BAY)
     if bays:
         doc["module-bays"] = [{"name": b} for b in bays]
     out = []

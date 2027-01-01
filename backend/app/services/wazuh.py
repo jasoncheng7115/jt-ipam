@@ -29,7 +29,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
@@ -235,6 +235,23 @@ AGENT_STALE_DAYS = 30
 
 def _aware(t: datetime) -> datetime:
     return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+async def agents_for_address(session: AsyncSession, ipa: Any, *, limit: int = 20) -> list[WazuhAgent]:
+    """這筆 IP 記錄的 Wazuh 代理：已經對應到這筆的；沒對應到任何一筆的，只在這個子網路是唯一裝得下這個位址的時候才算。
+
+    各單位的網段可以重複，只比對 IP 會拿到別的單位那一台的代理。"""
+    ip = str(ipa.ip).split("/")[0]
+    rows = list((await session.execute(
+        select(WazuhAgent).where(or_(WazuhAgent.jt_ipam_address_id == ipa.id,
+                                     and_(WazuhAgent.ip == ip, WazuhAgent.jt_ipam_address_id.is_(None))))
+        .limit(limit))).scalars().all())
+    if any(a.jt_ipam_address_id is None for a in rows):
+        from app.services.unmanaged import sole_container
+        if not await sole_container(session, ipa.subnet_id, ip):
+            rows = [a for a in rows if a.jt_ipam_address_id is not None]
+    rows.sort(key=lambda a: a.jt_ipam_address_id is None)
+    return rows
 
 
 def agent_represents_ip(agent: Any, ip: Any, *, grace_hours: int = 24) -> bool:

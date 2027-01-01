@@ -134,7 +134,6 @@ class Settings(BaseSettings):
     # ⚠️ 取捨：被攻陷的 admin 帳號可藉整合 URL 對內網其他服務發請求（橫向移動面）。
     # 若部署不需打私網，設 false 並用 outbound_allow_cidrs 允許清單各整合目標網段收斂。
     outbound_allow_cidrs: Annotated[list[str], NoDecode, Field(default_factory=list)]
-    outbound_allow_hosts: Annotated[list[str], NoDecode, Field(default_factory=list)]
     outbound_allow_private: bool = True
 
     # ── ARP 紀錄保留 ──
@@ -253,7 +252,6 @@ class Settings(BaseSettings):
     @field_validator(
         "cors_origins",
         "outbound_allow_cidrs",
-        "outbound_allow_hosts",
         "ldap_admin_groups",
         "oidc_admin_groups",
         "saml_admin_groups",

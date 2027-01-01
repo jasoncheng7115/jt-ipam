@@ -22,6 +22,7 @@ from app.core.ui_error import detail_of, ui_detail
 from app.models.device import Device
 from app.models.device_model import CardModel, DeviceCard
 from app.schemas.base import StrictModel
+from app.services import board_panels as boards
 from app.services import device_cards as svc
 from app.services.device_models import ModelError
 from app.services.permission import visible_ids
@@ -29,13 +30,32 @@ from app.services.permission import visible_ids
 router = APIRouter(prefix="/card-models", tags=["device-cards"])
 device_router = APIRouter(prefix="/devices", tags=["device-cards"])
 Session = Annotated[AsyncSession, Depends(get_session)]
-CardKind = Literal["pcie", "ocp", "boss", "uplink", "od", "fd"]
+CardKind = Literal["pcie", "ocp", "boss", "uplink", "od", "fd", "mb"]
 Serial = Annotated[str | None, Field(max_length=128)]
 Notes = Annotated[str | None, Field(max_length=2000)]
 
 
+class BoardPart(StrictModel):
+    """主機板背板上的一個零件：左上角的位置（mm）；網路孔、光纖孔、序列埠另有名稱與介面。"""
+    k: Literal["rj", "sfp", "qsfp", "com", "ps2", "usb", "usb2", "usbc", "hdmi", "dp", "vga", "dvi", "audio1", "audio3", "audio5", "wifi", "btn",
+               "mdp", "esata", "lpt", "audio2", "spdif", "dc"]
+    x: Annotated[float, Field(ge=-1, le=boards.W, allow_inf_nan=False)]
+    y: Annotated[float, Field(ge=-1, le=boards.H, allow_inf_nan=False)]
+    n: Annotated[str | None, Field(max_length=64)] = None
+    m: Annotated[str | None, Field(max_length=32)] = None
+
+    @model_validator(mode="after")
+    def _socket(self) -> BoardPart:
+        if self.k in boards.SOCKETS:
+            if not (self.n or "").strip() or (self.m is not None and self.m not in boards.MEDIA[self.k].values()):
+                raise ValueError("a socket needs a name and a known media")
+        elif self.n is not None or self.m is not None:
+            raise ValueError("only sockets have a name and media")
+        return self
+
+
 class CustomCard(StrictModel):
-    """自訂卡只要填幾個埠、哪一種、全高或半高；5.25 吋與 3.5 吋外接槽的抽取架填幾顆、多大、占幾槽。種類跟著插槽。"""
+    """自訂卡只要填幾個埠、哪一種、全高或半高；5.25 吋與 3.5 吋外接槽的抽取架填幾顆、多大、占幾槽；主機板的背板填名稱與零件。種類跟著插槽。"""
     ports: Annotated[int | None, Field(ge=1, le=svc.MAX_CUSTOM_PORTS)] = None
     media: Literal["1000base-t", "2.5gbase-t", "10gbase-t", "1000base-x-sfp", "10gbase-x-sfpp", "25gbase-x-sfp28", "40gbase-x-qsfpp",
                    "100gbase-x-qsfp28", "16gfc-sfpp", "32gfc-sfp28", "sff-8644"] | None = None
@@ -43,10 +63,16 @@ class CustomCard(StrictModel):
     drives: Annotated[int | None, Field(ge=1, le=svc.MAX_CUSTOM_DRIVES)] = None
     size: Literal["2.5", "3.5", "M.2", "E3.S"] | None = None
     span: Annotated[int | None, Field(ge=1, le=3)] = None
+    name: Annotated[str | None, Field(max_length=120)] = None
+    panel: Annotated[list[BoardPart] | None, Field(min_length=1, max_length=boards.MAX_PARTS)] = None
 
     @model_validator(mode="after")
     def _either(self) -> CustomCard:
         net, disk = (self.ports, self.media), (self.drives, self.size)
+        if self.panel is not None or self.name is not None:
+            if self.panel is None or not (self.name or "").strip() or any((*net, *disk, self.span, self.height)):
+                raise ValueError("a motherboard panel needs a name and parts, nothing else")
+            return self
         if not ((all(net) and not any((*disk, self.span))) or (all(disk) and not any((*net, self.height)))):
             raise ValueError("give either ports and media, or drives and size")
         return self
@@ -56,7 +82,7 @@ class CardSource(StrictModel):
     """選哪張卡，四選一。"""
     card_model_id: uuid.UUID | None = None
     library: Annotated[str | None, Field(max_length=160)] = None
-    builtin: Annotated[str | None, Field(max_length=32)] = None
+    builtin: Annotated[str | None, Field(max_length=64)] = None
     custom: CustomCard | None = None
 
     @model_validator(mode="after")

@@ -52,8 +52,8 @@ async def dept(db_session, monkeypatch):
 
     orig = perm._resolve_visible
 
-    async def padded(session, object_type, granted):
-        real = await orig(session, object_type, granted)
+    async def padded(session, object_type, *args, **kwargs):
+        real = await orig(session, object_type, *args, **kwargs)
         return real | {uuid.uuid4() for _ in range(PADDING)}
     monkeypatch.setattr(perm, "_resolve_visible", padded)
     return {"Authorization": f"Bearer {issue_access_token(u)}"}

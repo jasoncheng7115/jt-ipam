@@ -109,6 +109,7 @@ from app.api.v1.endpoints import (
     warroom,
     wazuh,
     windows_dhcp,
+    wiring,
     zabbix,
 )
 from app.api.v1.endpoints import (
@@ -224,6 +225,7 @@ api_v1_router.include_router(maintenance.router)
 api_v1_router.include_router(virt.router)
 api_v1_router.include_router(physical.router)
 api_v1_router.include_router(physical.vpn_router)
+api_v1_router.include_router(wiring.router)
 api_v1_router.include_router(topology_layouts.router)
 api_v1_router.include_router(topology.router)
 api_v1_router.include_router(plugins.router)

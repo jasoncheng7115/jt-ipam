@@ -21,11 +21,11 @@ async function login(page: Page) {
 }
 
 /** 播放清單排滿七個主題、指定語言（不動伺服器設定，只改這個分頁拿到的設定） */
-async function pinConfig(page: Page, language = "") {
+async function pinConfig(page: Page, language = "", over: Record<string, unknown> = {}) {
   await page.route(/\/api\/v1\/warroom\/config$/, async (route) => {
     const res = await route.fetch();
     const cfg = await res.json();
-    await route.fulfill({ json: { ...cfg, pages: TOPICS, language, reduce_motion: true } });
+    await route.fulfill({ json: { ...cfg, pages: TOPICS, language, reduce_motion: true, ...over } });
   });
 }
 
@@ -441,7 +441,7 @@ test("資料時間落後太久：右上變紅並出現警示圖示（10-23）", 
 });
 
 test("偵測到新版：網站準備好後自動重新載入，接著播原本的主題（10-23）", async ({ page }) => {
-  await pinConfig(page);
+  await pinConfig(page, "", { dwell_seconds: 600 });                  // 快轉三分鐘時不要剛好輪播到下一個主題：機器慢就會先跳到 05 才重新載入
   let build = "e2e-A";
   await page.route(/\/version\.json/, (route) => route.fulfill({ json: { version: "0.0.0-e2e", build } }));
   await login(page);

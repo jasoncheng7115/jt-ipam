@@ -33,6 +33,7 @@ from app.services.cert_service import (
     analyze_chain,
     validate_bundle,
 )
+from app.services.ssh_tunnel import password_auth_options
 
 
 class FetchError(UiError):
@@ -186,11 +187,11 @@ async def _fetch_sftp(session: AsyncSession, cert: Certificate,
     private_key = await load_cert_secret(session, cert.id, "source_private_key")
     known_hosts, new_pin, expected_fp = await _trust(cfg)
     kw: dict[str, Any] = {"host": host, "port": int(cfg.get("port", 22)),
-                          "username": username, "known_hosts": known_hosts}
+                          "username": username, "known_hosts": known_hosts, "agent_path": None, "config": None}
     if private_key:
         kw["client_keys"] = [asyncssh.import_private_key(private_key)]
     elif password:
-        kw["password"] = password
+        kw.update(password_auth_options(password))
     else:
         raise FetchError("SFTP 來源需要密碼或私鑰", code="cert_src_need_sftp_auth")
 
@@ -254,7 +255,7 @@ async def install_public_key_sftp(cfg: dict[str, Any], *, password: str,
     async def _install() -> str:
         async with asyncssh.connect(
             host=host, port=int(cfg.get("port", 22)), username=username,
-            password=password, known_hosts=known_hosts,
+            **password_auth_options(password), known_hosts=known_hosts, agent_path=None, config=None,
         ) as conn, conn.start_sftp_client() as sftp:
             try:
                 await sftp.mkdir(".ssh")
@@ -316,12 +317,12 @@ async def probe_source_connection(
         _check_host_safe(host)
         known_hosts, new_pin, expected_fp = await _trust(cfg)
         kw: dict[str, Any] = {"host": host, "port": int(cfg.get("port", 22)),
-                              "username": username, "known_hosts": known_hosts}
+                              "username": username, "known_hosts": known_hosts, "agent_path": None, "config": None}
         try:
             if private_key:
                 kw["client_keys"] = [asyncssh.import_private_key(private_key)]
             elif password:
-                kw["password"] = password
+                kw.update(password_auth_options(password))
             else:
                 raise FetchError("SFTP 來源需要密碼或私鑰", code="cert_src_need_sftp_auth")
         except FetchError:

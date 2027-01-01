@@ -38,14 +38,21 @@ _REDACTED_KEYS: frozenset[str] = frozenset(
         "nonce",
     }
 )
+# 名稱以這些結尾、而且值是文字的也遮掉（通知管道的權杖與 webhook 網址本身就是憑證）。
+# 布林與 None 照留：「有沒有換過」要看得到。
+_REDACTED_SUFFIXES = ("_password", "_token", "_secret", "_webhook", "webhook_url", "_passphrase", "_private_key")
+
+
+def _is_secret(key: str, value: Any) -> bool:
+    k = key.lower()
+    return k in _REDACTED_KEYS or k.endswith("_api_key") or (isinstance(value, str) and k.endswith(_REDACTED_SUFFIXES))
 
 
 def _redact(obj: Any) -> Any:
     """A09：避免敏感欄位寫入 audit log。"""
     if isinstance(obj, dict):
         return {
-            k: ("***REDACTED***" if k.lower() in _REDACTED_KEYS or k.lower().endswith("_api_key")
-                else _redact(v))
+            k: ("***REDACTED***" if _is_secret(k, v) else _redact(v))
             for k, v in obj.items()
         }
     if isinstance(obj, list):

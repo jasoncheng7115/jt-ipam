@@ -40,7 +40,7 @@ import {
 } from "@/utils/floorplan";
 import { COLOR_BY, colorize, floorTheme, isColorBy, usagePct, type ColorBy, type LegendItem, type RackStat } from "@/utils/floorStyle";
 import { metres, noPower, usagePercent, usageText, wattRange, watts } from "@/utils/floorText";
-import { usesLevels } from "@/utils/rackSlots";
+import { rackRowsText } from "@/utils/rackSlots";
 import { cmpNatural } from "@/utils/sort";
 
 const props = defineProps<{ locationId: string; canEdit: boolean; compact?: boolean; /** 匯出的標題與檔名 */ title?: string }>();
@@ -81,7 +81,7 @@ const sized = computed(() => ordered.value.map((r) => ({ key: `r:${r.id}`, id: r
 const placedIds = computed(() => new Set(state.value.items.filter((i) => i.kind === "rack").map((i) => i.id)));
 const unplaced = computed(() => ordered.value.filter((r) => !placedIds.value.has(r.id)));
 const suggested = computed(() => suggestRoom(ordered.value.map((r) => ({ key: r.id, ...footprint(r) }))));
-const rowsText = (r: Rack) => (usesLevels(r.kind) ? t("racks.rows_levels", { n: r.u_height }) : `${r.u_height}U`);
+const rowsText = (r: Rack) => rackRowsText(r.u_height, r.kind, t);
 
 let ticket = 0;
 async function load() {

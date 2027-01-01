@@ -18,7 +18,7 @@ describe("機櫃匯出帶設備圖", () => {
   it("draw.io：每台一個物件，帶名稱與型號，圖片是可解開的 SVG、樣式裡沒有多出來的分號", () => {
     const d = parse(buildRacksDrawio([RACK], 0, "left", "t")!), o = d.querySelectorAll("UserObject");
     expect(o.length).toBe(1);
-    expect(o[0].getAttribute("name")).toBe("sw & <1>"); expect(o[0].getAttribute("model")).toBe("Maker X1"); expect(o[0].getAttribute("tooltip")).toBe("sw & <1>\nMaker X1");
+    expect(o[0].getAttribute("name")).toBe("sw & <1>"); expect(o[0].getAttribute("model")).toBe("Maker X1"); expect(o[0].getAttribute("tooltip")).toBe("sw &amp; &lt;1&gt;\nMaker X1");      // draw.io 把說明當 HTML
     const style = o[0].querySelector("mxCell")!.getAttribute("style")!, image = /image=data:image\/svg\+xml,([A-Za-z0-9+/=]+);$/.exec(style);
     expect(image).not.toBeNull(); expect(decode(image![1])).toContain("#123456");
     expect(new Set([...d.querySelectorAll("[id]")].map((x) => x.id)).size).toBe(d.querySelectorAll("[id]").length);

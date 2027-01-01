@@ -52,7 +52,7 @@
 #   #   DEPLOY_1_VERIFY=off   (Proxmox / Cockpit / Webmin verify 127.0.0.1 by default; nginx etc. only when set)
 #
 # Usage: jt_ipam_cert_agent.sh [--config PATH] [--dry-run] [--force] [--debug] [--upgrade] [--version]
-AGENT_VERSION=0.4.177
+AGENT_VERSION=0.4.181
 
 # Public key that signs this script. Self-update only replaces the agent with a copy whose signature
 # verifies against it, so neither a fake server nor a compromised one can push a script that runs as root.
@@ -144,11 +144,16 @@ API="$SERVER/api/v1/cert-agents"
 #   pinned   - the server's public key must equal PINNED_PUBKEY (works with a self-signed server certificate)
 #   ca       - normal certificate verification against the system CAs or CA_CERT
 #   insecure - no verification: anyone who can intercept the traffic could pose as jt-ipam (old default)
+# The agent key goes to curl through a pipe, not as an argument: other users on this host can list arguments.
+auth_curl() {
+  curl --config <(printf 'header = "X-Agent-Key: %s"\n' "$AGENT_KEY") "$@"
+}
+
 build_curl() {
   if [ -n "$PINNED_PUBKEY" ]; then TLS_MODE=pinned
   elif [ "$VERIFY_TLS" = "false" ]; then TLS_MODE=insecure
   else TLS_MODE=ca; fi
-  CURL=(curl -fsS --max-time 30 -H "X-Agent-Key: $AGENT_KEY" -H "X-Agent-Version: $AGENT_VERSION"
+  CURL=(auth_curl -fsS --max-time 30 -H "X-Agent-Version: $AGENT_VERSION"
         -H "X-Agent-Tls: $TLS_MODE")
   # The pin replaces CA verification (the usual case is a self-signed jt-ipam certificate), so -k goes with it;
   # curl still aborts before sending anything when the key does not match.
@@ -376,6 +381,48 @@ add_report() {  # cert profile status fp not_after message
   REPORT_LINES+=("$(printf '%s\t%s\t%s\t%s\t%s\t%s\t%s' "$1" "$2" "$3" "$4" "$5" "$DRY_RUN" "$msg")")
 }
 
+# Writing as root into a directory that may belong to a service account, which can put a link or a pipe under any name
+# there, at any moment. So nothing is ever opened by name in it: the file is made ready in our own directory ($tmpd) with
+# its final mode and owner, and mv puts it there, by a rename on the same filesystem, otherwise by removing what has the
+# name and creating the file exclusively, with mode and owner set through the open file.
+mv_over() { mv -fT "$1" "$2" 2>/dev/null || { [ ! -d "$2" ] && mv -f "$1" "$2" 2>/dev/null; }; }
+
+put_file() {  # source path mode owner -> prints why it failed, or what the filesystem did not take
+  local new="$2.jtnew" st="$tmpd/out" notes="" step
+  local -a steps=("$1")
+  # A private file: an empty one goes first, to see whether this filesystem keeps others out of it.
+  [ "${3%0}" != "$3" ] && steps=(/dev/null "$1")
+  for step in "${steps[@]}"; do
+    notes=""
+    rm -f "$new" "$st"
+    if ! ( umask 077; cat "$step" > "$st" ) 2>/dev/null || ! chmod "$3" "$st"; then
+      printf 'cannot write %s' "$2"; return 1
+    fi
+    # Proxmox pmxcfs (/etc/pve) refuses chmod and chown and manages permissions itself: not a failure.
+    [ -z "$4" ] || chown "$4" "$st" 2>/dev/null || notes="owner "
+    local want; want="$(stat -c '%a %u:%g' "$st")"
+    if ! mv_over "$st" "$new"; then
+      rm -f "$new" "$st"; printf 'cannot write %s' "$2"; return 1
+    fi
+    local got; got="$(stat -c '%a %u:%g' "$new" 2>/dev/null)"
+    [ "${got% *}" = "${want% *}" ] || notes="permissions $notes"
+    case "$notes" in *owner*) ;; *) [ "${got#* }" = "${want#* }" ] || notes="${notes}owner " ;; esac
+    if [ "${3%0}" != "$3" ] && [ "$(ls -ld "$new" 2>/dev/null | cut -c8-10)" != "---" ]; then
+      rm -f "$new"; printf 'cannot keep %s private on this filesystem (it would be readable by everyone)' "$2"; return 1
+    fi
+  done
+  mv_over "$new" "$2" || { rm -f "$new"; printf 'cannot replace %s' "$2"; return 1; }
+  printf '%s' "${notes% }"
+}
+
+put_back() {  # backup path
+  if [ -L "$1" ]; then
+    rm -f "$2.jtnew"; ln -s "$(readlink "$1")" "$2.jtnew" && mv_over "$2.jtnew" "$2"
+  else
+    put_file "$1" "$2" "$(stat -c %a "$1")" "$(stat -c %u:%g "$1")" >/dev/null
+  fi
+}
+
 # Zimbra deploys commercial certs through zmcertmgr (not a plain file copy):
 #   stage the key, verifycrt comm, deploycrt comm, then 'zmcontrol restart' as the zimbra user.
 # The certificate's chain must contain the intermediate (and root) CA for zmcertmgr to verify.
@@ -383,46 +430,53 @@ deploy_zimbra() {  # cert fp not_after
   local cert="$1" fp="$2" na="$3"
   local zmcert=/opt/zimbra/bin/zmcertmgr
   local zssl=/opt/zimbra/ssl/zimbra/commercial
-  # zmcertmgr refuses to run as root → it runs via 'su - zimbra', which cannot read root-owned
-  # /tmp; stage cert/chain/key in a zimbra-readable dir instead.
-  local work=/opt/zimbra/ssl/jt-ipam
+  # zmcertmgr refuses to run as root → it runs via 'su - zimbra'. The files are staged in a new directory
+  # that belongs to root; zimbra may read it but not change anything in it.
+  local work="<staging directory>"
   if [ ! -x "$zmcert" ]; then
     log "[$cert/zimbra] $zmcert not found — is this a Zimbra host?"
     add_report "$cert" zimbra failed "$fp" "$na" "zmcertmgr not found"; return 1
   fi
   if [ "$DRY_RUN" = 1 ]; then
     log "[$cert/zimbra] (dry-run) would deploy the commercial cert via zmcertmgr (run as the zimbra user):"
-    log "    stage cert/chain/key under $work (zimbra:zimbra)"
+    log "    stage cert/chain/key in a temporary directory the zimbra user can read"
     log "    su - zimbra -c '$zmcert verifycrt comm <key> <cert> <chain>'   (chain must contain the intermediate(s) AND the root CA)"
     log "    cp <key> -> $zssl/commercial.key ; su - zimbra -c '$zmcert deploycrt comm <cert> <chain>' ; su - zimbra -c 'zmcontrol restart'"
     add_report "$cert" zimbra dry-run "$fp" "$na" "planned"; return 0
   fi
-  mkdir -p "$work"
+  work="$(mktemp -d /var/tmp/jt-ipam-zimbra.XXXXXX)" || { add_report "$cert" zimbra failed "$fp" "$na" "no staging directory"; return 1; }
   if ! fetch_part "$cert" cert "$work/cert.crt" \
      || ! fetch_part "$cert" chain "$work/chain.crt" \
      || ! fetch_part "$cert" key "$work/key.pem"; then
-    log "[$cert/zimbra] download failed"
+    log "[$cert/zimbra] download failed"; rm -rf "$work"
     add_report "$cert" zimbra failed "$fp" "$na" "download failed"; return 1
   fi
-  chown -R zimbra:zimbra "$work" 2>/dev/null || true
-  chmod 600 "$work/key.pem" 2>/dev/null || true
+  chgrp -R zimbra "$work" 2>/dev/null || true
+  chmod 640 "$work"/* && chmod 750 "$work"
   # verifycrt comm <key> <leaf cert> <ca chain> — must run as the zimbra user.
   log "[$cert/zimbra] verifying with zmcertmgr (as zimbra)…"
   if ! run_q "su - zimbra -c '$zmcert verifycrt comm $work/key.pem $work/cert.crt $work/chain.crt'"; then
     log "[$cert/zimbra] zmcertmgr verifycrt failed — the chain must contain the intermediate(s) AND the root CA, and the key must match (re-run with --debug for zmcertmgr's message)"
-    rm -f "$work/key.pem"; add_report "$cert" zimbra failed "$fp" "$na" "verifycrt failed"; return 1
+    rm -rf "$work"; add_report "$cert" zimbra failed "$fp" "$na" "verifycrt failed"; return 1
   fi
-  # Zimbra expects the private key staged at the commercial path before deploycrt.
-  mkdir -p "$zssl"
-  cp -f "$work/key.pem" "$zssl/commercial.key"
-  chown zimbra:zimbra "$zssl/commercial.key" 2>/dev/null || true
-  chmod 600 "$zssl/commercial.key" 2>/dev/null || true
+  # Zimbra expects the private key staged at the commercial path before deploycrt. That directory belongs to
+  # zimbra, so the zimbra user writes there; root only does it when the directory belongs to root.
+  local key_ok=1
+  if [ "$(stat -c %U "$zssl" 2>/dev/null)" = root ]; then
+    install -m 600 -o zimbra -g zimbra "$work/key.pem" "$zssl/commercial.key" || key_ok=0
+  else
+    run_q "su - zimbra -c 'umask 077; mkdir -p $zssl && rm -f $zssl/commercial.key && cp $work/key.pem $zssl/commercial.key'" || key_ok=0
+  fi
+  if [ "$key_ok" = 0 ]; then
+    log "[$cert/zimbra] could not write $zssl/commercial.key"
+    rm -rf "$work"; add_report "$cert" zimbra failed "$fp" "$na" "could not write commercial.key"; return 1
+  fi
   log "[$cert/zimbra] deploying with zmcertmgr deploycrt…"
   if ! run_q "su - zimbra -c '$zmcert deploycrt comm $work/cert.crt $work/chain.crt'"; then
     log "[$cert/zimbra] zmcertmgr deploycrt failed"
-    rm -f "$work/key.pem"; add_report "$cert" zimbra failed "$fp" "$na" "deploycrt failed"; return 1
+    rm -rf "$work"; add_report "$cert" zimbra failed "$fp" "$na" "deploycrt failed"; return 1
   fi
-  rm -f "$work/key.pem"
+  rm -rf "$work"
   # zmcontrol restart is heavy but is the documented way to load a new cert; the
   # fingerprint guard means this only runs when the certificate actually changed.
   log "[$cert/zimbra] restarting Zimbra (zmcontrol restart — can take a few minutes)…"
@@ -490,31 +544,45 @@ apply_deployment() {  # cert profile fp not_after  (+ D_* override vars)
   [ -n "$vspec" ] && pre_fp="$(served_fp "$vspec")"
 
   # Download + install (atomic swap + backup, restore on failure)
-  local tmpd; tmpd="$(mktemp -d)"; local -a written=() backed=()
+  # The backups live in this root-only directory, never next to the certificate: an output directory may belong to a
+  # service account, which could put a link where a predictable backup name is about to be written.
+  local tmpd; local -a written=() backed=()
+  tmpd="$(mktemp -d)" || { add_report "$cert" "$profile" failed "$fp" "$na" "no temporary directory"; return 1; }
   rollback() {
-    local p
+    local p i=0
     for p in "${written[@]}"; do rm -f "$p"; done
-    for p in "${backed[@]}"; do mv -f "$p.jtbak" "$p" 2>/dev/null; done
+    for p in "${backed[@]}"; do
+      put_back "$tmpd/b$i" "$p" || log "[$cert/$profile] could not put back $p"
+      i=$((i+1))
+    done
+    rm -rf "$tmpd"
   }
   while IFS='|' read -r kind path mode owner; do
     [ -z "$kind" ] && continue
     if ! fetch_part "$cert" "$kind" "$tmpd/f"; then
-      log "[$cert/$profile] download $kind failed"; rollback; rm -rf "$tmpd"
+      log "[$cert/$profile] download $kind failed"; rollback
       add_report "$cert" "$profile" failed "$fp" "$na" "download $kind failed"; return 1
     fi
     mkdir -p "$(dirname "$path")"
-    if [ -e "$path" ]; then cp -p "$path" "$path.jtbak"; backed+=("$path"); else written+=("$path"); fi
-    # Write content into place, then set mode/owner best-effort. Proxmox pmxcfs (/etc/pve)
-    # forbids chmod/chown ("Operation not permitted") — the content still lands and the
-    # filesystem manages the permissions itself, so we don't treat that as a failure.
+    # A backup counts only when it is complete; a file is put back only when it has really been replaced.
+    local had=0 bak="$tmpd/b${#backed[@]}"
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      had=1; rm -f "$bak"
+      # a link is kept as a link; cp -p reports a failure on Proxmox /etc/pve (owner and mode), the content is what counts
+      if { [ ! -f "$path" ] && [ ! -L "$path" ]; } || { ! cp -pP "$path" "$bak" 2>/dev/null && ! cp "$path" "$bak"; }; then
+        log "[$cert/$profile] cannot back up $path -> rollback"; rollback
+        add_report "$cert" "$profile" failed "$fp" "$na" "cannot back up $path"; return 1
+      fi
+    fi
     dbg "write $kind -> $path (mode $mode${owner:+ owner $owner})"
-    cp -f "$tmpd/f" "$path.jtnew" && mv -f "$path.jtnew" "$path"
-    chmod "$mode" "$path" 2>/dev/null \
-      || log "[$cert/$profile] note: kept filesystem-managed permissions for $path (chmod not permitted — normal on Proxmox /etc/pve)"
-    [ -n "$owner" ] && { chown "$owner" "$path" 2>/dev/null \
-      || log "[$cert/$profile] note: kept filesystem-managed owner for $path (chown not permitted — normal on Proxmox /etc/pve)"; }
+    local why; why="$(put_file "$tmpd/f" "$path" "$mode" "$owner")"
+    case $? in
+      0) [ -n "$why" ] && log "[$cert/$profile] note: kept filesystem-managed $why for $path (not permitted — normal on Proxmox /etc/pve)" ;;
+      *) log "[$cert/$profile] $why -> rollback"; rollback
+         add_report "$cert" "$profile" failed "$fp" "$na" "$why"; return 1 ;;
+    esac
+    if [ "$had" = 1 ]; then backed+=("$path"); else written+=("$path"); fi
   done <<< "$files"
-  rm -rf "$tmpd"
 
   # config-test
   if [ -n "$PTEST" ] && ! run_q "$PTEST"; then
@@ -549,8 +617,7 @@ apply_deployment() {  # cert profile fp not_after  (+ D_* override vars)
       return 1
     fi
   fi
-  # success -> drop backups
-  local p; for p in "${backed[@]}"; do rm -f "$p.jtbak"; done
+  rm -rf "$tmpd"      # success: drop the backups
   log "[$cert/$profile] $vmsg (${fp:0:12}…)"
   add_report "$cert" "$profile" ok "$fp" "$na" "$vmsg"
   return 0
@@ -570,6 +637,10 @@ verify_sig() {
   rm -f "$pub" "$sig"
   [ "$rc" = 0 ] && return 0
   return 1
+}
+
+not_older() {  # <version> -> true when it is at least AGENT_VERSION
+  [ -n "$1" ] && [ "$(printf '%s\n%s\n' "$AGENT_VERSION" "$1" | sort -V | head -n1)" = "$AGENT_VERSION" ]
 }
 
 self_update() {
@@ -599,6 +670,11 @@ self_update() {
          rm -f "$tmp" "$tmp.sig"; return 0 ;;
     esac
     rm -f "$tmp.sig"
+    # Signed builds stay signed for ever: an older one is refused, so a server cannot undo an update.
+    if ! not_older "$(sed -n 's/^AGENT_VERSION=\([0-9.]*\)$/\1/p' "$tmp" | head -n1)"; then
+      log "[update] the server's agent is older than this one ($AGENT_VERSION); keeping the current agent"
+      rm -f "$tmp"; return 0
+    fi
     chmod 0755 "$tmp"; mv -f "$tmp" "$SELF"
     log "[update] updated (signature verified), re-executing new version"
     exec "$SELF" "${ARGS[@]}"

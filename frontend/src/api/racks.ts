@@ -1,14 +1,18 @@
 import { apiClient } from "@/api/client";
+import type { BoardPart } from "@/faceplate/board";
 import type { RackGroupInfo } from "@/utils/rackGroups";
 import type { FloorObjectType } from "@/utils/floorplan";
 import type { RackStat } from "@/utils/floorStyle";
 import type { SideMount, TopMount } from "@/utils/sideMount";
 
-/** 機架型態。以 U 計：rack / industrial / lackrack；其餘以「層」計。 */
+/** 機架型態。以 U 計：rack / industrial / lackrack；其餘以「層」計。desk（辦公桌）固定兩層：1＝桌下、2＝桌面。 */
 export type RackKind = "rack" | "industrial" | "shelf" | "wire_shelf" | "wood_shelf"
-  | "angle_shelf" | "kallax" | "lackrack";
+  | "angle_shelf" | "kallax" | "lackrack" | "desk";
 /** 表面顏色（各型態可用的見 utils/rackFinish.ts） */
-export type RackFinish = "gray" | "black" | "white" | "galvanized" | "black_brown" | "oak" | "brown";
+export type RackFinish = "gray" | "black" | "white" | "galvanized" | "black_brown" | "oak" | "brown"
+  | `${"light" | "walnut" | "white" | "black"}_${"white" | "black" | "gray"}`;
+/** 辦公桌的桌腳：固定或升降；null＝固定 */
+export type RackLegType = "fixed" | "adjustable";
 
 export interface RackDeviceSlot {
   rack_slot?: number;
@@ -36,7 +40,7 @@ export interface RackDeviceSlot {
   /** 連了型號：full_depth＝機身整櫃深；front / rear＝這一面有沒有上傳照片 */
   photo?: { id: string; full_depth?: boolean | null; front: boolean; rear: boolean; /** 選用的裝置型號（廠牌 型號） */ name?: string } | null;
   /** 裝了哪些擴充卡 */
-  cards?: { id: string; bay_key: string; kind: string; height: string | null; name: string; ports: { type: string | null; media: string | null }[]; /** 磁碟抽取架 */ drives?: string | null; span?: number }[];
+  cards?: { id: string; bay_key: string; kind: string; height: string | null; name: string; ports: { type: string | null; media: string | null }[]; /** 磁碟抽取架 */ drives?: string | null; span?: number; /** 主機板的背板 */ panel?: BoardPart[] | null }[];
 }
 
 /** 直立裝在側邊走線空間的裝置（長條 PDU）：不佔 U 位 */
@@ -67,6 +71,10 @@ export interface RackDiagram {
   kind?: RackKind;
   /** 表面顏色（沒有顏色選項的型態是 null） */
   finish?: RackFinish | null;
+  /** 辦公桌的桌腳（其他型態是 null） */
+  leg_type?: RackLegType | null;
+  /** 辦公桌有沒有輪子 */
+  casters?: boolean | null;
   /** 後端依機櫃實體尺寸算好的繪製大小（層架非標準寬/層高才畫得對） */
   render_width_px?: number;
   render_row_px?: number;
@@ -101,6 +109,9 @@ export interface Rack {
   u_height: number;
   kind?: RackKind;
   finish?: RackFinish | null;
+  leg_type?: RackLegType | null;
+  /** 辦公桌有沒有輪子 */
+  casters?: boolean | null;
   width_mm: number | null;
   row_height_mm?: number | null;
   /** 逐層高度（mm），由第 1 層起算；null＝整台用 row_height_mm */

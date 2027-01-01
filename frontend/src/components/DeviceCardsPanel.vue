@@ -8,6 +8,7 @@ import { apiErrMsg } from "@/api/client";
 import { updateDevice } from "@/api/basic";
 import { forgetCardFit, isDriveBay, listDeviceCards, type DeviceBay } from "@/api/deviceCards";
 import { cachedDeviceModel, type DeviceModel } from "@/api/deviceModels";
+import BoardPickerModal from "@/components/BoardPickerModal.vue";
 import CardChangeModal, { type ChangeMode } from "@/components/CardChangeModal.vue";
 import CardPickerModal from "@/components/CardPickerModal.vue";
 import CardTitle from "@/components/CardTitle.vue";
@@ -44,7 +45,7 @@ async function refresh() {
   loading.value = true;
   try {
     const r = await listDeviceCards(props.deviceId), m = r.device_model_id ? await cachedDeviceModel(r.device_model_id) : null;
-    if (mine === seq) { bays.value = r.bays; model.value = m; }
+    if (mine === seq) { bays.value = r.bays.map((b) => (b.kind === "mb" ? { ...b, label: t("cards.board") } : b)).sort((a, b) => +(b.kind === "mb") - +(a.kind === "mb")); model.value = m; }
   } catch (e) { if (mine === seq) msg.error(apiErrMsg(e)); }
   finally { if (mine === seq) loading.value = false; }
 }
@@ -67,7 +68,7 @@ async function setLayout(side: Side, v: string) {
   catch (e) { layout.value = had; msg.error(apiErrMsg(e)); }
   finally { saving.value = false; }
 }
-const cards = computed(() => bays.value.flatMap((b) => (b.card ? [{ id: b.card.id, bay_key: b.key, height: b.card.card.height, ports: b.card.card.ports, drives: b.card.card.drives, span: b.card.card.span }] : [])));
+const cards = computed(() => bays.value.flatMap((b) => (b.card ? [{ id: b.card.id, bay_key: b.key, height: b.card.card.height, ports: b.card.card.ports, drives: b.card.card.drives, span: b.card.card.span, panel: b.card.card.panel }] : [])));
 /** 這一槽現在是什麼：卡名、被哪個抽取架占著、或空的 */
 const nowIn = (b: DeviceBay) => cardName(b) || (b.covered_by ? t("cards.covered", { card: b.covered_by }) : t("cards.empty"));
 const usable = (b: DeviceBay) => !b.card && !b.covered_by;
@@ -104,8 +105,8 @@ const tipBay = computed(() => bays.value.find((b) => b.key === tipKey.value) ?? 
 function onHover(key: string | null, at: DOMRect | null) { hover.value = key; tipKey.value = key; tipAt.value = at; }
 const rectOf = (e: Event) => (e.currentTarget as Element).getBoundingClientRect();
 
-const current = ref<DeviceBay | null>(null), showPick = ref(false), showChange = ref(false), mode = ref<ChangeMode>("move");
-function pick(b: DeviceBay) { onHover(null, null); current.value = b; showPick.value = true; }
+const current = ref<DeviceBay | null>(null), showPick = ref(false), showBoard = ref(false), showChange = ref(false), mode = ref<ChangeMode>("move");
+function pick(b: DeviceBay) { onHover(null, null); current.value = b; (b.kind === "mb" ? showBoard : showPick).value = true; }
 function change(b: DeviceBay, m: ChangeMode) { current.value = b; mode.value = m; showChange.value = true; }
 function act(icon: any, label: string, id: string, onClick: () => void, type?: any, disabled = false) {
   return h(NTooltip, null, { default: () => label, trigger: () => h(NButton, { size: "tiny", quaternary: true, type, disabled, "aria-label": label, "data-testid": id, onClick }, { icon: () => h(NIcon, null, () => h(icon)) }) });
@@ -114,13 +115,13 @@ const portTags = (b: DeviceBay) => h("div", { class: "dcp-ports" }, (b.card?.por
   title: p.cables.map((c) => [c.label, c.far && `→ ${c.far}`].filter(Boolean).join(" ")).join("\n") }, () => p.name)));
 const actions = (b: DeviceBay) => (b.card
   ? h(NSpace, { size: 2, wrap: false, wrapItem: false }, () => [
-      b.missing ? null : act(ReplaceIcon, t("cards.replace"), `card-replace-${b.key}`, () => pick(b)),
-      act(MoveIcon, t("cards.do_move"), `card-move-${b.key}`, () => change(b, "move")),
+      b.missing ? null : b.kind === "mb" ? act(EditIcon, t("cards.board_edit"), `card-replace-${b.key}`, () => pick(b), "success") : act(ReplaceIcon, t("cards.replace"), `card-replace-${b.key}`, () => pick(b)),
+      b.kind === "mb" ? null : act(MoveIcon, t("cards.do_move"), `card-move-${b.key}`, () => change(b, "move")),
       isDriveBay(b.kind) ? null : act(LinkIcon, t("cards.do_map"), `card-map-${b.key}`, () => change(b, "map"), undefined, !b.card!.card.ports.length),
-      act(EditIcon, t("cards.do_edit"), `card-edit-${b.key}`, () => change(b, "edit"), "success"),
+      b.kind === "mb" ? null : act(EditIcon, t("cards.do_edit"), `card-edit-${b.key}`, () => change(b, "edit"), "success"),
       act(DeleteIcon, t("cards.do_remove"), `card-remove-${b.key}`, () => change(b, "remove"), "error"),
     ])
-  : b.covered_by ? null : h(NButton, { size: "tiny", type: "primary", ghost: true, "data-testid": `card-install-${b.key}`, onClick: () => pick(b) }, { icon: () => h(NIcon, null, () => h(PlusIcon)), default: () => t("cards.install") }));
+  : b.covered_by ? null : h(NButton, { size: "tiny", type: "primary", ghost: true, "data-testid": `card-install-${b.key}`, onClick: () => pick(b) }, { icon: () => h(NIcon, null, () => h(PlusIcon)), default: () => t(b.kind === "mb" ? "cards.board_choose" : "cards.install") }));
 const cols = computed(() => autoSort<DeviceBay>([
   { title: t("cards.col_slot"), key: "label", width: narrow.value ? 96 : 116, render: (b) => h("div", null, [h("b", null, b.label),
     h("div", { class: "dcp-tags" }, [b.height ? h(NTag, { size: "tiny", bordered: false }, () => t(`cards.h_${b.height}`)) : null, b.missing ? h(NTag, { size: "tiny", type: "warning", bordered: false }, () => t("cards.missing")) : null])]) },
@@ -176,6 +177,7 @@ defineExpose({ refresh });
 
     <SlotTip :bay="tipBay" :at="tipAt" :admin="admin" />
     <CardPickerModal v-model:show="showPick" :device-id="deviceId" :model="model" :bay="current" :cards="cards" :side="current ? sideOf(current.key) : null" @done="done" />
+    <BoardPickerModal v-model:show="showBoard" :device-id="deviceId" :bay="current" @done="done" />
     <CardChangeModal v-model:show="showChange" :mode="mode" :device-id="deviceId" :bay="current" :bays="bays" @done="done" />
   </n-card>
 </template>

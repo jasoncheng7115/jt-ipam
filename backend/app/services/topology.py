@@ -206,8 +206,8 @@ async def build_topology(
     if user is not None and not getattr(user, "is_admin", False):
         from app.services.permission import visible_ids
         vis_dev = await visible_ids(session, user=user, object_type="device")
-        if scope_limited:
-            vis_sub = await visible_ids(session, user=user, object_type="subnet")
+        # 有基礎設施讀取權的人看得到全部圖層，但子網路照樣看他自己的授權
+        vis_sub = await visible_ids(session, user=user, object_type="subnet")
 
     # 若指定 subnet_ids：只保留「在這些子網路裡有 IP」的裝置，圖才不會被無關裝置塞爆
     subnet_filter = set(subnet_ids) if subnet_ids else None
@@ -963,7 +963,7 @@ async def build_topology(
     # ── Cloudflare Tunnel：不經過防火牆的對外發布 ──
     if include_tunnels:
         from app.services.topology_cloudflare import add_tunnels
-        await add_tunnels(session, nodes, edges, visible_device_ids=visible_device_ids, subnet_filter=subnet_filter,
+        await add_tunnels(session, nodes, edges, visible_device_ids=visible_device_ids, subnet_filter=subnet_filter, vis_sub=vis_sub,
                           filtered=subnet_filter is not None or location_id is not None)
 
     # ── 節點細節加值：rack/location 名稱、管理 IP、LibreNMS 撈回的 os/hardware/版本/狀態 ──

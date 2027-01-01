@@ -29,6 +29,7 @@ backend/
 deploy/
 frontend/
 scripts/
+security/
 # docs/ is curated: design specs (docs/SPEC*), the release checklist and the internal security notes stay private
 docs/.nojekyll
 docs/COMPLIANCE*.md

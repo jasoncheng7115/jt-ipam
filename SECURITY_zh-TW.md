@@ -77,6 +77,12 @@ CI 也在每次推送時跑 ZAP baseline 掃描，對象是真的 nginx 設定�
 pip 實際裝的可能比發版時新）與打包進畫面的 npm 套件。每個版本 tag 由 CI 產生一份發版建置的 SBOM，
 通過 CycloneDX 1.5 schema 驗證後附在 GitHub Release。
 
+## 每版的安全檢測報告
+
+從 1.0.44 起，每個 GitHub Release 都附上 `jt-ipam-security-<版本>_zh-TW.md`（英文版沒有 `_zh-TW`）：自動檢查與測試的結果、
+接受的相依套件項目與到期日、ZAP 與 CodeQL 的結果、由 OpenAI Codex 執行的 AI 源碼審查、每一則已公開公告的回歸測試，
+以及沒有檢查的部分。報告由 `security/report.py` 從發版那個 commit 的 CI 結果產生。這些是專案自行檢測的結果，不是認證。
+
 <a id="scan-scope"></a>
 ## 原碼掃描範圍
 

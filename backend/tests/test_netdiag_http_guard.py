@@ -26,12 +26,12 @@ async def test_loopback_and_metadata_are_refused(url) -> None:
 async def test_a_redirect_into_loopback_is_refused(monkeypatch) -> None:
     """對外的網址 302 到本機：第二跳要被擋，不可以真的去連。"""
     import httpx
+    from app.core.safe_http import GuardedTransport
     hits: list[str] = []
 
-    async def fake_get(self, url, **kw):
-        hits.append(str(url))
-        req = httpx.Request("GET", url)
-        return httpx.Response(302, headers={"location": "http://127.0.0.1:6379/"}, request=req)
+    async def answer(self, request):
+        hits.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://127.0.0.1:6379/"}, request=request)
 
     from urllib.parse import urlsplit
 
@@ -39,7 +39,7 @@ async def test_a_redirect_into_loopback_is_refused(monkeypatch) -> None:
         if urlsplit(url).hostname == "127.0.0.1":
             raise netdiag.DiagTargetBlocked("127.0.0.1 is loopback / link-local / multicast — not a diagnostic target")
 
-    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+    monkeypatch.setattr(GuardedTransport, "handle_async_request", answer)
     monkeypatch.setattr(netdiag, "_assert_diag_http_target", ok_target)
     res = await netdiag.http_check("http://203.0.113.10/")
     assert hits == ["http://203.0.113.10/"], "轉址到本機的那一跳不可以送出"

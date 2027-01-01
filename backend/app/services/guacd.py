@@ -43,6 +43,9 @@ ALLOWED_CLIENT_OPCODES = frozenset({
 })
 #: 單一指令的上限（剪貼簿一段、一個 blob）。guacd 自己也有限制，這裡擋掉明顯異常的
 _MAX_INSTRUCTION_CHARS = 1 << 20
+#: 一條指令最多幾個部分（guacd 自己最多 128 個；connect 的參數最多）、每個部分的長度最多幾位數
+_MAX_INSTRUCTION_PARTS = 1024
+_MAX_LENGTH_DIGITS = 7
 
 #: Guacamole 協定的狀態碼（guacamole-common 的 GuacamoleStatus）→ 我們的錯誤代碼
 STATUS_CODES: dict[int, str] = {
@@ -125,6 +128,9 @@ class Parser:
     def __init__(self) -> None:
         self._buf = ""
         self._pos = 0
+        # 還沒收完的那一條：已經收到的部分與它到目前為止的長度（上限看整條，不是看單一個部分）
+        self._parts: list[str] = []
+        self._used = 0
 
     def feed(self, text: str) -> list[list[str]]:
         self._buf += text
@@ -140,32 +146,31 @@ class Parser:
         return out
 
     def _one(self) -> list[str] | None:
-        i = self._pos
-        parts: list[str] = []
         buf = self._buf
         while True:
-            dot = buf.find(".", i)
+            i = self._pos
+            dot = buf.find(".", i, i + _MAX_LENGTH_DIGITS + 1)
             if dot < 0:
-                if len(buf) - self._pos > _MAX_INSTRUCTION_CHARS:
-                    raise ValueError("instruction too long")
+                if len(buf) - i > _MAX_LENGTH_DIGITS:
+                    raise ValueError("malformed instruction")
                 return None
-            try:
-                n = int(buf[i:dot])
-            except ValueError as exc:
-                raise ValueError("malformed instruction") from exc
-            if n < 0 or n > _MAX_INSTRUCTION_CHARS:
+            digits = buf[i:dot]
+            if not (digits.isascii() and digits.isdigit()):
+                raise ValueError("malformed instruction")
+            n = int(digits)
+            if self._used + n > _MAX_INSTRUCTION_CHARS or len(self._parts) >= _MAX_INSTRUCTION_PARTS:
                 raise ValueError("instruction too long")
             end = dot + 1 + n
             if end >= len(buf):
                 return None
-            parts.append(buf[dot + 1:end])
-            term = buf[end]
-            if term == ";":
-                self._pos = end + 1
+            self._parts.append(buf[dot + 1:end])
+            self._used += end + 1 - i
+            self._pos = end + 1
+            if buf[end] == ";":
+                parts, self._parts, self._used = self._parts, [], 0
                 return parts
-            if term != ",":
+            if buf[end] != ",":
                 raise ValueError("malformed instruction")
-            i = end + 1
 
 
 # ───────────────────────── 連線 ─────────────────────────
@@ -417,6 +422,8 @@ class RelayResult:
 
 #: argv 的值最多幾個字元（字級、配色這類短字串；長的一律當異常）
 _MAX_ARGV_VALUE = 64
+#: 同時還沒結束的 argv 串流（含被拒的）；畫面用得到的就字型與配色幾個
+_MAX_ARGV_STREAMS = 32
 
 
 async def relay(websocket: Any, conn: GuacdConnection, *, initial: str = "",
@@ -454,6 +461,8 @@ async def relay(websocket: Any, conn: GuacdConnection, *, initial: str = "",
         """處理 argv 與它的 blob／end。回傳要送給 guacd 的指令（None＝不是 argv 串流、照一般規則）。"""
         op = ins[0]
         if op == "argv":
+            if len(argv_streams) + len(rejected_streams) >= _MAX_ARGV_STREAMS:
+                raise ValueError("too many streams")
             if (argv_allow and len(ins) == 4 and ins[2] == "text/plain" and ins[3] in argv_allow
                     and ins[1] not in argv_streams):
                 argv_streams[ins[1]] = [ins[3], ""]
@@ -473,6 +482,8 @@ async def relay(websocket: Any, conn: GuacdConnection, *, initial: str = "",
                     value += base64.b64decode(ins[2] if len(ins) > 2 else "", validate=True).decode()
                 except (binascii.Error, UnicodeDecodeError, ValueError):
                     value = "\x00invalid"
+                if len(value) > _MAX_ARGV_VALUE:
+                    value = "\x00" * (_MAX_ARGV_VALUE + 1)      # 太長：不再累積，結束時照樣不放行
                 argv_streams[ins[1]][1] = value
                 return []
             del argv_streams[ins[1]]
@@ -498,7 +509,11 @@ async def relay(websocket: Any, conn: GuacdConnection, *, initial: str = "",
                     return
                 out: list[str] = []
                 for ins in instructions:
-                    handled = take_argv(ins) if ins else None
+                    try:
+                        handled = take_argv(ins) if ins else None
+                    except ValueError:
+                        _log.warning("guacd: 瀏覽器開了太多串流，結束連線")
+                        return
                     if handled is not None:
                         out.extend(handled)
                         continue

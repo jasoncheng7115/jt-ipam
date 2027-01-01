@@ -37,6 +37,7 @@ from app.services.rack import (
     uses_rack_units,
     v_px_per_mm,
 )
+from app.services.rack_desk import desk_shapes
 
 #: 與前端 `GEO` 相同的幾何，改這裡要同步改 `rackGraphicsExport.ts`，否則兩邊會長得不一樣
 ROW_H = 24
@@ -109,6 +110,33 @@ FINISH_COLORS: dict[str, dict[str, dict[str, str]]] = {
         "white": {"wood": "#f4f4f2", "line": "#8f8f89"},
         "black": {"wood": "#2c2c2e", "line": "#66666a"},
         "brown": {"wood": "#5c4736", "line": "#221810"},
+    },
+    "desk": {
+        # 桌面：wood＝面、rim＝封邊、grain＝木紋；腳架：frame／shade（側面的暗邊）／line
+        "light_white": {"wood": "#e6cfa6", "rim": "#a98a58", "grain": "#d3b888",
+            "frame": "#f4f4f2", "shade": "#dcdddb", "line": "#8f8f89"},
+        "light_black": {"wood": "#e6cfa6", "rim": "#a98a58", "grain": "#d3b888",
+            "frame": "#2c2d30", "shade": "#1e1f21", "line": "#66676b"},
+        "light_gray": {"wood": "#e6cfa6", "rim": "#a98a58", "grain": "#d3b888",
+            "frame": "#a9afb6", "shade": "#8f969e", "line": "#5f656d"},
+        "walnut_white": {"wood": "#6b4a33", "rim": "#3f2a1c", "grain": "#593c28",
+            "frame": "#f4f4f2", "shade": "#dcdddb", "line": "#8f8f89"},
+        "walnut_black": {"wood": "#6b4a33", "rim": "#3f2a1c", "grain": "#593c28",
+            "frame": "#2c2d30", "shade": "#1e1f21", "line": "#66676b"},
+        "walnut_gray": {"wood": "#6b4a33", "rim": "#3f2a1c", "grain": "#593c28",
+            "frame": "#a9afb6", "shade": "#8f969e", "line": "#5f656d"},
+        "white_white": {"wood": "#f6f6f4", "rim": "#b9bab6", "grain": "#ebebe8",
+            "frame": "#f4f4f2", "shade": "#dcdddb", "line": "#8f8f89"},
+        "white_black": {"wood": "#f6f6f4", "rim": "#b9bab6", "grain": "#ebebe8",
+            "frame": "#2c2d30", "shade": "#1e1f21", "line": "#66676b"},
+        "white_gray": {"wood": "#f6f6f4", "rim": "#b9bab6", "grain": "#ebebe8",
+            "frame": "#a9afb6", "shade": "#8f969e", "line": "#5f656d"},
+        "black_white": {"wood": "#2e2f32", "rim": "#111214", "grain": "#3a3c40",
+            "frame": "#f4f4f2", "shade": "#dcdddb", "line": "#8f8f89"},
+        "black_black": {"wood": "#2e2f32", "rim": "#111214", "grain": "#3a3c40",
+            "frame": "#2c2d30", "shade": "#1e1f21", "line": "#66676b"},
+        "black_gray": {"wood": "#2e2f32", "rim": "#111214", "grain": "#3a3c40",
+            "frame": "#a9afb6", "shade": "#8f969e", "line": "#5f656d"},
     },
 }
 #: 角鋼層架上面那片夾板的顏色（與前端相同）
@@ -199,7 +227,8 @@ def build_rack_svg(name: str, u_height: int, devices: list[dict[str, Any]],
                    level_heights: list[int] | None = None,
                    board_mm: int | None = None,
                    finish: str | None = None,
-                   floor_mm: int | None = None) -> str:
+                   floor_mm: int | None = None,
+                   leg_type: str | None = None, casters: bool = False) -> str:
     """單一機櫃的 SVG。`devices` 每筆要有 name / type / u_position / u_size /
     rack_slot / rack_slot_span / rack_face。
 
@@ -207,7 +236,7 @@ def build_rack_svg(name: str, u_height: int, devices: list[dict[str, Any]],
     不給就是標準 19" 機櫃，
     尺寸與改版前完全相同。
     """
-    col_w, row_px = level_render_px(kind, width_mm, row_height_mm, level_heights, u_height)
+    col_w, row_px = level_render_px(kind, width_mm, row_height_mm, level_heights, u_height, board_mm)
     braces = brace_levels(kind, width_mm, row_height_mm, u_height, level_heights)
     # 層板厚度也要換成 px，否則層板只是畫上去的裝飾、不占高度，總高會比實物矮一截
     board = board_default_mm(kind) if board_mm is None else float(board_mm)
@@ -220,7 +249,7 @@ def build_rack_svg(name: str, u_height: int, devices: list[dict[str, Any]],
     return _build(name, u_height, devices, kind or "rack", col_w, row_px, braces,
                   bpx, has_open_top(kind), rack_side_px(kind, width_mm),
                   boards=boards, top_px=top_px, floor_px=floor_px, finish=finish,
-                  cols=kallax_columns(width_mm) if kind == "kallax" else 1)
+                  cols=kallax_columns(width_mm) if kind == "kallax" else 1, leg_type=leg_type, casters=casters)
 
 
 _NEW_KINDS = frozenset({"angle_shelf", "kallax", "lackrack"})
@@ -508,6 +537,17 @@ def _lack(left: float, COL_W: float, side: float, bounds: list[float], boards: l
     return out
 
 
+def _desk(left: float, COL_W: float, bounds: list[float], boards: list[float],
+          finish: str | None, leg_type: str | None, casters: bool = False) -> list[str]:
+    """辦公桌：形狀是 mm（見 rack_desk.py），換成 px 放到桌面的位置。嵌入圖一律從正面看。"""
+    k = v_px_per_mm("desk")
+    top = bounds[1] - boards[0]
+    shapes = desk_shapes(COL_W / k, (bounds[-1] - top) / k, boards[0] / k, leg_type, _palette("desk", finish), casters=casters)
+    return [f'<rect class="{s["k"]}" x="{left + s["x"] * k:.2f}" y="{top + s["y"] * k:.2f}" width="{s["w"] * k:.2f}" '
+            f'height="{s["h"] * k:.2f}"' + (f' rx="{s["r"] * k:.2f}"' if s["r"] else "") + f' fill="{s["fill"]}"'
+            + (f' stroke="{s["line"]}" stroke-width="0.8"' if s["line"] else "") + "/>" for s in shapes]
+
+
 def _cabinet_panels(c: dict[str, str], left: float, COL_W: float, edge: float, top: float,
                     roof: float, bottom: float, base: float) -> list[str]:
     """機櫃的頂板與底座：整個櫃寬（含走線空間與導軌）的實心板，與畫面同色。"""
@@ -525,7 +565,8 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
            kind: str, col_w: float, row_px: list[float], brace_levels: int = 0,
            board_px: float = 0.0, open_top: bool = False, side: float = 0.0, *,
            boards: list[float] | None = None, top_px: float = 0.0, floor_px: float = 0.0,
-           finish: str | None = None, cols: int = 1) -> str:
+           finish: str | None = None, cols: int = 1, leg_type: str | None = None,
+           casters: bool = False) -> str:
     # 尺寸用參數傳，不改模組常數：同一支程序可能同時畫標準機櫃與層架，
     # 暫時覆蓋全域值在任何並行情境下都會畫錯（而且不會報錯，只是尺寸不對）。
     COL_W = col_w
@@ -570,6 +611,8 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
         body, over = _kallax(rack_left, COL_W, side, bounds, bl, rows_drawn, cols, finish)
     elif kind == "lackrack":
         body = _lack(rack_left, COL_W, side, bounds, bl, rows_drawn, floor_px, finish)
+    elif kind == "desk":
+        body = _desk(rack_left, COL_W, bounds, bl, finish, leg_type, casters)
     else:
         body = [*(_channels(rack_left, top, bounds[rows_drawn] - top, COL_W, side, _palette(kind, finish)) if channels else []),
                 *_frame(kind, rack_left, rows_drawn, COL_W, bounds, brace_levels, board_px, open_top, finish)]
@@ -591,19 +634,21 @@ def _build(name: str, u_height: int, devices: list[dict[str, Any]],
           if any(str(d.get("type") or "") not in _COLORS for d in devices) else []),
         f'<rect x="0" y="0" width="{width}" height="{height}" fill="#ffffff"/>',
         f'<text x="{rack_left - edge:.2f}" y="{PAD + 16}" font-size="14" font-weight="bold">'
-        f"{_esc(name)} ({u}{'U' if uses_rack_units(kind) else _esc(' 層')})</text>",
+        f"{_esc(name)} ({'辦公桌' if kind == 'desk' else f'{u}U' if uses_rack_units(kind) else f'{u} 層'})</text>",
         *body,
     ]
     for i in range(rows_drawn):
         y, y2 = bounds[i], bounds[i + 1]
         lvl = rows_drawn - i
         # 頂板上方那一列沒有層號，標「頂」—— 它不是第 11 層，是第 10 層的板子上面
-        label = _esc(" 頂") if (open_top and lvl > u) else str(lvl)
+        label = ("桌面" if lvl > 1 else "桌下") if kind == "desk" else _esc(" 頂") if (open_top and lvl > u) else str(lvl)
         # 置中在那一列自己的空間（扣掉底下那片板；機櫃最下面那一 U 底下是底座）
         p.append(
             f'<text x="{rack_left - edge - 4:.2f}" y="{(y + y2 - bl[i]) / 2 + 4}" font-size="10" '
             f'text-anchor="end" fill="#666">{label}</text>'
         )
+        if kind == "desk":
+            continue                  # 兩層之間就是桌面本身，不用分隔線
         p.append(
             f'<line x1="{rack_left}" y1="{y}" x2="{rack_left + COL_W}" y2="{y}" '
             f'stroke="#dddddd" stroke-width="0.5"/>'

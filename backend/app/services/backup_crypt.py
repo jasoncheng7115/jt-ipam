@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import base64
 import getpass
+import gzip
 import io
 import json
 import os
@@ -62,6 +63,8 @@ class BackupCryptError(Exception):
 
 
 def _key(passphrase: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    if n not in (2**14, 2**15, 2**16, 2**17) or r != _R or p != _P:      # 參數來自檔案標頭，還沒驗證過
+        raise BackupCryptError("damaged header")
     return Scrypt(salt=salt, length=32, n=n, r=r, p=p).derive(passphrase.encode("utf-8"))
 
 
@@ -104,8 +107,8 @@ class _Sealer(io.RawIOBase):
         super().close()
 
 
-def encrypt_dir(src: Path, out_path: Path, passphrase: str) -> Path:
-    """把 src 目錄整個（tar.gz）加密成 out_path。先寫 .partial、完成才改名。"""
+def _begin(out: BinaryIO, name: str, passphrase: str) -> _Sealer:
+    """寫出檔頭，回傳接 tar.gz 內容的加密器。"""
     if len(passphrase) < MIN_PASSPHRASE:
         raise BackupCryptError(f"passphrase must be at least {MIN_PASSPHRASE} characters")
     salt = secrets.token_bytes(16)
@@ -114,15 +117,33 @@ def encrypt_dir(src: Path, out_path: Path, passphrase: str) -> Path:
         "format": "jt-ipam-backup", "version": 1, "kdf": "scrypt", "n": _N, "r": _R, "p": _P,
         "salt": base64.b64encode(salt).decode(), "nonce_prefix": base64.b64encode(prefix).decode(),
         "chunk": CHUNK, "created_at": datetime.now(UTC).isoformat(), "source": socket.gethostname(),
-        "name": src.name,
+        "name": name,
     }, separators=(",", ":")).encode() + b"\n"
-    aead = AESGCM(_key(passphrase, salt, _N, _R, _P))
+    out.write(MAGIC)
+    out.write(header)
+    return _Sealer(out, AESGCM(_key(passphrase, salt, _N, _R, _P)), prefix, header)
+
+
+def encrypt_stream(tar: BinaryIO, out: BinaryIO, name: str, passphrase: str) -> None:
+    """tar 串流 → 加密後的串流（格式同 encrypt_dir）。給備份腳本用：那支以 root 讀寫檔案，這裡不必是 root。"""
+    sealer = _begin(out, name, passphrase)
+    with gzip.GzipFile(fileobj=sealer, mode="wb", mtime=0) as gz:   # type: ignore[call-overload]
+        size = 0
+        while chunk := tar.read(CHUNK):
+            size += len(chunk)
+            gz.write(chunk)
+        if not size:
+            raise BackupCryptError("nothing to encrypt")
+    sealer.close()
+    out.flush()
+
+
+def encrypt_dir(src: Path, out_path: Path, passphrase: str) -> Path:
+    """把 src 目錄整個（tar.gz）加密成 out_path。先寫 .partial、完成才改名。"""
     partial = out_path.with_name(out_path.name + ".partial")
     fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as out:
-        out.write(MAGIC)
-        out.write(header)
-        sealer = _Sealer(out, aead, prefix, header)
+        sealer = _begin(out, src.name, passphrase)
         with tarfile.open(fileobj=sealer, mode="w|gz") as tar:   # type: ignore[call-overload]
             tar.add(str(src), arcname=src.name)
         sealer.close()
@@ -192,19 +213,21 @@ def _safe_extract(tar_path: Path, dest: Path) -> None:
         for m in tar.getmembers():
             target = (dest / m.name).resolve()
             if m.isdir():
-                target.mkdir(parents=True, exist_ok=True)
+                target.mkdir(mode=0o700, parents=True, exist_ok=True)
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
+            target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             src = tar.extractfile(m)
             assert src is not None
-            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            # 一律新建（O_EXCL）：既有的檔案會留著原本的權限與連結，機密可能寫進別人讀得到的地方
+            target.unlink(missing_ok=True)
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             with os.fdopen(fd, "wb") as w:
                 while chunk := src.read(CHUNK):
                     w.write(chunk)
 
 
 def decrypt_file(path: Path, dest: Path, passphrase: str) -> dict:  # type: ignore[type-arg]
-    dest.mkdir(parents=True, exist_ok=True)
+    dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=dest, suffix=".tar.gz", delete=False) as tmp:
         tmp_path = Path(tmp.name)
         try:

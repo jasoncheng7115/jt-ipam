@@ -78,6 +78,8 @@ class DevicePort(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     #: 裝卡時新建的埠 source_origin 是 `card`，對應到現有的埠則保留原本的來源與名稱
     card_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("device_cards.id", ondelete="SET NULL"))
     card_port: Mapped[int | None] = mapped_column(Integer)
+    #: 型號圖上的哪一孔（0285）：型號規格裡的埠名，背面的孔寫 `rear:<埠名>`。名稱對不出來時由使用者指定，接線圖照這裡畫
+    model_port: Mapped[str | None] = mapped_column(String(128))
 
     __table_args__ = (
         UniqueConstraint("device_id", "name", name="device_port_unique_name"),
@@ -102,6 +104,8 @@ class Cable(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     source: Mapped[str] = mapped_column(String(16), default="manual", server_default="manual", nullable=False)
     evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    #: 接線圖上手動調整過的走線（0285）：只影響畫法，跟兩端、狀態無關。NULL＝自動排。欄位見 schemas CableRoute
+    route: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
     __table_args__ = (
         CheckConstraint(
@@ -227,12 +231,21 @@ class PowerOutlet(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         ForeignKey("racks.id", ondelete="SET NULL"),
     )
     label: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: 插座在哪一台設備上（PDU、UPS）、是型號上的哪一個（0287）。注意下面的 device_id 是相反的意思：供電給誰
+    source_device_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("devices.id", ondelete="SET NULL"), index=True)
+    model_outlet: Mapped[str | None] = mapped_column(String(128))
     # Phase 3：device 透過 PowerCord 抽象連到 outlet；MVP 直接用 device_id 簡化
     device_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("devices.id", ondelete="SET NULL"),
     )
     description: Mapped[str | None] = mapped_column(Text)
+
+    __table_args__ = (
+        Index("uq_power_outlets_hole", "source_device_id", "model_outlet", unique=True,
+              postgresql_where=text("source_device_id IS NOT NULL AND model_outlet IS NOT NULL")),
+    )
 
 
 class DevicePowerPort(Base, UUIDPrimaryKeyMixin, TimestampMixin):
@@ -262,6 +275,9 @@ class DevicePowerPort(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     rating_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # 平常這顆電源分攤整機負載的幾 %（管理員設定；不因為有兩顆就自動存 50/50）
     normal_share_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    #: 圖上是型號的哪一個電源（名稱對不起來時指定）；接線圖上拖過的走線（0287）
+    model_port: Mapped[str | None] = mapped_column(String(128))
+    route: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     description: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (

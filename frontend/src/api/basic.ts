@@ -393,7 +393,7 @@ export async function deleteLocation(id: string): Promise<void> {
 // Rack
 export interface Rack {
   id: string; name: string; location_id: string | null;
-  u_height: number; description: string | null;
+  u_height: number; kind?: string; description: string | null;
   created_at: string; updated_at: string;
 }
 export async function listRacks(): Promise<Paginated<Rack>> {

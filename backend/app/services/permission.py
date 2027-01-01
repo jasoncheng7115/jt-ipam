@@ -66,6 +66,14 @@ _ANCESTOR_TYPES: dict[str, list[str]] = {
 }
 
 
+#: 一定會有的上層：對它有「全部」授權就等於這個類型的全部。其他的（機櫃、地點、單位）可以空著，
+#: 「全部機櫃」不包含沒放機櫃的裝置 —— 要照實際的上層展開，跟 get_object_permission 的答案一致
+_ALWAYS_PARENT: dict[str, set[str]] = {
+    "subnet": {"section"}, "ip": {"subnet", "section"}, "dns_zone": {"dns_server", "infra"},
+    "dns_server": {"infra"}, "firewall": {"infra"}, "virt_cluster": {"infra"},
+}
+
+
 def _max(a: str, b: str) -> str:
     return a if _LEVEL_RANK.get(a, 0) >= _LEVEL_RANK.get(b, 0) else b
 
@@ -217,14 +225,14 @@ async def creatable_types(session: AsyncSession, *, user: User) -> list[str]:
     scoped = {t for t, oid in rows if oid is not None}
     out = []
     for t in _ALL_TYPES:
-        if t in wildcard or set(_ANCESTOR_TYPES[t]) & wildcard:
+        if t in wildcard or _ALWAYS_PARENT.get(t, set()) & wildcard:
             out.append(t)
             continue
         reach: set[str] = set()
         for p in _CREATE_PARENTS[t]:
             reach.add(p)
             reach.update(_ANCESTOR_TYPES[p])
-        if reach & scoped:
+        if reach & (scoped | wildcard):
             out.append(t)
     return out
 
@@ -355,7 +363,7 @@ async def can_use_novnc(session: AsyncSession, *, user: User, ip: Any) -> bool:
     if not getattr(ip, "novnc_enabled", False):
         return False
     from app.services.pve_console import resolve_pve_target
-    if await resolve_pve_target(session, ip) is None:
+    if await resolve_pve_target(session, ip, user=user) is None:
         return False
     if user.is_admin:
         return True
@@ -409,15 +417,15 @@ async def visible_ids(
         else:
             granted[otype].add(oid)
 
-    if object_type in wildcard_types or (set(_ANCESTOR_TYPES[object_type]) & wildcard_types):
+    if object_type in wildcard_types or (_ALWAYS_PARENT.get(object_type, set()) & wildcard_types):
         return None
-    return await _resolve_visible(session, object_type, granted)
+    return await _resolve_visible(session, object_type, granted, wildcard_types & set(_ANCESTOR_TYPES[object_type]))
 
 
 async def _resolve_visible(
-    session: AsyncSession, object_type: str, granted: dict[str, set[uuid.UUID]],
+    session: AsyncSession, object_type: str, granted: dict[str, set[uuid.UUID]], every: set[str],
 ) -> set[uuid.UUID]:
-    """依已授權的各層具體 id，展開出 object_type 的可見 id 集合。"""
+    """依已授權的各層具體 id，展開出 object_type 的可見 id 集合。`every`：有「全部」授權的上層類型（機櫃、地點、單位）。"""
     from app.models.address import IPAddress
     from app.models.device import Device
     from app.models.location import Rack
@@ -434,37 +442,33 @@ async def _resolve_visible(
         return set(granted.get("customer", set()))
     if object_type == "location":
         return set(granted.get("location", set()))
+    def under(col: Any, kind: str) -> list[Any]:
+        """掛在這一種上層底下的：有「全部」授權＝只要有上層就算，否則看是哪幾個。"""
+        return [col.is_not(None)] if kind in every else [in_values(col, granted[kind])] if granted.get(kind) else []
+
+    def own(col: Any, kind: str) -> list[Any]:
+        return [in_values(col, granted[kind])] if granted.get(kind) else []
+
     if object_type == "section":
-        conds = []
-        if granted.get("section"): conds.append(in_values(Section.id, granted["section"]))
-        if granted.get("customer"): conds.append(in_values(Section.customer_id, granted["customer"]))
-        return await ids_of(Section.id, *conds)
+        return await ids_of(Section.id, *own(Section.id, "section"), *under(Section.customer_id, "customer"))
     if object_type == "rack":
-        conds = []
-        if granted.get("rack"): conds.append(in_values(Rack.id, granted["rack"]))
-        if granted.get("location"): conds.append(in_values(Rack.location_id, granted["location"]))
-        return await ids_of(Rack.id, *conds)
+        return await ids_of(Rack.id, *own(Rack.id, "rack"), *under(Rack.location_id, "location"))
     if object_type == "subnet":
-        vis_sections = await _resolve_visible(session, "section", granted)  # 含 customer→section
-        conds = []
-        if granted.get("subnet"): conds.append(in_values(Subnet.id, granted["subnet"]))
+        vis_sections = await _resolve_visible(session, "section", granted, every)  # 含 customer→section
+        conds = [*own(Subnet.id, "subnet"), *under(Subnet.customer_id, "customer")]
         if vis_sections: conds.append(in_values(Subnet.section_id, vis_sections))
-        if granted.get("customer"): conds.append(in_values(Subnet.customer_id, granted["customer"]))
         return await ids_of(Subnet.id, *conds)
     if object_type == "ip":
-        vis_subnets = await _resolve_visible(session, "subnet", granted)
-        conds = []
-        if granted.get("ip"): conds.append(in_values(IPAddress.id, granted["ip"]))
+        vis_subnets = await _resolve_visible(session, "subnet", granted, every)
+        conds = [*own(IPAddress.id, "ip"), *under(IPAddress.customer_id, "customer")]
         if vis_subnets: conds.append(in_values(IPAddress.subnet_id, vis_subnets))
-        if granted.get("customer"): conds.append(in_values(IPAddress.customer_id, granted["customer"]))
         return await ids_of(IPAddress.id, *conds)
     if object_type == "device":
-        vis_racks = await _resolve_visible(session, "rack", granted)
-        conds = []
-        if granted.get("device"): conds.append(in_values(Device.id, granted["device"]))
-        if vis_racks: conds.append(in_values(Device.rack_id, vis_racks))
-        if granted.get("location"): conds.append(in_values(Device.location_id, granted["location"]))
-        if granted.get("customer"): conds.append(in_values(Device.customer_id, granted["customer"]))
+        conds = [*own(Device.id, "device"), *under(Device.rack_id, "rack"), *under(Device.location_id, "location"),
+                 *under(Device.customer_id, "customer")]
+        if "rack" not in every:
+            vis_racks = await _resolve_visible(session, "rack", granted, every)
+            if vis_racks: conds.append(in_values(Device.rack_id, vis_racks))
         return await ids_of(Device.id, *conds)
     if object_type in ("dns_server", "firewall", "virt_cluster"):
         return set(granted.get(object_type, set()))

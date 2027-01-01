@@ -14,11 +14,12 @@ export interface DriveSpot { side: "front" | "rear"; no: number; name: string | 
 /** 可以裝卡的插槽在圖上的位置 */
 export interface SlotSpot extends Slot { side: "front" | "rear" }
 export interface CardSpot { side: "front" | "rear"; kind: CardSocket["kind"]; x: number; y: number; w: number; h: number }
-export interface Spots { ports: Map<string, Spot>; back: Map<string, Spot>; power: Map<string, Spot>; outlets: Map<string, Spot> }
+export interface Spots { ports: Map<string, Spot>; back: Map<string, Spot>; power: Map<string, Spot>; outlets: Map<string, Spot>; /** 圖上畫得出來、型號資料卻沒有列名稱的孔 */ rest: Spot[] }
 
-export function locate(model: PlateModel): Spots {
+/** `ears`：畫面上那張圖有沒有機架耳（沒有的比較窄，孔的座標不同） */
+export function locate(model: PlateModel, ears = true): Spots {
   const m = withCages(model);
-  const free: (Socket & { side: Spot["side"] })[] = (["front", "rear"] as const).flatMap((side) => plateOf(m, side, "line").sockets.map((s) => ({ ...s, side })));
+  const free: (Socket & { side: Spot["side"] })[] = (["front", "rear"] as const).flatMap((side) => plateOf(m, side, "line", ears).sockets.map((s) => ({ ...s, side })));
   let want: Spot["side"] | null = null;                                                         // 名稱寫明在哪一面的，先找那一面的孔
   const take = (ok: (s: (typeof free)[number]) => boolean): Spot | null => {
     const near = want ? free.findIndex((s) => s.side === want && ok(s)) : -1, i = near < 0 ? free.findIndex(ok) : near;
@@ -26,7 +27,7 @@ export function locate(model: PlateModel): Spots {
     const [{ side, kind, x, y, w, h }] = free.splice(i, 1);
     return { side, kind, x, y, w, h };
   };
-  const out: Spots = { ports: new Map(), back: new Map(), power: new Map(), outlets: new Map() }, later: { name: string; kind: string; rear?: boolean }[] = [], last: typeof later = [];
+  const out: Spots = { ports: new Map(), back: new Map(), power: new Map(), outlets: new Map(), rest: [] }, later: { name: string; kind: string; rear?: boolean }[] = [], last: typeof later = [];
   const tagged = (s: Socket, t: string) => !!s.tag && [s.tag, ...s.tag.split("+")].includes(t.replace(/ /g, "_"));   // 描述裡的標籤用底線代替空白；名稱本身以 + 結尾的（WAN-SFP+）整個比對
   const put = (to: Map<string, Spot>, name: string, s: Spot | null) => { if (s) to.set(name, s); return !!s; };
 
@@ -81,15 +82,16 @@ export function locate(model: PlateModel): Spots {
   if (!m.u_height && block.length === 1) for (const p of feeds) if (!out.power.has(p.name) && /^dc-terminal$/i.test(p.media ?? "")) out.power.set(p.name, block[0]!);
   const sides = outletSides(m.components.outlets);
   for (const [i, o] of m.components.outlets.entries()) { if (out.outlets.has(o.name)) continue; want = sides[i] ?? null; put(out.outlets, o.name, take((s) => s.tag === "out") ?? take((s) => s.kind === (USB.test(o.media ?? "") ? "usb" : "iec") && !s.tag)); }
+  out.rest = free.map(({ side, kind, x, y, w, h }) => ({ side, kind, x, y, w, h }));
   return out;
 }
 
 /** 插槽的位置（描述裡有寫代號的型號才有） */
 export const locateSlots = (m: PlateModel): SlotSpot[] => (["front", "rear"] as const).flatMap((side) => plateOf(m, side, "line").slots.map((s) => ({ ...s, side })));
 /** 擴充卡的插孔：`cards[卡的 id][第幾孔]`。連接埠記著自己是哪張卡的第幾孔（card_id、card_port），直接查，不靠名稱猜 */
-export function locateCards(m: PlateModel, cards: (SlotCard & { id: string })[]): Record<string, Record<number, CardSpot>> {
+export function locateCards(m: PlateModel, cards: (SlotCard & { id: string })[], ears = true): Record<string, Record<number, CardSpot>> {
   const out: Record<string, Record<number, CardSpot>> = {}, of = new Map(cards.map((c) => [c.bay_key, c.id]));
-  for (const side of ["front", "rear"] as const) for (const { bay, no, ...s } of plateOf(m, side, "line", true, false, cards).cardSockets) (out[of.get(bay)!] ??= {})[no] = { side, ...s };
+  for (const side of ["front", "rear"] as const) for (const { bay, no, ...s } of plateOf(m, side, "line", ears, false, cards).cardSockets) (out[of.get(bay)!] ??= {})[no] = { side, ...s };
   return out;
 }
 

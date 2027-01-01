@@ -45,13 +45,14 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Literal
 
-VERSION = "1.0.0"
+VERSION = "1.0.2"
 PROTOCOL = 1                            # the format between a relay node and jt-ipam
 SERVER = os.environ.get("JT_IPAM_URL", "").rstrip("/")
 INSECURE = os.environ.get("JT_IPAM_INSECURE", "") in ("1", "true", "yes")
@@ -499,11 +500,23 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
 
 
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib 轉址時會把代理金鑰的標頭一起帶過去，也會從 https 轉到 http：只跟同一台伺服器的轉址，或它把 http 換成 https。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        port = {"http": 80, "https": 443}
+        same = a.scheme == b.scheme and (a.port or port.get(a.scheme)) == (b.port or port.get(b.scheme))
+        if a.hostname != b.hostname or not (same or (a.scheme == "http" and b.scheme == "https")):
+            raise urllib.error.HTTPError(req.full_url, code, f"redirect to {b.scheme}://{b.netloc} refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _urlopen(req: urllib.request.Request, timeout: float):  # type: ignore[no-untyped-def]
     """連回伺服器的 HTTP(S) 都走這裡：釘選時在送出請求（與金鑰）之前比對公鑰。"""
     if PIN and SERVER.startswith("https"):
-        return urllib.request.build_opener(_PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout, context=_ctx())  # noqa: S310
+        return urllib.request.build_opener(_SafeRedirect, _PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
+    return urllib.request.build_opener(_SafeRedirect, urllib.request.HTTPSHandler(context=_ctx())).open(req, timeout=timeout)
 
 
 def _verify_signature(data: bytes, sig_b64: str) -> bool:
@@ -861,6 +874,9 @@ class GuacParser:
 
     def __init__(self) -> None:
         self._buf, self._pos = "", 0
+        # the instruction that is still incomplete: its parts so far and its length (the limit counts all of it)
+        self._parts: list[str] = []
+        self._used = 0
 
     def feed(self, text: str) -> list[list[str]]:
         self._buf += text
@@ -875,27 +891,31 @@ class GuacParser:
         return out
 
     def _one(self) -> list[str] | None:
-        i, buf = self._pos, self._buf
-        parts: list[str] = []
+        buf = self._buf
         while True:
-            dot = buf.find(".", i)
+            i = self._pos
+            dot = buf.find(".", i, i + 8)
             if dot < 0:
-                if len(buf) - self._pos > MAX_MESSAGE:
-                    raise ValueError("instruction too long")
+                if len(buf) - i > 7:
+                    raise ValueError("malformed instruction")
                 return None
-            n = int(buf[i:dot])
-            if n < 0 or n > MAX_MESSAGE:
+            digits = buf[i:dot]
+            if not (digits.isascii() and digits.isdigit()):
+                raise ValueError("malformed instruction")
+            n = int(digits)
+            if self._used + n > MAX_MESSAGE or len(self._parts) >= 1024:
                 raise ValueError("instruction too long")
             end = dot + 1 + n
             if end >= len(buf):
                 return None
-            parts.append(buf[dot + 1:end])
+            self._parts.append(buf[dot + 1:end])
+            self._used += end + 1 - i
+            self._pos = end + 1
             if buf[end] == ";":
-                self._pos = end + 1
+                parts, self._parts, self._used = self._parts, [], 0
                 return parts
             if buf[end] != ",":
                 raise ValueError("malformed instruction")
-            i = end + 1
 
 
 class Guacd:
@@ -1264,6 +1284,15 @@ def _blocked_target(address: str) -> bool:
     return bool(allowed) and not any(ip in ipaddress.ip_network(n, strict=False) for n in allowed)
 
 
+#: What jt-ipam may set for guacd. The destination is not in the list: it is always the address that was checked.
+_GUACD_PARAMS = frozenset({"username", "password", "domain", "security", "ignore-cert", "resize-method", "disable-copy",
+                           "disable-paste", "disable-audio", "client-name"})
+
+
+def _guacd_params(params: dict[str, Any], host: str, port: int) -> dict[str, str]:
+    return {**{k: str(v) for k, v in params.items() if k in _GUACD_PARAMS}, "hostname": host, "port": str(port)}
+
+
 class Node:
     def __init__(self, api: Api, state_dir: Path, *, gateway_secret: str = "") -> None:
         self.api, self.dir, self.gateway_secret = api, state_dir, gateway_secret
@@ -1627,6 +1656,7 @@ class Node:
         ws, host, port = link.ws, str(spec["host"]), int(spec["port"])
         if _blocked_target(host):
             raise Refused("relay_target_blocked", host)
+        spec["params"] = _guacd_params(dict(spec["params"]), host, port)
         guacd = await Guacd.open()
         try:
             async def start() -> str:

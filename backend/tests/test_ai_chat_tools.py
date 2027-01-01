@@ -19,6 +19,9 @@ from app.mcp.tools import TOOLS, IPAMToolError
 # 每個工具一組合理參數。查無資料的工具會 raise IPAMToolError（預期、允許）。
 _U = str(uuid.uuid4())
 SAMPLE_ARGS: dict[str, dict] = {
+    "get_rack_wiring": {"racks": ["R06"]},
+    "plan_cabling": {"links": [{"a_device": "sw-01", "a_ports": "Gi1/0/1", "b_device": "pve1", "b_ports": "eno1"}]},
+    "apply_cabling": {"ticket": "x" * 24},
     # ── 純運算 / 網路工具 ──
     "calc_ip_info": {"ip": "8.8.8.8"},
     "calc_cidr_info": {"cidr": "192.168.0.0/24"},
@@ -106,8 +109,11 @@ def test_every_tool_has_sample_args() -> None:
 
 
 @pytest.mark.anyio
-async def test_all_tools_dispatch_via_ai_path(db_session, admin_user) -> None:
+async def test_all_tools_dispatch_via_ai_path(db_session, admin_user, monkeypatch) -> None:
     """逐一以 AI chat 的 dispatch 形式呼叫每個工具。"""
+    from tests.sunshine_helpers import FakeRedis
+    store = FakeRedis()
+    monkeypatch.setattr("app.core.rate_limit._redis_client", lambda: store)
     # 先種一筆 OUI，讓 oui_lookup / oui_search 有資料可回
     from app.models.oui import OUIVendor
     db_session.add(OUIVendor(prefix="221122", short_name="JTTV", name="JT Test Vendor", source="manual"))

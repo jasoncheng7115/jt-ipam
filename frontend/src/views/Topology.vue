@@ -33,6 +33,7 @@ import { getSubnet, listSubnets } from "@/api/subnets";
 import { usePinnedSubnets } from "@/composables/usePinnedSubnets";
 import { useExportBusy } from "@/composables/useExportBusy";
 import { useFillHeight } from "@/composables/usePageFill";
+import { escHtmlLabel } from "@/utils/platePictures";
 import { saveBlob } from "@/utils/saveFile";
 import GraphMinimap from "@/components/GraphMinimap.vue";
 import TopologyLayoutMenu from "@/components/TopologyLayoutMenu.vue";
@@ -579,14 +580,14 @@ function exportDrawio() {
     id[n.id()] = `n${i}`; const p = n.position();
     const ty = String(n.data("type") || "other");
     const col = ICON_COLOURS[ICON_PATHS[ty] ? ty : "other"];
-    const label = escXml(String(n.data("dlabel") ?? n.data("label") ?? "")).replace(/\n/g, "&#10;");
+    const label = escHtmlLabel(String(n.data("dlabel") ?? n.data("label") ?? ""));
     cells.push(`<mxCell id="n${i}" value="${label}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=${col};fontColor=#0f172a;labelPosition=center;verticalLabelPosition=bottom;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="${ox(p.x) - 21}" y="${oy(p.y) - 21}" width="42" height="42" as="geometry"/></mxCell>`);
   });
   edges.forEach((e, i) => {
     const st = edgeLook(e);
     if (!id[e.source().id()] || !id[e.target().id()]) return;
     const style = `endArrow=none;html=1;strokeColor=${st.color};strokeWidth=${st.width};${st.dash ? "dashed=1;" : ""}${e.data("kind") === "vpn" ? "edgeStyle=orthogonalEdgeStyle;" : ""}`;
-    cells.push(`<mxCell id="e${i}" value="${escXml(String(["l2_uplink", "cf_service"].includes(e.data("kind")) || e.data("backbone") ? (e.data("label") || e.data("port") || "") : ""))}" style="${style}" edge="1" parent="1" source="${id[e.source().id()]}" target="${id[e.target().id()]}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="e${i}" value="${escHtmlLabel(String(["l2_uplink", "cf_service"].includes(e.data("kind")) || e.data("backbone") ? (e.data("label") || e.data("port") || "") : ""))}" style="${style}" edge="1" parent="1" source="${id[e.source().id()]}" target="${id[e.target().id()]}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
   });
   const xml = `<mxfile host="jt-ipam"><diagram name="IP topology"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1"><root>${cells.join("")}</root></mxGraphModel></diagram></mxfile>`;
   dlBlob(new Blob([xml], { type: "application/xml" }), "ip-topology.drawio");

@@ -10,5 +10,11 @@ Group=jtipam
 WorkingDirectory=/opt/jt-ipam/backend
 EnvironmentFile=/etc/jt-ipam/backend.env
 ExecStart=/opt/jt-ipam/backend/.venv/bin/python /opt/jt-ipam/scripts/geoip_refresh.py
+# Runs code from /opt/jt-ipam as the service account: may only write its own data, not the program
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=-/var/lib/jt-ipam -/var/log/jt-ipam
 StandardOutput=journal
 StandardError=journal

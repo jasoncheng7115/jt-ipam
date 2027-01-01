@@ -11,6 +11,12 @@ WorkingDirectory=/opt/jt-ipam/backend
 EnvironmentFile=/etc/jt-ipam/backend.env
 # Optional component: a failed check is logged and leaves the installed release untouched.
 ExecStart=/opt/jt-ipam/backend/.venv/bin/python -m app.cli.recog update
+# Runs code from /opt/jt-ipam as the service account: may only write its own data, not the program
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=-/var/lib/jt-ipam -/var/log/jt-ipam
 TimeoutStartSec=10min
 StandardOutput=journal
 StandardError=journal

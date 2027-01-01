@@ -201,13 +201,15 @@ else bad "stale link: rc=$RC"; show; fi
 
 # ── 10. 失敗的 node 不可以在 migration 之後才被發現 ──
 # 升級裡的 ensure_node 要在 alembic 之前；放在建置那裡，就是資料庫已經升級完才停下來。
+# （2026-12-31 起由 prepare_frontend 一起處理：Node、pnpm、套件都在這裡備妥）
 body="$(sed -n '/^cmd_upgrade() {/,/^}/p' "$SCRIPT")"
-l_node="$(grep -n 'ensure_node upgrade' <<<"$body" | head -1 | cut -d: -f1 || true)"
+l_node="$(grep -n 'prepare_frontend "$ROOT" upgrade' <<<"$body" | head -1 | cut -d: -f1 || true)"
 l_mig="$(grep -n 'alembic upgrade head"' <<<"$body" | head -1 | cut -d: -f1 || true)"
-if [[ -n "$l_node" && -n "$l_mig" ]] && (( l_node < l_mig )); then
+if [[ -n "$l_node" && -n "$l_mig" ]] && (( l_node < l_mig )) \
+    && grep -q '^    ensure_node "$mode"' <(sed -n '/^prepare_frontend() {/,/^}/p' "$HERE/../frontend-package.sh"); then
     ok "upgrade settles Node.js before the database migration"
 else
-    bad "upgrade does not call 'ensure_node upgrade' before the migration (node line ${l_node:-none}, migration line ${l_mig:-none})"
+    bad "upgrade does not settle Node.js (prepare_frontend) before the migration (node line ${l_node:-none}, migration line ${l_mig:-none})"
 fi
 
 # ── 11. RHEL 系全新安裝：用發行版自己的 Node 22（EL9 的 nodejs:22 模組），不碰 apt 也不加第三方套件庫 ──

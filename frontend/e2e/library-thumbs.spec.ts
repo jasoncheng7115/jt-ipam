@@ -27,7 +27,7 @@ for (const width of [1440, 390]) {
       await page.getByTestId("dm-pic").first().click();
       const big = page.getByTestId("plate-zoom");
       await expect(big.locator("svg.faceplate, img.model-photo").first()).toBeVisible();
-      await expect.poll(async () => (await big.locator("svg.faceplate, img.model-photo").first().boundingBox())!.width).toBeGreaterThan(600);      // 視窗有打開的動畫
+      await expect.poll(async () => { const q = (await big.locator("svg.faceplate, img.model-photo").first().boundingBox())!; return Math.max(q.width, q.height); }).toBeGreaterThan(600);      // 視窗有打開的動畫；第一款可能是直立的 PDU，放大後是高不是寬
       await shot("zoom");
       await page.getByTestId("plate-zoom-close").click();
       await expect(big).toBeHidden();

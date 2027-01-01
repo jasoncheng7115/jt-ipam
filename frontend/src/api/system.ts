@@ -610,7 +610,7 @@ export async function previewAutolink(): Promise<AutolinkPreview> {
 }
 
 // ── 每日備份加密 ──
-export interface BackupEncryption { enabled: boolean; set_at: string | null }
+export interface BackupEncryption { enabled: boolean; set_at: string | null; unreadable: boolean }
 export async function getBackupEncryption(): Promise<BackupEncryption> {
   return (await apiClient.get<BackupEncryption>("/api/v1/system/backup-encryption")).data;
 }

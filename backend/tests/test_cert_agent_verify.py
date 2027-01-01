@@ -81,7 +81,7 @@ class _Tls:
 def _run(tmp_path: Path, *, served_cert: Path, served_key: Path, verify: str | None,
          new_pem: str, new_key: str, new_fp: str, profile: str = "nginx") -> dict[str, str]:
     src = AGENT_SH.read_text()
-    names = ("log", "dbg", "run_q", "profile_spec", "add_report", "served_fp", "wait_fp", "apply_deployment")
+    names = ("log", "dbg", "run_q", "profile_spec", "add_report", "served_fp", "wait_fp", "mv_over", "put_file", "put_back", "apply_deployment")
     funcs = "\n".join(_extract_bash_function(src, n) for n in names)
     parts = tmp_path / "parts"
     parts.mkdir(exist_ok=True)

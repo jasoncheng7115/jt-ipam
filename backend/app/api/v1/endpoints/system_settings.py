@@ -15,7 +15,12 @@ from fastapi.responses import PlainTextResponse
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import (
+    CurrentUser,
+    no_readonly_reveal,
+    require_admin,
+    require_global_read,
+)
 from app.core.audit import append_audit
 from app.core.ca_pem import clean_ca_pem, safe_subjects
 from app.core.db import get_session
@@ -1198,7 +1203,7 @@ async def patch_llm(
     return _llm_out(cfg, await get_mcp_key_usage(session, cfg.mcp_api_key_id))
 
 
-@router.get("/llm/mcp-key")
+@router.get("/llm/mcp-key", dependencies=[Depends(no_readonly_reveal)])
 async def reveal_mcp_key(
     user: CurrentUser,
     request: Request,
@@ -2163,7 +2168,7 @@ async def put_notification_channels_ep(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> NotificationChannelsOut:
-    from app.services.system_config import set_notification_channels
+    from app.services.system_config import _NOTIFY_SECRETS, set_notification_channels
     if payload.smtp_tls is not None and payload.smtp_tls not in ("none", "starttls", "tls"):
         from fastapi import HTTPException
         raise HTTPException(400, detail="smtp_tls must be none/starttls/tls")
@@ -2181,7 +2186,9 @@ async def put_notification_channels_ep(
         actor_ip=request.client.host if request.client else None,
         actor_user_agent=request.headers.get("user-agent"),
         object_type="system_setting", object_id=None, action="update",
-        diff={"notification_channels": {k: v for k, v in data.items() if k != "smtp_password"}},
+        # 管道的密鑰（權杖、webhook 網址）只記「有沒有換」，不記內容
+        diff={"notification_channels": {k: v for k, v in data.items() if k not in _NOTIFY_SECRETS},
+              "secrets_changed": sorted(k for k in data if k in _NOTIFY_SECRETS)},
         request_id=getattr(request.state, "request_id", None),
     )
     await session.commit()
@@ -2450,6 +2457,8 @@ async def put_auth_policy(
 class BackupEncryptionOut(StrictModel):
     enabled: bool
     set_at: str | None = None
+    #: 設定過、但現在解不開：備份會失敗，要重新設定
+    unreadable: bool = False
 
 
 class BackupEncryptionIn(StrictModel):
@@ -2461,7 +2470,7 @@ class BackupEncryptionIn(StrictModel):
 async def get_backup_encryption_ep(session: Annotated[AsyncSession, Depends(get_session)]) -> BackupEncryptionOut:
     from app.services.system_config import get_backup_encryption
     cfg = await get_backup_encryption(session)
-    return BackupEncryptionOut(enabled=cfg["enabled"], set_at=cfg["set_at"])
+    return BackupEncryptionOut(enabled=cfg["enabled"], set_at=cfg["set_at"], unreadable=cfg["unreadable"])
 
 
 async def _audit_backup_enc(session: AsyncSession, user: Any, request: Request, change: str) -> None:
@@ -2487,7 +2496,7 @@ async def put_backup_encryption(
     await _audit_backup_enc(session, user, request, "changed" if had else "set")
     await session.commit()
     cfg = await get_backup_encryption(session)
-    return BackupEncryptionOut(enabled=cfg["enabled"], set_at=cfg["set_at"])
+    return BackupEncryptionOut(enabled=cfg["enabled"], set_at=cfg["set_at"], unreadable=cfg["unreadable"])
 
 
 @router.delete("/backup-encryption", status_code=204)

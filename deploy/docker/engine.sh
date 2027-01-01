@@ -41,3 +41,32 @@ dc() {
         docker-compose "$@"
     fi
 }
+
+# Files of the application (uploaded floor plans, GeoIP databases, audit anchors) lived inside the backend container
+# before 1.0.44 and would go with it when it is recreated. save_app_files copies them out while the old container is
+# still there; restore_app_files puts them into the volume the new one uses. Nothing to do once the volume is in use.
+APP_FILES=""
+backend_id() { "$ENGINE" ps -aq --filter name='jt-ipam[-_]backend' | head -1; }
+save_app_files() {
+    local cid; cid="$(backend_id)"
+    [[ -n "$cid" ]] || return 0
+    if "$ENGINE" inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$cid" | grep -qx /var/lib/jt-ipam; then return 0; fi
+    APP_FILES="$(mktemp -d)"
+    if ! "$ENGINE" cp "$cid:/var/lib/jt-ipam/." "$APP_FILES/"; then
+        echo "[jt-ipam] could not copy the uploaded files out of the old container; stopping before it is replaced." >&2
+        rm -rf "$APP_FILES"
+        exit 1
+    fi
+}
+restore_app_files() {
+    [[ -n "$APP_FILES" ]] || return 0
+    local cid; cid="$(backend_id)"
+    if [[ -n "$cid" ]] && "$ENGINE" cp "$APP_FILES/." "$cid:/var/lib/jt-ipam/" \
+            && "$ENGINE" exec -u 0 "$cid" chown -R 10001:10001 /var/lib/jt-ipam; then
+        rm -rf "$APP_FILES"
+        APP_FILES=""
+        echo "[jt-ipam] uploaded files moved to the appdata volume"
+    else
+        echo "[jt-ipam] could not put the uploaded files into the new volume; they are in $APP_FILES" >&2
+    fi
+}

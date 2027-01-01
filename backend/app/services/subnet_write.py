@@ -70,7 +70,8 @@ async def create_subnet_checked(session: AsyncSession, *, user: Any, payload: Su
     #（側邊選單依單位分組，這樣子網段才會自動歸到與父網段同一個單位群組下）
     if not data.get("customer_id") and master_id:
         parent = await session.get(Subnet, master_id)
-        if parent is not None and parent.customer_id is not None:
+        # 只在同一個區段裡繼承（理由見 subnet.rebuild_subnet_hierarchy）
+        if parent is not None and parent.customer_id is not None and parent.section_id == payload.section_id:
             data["customer_id"] = parent.customer_id
     data["custom_fields"] = validated_cf or None
 

@@ -121,7 +121,7 @@ def servers(tmp_path):  # type: ignore[no-untyped-def]
         s.close()
 
 
-FUNCS = ("log", "dbg", "build_curl", "valid_pin", "valid_b64", "load_trust", "trust_get", "tfield",
+FUNCS = ("log", "dbg", "auth_curl", "build_curl", "valid_pin", "valid_b64", "load_trust", "trust_get", "tfield",
          "trust_sig_ok", "save_trust", "ca_opts", "trust_maintain", "trust_recover")
 
 

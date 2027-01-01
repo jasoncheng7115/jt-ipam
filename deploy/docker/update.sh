@@ -13,12 +13,16 @@ REPO_ROOT="$(git -C ../.. rev-parse --show-toplevel)"
 echo "[update] current: $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 echo "[update] pulling latest source..."
 git -C "$REPO_ROOT" pull --ff-only
+# go on with the version of this script that was just pulled
+if [[ -z "${JT_IPAM_UPDATE_PULLED:-}" ]]; then JT_IPAM_UPDATE_PULLED=1 exec ./update.sh; fi
 
 echo "[update] rebuilding images..."
 dc build
 
+save_app_files
 echo "[update] recreating containers (alembic upgrade runs on backend start)..."
 dc up -d
+restore_app_files
 
 echo "[update] now at: $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
 echo "[update] follow migration/boot logs with: $ENGINE compose logs -f backend"

@@ -51,6 +51,7 @@ from app.services.ssh_tunnel import (
     LEGACY_SSH_ALGS,
     SSHHostKeyMismatch,
     SSHTunnelError,
+    password_auth_options,
     pinned_known_hosts,
     strict_client_factory,
 )
@@ -302,6 +303,7 @@ async def _connect(jump: ViaJumpHost) -> asyncssh.SSHClientConnection:
         "client_factory": strict_client_factory(jump.host_key_fingerprint),
         "known_hosts": pinned_known_hosts(None),
         "agent_path": None,          # 不繼承 ssh-agent
+        "config": None,              # 也不讀服務帳號的 ~/.ssh/config
         **LEGACY_SSH_ALGS,
     }
     if jump.auth_kind == "key":
@@ -314,9 +316,7 @@ async def _connect(jump: ViaJumpHost) -> asyncssh.SSHClientConnection:
             ) from exc
         opts["preferred_auth"] = ("publickey",)
     else:
-        opts["password"] = jump.secret
-        opts["client_keys"] = []      # 不要讓 asyncssh 去翻本機的 ~/.ssh
-        opts["preferred_auth"] = ("keyboard-interactive", "password")
+        opts.update(password_auth_options(jump.secret))
 
     from app.services.ssh_tunnel import guard_ssh_target
     try:

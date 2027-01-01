@@ -26,14 +26,14 @@ describe("side mount", () => {
   });
   it("only cabinets have a side channel", () => {
     expect(["rack", "industrial", null].map(hasSideChannel)).toEqual([true, true, true]);
-    expect(["shelf", "kallax", "lackrack", "wood_shelf"].some(hasSideChannel)).toBe(false);
+    expect(["shelf", "kallax", "lackrack", "wood_shelf", "desk"].some(hasSideChannel)).toBe(false);
   });
   it("is in the exported pictures", () => {
     const d = { name: "R1", u_height: 3, devices: [], render_side_px: 86, render_width_px: 250, side_devices: [{ ...pdu(), name: "p<1>", type: "pdu", device_id: "x" }] };
     const svg = buildRacksSvg([d], 0, "left")!.svg;
     expect(svg.match(/rack-side-device/g)).toHaveLength(1);
     expect(svg).toContain("p&lt;1&gt;");
-    expect(buildRacksDrawio([d], 0, "left", "x")).toContain("p&lt;1&gt;");
+    expect(buildRacksDrawio([d], 0, "left", "x")).toContain("p&amp;lt;1&amp;gt;");
     expect(buildRacksSvg([{ ...d, side_devices: [] }], 0, "left")!.svg).toBe(buildRacksSvg([{ ...d, side_devices: undefined }], 0, "left")!.svg);
   });
 });

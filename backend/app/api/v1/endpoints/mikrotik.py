@@ -251,11 +251,11 @@ async def list_neighbors(
     （對到多台就不填 —— 重疊網段下同一個位址可能有好幾筆）。"""
     from app.models.mikrotik import MikroTikNeighbor
     from app.services.mikrotik import match_neighbor_devices
+    from app.services.permission import has_global_read, visible_ids
     rows = (await session.execute(select(MikroTikNeighbor).where(MikroTikNeighbor.router_id == router_id)
                                   .order_by(MikroTikNeighbor.interface))).scalars().all()
     matched = await match_neighbor_devices(session, rows)
-    if scope is not None:              # 只看得到這台路由器的人：對到的裝置要另外有權限
-        from app.services.permission import visible_ids
+    if not await has_global_read(session, user):   # 含「全部防火牆」的授權：對到的裝置要另外有權限
         devs = await visible_ids(session, user=user, object_type="device")
         if devs is not None:
             matched = {k: v for k, v in matched.items() if str(v.get("device_id")) in {str(d) for d in devs}}

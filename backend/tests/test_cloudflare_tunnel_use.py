@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -126,7 +127,7 @@ async def test_the_exposure_path_goes_through_cloudflare_to_the_host(db_session)
                       host_ip_id=conn.id, access=("a.example.com",))
     s.feature_status = {"access": {"ok": True}}
     await db_session.flush()
-    paths = {p["id"]: p for p in await build_paths(db_session, web)}
+    paths = {p["id"]: p for p in await build_paths(db_session, SimpleNamespace(is_admin=True), web)}
     assert set(paths) == {f"tunnel:{t.id}:8080", f"tunnel:{t.id}:9090"}, "同一個埠的名稱併成一條"
     p = paths[f"tunnel:{t.id}:8080"]
     assert [h["kind"] for h in p["hops"]] == ["internet", "cloudflare", "tunnel", "cloudflared", "target"]
@@ -135,7 +136,7 @@ async def test_the_exposure_path_goes_through_cloudflare_to_the_host(db_session)
     assert p["hops"][3]["hostname"] == "cfd01" and p["via"] == "tunnel" and p["nat_id"] is None
     t.host_ip_id = web.id
     await db_session.flush()
-    assert "cloudflared" not in [h["kind"] for h in (await build_paths(db_session, web))[0]["hops"]], "同一台就不重複畫"
+    assert "cloudflared" not in [h["kind"] for h in (await build_paths(db_session, SimpleNamespace(is_admin=True), web))[0]["hops"]], "同一台就不重複畫"
 
 
 async def test_the_external_dns_view_names_the_tunnel(db_session) -> None:

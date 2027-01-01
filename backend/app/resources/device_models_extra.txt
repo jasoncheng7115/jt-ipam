@@ -1,4 +1,4 @@
-# revision: 2026-12-31.2 a02e0d906cdd5e6c
+# revision: 2027-01-01.4 0fd278c9fbf68e98
 # jt-ipam 自己補的型號：社群型號庫沒有的常見型號。寫法見 app/services/device_library_extra.py。
 # 規格照原廠公開的規格頁；每一段開頭寫資料來源。
 # 授權：這個檔案的型號資料與 device_library_extra.py 的 FIXES 以 CC0 1.0 釋出（公眾領域），其餘程式碼是 AGPL-3.0-or-later。
@@ -7675,3 +7675,478 @@ Winmate ; IE32SB3-101-6L ; 0 ; 2xm:LAN{} 4xg:LAN{} 1xde9:COM ; 1xdc ; - ; shape=
 Winmate ; EACIEK20 ; 0 ; 2xm:LAN{} ; 1xdc ; - ; shape=mini w=0.4
 # https://www.winmate.com/en/Product/EACIL20 (one layer version; LAN jacks carry no number)
 Winmate ; EACIL20 ; 0 ; 2xg:LAN{} ; 1xdc ; - ; shape=mini w=0.4
+# PC cases for self-built computers: general, workstation / NAS builds, gaming. Source page above each line
+# https://ae01.alicdn.com/kf/Sf8bd2584506e40d788fb4d972fafd174C.pdf (maker manual V1.0: 160 x 280 x 350 mm); maker http://www.metalfish.cn/
+METALFISH ; S5 MAX ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=4
+# https://lian-li.com/product/pc-o11-dynamic/; rear: https://www.tomshardware.com/reviews/lian-li-pc-o11-dynamic-case,5570.html
+Lian Li ; PC-O11 Dynamic ; 0 ; - ; - ; - ; shape=tower pcie=8 psus=1
+# https://lian-li.com/product/o11-dynamic-mini/ (3, 5 or 7 slots by back panel; 7 drawn; SFX / SFX-L unit); rear: https://www.tomshardware.com/reviews/lian-li-pc-o11d-mini-review
+Lian Li ; O11 Dynamic Mini ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/o11-dynamic-mini-v2/; rear: https://www.ldlc.com/en/product/PB00711021.html
+Lian Li ; O11 Dynamic Mini V2 ; 0 ; - ; - ; - ; shape=tower pcie=5 psus=1
+# https://lian-li.com/product/o11-air-mini/ (5 or 7 slots by back panel; 7 drawn); rear: https://www.tomshardware.com/reviews/lian-li-o11-air-mini-review
+Lian Li ; O11 Air Mini ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/a3-matx/ (front and rear)
+Lian Li ; A3-mATX ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=4
+# https://lian-li.com/product/q58/ (front and rear)
+Lian Li ; Q58 ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=3
+# https://lian-li.com/product/lancool-205/; rear: https://www.coolpc.com.tw/tw/shop/case/lancool-205-mesh/
+Lian Li ; Lancool 205 Mesh ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-207/; rear: https://www.xfastest.com/forum.php?mod=viewthread&tid=295231
+Lian Li ; Lancool 207 ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=7
+# https://lian-li.com/product/lancool-215/; slots and rear: https://www.tomshardware.com/reviews/lian-li-lancool-215-review
+Lian Li ; Lancool 215 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-216/; rear: https://news.xfastest.com/123098/
+Lian Li ; Lancool 216 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-217/ (front; rear three-quarter picture of the white one)
+Lian Li ; Lancool 217 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-ii/; slots and rear: https://news.xfastest.com/74787/
+Lian Li ; Lancool II ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-ii-mesh/; slots and rear: https://www.computerbase.de/2020-07/lian-li-lancool-ii-mesh-test/2/
+Lian Li ; Lancool II Mesh ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://lian-li.com/product/lancool-iii/; rear: https://news.xfastest.com/115432/
+Lian Li ; Lancool III ; 0 ; - ; - ; - ; shape=tower pcie=8 psus=1
+# https://www.in-win.com/en/gaming-chassis/101
+In Win ; 101 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=7.35
+# https://www.in-win.com/en/gaming-chassis/301
+In Win ; 301 ; 0 ; - ; - ; - ; shape=tower pcie=4 psus=1 w=6.57
+# https://www.in-win.com/en/gaming-chassis/303
+In Win ; 303 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=10.88
+# https://www.in-win.com/en/gaming-chassis/a3
+In Win ; A3 ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=4 w=5.24
+# https://www.in-win.com/en/gaming-chassis/a5
+In Win ; A5 ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=7 w=5.86
+# https://www.in-win.com/en/gaming-chassis/905
+In Win ; 905 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=11.98
+# https://www.in-win.com/en/gaming-chassis/a1-prime (built-in unit)
+In Win ; A1 Prime ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=2 w=6.14
+# https://www.in-win.com/en/computer-chassis/ce-series (TFX unit, low profile slots)
+In Win ; CE685 ; 0 ; - ; - ; - ; shape=tower od=1 fd=1 pcie=4 psus=1
+# https://www.in-win.com/en/computer-chassis/em-series
+In Win ; EM035 ; 0 ; - ; - ; - ; shape=tower od=2 fd=2 pcie=4 psus=1
+# https://www.in-win.com/en/computer-chassis/em-series
+In Win ; EM065 ; 0 ; - ; - ; - ; shape=tower od=1 fd=1 pcie=4 psus=1
+# https://www.in-win.com/en/computer-chassis/ea-series
+In Win ; EA065 ; 0 ; - ; - ; - ; shape=tower od=1 fd=1 pcie=7 psus=1
+# https://www.in-win.com/en/computer-chassis/ea-series
+In Win ; EA040 ; 0 ; - ; - ; - ; shape=tower od=3 fd=1 pcie=7 psus=1
+# https://www.in-win.com/en/computer-chassis/pe-series
+In Win ; PE689T2 ; 0 ; - ; - ; - ; shape=tower od=4 fd=1 pcie=7 psus=1
+# https://www.in-win.com/en/computer-chassis/pe-series
+In Win ; PE052T2 ; 0 ; - ; - ; - ; shape=tower od=4 fd=1 pcie=7 psus=1
+# https://www.silverstonetek.com/en/product/info/computer-chassis/CS380/ (front, rear and dimension pictures: high resolution photo pack there)
+SilverStone ; CS380 ; 0 ; - ; - ; - ; shape=tower od=2 drives=8 pcie=7 psus=1 w=7
+# https://www.silverstonetek.com/en/product/info/computer-chassis/cs382/
+SilverStone ; CS382 ; 0 ; - ; - ; - ; shape=tower od=1 slim=1 drives=8 pcie=5 psus=1 w=7.3
+# https://www.silverstonetek.com/en/product/info/computer-chassis/CS351/
+SilverStone ; CS351 ; 0 ; - ; - ; - ; shape=mini drives=5 pcie=4 psus=1 w=5
+# https://www.silverstonetek.com/en/product/info/computer-chassis/DS380/
+SilverStone ; DS380 ; 0 ; - ; - ; - ; shape=mini drives=8 pcie=2 psus=1
+# https://www.silverstonetek.com/en/product/info/computer-chassis/SG13/ (drawn: mesh front with USB 3.0 x 2; C version has one USB-C)
+SilverStone ; SG13 ; 0 ; - ; - ; - ; shape=mini pcie=2 psus=1 w=2.47
+# https://www.silverstonetek.com/en/product/info/computer-chassis/SUGO14/ (ATX PSU sits inside, inlet on the rear of the case; 5.25 in bay upright behind the right hand cover of the front)
+SilverStone ; SUGO 14 ; 0 ; - ; 1xc14 ; - ; shape=mini od=1 pcie=3 w=4.89
+# https://www.silverstonetek.com/en/product/info/computer-chassis/GD09/
+SilverStone ; GD09 ; 0 ; - ; - ; - ; shape=desk od=1 pcie=8 psus=1 w=4.2
+# https://www.silverstonetek.com/en/product/info/computer-chassis/flp02/
+SilverStone ; FLP02 ; 0 ; - ; - ; - ; shape=tower od=3 pcie=9 psus=1 w=9.79
+# https://www.silverstonetek.com/en/product/info/computer-chassis/FARAR1/
+SilverStone ; FARA R1 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=5
+# https://www.silverstonetek.com/en/product/info/computer-chassis/seta_a1/ (drawn: silver on black)
+SilverStone ; SETA A1 ; 0 ; - ; - ; - ; shape=tower pcie=9 psus=1 w=8.48
+# https://www.silverstonetek.com/en/product/info/computer-chassis/PM02/
+SilverStone ; Primera PM02 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=8.82
+# https://www.coolermaster.com/en-global/products/masterbox-q300l.html
+Cooler Master ; MasterBox Q300L ; 0 ; - ; - ; - ; shape=tower pcie=4 psus=1
+# https://www.coolermaster.com/en-global/products/masterbox-nr200p-v2.html (SFX PSU sits inside, inlet on the rear of the case)
+Cooler Master ; MasterBox NR200P V2 ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=3
+# https://www.coolermaster.com/en-global/products/masterbox-td500-mesh-v2.html
+Cooler Master ; MasterBox TD500 Mesh V2 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://www.coolermaster.com/en-global/products/haf-500.html (rear measured on the white version, drawn in black)
+Cooler Master ; HAF 500 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://www.coolermaster.com/en-global/products/haf-700.html
+Cooler Master ; HAF 700 ; 0 ; - ; - ; - ; shape=tower pcie=8 psus=1
+# https://www.coolermaster.com/en-global/products/silencio-s400.html (5.25 in bay and filter behind the door)
+Cooler Master ; Silencio S400 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=4 psus=1
+# https://www.coolermaster.com/en-global/products/silencio-s600.html (5.25 in bay and filter behind the door)
+Cooler Master ; Silencio S600 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=7 psus=1
+# https://www.coolermaster.com/en-global/products/masterbox-nr400-with-odd.html (version with the 5.25 in bay)
+Cooler Master ; MasterBox NR400 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=4 psus=1
+# https://www.coolermaster.com/en-global/products/masterbox-e500-with-odd.html (version with the 5.25 in bay)
+Cooler Master ; MasterBox E500 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=7 psus=1
+# https://www.coolermaster.com/en-global/products/qube-500-flatpack-macaron-edition.html (measured on the macaron edition, drawn in the black of the standard one; the PSU sits inside, inlet on the rear; maker: 381 mm without and 415 mm with handle and feet)
+Cooler Master ; Qube 500 Flatpack ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=7
+# https://www.coolermaster.com/en-global/products/cosmos-c700m.html (maker also lists one 5.25 in bay; no picture shows where it opens, so it is not in here)
+Cooler Master ; COSMOS C700M ; 0 ; - ; - ; - ; shape=tower pcie=8 psus=1
+# https://www.coolermaster.com/en-global/products/masterbox-mb520.html (drawn: red trim)
+Cooler Master ; MasterBox MB520 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://www.coolermaster.com/en-global/products/elite-340.html
+Cooler Master ; Elite 340 ; 0 ; - ; - ; - ; shape=tower od=2 fd=2 pcie=4 psus=1 w=4.2
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/4763-thermaltake-core-v1-mini-itx-pc-case-review (maker's specification sheet and own photos there)
+Thermaltake ; Core V1 ; 0 ; - ; - ; - ; shape=mini pcie=2 psus=1
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/5421-thermaltake-core-v21-mini-itx-mini-atx-pc-case-review (maker's specification sheet and own photos there)
+Thermaltake ; Core V21 ; 0 ; - ; - ; - ; shape=mini pcie=5 psus=1 w=6.5
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/4511-thermaltake-core-v51-midi-tower-review (maker's specification sheet and own photos there)
+Thermaltake ; Core V51 ; 0 ; - ; - ; - ; shape=tower od=2 pcie=8 psus=1
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/9941-thermaltake-level-20-mt-argb-mid-tower-review (maker's specification sheet and own photos there)
+Thermaltake ; Level 20 MT ARGB ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=6.75
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/8113-thermaltake-view-71-tg-full-tower-review (maker's specification sheet and own photos there)
+Thermaltake ; View 71 TG ; 0 ; - ; - ; - ; shape=tower pcie=10 psus=1 w=18.9
+# https://www.nikktech.com/main/articles/pc-hardware/pc-cases/9605-thermaltake-versa-j24-tg-rgb-mid-tower-review (maker's specification sheet and own photos there)
+Thermaltake ; Versa J24 TG RGB ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1 w=6.2
+# https://www.fractal-design.com/products/cases/define-series/define-7/black/
+Fractal Design ; Define 7 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=7 w=13.5 psus=1
+# https://www.fractal-design.com/products/cases/define-series/define-7-xl/define-7-xl-black-solid/
+Fractal Design ; Define 7 XL ; 0 ; - ; - ; - ; shape=tower od=2 pcie=9 w=16.5 psus=1
+# https://www.fractal-design.com/products/cases/define-series/define-r5/define-r5-black/
+Fractal Design ; Define R5 ; 0 ; - ; - ; - ; shape=tower od=2 pcie=7 w=10.7 psus=1
+# https://www.fractal-design.com/products/cases/node-series/node-304/node-304-black/
+Fractal Design ; Node 304 ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=2 w=4.9 psus=1
+# https://www.fractal-design.com/products/cases/node-series/node-804/node-804/
+Fractal Design ; Node 804 ; 0 ; - ; - ; - ; shape=mini pcie=5 w=6 psus=1
+# https://www.fractal-design.com/products/cases/meshify-series/meshify-2/meshify-2-black/
+Fractal Design ; Meshify 2 ; 0 ; - ; - ; - ; shape=tower pcie=7 w=10.1 psus=1
+# https://www.fractal-design.com/products/cases/north-series/north/north-charcoal-black/
+Fractal Design ; North ; 0 ; - ; - ; - ; shape=tower pcie=7 w=7.6 psus=1
+# https://www.fractal-design.com/products/cases/torrent-series/torrent/torrent-black-solid/
+Fractal Design ; Torrent ; 0 ; - ; - ; - ; shape=tower pcie=7 w=10.4 psus=1
+# https://www.antec.com/product/case/p101-silent
+Antec ; P101 Silent ; 0 ; - ; - ; - ; shape=tower od=1 pcie=8 w=11.82 psus=1
+# https://www.antec.com/product/case/p82-silent
+Antec ; P82 Silent ; 0 ; - ; - ; - ; shape=tower pcie=7 w=7 psus=1
+# https://www.antec.com/product/case/nx200m
+Antec ; NX200M ; 0 ; - ; - ; - ; shape=tower pcie=4 w=3.51 psus=1
+# https://www.antec.com/product/case/nx410
+Antec ; NX410 ; 0 ; - ; - ; - ; shape=tower pcie=7 w=5.1 psus=1
+# https://www.jonsbo.com/en/products/N1.html
+Jonsbo ; N1 ; 0 ; - ; - ; - ; shape=mini pcie=1 w=3.8 psus=1
+# https://www.jonsbo.com/en/products/N2Black.html
+Jonsbo ; N2 ; 0 ; - ; - ; - ; shape=mini pcie=1 w=2.9 psus=1
+# https://www.jonsbo.com/en/products/N3.html
+Jonsbo ; N3 ; 0 ; - ; 1xc14 ; - ; shape=mini pcie=2 w=3.9 psus=1
+# https://www.jonsbo.com/en/products/N4Black.html
+Jonsbo ; N4 ; 0 ; - ; - ; - ; shape=mini pcie=4 w=3.75 psus=1
+# https://www.jonsbo.com/en/products/N5Black.html
+Jonsbo ; N5 ; 0 ; - ; - ; - ; shape=mini pcie=8 w=7.5 psus=1
+# https://cougargaming.com/products/cases/mx330-g-pro/
+Cougar ; MX330-G Pro ; 0 ; - ; - ; - ; shape=tower od=1 pcie=7 w=6.98 psus=1
+# https://cougargaming.com/products/cases/mx410-mesh/
+Cougar ; MX410 Mesh ; 0 ; - ; - ; - ; shape=tower pcie=7 w=4.15 psus=1
+# https://cougargaming.com/products/cases/panzermax/
+Cougar ; Panzer Max ; 0 ; - ; - ; - ; shape=tower od=2 pcie=8 psus=1
+# https://www.enermax.com/en/products/makashi-mk50-full-tower-pc-case
+Enermax ; MarbleShell MK50 ; 0 ; - ; - ; - ; shape=tower pcie=7 w=6.8 psus=1
+# https://www.gamdias.com/en/component/case/TALOS_E3
+GAMDIAS ; Talos E3 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://www.fsplifestyle.com/en/product/W600.html
+FSP ; W600 ; 0 ; - ; - ; - ; shape=tower pcie=8 w=13.72 psus=1
+# https://www.fsplifestyle.com/en/product/W800.html
+FSP ; W800 ; 0 ; - ; - ; - ; shape=tower drives=8 od=2 pcie=8 w=18 psus=1
+# https://www.fsplifestyle.com/en/product/CMT271.html
+FSP ; CMT271 ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://www.fsplifestyle.com/en/product/CMT340.html
+FSP ; CMT340 ; 0 ; - ; - ; - ; shape=tower pcie=7 w=6.2 psus=1
+# https://www.fsplifestyle.com/en/product/CMT580B.html
+FSP ; CMT580B ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=7 w=7.9 psus=1
+# https://aerocool.io/product/cylon/
+AeroCool ; Cylon ; 0 ; - ; - ; - ; shape=tower pcie=7 w=3.8 psus=1
+# https://aerocool.io/product/cs-1103/
+AeroCool ; CS-1103 ; 0 ; - ; - ; - ; shape=tower od=1 pcie=6 w=2.7 psus=1
+# https://www.bitfenix.com/products/chassis-2/atx/nova/nova-specs/
+BitFenix ; Nova ; 0 ; - ; - ; - ; shape=tower od=1 pcie=7 w=4.8 psus=1
+# https://www.asus.com/tw/motherboards-components/cases/prime/asus-prime-ap201-microatx-case/
+ASUS ; Prime AP201 ; 0 ; - ; 1xc14 ; - ; shape=tower pcie=4 w=5.8 psus=1
+# https://www.asus.com/tw/motherboards-components/cases/proart/proart-pa602/
+ASUS ; ProArt PA602 ; 0 ; - ; - ; - ; shape=tower pcie=8 w=15.8 psus=1
+# https://nzxt.com/en-intl/products/h5-flow
+NZXT ; H5 Flow (2024) ; 0 ; - ; - ; - ; shape=tower pcie=7 w=7.28 psus=1
+# https://www.corsair.com/us/en/p/pc-cases/cc-9011200-ww/4000d-airflow-tempered-glass-mid-tower-atx-case-black-cc-9011200-ww
+Corsair ; 4000D Airflow ; 0 ; - ; - ; - ; shape=tower pcie=7 psus=1
+# https://phanteks.com/product/enthoo-pro-cp/
+Phanteks ; Enthoo Pro ; 0 ; - ; - ; - ; shape=tower od=3 pcie=8 w=11 psus=1
+# https://phanteks.com/product/enthoo-pro-2-cp/
+Phanteks ; Enthoo Pro 2 ; 0 ; - ; - ; - ; shape=tower pcie=8 w=13 psus=1
+
+# Innovision chassis (iovstech.com)
+# Innovision 1U chassis: https://www.iovstech.com/1u-server-case/<page>.html ; the supply is bought separately, so no inlet is listed except where the C14 inlet is part of the chassis
+# https://www.iovstech.com/1u-server-case/1u-quad-oem.html four Mini-ITX boards, two fixed I/O plates, one C14 inlet, no expansion slot
+Innovision ; 1U QUAD OEM ; 1 ; - ; 1xc14 ; - ; fans=10 psus=1
+# https://www.iovstech.com/1u-server-case/ex1252-.html
+Innovision ; EX1252 ; 1 ; - ; - ; - ; half sff=2 pcie=1 fans=2 psus=1 w=2.8
+# https://www.iovstech.com/1u-server-case/ex1422.html (motherboard I/O and the slot are on the front)
+Innovision ; EX1422 ; 1 ; - ; - ; - ; sff=2 pcie=1 fans=3 psus=1 w=4.5
+# https://www.iovstech.com/1u-server-case/rc1420-.html
+Innovision ; RC1420 ; 1 ; - ; - ; - ; pcie=1 fans=3 psus=1 w=4.5
+# https://www.iovstech.com/1u-server-case/rc1550.html
+Innovision ; RC1550 ; 1 ; - ; - ; - ; pcie=1 fans=5 psus=1 w=5
+# https://www.iovstech.com/1u-server-case/rs1300.html
+Innovision ; RS1300 ; 1 ; - ; - ; - ; half pcie=1 psus=1
+# https://www.iovstech.com/1u-server-case/rs1420.html
+Innovision ; RS1420 ; 1 ; - ; - ; - ; pcie=1 fans=3 psus=1 w=5.15
+# https://www.iovstech.com/1u-server-case/rx1420.html
+Innovision ; RX1420 ; 1 ; - ; - ; - ; pcie=1 fans=4 psus=1 w=4.5
+# https://www.iovstech.com/1u-server-case/s15604.html
+Innovision ; S15604 ; 1 ; - ; - ; - ; drives=4 pcie=1 fans=4 psus=1 w=4.15
+# https://www.iovstech.com/1u-server-case/s16504.html (1+1 redundant supplies are an option; the single one is drawn)
+Innovision ; S16504 ; 1 ; - ; - ; - ; drives=4 pcie=1 fans=4 psus=1 w=5.15
+# https://www.iovstech.com/1u-server-case/t15010.html
+Innovision ; T15010 ; 1 ; - ; - ; - ; sff=10 pcie=1 fans=4 psus=1 w=5.15
+# https://www.iovstech.com/1u-server-case/t16510.html
+Innovision ; T16510 ; 1 ; - ; - ; - ; sff=10 pcie=1 fans=4 psus=1 w=5.15
+# Innovision 2U chassis: https://www.iovstech.com/2u-server-case/<page>.html
+# https://www.iovstech.com/2u-server-case/s2404.html (ATX supply inside, C14 inlet in the rear wall)
+Innovision ; S2404 ; 2 ; - ; 1xc14 ; - ; drives=4 pcie=4 fans=3 psus=1 w=6.2
+# https://www.iovstech.com/2u-server-case/inv239.html (INV2390-B has the three hot-swap bays; the INV2390 without them is not shown on the page)
+Innovision ; INV2390-B ; 2 ; - ; - ; - ; drives=3 pcie=4 fans=3 psus=1
+# https://www.iovstech.com/2u-server-case/lx2550/lx2650.html (same chassis, 550 and 650 mm deep; C14 inlet in the rear wall)
+Innovision ; LX2550, LX2650 ; 2 ; - ; 1xc14 ; - ; pcie=7 fans=3 psus=1
+# https://www.iovstech.com/2u-server-case/nf25704.html
+Innovision ; NF25704 ; 2 ; - ; - ; - ; drives=4 pcie=7 fans=3 psus=1
+# https://www.iovstech.com/rack-ai-gpu-case/s2570-4-s.html (chassis of NF25704 with other trays)
+Innovision ; S2570-4 S ; 2 ; - ; - ; - ; drives=4 pcie=7 fans=3 psus=1
+# https://www.iovstech.com/2u-server-case/s25608.html (with the optional two 2.5 inch bays in the rear, as on the pictures)
+Innovision ; S25608 ; 2 ; - ; - ; - ; drives=8 sff=2 pcie=7 fans=3 psus=2
+# https://www.iovstech.com/2u-server-case/s26508.html (the same option in the rear)
+Innovision ; S26508 ; 2 ; - ; - ; - ; drives=8 sff=2 pcie=7 fans=3 psus=2 w=7
+# https://www.iovstech.com/2u-server-case/s26508-h.html
+Innovision ; S26508-H ; 2 ; - ; - ; - ; drives=8 pcie=3 fans=3 psus=1 w=10.15
+# https://www.iovstech.com/2u-server-case/s25612.html
+Innovision ; S25612 ; 2 ; - ; - ; - ; drives=12 pcie=7 fans=3 psus=2 w=10.15
+# https://www.iovstech.com/2u-server-case/s26512.html
+Innovision ; S26512 ; 2 ; - ; - ; - ; drives=12 pcie=7 fans=3 psus=1 w=10.15
+# https://www.iovstech.com/2u-server-case/mx26512-g12.html (two bays for hot-swap supplies, empty on the picture)
+Innovision ; MX26512-G12 ; 2 ; - ; - ; - ; drives=12 pcie=5 fans=4 psus=2
+# https://www.iovstech.com/2u-server-case/g27812m06de.html (a barebone with a board of its own; the board opening is drawn as a plain plate)
+Innovision ; G27812M06DE ; 2 ; - ; - ; - ; drives=12 pcie=6 fans=4 psus=2
+# https://www.iovstech.com/2u-server-case/s26524.html (with the optional two 2.5 inch bays in the rear, as on the picture)
+Innovision ; S26524 ; 2 ; - ; - ; - ; sff=26 pcie=7 fans=3 psus=2 w=11
+# https://www.iovstech.com/2u-server-case/t27825.html (25 bays in front, two in the rear)
+Innovision ; T27825 ; 2 ; - ; - ; - ; sff=27 pcie=4 fans=4 psus=2
+# https://www.iovstech.com/nasstorageserver/m26525.html (the specification on the page is that of a 1U model: bays, slots, fans and supplies counted on the pictures, no weight)
+Innovision ; M26525 ; 2 ; - ; - ; - ; sff=25 pcie=7 fans=3 psus=2
+# https://www.iovstech.com/rackipc/rt2450.html
+Innovision ; RT2450 ; 2 ; - ; - ; - ; pcie=7 fans=3 psus=1
+# https://www.iovstech.com/ai-gpu-tower/8049atx-4.html
+Innovision ; 8049ATX-4 ; 4 ; - ; - ; - ; slim=1 drives=4 sff=2 pcie=8 psus=2 w=21.15
+# https://www.iovstech.com/ai-gpu-tower/8049atx-8.html
+Innovision ; 8049ATX-8 ; 4 ; - ; - ; - ; slim=1 drives=8 sff=2 pcie=8 psus=2 w=21.15
+# https://www.iovstech.com/ai-gpu-tower/8049atx-12.html
+Innovision ; 8049ATX-12 ; 4 ; - ; - ; - ; slim=1 drives=12 sff=2 pcie=8 psus=2 w=21.15
+# https://www.iovstech.com/ai-gpu-tower/8049etx-4-.html
+Innovision ; 8049ETX-4 ; 4 ; - ; - ; - ; slim=1 drives=4 pcie=11 fans=2 psus=2 w=21.15
+# https://www.iovstech.com/ai-gpu-tower/8049etx-8.html
+Innovision ; 8049ETX-8 ; 4 ; - ; - ; - ; slim=1 drives=8 pcie=11 fans=2 psus=2 w=21.15
+# https://www.iovstech.com/nasstorageserver/4-bays-nas-storage-server-chassis.html (no data sheet there; size from the 158.75 mm I/O opening in the rear picture)
+Innovision ; 4 Bays NAS Storage Server Chassis ; 0 ; - ; - ; - ; shape=nas drives=4 psus=1
+# https://www.iovstech.com/nasstorageserver/4-bays-nas-storage-server-chassis-nas-b.html (no data sheet there; size from the 158.75 mm I/O opening in the rear picture)
+Innovision ; NAS-B ; 0 ; - ; - ; - ; shape=nas drives=4 psus=1
+# https://www.iovstech.com/nasstorageserver/8-bays-nas-8a-storage-server-chassis.html (no data sheet there; size from the 158.75 mm I/O opening in the rear picture)
+Innovision ; NAS-8A ; 0 ; - ; - ; - ; shape=nas drives=8 pcie=1 psus=1
+# https://www.iovstech.com/wallmount-case/ipc4104.html (330 to 410 mm deep, sold with wall brackets, which are not drawn)
+Innovision ; IPC4104 ; 0 ; - ; - ; - ; shape=mini pcie=4 psus=1 w=7.48
+# https://www.iovstech.com/wallmount-case/ipc3307a.html (sold with wall brackets, which are not drawn)
+Innovision ; IPC3307A ; 0 ; - ; - ; - ; shape=mini pcie=7 psus=1 w=6.25
+# https://www.iovstech.com/wallmount-case/ipc330s-black.html (weight left out: the page repeats the figures of the larger IPC3307B; wall brackets not drawn)
+Innovision ; IPC330S ; 0 ; - ; - ; - ; shape=mini pcie=4 psus=1
+# https://www.iovstech.com/wallmount-case/ipc3307b.html (wall brackets not drawn)
+Innovision ; IPC3307B ; 0 ; - ; - ; - ; shape=mini od=1 fd=2 pcie=7 psus=1 w=7.9
+# https://www.iovstech.com/rackipc/ipc4501.html
+Innovision ; IPC4501 ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1 w=10.9
+# https://www.iovstech.com/rackipc/ipc4504.html
+Innovision ; IPC4504 ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1 w=11.2
+# https://www.iovstech.com/rackipc/ipc4508p.html (no data sheet there; bays and slots counted in the pictures)
+Innovision ; IPC4508P ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/ipc580e.html
+Innovision ; IPC580E ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1 w=14.9
+# https://www.iovstech.com/rackipc/rc5308e.html (weight there is the same for all RC models and left out)
+Innovision ; RC5308E ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/ipc630e.html (weight there is that of a much shorter model and left out)
+Innovision ; IPC630E ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/rc4512d.html (door closed in all pictures; bays behind it as in the sister models; weight left out as for the other RC models)
+Innovision ; RC4512D ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/ipc610ff/fb.html (FF grey, FB black; drawn with the 7 slot panel for ATX boards, 14 slots also possible)
+Innovision ; IPC610FF/FB ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/ipc510hg/hb.html (HG grey, HB black; door closed in all pictures, bays behind it as in the IPC4501 and IPC4508P with the same body)
+Innovision ; IPC510HG/HB ; 4 ; - ; - ; - ; od=2 fd=1 pcie=7 psus=1
+# https://www.iovstech.com/rackipc/ipc610lf/lb.html (drawn with the 7 slot panel for ATX boards as shown on the IPC610FF page; the picture there has the 14 slot panel)
+Innovision ; IPC610LF/LB ; 4 ; - ; - ; - ; od=3 fd=1 pcie=7 psus=1 w=12.6
+# https://www.iovstech.com/rackipc/-ipc480m.html (drawn with the optional 7 slot panel for ATX boards; standard is the 14 slot panel)
+Innovision ; IPC480M ; 4 ; - ; - ; - ; od=3 fd=1 pcie=7 psus=1 w=11.2
+# https://www.iovstech.com/rackipc/ipc407b.html
+Innovision ; IPC407B ; 4 ; - ; - ; - ; od=3 pcie=7 psus=1 w=12.6
+# https://www.iovstech.com/rackipc/ipc470.html (no rear picture there; rear from ipc407b.html, the black version: same size and data, its data sheet names it IPC470)
+Innovision ; IPC470 ; 4 ; - ; - ; - ; od=3 pcie=7 psus=1 w=12.6
+# https://www.iovstech.com/rackipc/rc4530.html (10 x 3.5 internal; weight there is the same for all RC models and left out)
+Innovision ; RC4530 ; 4 ; - ; - ; - ; pcie=7 psus=1
+# https://www.iovstech.com/rackipc/rc4570.html (7 x 3.5 internal; weight there is the same for all RC models and left out)
+Innovision ; RC4570 ; 4 ; - ; - ; - ; od=2 pcie=7 psus=1
+# https://www.iovstech.com/rack-ai-gpu-case/4u-11slots-5gpu-case.html (no model number on the page; 15 x 3.5 internal; the data sheet below the feature list belongs to other products and was not used)
+Innovision ; 4U 11Slots 5GPU Case ; 4 ; - ; - ; - ; pcie=11 psus=1
+
+# Innovision chassis 3U to 8U (iovstech.com)
+# https://www.iovstech.com/3u-server-case/3u570-08.html
+Innovision ; 3U570-08 ; 3 ; - ; - ; - ; drives=8 pcie=7 psus=1
+# https://www.iovstech.com/3u-server-case/s35708.html
+Innovision ; S35708 ; 3 ; - ; - ; - ; drives=8 pcie=7 fans=3 psus=1
+# https://www.iovstech.com/3u-server-case/ipc3315.html
+Innovision ; IPC3315 ; 3 ; - ; - ; - ; pcie=7 fans=2 psus=1 w=9.2
+# https://www.iovstech.com/3u-server-case/rc3450.html
+Innovision ; RC3450 ; 3 ; - ; - ; - ; od=2 pcie=5 fans=4 psus=1 w=8
+# https://www.iovstech.com/3u-server-case/rx3500.html
+Innovision ; RX3500 ; 3 ; - ; - ; - ; pcie=7 fans=3 psus=1 w=8
+# https://www.iovstech.com/4u-server-case/rc4650.html
+Innovision ; RC4650 ; 4 ; - ; - ; - ; pcie=7 fans=3 psus=1 w=9.5
+# https://www.iovstech.com/3u-server-case/s35308.html
+Innovision ; S35308 ; 3 ; - ; - ; - ; drives=8 pcie=5 fans=3 psus=1 w=8.3
+# https://www.iovstech.com/3u-server-case/s35616.html
+Innovision ; S35616 ; 3 ; - ; - ; - ; drives=16 pcie=7 fans=3 psus=2 w=13
+# https://www.iovstech.com/3u-server-case/s36516.html (S365-16F)
+Innovision ; S36516 ; 3 ; - ; - ; - ; drives=16 pcie=7 fans=3 psus=2 w=13.6
+# https://www.iovstech.com/nasstorageserver/m36516.html
+Innovision ; M36516 ; 3 ; - ; - ; - ; drives=16 pcie=7 fans=3 psus=2 w=13.6
+# https://www.iovstech.com/4u-server-case/m46524.html
+Innovision ; M46524 ; 4 ; - ; - ; - ; drives=24 pcie=7 psus=2
+# https://www.iovstech.com/4u-server-case/m46536.html
+Innovision ; M46536 ; 4 ; - ; - ; - ; drives=36 pcie=7 psus=2
+# https://www.iovstech.com/4u-server-case/-s46524.html
+Innovision ; S46524 ; 4 ; - ; - ; - ; drives=24 pcie=7 fans=3 psus=2 w=17.15
+# https://www.iovstech.com/4u-server-case/s45624.html
+Innovision ; S45624 ; 4 ; - ; - ; - ; drives=24 pcie=7 psus=2
+# https://www.iovstech.com/4u-server-case/s46536.html
+Innovision ; S46536 ; 4 ; - ; - ; - ; drives=36 sff=2 pcie=7 fans=3 psus=2
+# https://www.iovstech.com/4u-server-case/h46524.html
+Innovision ; H46524 ; 4 ; - ; - ; - ; drives=24 pcie=2 psus=2
+# https://www.iovstech.com/3u-server-case/ts3300-oem.html (TS3300 OEM)
+Innovision ; TS3300 ; 3 ; - ; - ; - ; pcie=4 fans=2 psus=1 half w=6.5
+# https://www.iovstech.com/4u-server-case/s4300.html
+Innovision ; S4300 ; 4 ; - ; - ; - ; pcie=7 fans=2 psus=1 half
+# https://www.iovstech.com/3u-server-case/ts3480.html
+Innovision ; TS3480 ; 3 ; - ; - ; - ; pcie=7 fans=3 psus=1 w=7.5
+# https://www.iovstech.com/4u-server-case/g4808.html
+Innovision ; G4808 ; 4 ; - ; - ; - ; pcie=7 psus=2 w=9.3
+# https://www.iovstech.com/4u-server-case/s46308.html (also shown on 4u-server-case/ipfs.html)
+Innovision ; S46308 ; 4 ; - ; - ; - ; drives=8 pcie=8 fans=3 psus=1 w=9.6
+# https://www.iovstech.com/4u-server-case/4us4408.html (specification sheet: S4408)
+Innovision ; S4408 ; 4 ; - ; - ; - ; drives=8 pcie=7 fans=2 psus=1 part=4US4408
+# https://www.iovstech.com/4u-server-case/g6008.html (title and data sheet: F6008)
+Innovision ; F6008 ; 4 ; - ; - ; - ; sff=8 pcie=8 fans=3 psus=2
+# https://www.iovstech.com/4u-server-case/ipfs-.html (page name "IPFS 4U 12bays"; AI46512 is the name of the picture files)
+Innovision ; AI46512 ; 4 ; - ; - ; - ; drives=12 pcie=3 psus=2
+# https://www.iovstech.com/4u-server-case/s46520.html
+Innovision ; S46520 ; 4 ; - ; - ; - ; drives=20 pcie=7 fans=4 psus=1 w=16.15
+# https://www.iovstech.com/6u8uservercase/rc6600.html
+Innovision ; RC6600 ; 6 ; - ; - ; - ; od=2 pcie=20 fans=1 psus=1 w=14.2
+# https://www.iovstech.com/6u8uservercase/s66560.html
+Innovision ; S66560 ; 6 ; - ; - ; - ; drives=60 sff=2 pcie=7 fans=3 psus=2
+# https://www.iovstech.com/6u8uservercase/s66548-e12.html (pictures: nasstorageserver/sg66548storage-server.html)
+Innovision ; S66548 ; 6 ; - ; - ; - ; drives=48 pcie=7 fans=6 psus=2 part=S66548-E12
+# https://www.iovstech.com/6u8uservercase/s86548.html
+Innovision ; S86548 ; 8 ; - ; - ; - ; drives=48 pcie=7 fans=6 psus=2 w=19.15
+# https://www.iovstech.com/nasstorageserver/nas-6bays-case-nas06j.html (the Flex supply is sold separately, its opening is drawn with an ordinary unit in it)
+Innovision ; NAS06J ; 0 ; - ; - ; - ; shape=nas drives=6 pcie=1 fans=2 psus=1 w=4.3
+# https://www.iovstech.com/nasstorageserver/nas-4bays-case-nas04j.html (no expansion slot; the page gives the same three figures in another order) (the Flex supply is sold separately, its opening is drawn with an ordinary unit in it)
+Innovision ; NAS04J ; 0 ; - ; - ; - ; shape=nas drives=4 fans=1 psus=1 w=4
+# https://www.iovstech.com/nasstorageserver/nas-8bays-case-nas08j.html (Micro-ATX board, four half-height slots; the 1U supply is sold separately, its opening is drawn with an ordinary unit in it; feet 11 mm as stated for the NAS08J-B360)
+Innovision ; NAS08J ; 0 ; - ; - ; - ; shape=nas drives=8 pcie=4 fans=2 psus=1 w=5.9
+# https://www.iovstech.com/nasstorageserver/nas-8bays-case-nas08j-b360.html (NAS08J with an Intel B360 board: two i211 network ports; the sisters NAS08J-B85 and -B75 have other USB and display ports and no picture)
+Innovision ; NAS08J-B360 ; 0 ; 2xg:LAN_{} ; - ; - ; shape=nas drives=8 pcie=4 fans=2 psus=1
+# https://www.iovstech.com/nasstorageserver/8-bays-nas-storage-server-chassis.html (no data sheet and no model number there; size, slots and rear as the NAS08J with the same sheet metal, checked on the 158.75 mm I/O opening)
+Innovision ; 8 Bays NAS Storage Server Chassis ; 0 ; - ; - ; - ; shape=nas drives=8 pcie=4 fans=2 psus=1
+# https://www.iovstech.com/nasstorageserver/6-bays-nas-storage-server-chassis.html (no model number there; sold with a Mini-ITX board of choice: drawn with the board opening) (the Flex supply is sold separately, its opening is drawn with an ordinary unit in it)
+Innovision ; 6 Bays NAS Storage Server Chassis ; 0 ; - ; - ; - ; shape=nas drives=6 pcie=1 fans=2 psus=1
+# https://www.iovstech.com/nasstorageserver/-nas06a-j41-rack-gpu-server-case.html (with a J4105 board and a 200 W Flex supply; front straightened from the picture of the same housing on 6-bays-nas-storage-server-chassis.html)
+Innovision ; NAS06A-J41 ; 0 ; 1xg:LAN ; 1xc14:200 ; - ; shape=nas drives=6 pcie=1 fans=2 psus=1 w=5.3
+# https://www.iovstech.com/nasstorageserver/2-bays-nas-2a-storage-server-chassis.html (no data sheet there; size from the 158.75 mm I/O opening in the rear picture; two 3.5 inch trays in front, one 2.5 inch tray in the rear) (the Flex supply is sold separately, its opening is drawn with an ordinary unit in it)
+Innovision ; NAS-2A ; 0 ; - ; - ; - ; shape=nas drives=2 sff=1 fans=1 psus=1
+# https://www.iovstech.com/nasstorageserver/4-bays-nas-4a-storage-server-chassis.html (no data sheet there; size from the 158.75 mm I/O opening in the rear picture; one half-height slot) (the Flex supply is sold separately, its opening is drawn with an ordinary unit in it)
+Innovision ; NAS-4A ; 0 ; - ; - ; - ; shape=nas drives=4 pcie=1 fans=1 psus=1
+# https://www.iovstech.com/wallmount-case/ipc6202.html (sold with wall brackets, which are not drawn; the Flex supply is separate, its opening is drawn with an ordinary unit in it)
+Innovision ; IPC6202 ; 0 ; - ; - ; - ; shape=mini pcie=2 psus=1
+# https://www.iovstech.com/wallmount-case/ipc220u.html (sold with wall brackets, which are not drawn; the Flex supply is separate, its opening is drawn with an ordinary unit in it)
+Innovision ; IPC220U ; 0 ; - ; - ; - ; shape=mini pcie=2 fans=1 psus=1
+# https://www.iovstech.com/wallmount-case/ipc260u.html (sold with wall brackets, which are not drawn; the Flex supply is separate, its opening is drawn with an ordinary unit in it)
+Innovision ; IPC260U ; 0 ; - ; - ; - ; shape=mini pcie=2 fans=1 psus=1
+# https://www.iovstech.com/wallmount-case/ipc2883.html (two half-height slots, or one full-height card lying) (sold with wall brackets, which are not drawn; the Flex supply is separate, its opening is drawn with an ordinary unit in it)
+Innovision ; IPC2883 ; 0 ; - ; - ; - ; shape=mini pcie=2 fans=1 psus=1
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17639 (Mini-ITX) (the Flex or 1U supply is separate, its opening is drawn with an ordinary unit in it; on the left side 2 USB and 2 audio sockets)
+U-NAS ; NSC-810 ; 0 ; - ; - ; - ; shape=nas drives=8 pcie=1 fans=2 psus=1 w=5.33
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17640 (Micro ATX or Mini-ITX) (the Flex or 1U supply is separate, its opening is drawn with an ordinary unit in it; on the left side 2 USB and 2 audio sockets)
+U-NAS ; NSC-810A ; 0 ; - ; - ; - ; shape=nas drives=8 pcie=2 fans=2 psus=1 w=5.6
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17638 (Mini-ITX; sold with a 150 W or a 250 W Flex supply; on the left side 2 USB and 2 audio sockets)
+U-NAS ; NSC-410 ; 0 ; - ; 1xc14 ; - ; shape=nas drives=4 pcie=1 fans=1 psus=1 w=4.1
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17636 (Mini-ITX; its text speaks of one PCI or PCIe card, its table and the rear picture show no slot; on the left side 2 USB and 2 audio sockets)
+U-NAS ; NSC-401 ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=4 fans=1 psus=1 w=4
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17692 (Mini-ITX; a 2.5 inch drive fits inside; 150 W Flex supply included)
+U-NAS ; NSC-201 ; 0 ; - ; 1xc14:150 ; - ; shape=nas drives=2 fans=1 psus=1 w=2.1
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17693 (Mini-ITX; space grey as drawn, or red; behind an aluminium cover that is pushed on; a 2.5 inch drive fits inside; 150 W Flex supply included; USB and power key on the left side)
+U-NAS ; HSC-201 ; 0 ; - ; 1xc14:150 ; - ; shape=nas drives=2 fans=1 psus=1 w=2.1
+# https://www.u-nas.cn/rack-product-HN-200-detail.html , photographs https://www.u-nas.com/xcart/cart.php?target=product&product_id=17712 (60 W adapter; the blue body as in the store, the catalogue picture is grey)
+U-NAS ; HN-200 ; 0 ; 1xg:LAN ; 1xdc:60 ; - ; shape=nas drives=2 fans=1
+# https://www.u-nas.cn/rack-product-HN-200P-detail.html (150 W Flex supply; no picture of the rear)
+U-NAS ; HN-200P ; 0 ; 1xg:LAN ; 1xc14:150 ; - ; shape=nas drives=2 pcie=1 fans=1 psus=1
+# https://www.u-nas.cn/rack-product-NS-202-detail.html , photographs https://www.u-nas.com/xcart/cart.php?target=product&product_id=17709 (60 W adapter; the order of the network ports is ours)
+U-NAS ; NS-202 ; 0 ; 4xm:LAN_{} ; 1xdc:60 ; - ; shape=nas drives=2 fans=1
+# https://www.u-nas.cn/rack-product-HS-420-detail.html (150 W Flex supply; no picture of the rear)
+U-NAS ; HS-420 ; 0 ; 2xm:LAN_{} ; 1xc14:150 ; - ; shape=nas drives=4 fans=1 psus=1
+# https://www.u-nas.cn/rack-product-NS-402S-detail.html (150 W Flex supply; no picture of the rear)
+U-NAS ; NS-402S ; 0 ; 2xm:LAN_{} ; 1xc14:150 ; - ; shape=nas drives=4 fans=1 psus=1
+# https://www.u-nas.cn/rack-product-NS-420-detail.html (150 W Flex supply; no picture of the rear)
+U-NAS ; NS-420 ; 0 ; 2xm:LAN_{} ; 1xc14:150 ; - ; shape=nas drives=4 fans=1 psus=1
+# https://www.u-nas.cn/rack-product-HS-820-detail.html (250 W Flex supply; no picture of the rear)
+U-NAS ; HS-820 ; 0 ; 2xm:LAN_{} ; 1xc14:250 ; - ; shape=nas drives=8 fans=2 psus=1
+# https://www.u-nas.cn/rack-product-NS-802S-detail.html (250 W Flex supply; no picture of the rear)
+U-NAS ; NS-802S ; 0 ; 2xm:LAN_{} ; 1xc14:250 ; - ; shape=nas drives=8 fans=2 psus=1
+# https://www.u-nas.cn/rack-product-NS-820-detail.html (250 W Flex supply; no picture of the rear)
+U-NAS ; NS-820 ; 0 ; 2xm:LAN_{} ; 1xc14:250 ; - ; shape=nas drives=8 fans=2 psus=1
+# https://www.u-nas.cn/rack-product-NS-812+-detail.html (one PCIe x16 slot; two SFP+ ports are an option; 250 W Flex supply; an older page high-performance-product-NS-812+-detail.html repeats the data of a 2-bay model; no picture of the rear)
+U-NAS ; NS-812+ ; 0 ; 2xm:LAN_{} ; 1xc14:250 ; - ; shape=nas drives=8 fans=2 pcie=1 psus=1
+# https://www.u-nas.cn/rack-product-NS-812P-detail.html (PCIe slots: one x16, two x8; 400 W Flex supply; no picture of the rear)
+U-NAS ; NS-812P ; 0 ; 4xx:SFP+_{} 1xm:LAN ; 1xc14:400 ; - ; shape=nas drives=8 fans=2 pcie=3 psus=1
+# https://www.u-nas.cn/rack-product-NS-812P+-detail.html (PCIe slots: one x16, two x8; 400 W Flex supply; no picture of the rear)
+U-NAS ; NS-812P+ ; 0 ; 4xx:SFP+_{} 1xm:LAN ; 1xc14:400 ; - ; shape=nas drives=8 fans=2 pcie=3 psus=1
+# https://www.u-nas.cn/expansion-enclosure-product-ES-410-detail.html (expansion unit, one SFF-8088 or SFF-8644 port; no picture of the rear)
+U-NAS ; ES-410 ; 0 ; - ; 1xc14:150 ; - ; shape=nas drives=4
+# https://www.u-nas.cn/expansion-enclosure-product-ES-810-detail.html (expansion unit, one SFF-8088 or SFF-8644 port; no picture of the rear)
+U-NAS ; ES-810 ; 0 ; - ; 1xc14:250 ; - ; shape=nas drives=8
+# https://www.u-nas.cn/rack-product-SS-2400-detail.html (24 trays shown as 2.5 inch in the picture, the data sheet says 3.5 or 2.5 inch; rear USB and slots not final there; 350 W Flex supply; no picture of the rear)
+U-NAS ; SS-2400 ; 0 ; 2xx:SFP+_{} 2xm:LAN_{} ; 1xc14:350 ; - ; shape=nas sff=24 psus=1
+# https://www.u-nas.cn/rack-product-SS-402-detail.html (2.5 inch drives; 80 W supply through Thunderbolt 4; the page mixes up width and depth, drawn as in the picture; no picture of the rear)
+U-NAS ; SS-402 ; 0 ; 1xt:10GbE 1xm:LAN ; - ; - ; shape=nas sff=4 fans=1
+# https://www.u-nas.cn/rack-product-SS-802-detail.html (2.5 inch drives; 130 W supply through Thunderbolt 4; the page mixes up width and depth, drawn as in the picture; no picture of the rear)
+U-NAS ; SS-802 ; 0 ; 1xt:10GbE 1xm:LAN ; - ; - ; shape=nas sff=8 fans=2
+# https://www.u-nas.cn/rack-product-RS-400e-detail.html (1U; two 1GbE ports, four are an option; one PCIe x4 slot; single 400 W supply; no picture of the rear)
+U-NAS ; RS-400e ; 1 ; 2xg:LAN_{} ; 1xc14:400 ; - ; drives=4 pcie=1 fans=4 psus=1
+# https://www.u-nas.cn/rack-product-RS-800e-detail.html (2U; two 1GbE ports, two 10 Gb fibre ports are an option; one PCIe x4 slot; single 600 W supply; no picture of the rear)
+U-NAS ; RS-800e ; 2 ; 2xg:LAN_{} ; 1xc14:600 ; - ; drives=8 pcie=1 fans=4 psus=1
+# https://www.u-nas.cn/rack-product-RS-800-detail.html (2U; PCIe slots one x16, two x8; four more 1GbE ports are an option; single 600 W supply; no picture of the rear)
+U-NAS ; RS-800 ; 2 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 1xc14:600 ; - ; drives=8 pcie=3 fans=3 psus=1
+# https://www.u-nas.cn/rack-product-RS-800+-detail.html (2U; PCIe slots one x16, two x8; four more 1GbE ports are an option; redundant 550 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-800+ ; 2 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:550 ; - ; drives=8 pcie=3 fans=3 psus=2
+# https://www.u-nas.cn/rack-product-RS-1200-detail.html (2U; PCIe slots one x16, two x8; four more 1GbE ports are an option; single 600 W supply; no picture of the rear)
+U-NAS ; RS-1200 ; 2 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 1xc14:600 ; - ; drives=12 pcie=3 fans=3 psus=1
+# https://www.u-nas.cn/rack-product-RS-1200+-detail.html (2U; PCIe slots one x16, two x8; four more 1GbE ports are an option; redundant 550 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-1200+ ; 2 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:550 ; - ; drives=12 pcie=3 fans=3 psus=2
+# https://www.u-nas.cn/rack-product-RS-1600+-detail.html (3U; SATA or SAS; PCIe slots one x16, one x8; four more 1GbE ports are an option; redundant 550 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-1600+ ; 3 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:550 ; - ; drives=16 pcie=2 fans=4 psus=2
+# https://www.u-nas.cn/rack-product-RS-2400-detail.html (4U; SATA or SAS; PCIe slots one x16, one x8; four more 1GbE ports are an option; redundant 800 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-2400 ; 4 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:800 ; - ; drives=24 pcie=2 fans=3 psus=2
+# https://www.u-nas.cn/rack-product-RS-2400+-detail.html (4U; SATA or SAS; PCIe slots one x16, one x8; four more 1GbE ports are an option; redundant 800 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-2400+ ; 4 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:800 ; - ; drives=24 pcie=2 fans=3 psus=2
+# https://www.u-nas.cn/expansion-enclosure-product-ES-2400+-detail.html (expansion unit, SFF-8088 or SFF-8644 ports, their number is not stated; single or redundant supply, wattage not stated; no picture of the rear)
+U-NAS ; ES-2400+ ; 4 ; - ; 1xc14 ; - ; drives=24 psus=1
+# https://www.u-nas.cn/expansion-enclosure-product-ES-1200+-detail.html (expansion unit, SFF-8088 or SFF-8644 ports, their number is not stated; single or redundant supply, wattage not stated; no picture of the rear)
+U-NAS ; ES-1200+ ; 2 ; - ; 1xc14 ; - ; drives=12 psus=1
+# https://www.u-nas.cn/rack-product-RS-3600-detail.html (4U; 36 drives, 24 of them in front as drawn, the other 12 are not in the picture; SATA or SAS; PCIe slots one x16, one x8; four more 1GbE ports are an option; redundant 1300 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-3600 ; 4 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:1300 ; - ; drives=36 pcie=2 fans=7 psus=2
+# https://www.u-nas.cn/rack-product-RS-3600+-detail.html (4U; 36 drives, 24 of them in front as drawn, the other 12 are not in the picture; SATA or SAS; PCIe slots one x16, one x8; four more 1GbE ports are an option; redundant 1300 W supplies, taken as two; no picture of the rear)
+U-NAS ; RS-3600+ ; 4 ; 4xx:SFP+_{} 1xm:LAN 1xg:IPMI ; 2xc14:1300 ; - ; drives=36 pcie=2 fans=7 psus=2
+# https://www.u-nas.cn/expansion-enclosure-product-ES-3600+-detail.html (expansion unit, SFF-8088 or SFF-8644 ports, their number is not stated; single or redundant supply, wattage not stated; no picture of the rear)
+U-NAS ; ES-3600+ ; 4 ; - ; 1xc14 ; - ; drives=36 psus=1
+# https://www.u-nas.cn/rack-product-NS-402-detail.html , photographs https://www.u-nas.com/xcart/cart.php?target=product&product_id=17698 (90 W adapter; the order of the network ports is ours)
+U-NAS ; NS-402 ; 0 ; 4xm:LAN_{} ; 1xdc:90 ; - ; shape=nas drives=4 fans=1
+# https://www.u-nas.cn/rack-product-HS-201P-detail.html , photographs https://www.u-nas.com/xcart/cart.php?target=product&product_id=17711 (drives behind a cover that is pushed on, drawn in blue, sold in other colours as well; USB and power key on the left side; 60 W adapter; the order of the network ports is ours)
+U-NAS ; HS-201P ; 0 ; 2xm:LAN_{} ; 1xdc:60 ; - ; shape=nas drives=2 fans=1
+# https://www.u-nas.cn/rack-product-HS-401P-detail.html , photographs https://www.u-nas.com/xcart/cart.php?target=product&product_id=17710 (drives behind a cover that is pushed on, drawn in space grey, also sold in red; USB and power key on the left side; 90 W adapter; the order of the network ports is ours)
+U-NAS ; HS-401P ; 0 ; 2xm:LAN_{} ; 1xdc:90 ; - ; shape=nas drives=4 fans=1
+# https://www.u-nas.com/xcart/cart.php?target=product&product_id=17644 (ASRock J3455 board; 150 W Flex supply; on the left side 2 USB and 2 audio sockets)
+U-NAS ; NS-410 ; 0 ; 1xg:LAN ; 1xc14:150 ; - ; shape=nas drives=4 pcie=1 fans=1 psus=1

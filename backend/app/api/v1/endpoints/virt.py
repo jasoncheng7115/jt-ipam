@@ -24,7 +24,7 @@ from app.models.virt import (
 )
 from app.schemas.base import Paginated, StrictModel
 from app.services import proxmox as proxmox_service
-from app.services.permission import visible_ip_ids
+from app.services.permission import has_global_read, visible_ip_ids
 
 router = APIRouter(prefix="/virt", tags=["virtualization"], dependencies=[Depends(virt_scope)])
 
@@ -384,8 +384,8 @@ async def list_vms(
                     it.ips_by_mac = [str(h)]
                     it.ip_links = {**it.ip_links, str(h): str(it.primary_ip_id)}
 
-    if scope is not None:
-        # 只看得到某幾個叢集的帳號：平台回報的網卡位址照樣顯示，IPAM 的記錄與裝置要另外有權限
+    if not await has_global_read(session, user):
+        # 沒有全域資料的帳號（含「全部叢集」的授權）：平台回報的網卡位址照樣顯示，IPAM 的記錄要另外有權限
         linked = {uuid.UUID(i) for it in items for i in it.ip_links.values()} | {it.primary_ip_id for it in items if it.primary_ip_id}
         ok = await visible_ip_ids(session, user, linked)
         for it in items:

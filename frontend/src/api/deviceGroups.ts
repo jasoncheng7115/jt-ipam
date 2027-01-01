@@ -14,7 +14,7 @@ export const ROLES_BY_KIND: Record<GroupKind, string[]> = {
 export interface DeviceGroupMember {
   device_id: string; name: string; type: string;
   role: string | null; order: number | null;
-  rack_id: string | null; rack_name: string | null; u_position: number | null;
+  rack_id: string | null; rack_name: string | null; rack_kind?: string | null; u_position: number | null;
 }
 export interface DeviceGroup {
   id: string; name: string; kind: GroupKind; description: string | null;

@@ -6,8 +6,8 @@ After=postgresql.service
 
 [Service]
 Type=oneshot
-User=root
-Group=root
+# 以 root 執行（系統服務的預設），但不可以寫出 User=root：寫了的話，systemd 在 NoNewPrivileges 加上
+# RestrictRealtime 這類沙箱設定之下會拿掉切換帳號的能力（CAP_SETUID），腳本就不能改用服務帳號做加密。
 ExecStart=/usr/local/bin/jt-ipam-backup.sh
 TimeoutStartSec=600
 

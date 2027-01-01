@@ -75,7 +75,7 @@ command -v curl >/dev/null || pkg_install curl || { echo "curl is required, plea
 install -d "$DEST" "$CONFDIR"
 # Always set connect/overall timeouts so a dead IPv6 path or a firewall blackhole
 # (common in LXC / containers) fails fast instead of hanging silently with no output.
-CURL_OPTS=(-fsSL --connect-timeout 10 --max-time 60 --retry 2)
+CURL_OPTS=(-fsSL --proto-redir =https --connect-timeout 10 --max-time 60 --retry 2)
 if [[ -n "$JT_IPAM_PIN" ]]; then CURL_OPTS+=(-k --pinnedpubkey "$JT_IPAM_PIN")   # the pin replaces CA checks
 elif [[ -n "$JT_IPAM_INSECURE" ]]; then CURL_OPTS+=(-k); fi
 echo "Downloading agent from ${JT_IPAM_URL%/} …"
@@ -90,7 +90,8 @@ chmod 0755 "$AGENT"
 # ── Ask the server which certificates this agent is allowed to deploy (best-effort) ──
 # These are the valid values for DEPLOY_<N>_CERT. The example lines use a generic
 # placeholder (example.com); replace it with one of the real names listed here.
-CERTS="$(curl "${CURL_OPTS[@]}" --max-time 15 -H "X-Agent-Key: ${JT_IPAM_AGENT_KEY}" \
+# --no-location: a redirect would carry the agent key to another server
+CERTS="$(curl "${CURL_OPTS[@]}" --no-location --max-time 15 --config <(printf 'header = "X-Agent-Key: %s"\n' "$JT_IPAM_AGENT_KEY") \
         "${JT_IPAM_URL%/}/api/v1/cert-agents/check?format=text" 2>/dev/null \
         | awk -F'\t' 'NF>=2{print $1}')"
 EXAMPLE_CERT="example.com"
@@ -102,6 +103,7 @@ fi
 
 # ── Config (create a template only if absent; never overwrite your deployments) ──
 if [[ ! -f "$CONF" ]]; then
+    ( umask 077; : > "$CONF" )      # private before the key goes in, not after
     cat > "$CONF" <<EOF
 SERVER=${JT_IPAM_URL%/}
 AGENT_KEY=${JT_IPAM_AGENT_KEY}

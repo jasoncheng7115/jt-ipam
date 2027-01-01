@@ -17,6 +17,7 @@ import { renderMacWithVendor } from "@/utils/macVendor";
 import { withExportValue } from "@/utils/tableExport";
 import { formatVlanList, hasPortVlan, portVlanSortKey } from "@/utils/vlanList";
 import { fmtDateTime } from "@/utils/datetime";
+import { escHtmlLabel } from "@/utils/platePictures";
 import { saveBlob } from "@/utils/saveFile";
 const props = defineProps<{ deviceId: string; deviceName: string; admin: boolean }>();
 const { t } = useI18n();
@@ -277,12 +278,12 @@ function exportTraceDrawio() {
   const cells: string[] = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>'];
   nodes.forEach((n, i) => {
     const label = `${n.device_name || n.object_type || "—"}\n${n.port_name || (n.object_id ? n.object_id.slice(0, 8) : "")}`;
-    cells.push(`<mxCell id="n${i}" value="${escapeXml(label)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#6366f1;" vertex="1" parent="1"><mxGeometry x="120" y="${40 + i * 110}" width="240" height="56" as="geometry"/></mxCell>`);
+    cells.push(`<mxCell id="n${i}" value="${escHtmlLabel(label)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef2ff;strokeColor=#6366f1;" vertex="1" parent="1"><mxGeometry x="120" y="${40 + i * 110}" width="240" height="56" as="geometry"/></mxCell>`);
     if (i > 0) {
       const hop = hops[i - 1];
       const lbl = hop?.internal ? t("ports.internal_link") : `${hop?.cable_type || "cable"}${hop?.cable_label ? " · " + hop.cable_label : ""}`;
       const style = hop?.internal ? "dashed=1;strokeColor=#f0a020;" : `strokeColor=${hop?.cable_color || "#888888"};`;
-      cells.push(`<mxCell id="e${i}" value="${escapeXml(lbl)}" style="endArrow=none;html=1;${style}" edge="1" parent="1" source="n${i - 1}" target="n${i}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
+      cells.push(`<mxCell id="e${i}" value="${escHtmlLabel(lbl)}" style="endArrow=none;html=1;${style}" edge="1" parent="1" source="n${i - 1}" target="n${i}"><mxGeometry relative="1" as="geometry"/></mxCell>`);
     }
   });
   const xml =

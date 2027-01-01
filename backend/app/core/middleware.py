@@ -10,11 +10,14 @@ import uuid
 from typing import Final
 
 import structlog
+from fastapi import HTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from starlette.types import ASGIApp
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import get_settings
+from app.core.ui_error import ui_detail
 
 # CSP — frontend 由同源送出，所以預設 self；如需 CDN 再放寬
 _CSP: Final[str] = (
@@ -37,6 +40,46 @@ def csp(*, connect: list[str] | None = None, frame_ancestors: str = "'none'") ->
     """同一份 CSP，只放寬要連的轉送節點（connect）與能不能被自己的頁面內嵌。"""
     out = _CSP.replace("connect-src 'self';", " ".join(["connect-src 'self'", *(connect or [])]) + ";")
     return out.replace("frame-ancestors 'none';", f"frame-ancestors {frame_ancestors};")
+
+
+_MB: Final = 1024 * 1024
+
+
+class BodyLimitMiddleware:
+    """請求內容的大小上限。FastAPI 先把整份內容讀進來、解析完才進到端點（登入的頻率限制也在端點裡），
+    所以直接由後端出 TLS、前面沒有 nginx 的部署，要在這裡擋。數實際收到的位元組，不只看 Content-Length。"""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    @staticmethod
+    def limit_mb(path: str) -> int:
+        if path.startswith("/api/v1/auth/"):
+            return 1                     # 還沒登入就能送；SAML 的回應幾十 KB
+        if path.startswith("/api/v1/system/transfer/import/"):
+            return 520                   # 系統搬移檔（端點自己的上限是 512 MB）
+        return 32
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        mb = self.limit_mb(scope["path"])
+        detail = ui_detail("request_too_large", f"內容太大（上限 {mb} MB）", max=mb)
+        size = dict(scope["headers"]).get(b"content-length", b"0")
+        if size.isdigit() and int(size) > mb * _MB:
+            await JSONResponse({"detail": detail}, status_code=413, headers={"Connection": "close"})(scope, receive, send)
+            return
+        got = 0
+
+        async def counted() -> Message:
+            nonlocal got
+            message = await receive()
+            got += len(message.get("body") or b"")
+            if got > mb * _MB:
+                raise HTTPException(413, detail=detail)
+            return message
+        await self.app(scope, counted, send)
 
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):

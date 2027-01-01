@@ -32,7 +32,7 @@ describe("drive bay accessories", () => {
     expect(draw([cage("od7", "4x2.5")])).toEqual(draw());
   });
   it("draws every size and count without throwing, lying and standing", () => {
-    for (const drives of ["1x2.5", "2x2.5", "4x2.5", "6x2.5", "8x2.5", "12x2.5", "1x3.5", "4xM.2", "8xM.2", "2xE3.S", "ODD"]) for (const spec of [SPEC, "at od1@20,5,9,90 od1@30,5,9,90"]) {
+    for (const drives of ["1x2.5", "2x2.5", "4x2.5", "6x2.5", "8x2.5", "12x2.5", "16x2.5", "2x3.5", "1x3.5", "4xM.2", "8xM.2", "2xE3.S", "ODD", "READER", "USB", "FAN", "LCD", "DRAWER"]) for (const spec of [SPEC, "at od1@20,5,9,90 od1@30,5,9,90"]) {
       const bad = draw([cage("od1", drives)], "real", spec).shapes.filter((s) => /NaN|undefined/.test(s.d));
       expect(bad, `${drives} ${spec}`).toEqual([]);
     }

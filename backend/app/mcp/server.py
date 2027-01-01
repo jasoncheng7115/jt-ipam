@@ -144,7 +144,7 @@ async def process_message(body: dict[str, Any], user, *, readonly: bool = False,
                 raise IPAMToolError("params.name is required")
             async with SessionLocal() as s:
                 tool_result = await _dispatch_call(name, arguments, user, s, readonly=readonly)
-                from app.mcp.tools import MUTATING_TOOLS, summarize_action
+                from app.mcp.tools import MUTATING_TOOLS, describe_action
                 if name in MUTATING_TOOLS:
                     # 異動要留稽核（與 AI 對話按確認後的 ai_tool_exec 對齊）。以前走 MCP 的寫入什麼都沒記：
                     # 用 admin 權杖從外部建子網路、改 IP，稽核記錄裡看不到（2026-09-30 盤點 API 手冊時抓到）
@@ -154,7 +154,7 @@ async def process_message(body: dict[str, Any], user, *, readonly: bool = False,
                         s, actor_user_id=str(user.id), actor_ip=o.get("ip"),
                         actor_user_agent=o.get("user_agent"), object_type="ai", object_id=None,
                         action="mcp_tool_exec",
-                        diff={"tool": name, "summary": summarize_action(name, arguments),
+                        diff={"tool": name, "summary": await describe_action(user, name, arguments),
                               "channel": o.get("channel") or "mcp"},
                         request_id=None)
                 await s.commit()   # 寫入類工具要 commit，否則 async with 結束會回滾

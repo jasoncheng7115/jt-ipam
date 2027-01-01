@@ -714,6 +714,11 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 # すでに pull 済みで git pull を省く場合：  sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
+> **通信が制限されているサイト**：アップグレードには `github.com`、`pypi.org`、`files.pythonhosted.org` への HTTPS が必要です。Web 画面のパッケージは
+> `registry.npmjs.org` から取得します。許可されていない場合は `release-assets.githubusercontent.com` にある同じ版のビルド済みファイルを使うか、
+> `--frontend-tarball` で手元のファイルを指定します。プロキシ経由の場合は
+> `sudo HTTPS_PROXY=http://<プロキシ>:<ポート> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade` を実行します。
+
 同等の手動手順（必要に応じて個別に実行します）：
 
 ```bash

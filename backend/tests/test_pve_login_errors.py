@@ -119,7 +119,7 @@ async def test_saved_credential_rejection_names_which_one(
     target = pc.PveTarget(kind="vm", node="pve1", vmid=101, cluster_name=None,
                           base_url=BASE, verify_tls=False)
 
-    async def fake_target(_s, _ip):
+    async def fake_target(_s, _ip, *, user=None):
         return target
 
     async def fake_login(base_url, username, password, verify_tls, *, tfa_code=None):

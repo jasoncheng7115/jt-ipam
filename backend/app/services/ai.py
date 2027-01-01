@@ -1227,12 +1227,15 @@ async def chat(
                         "messages": convo, **_meta()}
 
         # 異動類工具不直接執行 → 回傳待確認動作，等使用者按「確認」
-        pending = _pending_mutations(tool_calls)
+        pending = await _describe_pending(user, _pending_mutations(tool_calls))
         if pending:
             return {"answer": msg.get("content") or _pending_prompt_text(pending),
                     "messages": convo, "pending_actions": pending, **_meta()}
 
-        convo.extend(await _run_tool_calls(session, user, tool_calls))
+        ran = await _run_tool_calls(session, user, tool_calls)
+        convo.extend(ran)
+        if planned := await _planned_actions(user, ran, _allowed):
+            return {"answer": _pending_prompt_text(planned), "messages": convo, "pending_actions": planned, **_meta()}
 
     # 用完 max_iterations 還在叫工具 → 最後不給工具再叫一次，逼它用現有資訊作答
     answer = await _force_final_answer(cfg, convo) or _steps_exceeded_message(locale)
@@ -1489,6 +1492,13 @@ def _latest_question(messages: list[dict[str, Any]]) -> str:
     return ""
 
 
+def _slim(params: dict[str, Any]) -> dict[str, Any]:
+    """給聊天模型的參數定義：`limit`、`offset` 的上下限拿掉（工具自己會收到範圍內），省下上下文；MCP 用戶端仍拿到完整的。"""
+    props = {k: {a: b for a, b in v.items() if a not in ("minimum", "maximum")} if k in ("limit", "offset") else v
+             for k, v in (params.get("properties") or {}).items()}
+    return {**params, "properties": props}
+
+
 def _build_chat_context(
     messages: list[dict[str, Any]], locale: str | None,
     page_context: dict[str, Any] | None = None,
@@ -1507,7 +1517,7 @@ def _build_chat_context(
             "function": {
                 "name": name,
                 "description": meta["description"],
-                "parameters": meta["parameters"],
+                "parameters": _slim(meta["parameters"]),
             },
         }
         for name, meta in TOOLS.items()
@@ -1606,6 +1616,34 @@ def _pending_mutations(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]
                 args = {}
         pending.append({"tool": name, "args": args, "title": summarize_action(name, args)})
     return pending
+
+
+async def _describe_pending(user: Any, pending: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    from app.mcp.tools import describe_action
+    for p in pending:
+        p["title"] = await describe_action(user, p["tool"], p["args"])
+    return pending
+
+
+_PLAN_TICKET = re.compile(r'^\{"ticket": "([A-Za-z0-9_-]{20,64})"')
+
+
+async def _planned_actions(user: Any, ran: list[dict[str, Any]], allowed: set[str] | None) -> list[dict[str, Any]]:
+    """這一輪規劃好接線（plan_cabling 給了票）→ 直接附上確認卡，不等模型再叫 apply_cabling。
+
+    小模型常在規劃完就用文字說「已規劃，請告訴我要不要套用」，使用者等不到可以按的東西（2027-01-01 實測）。
+    寫入仍然要使用者按確認；票要在伺服器找得到、而且是這個人的才算。同一輪有規劃失敗的就讓模型先處理。"""
+    plans = [str(m.get("content") or "") for m in ran if m.get("name") == "plan_cabling"]
+    tickets = [m[1] for blob in plans if (m := _PLAN_TICKET.match(blob))]
+    if not tickets or len(tickets) != len(plans) or (allowed is not None and "apply_cabling" not in allowed):
+        return []
+    from app.mcp.cabling_tools import describe_ticket
+    out = []
+    for t in tickets:
+        if (title := await describe_ticket(user, t)) is None:
+            return []
+        out.append({"tool": "apply_cabling", "args": {"ticket": t}, "title": title})
+    return out
 
 
 def _pending_prompt_text(pending: list[dict[str, Any]]) -> str:
@@ -1834,7 +1872,7 @@ async def chat_stream(
                 return
 
         # 異動類工具：不直接執行，回傳待確認動作給前端，等使用者按「確認」
-        pending = _pending_mutations(tool_calls)
+        pending = await _describe_pending(user, _pending_mutations(tool_calls))
         if pending:
             yield {"type": "pending_action", "actions": pending}
             return
@@ -1843,7 +1881,11 @@ async def chat_stream(
         yield {"type": "tool_round"}
         for call in tool_calls:
             yield {"type": "tool", "name": (call.get("function") or {}).get("name")}
-        convo.extend(await _run_tool_calls(session, user, tool_calls))
+        ran = await _run_tool_calls(session, user, tool_calls)
+        convo.extend(ran)
+        if planned := await _planned_actions(user, ran, _allowed):
+            yield {"type": "pending_action", "actions": planned}
+            return
 
     # max_iterations 用完 → 不給工具，串流最後一次強制作答
     yield {"type": "tool_round"}

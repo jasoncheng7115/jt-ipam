@@ -84,7 +84,7 @@ def test_available_memory_counts_swap_and_the_container_limit(tmp_path) -> None:
 def test_build_checks_memory_and_brings_the_backend_back_if_it_paused_it() -> None:
     body = _func(INSTALLER, "build_frontend")
     check = body.find("ensure_build_memory")
-    build = body.find('"$pnpm_bin" run build')
+    build = body.find('"$PNPM_BIN" run build')
     assert 0 <= check < build, "build 前要先檢查可用記憶體"
     guard = _func(INSTALLER, "ensure_build_memory")
     assert "systemctl stop" in guard and "BUILD_PAUSED_BACKEND=1" in guard, "記憶體不夠時要暫停後端騰出空間"

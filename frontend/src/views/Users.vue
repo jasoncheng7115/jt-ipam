@@ -36,6 +36,9 @@ import ExportButton from "@/components/ExportButton.vue";
 import { useColumnPrefs } from "@/composables/useColumnPrefs";
 const { t } = useI18n();
 const router = useRouter();
+/** 鎖定時間過了就不算鎖定（欄位要到下一次登入成功才清） */
+const lockedNow = (r: { locked_until: string | null }) => !!r.locked_until && Date.parse(r.locked_until) > Date.now();
+
 function goPerms(r: User) { router.push({ name: "permissions", query: { ptype: "user", pid: r.id } }); }
 
 const { visibleKeys: usrVis, setVisible: usrSet, reset: usrReset,
@@ -325,7 +328,7 @@ const allColumns = computed<DataTableColumns<User>>(() => autoSort([
   },
   {
     title: t("users.locked_until"), key: "locked_until", width: 120,
-    render: (r) => r.locked_until
+    render: (r) => lockedNow(r)
       ? h(NTag, { type: "error", size: "small" },
           () => fmtDateTime(r.locked_until!))
       : "—",
@@ -335,7 +338,7 @@ const allColumns = computed<DataTableColumns<User>>(() => autoSort([
     render: (r) => h(NSpace, { size: 2, wrapItem: false, wrap: false }, () => [
       iconAction(EditIcon, t("common.edit"), () => openEdit(r)),
       iconAction(AdminIcon, t("users.assign_perms"), () => goPerms(r)),
-      r.locked_until
+      lockedNow(r)
         ? iconAction(TokenIcon, t("users.unlock"), () => unlock(r))
         : null,
       h(NPopconfirm, { onPositiveClick: () => forceLogout(r) }, {

@@ -86,6 +86,9 @@ async def test_create_needs_an_untampered_draft_token(db_session, admin_user) ->
     assert body.get("error") == "impact_draft_invalid"
     _r, made = await _call(admin_user, "impact_create_plan", {**draft["draft"], "draft_token": draft["draft_token"]})
     assert made.get("plan_id"), made
+    # 同一份草稿再確認一次：回原來的計畫，不會多出一個
+    _r, again = await _call(admin_user, "impact_create_plan", {**draft["draft"], "draft_token": draft["draft_token"]})
+    assert again["plan_id"] == made["plan_id"]
     _r, run = await _call(admin_user, "impact_start_run", {"plan_id": made["plan_id"]})
     _r, got = await _call(admin_user, "impact_get_run", {"run_id": run["run_id"]})
     assert got["status"] in ("completed", "partial") and "尚未執行任何變更" in got["notice"]

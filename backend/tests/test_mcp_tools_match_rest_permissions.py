@@ -39,6 +39,8 @@ TOOL_REST = {
     # 依物件授權的兩支（2026-10-15）：工具內部再依子網路／交換器可見性逐筆遮蔽，與 REST 相同
     "switch_port_for_ip": "/api/v1/addresses/{address_id}/switch-port",
     "list_connection_targets": "/api/v1/addresses/connections/targets",
+    # 接線圖：看是全域讀取，規劃與建立只有管理員（POST /wiring/connect）
+    "get_rack_wiring": "/api/v1/wiring",
 }
 
 

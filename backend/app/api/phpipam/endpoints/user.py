@@ -26,12 +26,14 @@ from app.api.phpipam.helpers import (
 )
 from app.core.audit import append_audit
 from app.core.db import get_session
+from app.core.rate_limit import limit_per_ip
 from app.core.security import generate_api_token
 from app.models.user import APIToken, User
 from app.services.auth import (
     AccountInactive,
     AccountLocked,
     InvalidCredentials,
+    SecondStepNeeded,
     authenticate,
 )
 
@@ -60,8 +62,11 @@ async def login_via_basic(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
-    """phpIPAM 登入：HTTP Basic 帶 username:password。"""
+    """phpIPAM 登入：HTTP Basic 帶 username:password。
+
+    這個協定沒有第二步：要用 MFA 的帳號（已啟用，或政策要求）不能在這裡只憑密碼換權杖，改用網頁產生的 API 權杖。"""
     started = time.perf_counter()
+    await limit_per_ip(request, name="auth")
     creds = _parse_basic_auth(request.headers.get("authorization"))
     if creds is None:
         raise HTTPException(401, detail="Basic auth required")
@@ -75,7 +80,11 @@ async def login_via_basic(
             actor_ip=request.client.host if request.client else None,
             actor_user_agent=request.headers.get("user-agent"),
             request_id=getattr(request.state, "request_id", None),
+            single_step=True,
         )
+    except SecondStepNeeded:
+        raise HTTPException(status_code=403, detail="This account uses multi-factor authentication: "
+                            "create an API token in the web interface and send it in the 'token' header") from None
     except (InvalidCredentials, AccountLocked, AccountInactive):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials") from None
 

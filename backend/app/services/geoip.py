@@ -6,11 +6,15 @@
 """
 from __future__ import annotations
 
+import asyncio
 import base64
+import gzip
 import io
+import shutil
 import tarfile
 import time
 import uuid
+import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -153,35 +157,70 @@ async def update_databases(session: AsyncSession) -> dict[str, Any]:
         url = (f"https://download.maxmind.com/app/geoip_download"
                f"?edition_id={quote(ed)}&license_key={quote(key)}&suffix=tar.gz")
         try:
-            resp = await safe_request("GET", url, timeout=120.0)
+            resp = await safe_request("GET", url, timeout=120.0, max_bytes=_MAX_ARCHIVE)
             if resp.status_code != 200:
                 results[ed] = {"ok": False, "error": f"http_{resp.status_code}"}
                 any_err = f"{ed}: http_{resp.status_code}"
                 continue
             # tar.gz 內含 {edition}_{date}/{edition}.mmdb
-            mmdb_bytes = _extract_mmdb(resp.content)
-            if mmdb_bytes is None:
+            tmp = _db_path(ed).with_suffix(".mmdb.tmp")
+            size = await asyncio.to_thread(_extract_mmdb, resp.content, tmp)
+            if size is None:
                 results[ed] = {"ok": False, "error": "no_mmdb_in_archive"}
                 any_err = f"{ed}: no_mmdb"
                 continue
-            tmp = _db_path(ed).with_suffix(".mmdb.tmp")
-            tmp.write_bytes(mmdb_bytes)
             tmp.replace(_db_path(ed))   # 原子替換
-            results[ed] = {"ok": True, "size": len(mmdb_bytes)}
-        except (UnsafeOutboundURL, httpx.HTTPError, OSError) as exc:
+            results[ed] = {"ok": True, "size": size}
+        except (UnsafeOutboundURL, httpx.HTTPError, OSError, tarfile.TarError, EOFError, zlib.error) as exc:
             results[ed] = {"ok": False, "error": str(exc)}
             any_err = f"{ed}: {exc}"
     await _mark(session, error=any_err)
     return {"results": results}
 
 
-def _extract_mmdb(tar_gz: bytes) -> bytes | None:
-    with tarfile.open(fileobj=io.BytesIO(tar_gz), mode="r:gz") as tf:
-        for m in tf.getmembers():
-            if m.name.endswith(".mmdb"):
-                f = tf.extractfile(m)
-                if f is not None:
-                    return f.read()
+# 正式的檔案：壓縮檔數十 MB、資料庫一百多 MB、裡面三五個檔案。遠超過的就是壞掉或不該是這個東西
+_MAX_ARCHIVE = 256 * 1024 * 1024
+_MAX_MMDB = 1024 * 1024 * 1024
+_MAX_MEMBERS = 50
+
+
+class _Bounded(io.RawIOBase):
+    """解壓縮後的位元組數上限：tarfile 略過一個成員也得把它解開，所以算在來源這一層。"""
+
+    def __init__(self, raw: Any, limit: int) -> None:
+        self._raw, self._left = raw, limit
+
+    def readable(self) -> bool:
+        return True
+
+    def read(self, size: int = -1) -> bytes:
+        data: bytes = self._raw.read(min(size if size >= 0 else 1 << 20, 1 << 20))
+        self._left -= len(data)
+        if self._left < 0:
+            raise OSError("the archive is too large once uncompressed")
+        return data
+
+
+def _extract_mmdb(tar_gz: bytes, dest: Path) -> int | None:
+    """壓縮檔裡的 .mmdb 寫到 dest，回大小；沒有就是 None。逐個成員、逐段讀，不把整份放進記憶體。"""
+    with gzip.GzipFile(fileobj=io.BytesIO(tar_gz)) as gz, tarfile.open(fileobj=_Bounded(gz, _MAX_MMDB), mode="r|") as tf:  # type: ignore[call-overload]
+        for n, m in enumerate(tf):
+            if n >= _MAX_MEMBERS:
+                raise OSError("too many files in the archive")
+            if not (m.isfile() and m.name.endswith(".mmdb")):
+                continue
+            # 稀疏檔：壓縮檔裡只有幾個位元組，寫出來卻可以是幾百 GB（空洞由 tarfile 補），來源那一層數不到
+            if m.issparse() or m.size > _MAX_MMDB:
+                raise OSError("the database in the archive is too large")
+            f = tf.extractfile(m)
+            if f is not None:
+                try:
+                    with dest.open("wb") as w:
+                        shutil.copyfileobj(f, w, 1 << 20)
+                except BaseException:
+                    dest.unlink(missing_ok=True)
+                    raise
+                return dest.stat().st_size
     return None
 
 

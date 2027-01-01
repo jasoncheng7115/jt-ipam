@@ -688,7 +688,7 @@ const installerOneLiner = computed(() => {
   if (isWin.value) {
     // iex 收不到 -switch，所以旗標一律走環境變數
     return `$env:JT_IPAM_SERVER='${serverOrigin}'; $env:JT_IPAM_AGENT_KEY='${key}'\n` + trust.windows.value
-      + `iwr -UseBasicParsing "$env:JT_IPAM_SERVER/api/v1/cert-agents/installer.ps1" | iex`;
+      + `iwr -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop "$env:JT_IPAM_SERVER/api/v1/cert-agents/installer.ps1" | iex`;
   }
   const [flags, env] = trust.linux.value;
   return `curl ${flags} ${serverOrigin}/api/v1/cert-agents/installer.sh | ${SUDO} env `
@@ -696,7 +696,7 @@ const installerOneLiner = computed(() => {
 });
 const uninstallOneLiner = computed(() => isWin.value
   ? trust.windows.value + `$env:JT_IPAM_UNINSTALL='1'\n`
-    + `iwr -UseBasicParsing "${serverOrigin}/api/v1/cert-agents/installer.ps1" | iex`
+    + `iwr -UseBasicParsing -MaximumRedirection 0 -ErrorAction Stop "${serverOrigin}/api/v1/cert-agents/installer.ps1" | iex`
   : `curl ${trust.linux.value[0]} ${serverOrigin}/api/v1/cert-agents/installer.sh | ${SUDO} env JT_IPAM_UNINSTALL=1 bash`);
 const configExampleLinux = `# ── 快速模式（優先）：只設憑證 + 服務 ──
 # 代理會把憑證寫到固定路徑並自動重載，你再把服務設定指過去：

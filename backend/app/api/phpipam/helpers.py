@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.api_scope import enforce_method_scope
 from app.core.db import get_session
+from app.core.rate_limit import limit_api_token
 from app.core.security import hash_api_token
 from app.models.user import APIToken, User
 
@@ -68,6 +69,7 @@ async def _resolve_token_user(
     # scope 檢驗：唯讀 token 不得用會改資料的 HTTP 方法
     if check_scope:
         enforce_method_scope(token.scopes, request.method)
+    await limit_api_token(f"api_token:{token.id}")      # 跟 REST、MCP 同一把權杖的額度
     return user
 
 

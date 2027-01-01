@@ -17,7 +17,7 @@
 
 | phpIPAM endpoint | jt-ipam endpoint | Notes |
 |---|---|---|
-| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | obtain token |
+| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | obtain token (accounts that need multi-factor authentication get 403: use an API token) |
 | `DELETE /api/<app_id>/user/` | `DELETE /api/phpipam/<app_id>/user/` | revoke token |
 | `PATCH /api/<app_id>/user/` | `PATCH /api/phpipam/<app_id>/user/` | extend token |
 | `GET /api/<app_id>/user/` | `GET /api/phpipam/<app_id>/user/` | token info |

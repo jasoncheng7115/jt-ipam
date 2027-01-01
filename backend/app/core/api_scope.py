@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Request, status
 
 READ_SCOPE = "read"
 
@@ -37,6 +37,14 @@ _DENIED = (
 def token_is_readonly(scopes: Iterable[str] | None) -> bool:
     """這把 token 是否為唯讀。"""
     return READ_SCOPE in set(scopes or ())
+
+
+def forbid_readonly_reveal(request: Request) -> None:
+    """顯示「可以重複使用的憑證」的 GET 端點用（路由的 dependencies）：唯讀權杖不可以拿到能寫入的金鑰。"""
+    token = getattr(request.state, "api_token", None)
+    if token is not None and token_is_readonly(token.scopes):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=(
+            "This API token is read-only (scope 'read'); it cannot read keys that allow changes."))
 
 
 def enforce_method_scope(scopes: Iterable[str] | None, method: str) -> None:

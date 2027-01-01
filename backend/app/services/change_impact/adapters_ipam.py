@@ -574,7 +574,7 @@ async def device_relations(ctx: Ctx) -> None:
                                label=sc.device_name or "", payload={"ips": 0}, freshness="current", visibility=vis))
         ctx.find(Finding("device.no_ips", "device", sc.device_name or "", [key], subject_id=dev_id, visibility=vis))
     d = (await ctx.session.execute(text("""
-        SELECT d.rack_id, r.name AS rack, d.u_position, d.u_size FROM devices d
+        SELECT d.rack_id, r.name AS rack, r.kind, d.u_position, d.u_size FROM devices d
           LEFT JOIN racks r ON r.id = d.rack_id WHERE d.id = :id
     """), {"id": dev_id})).first()
     if d is not None and d.rack_id:
@@ -582,7 +582,7 @@ async def device_relations(ctx: Ctx) -> None:
                                object_id=d.rack_id, label=d.rack or "", payload={"u_position": d.u_position,
                                                                                  "u_size": d.u_size},
                                freshness="current", visibility=vis))
-        ctx.find(Finding("device.rack", "rack", d.rack or "", [key], subject_id=d.rack_id,
+        ctx.find(Finding("device.desk" if d.kind == "desk" else "device.rack", "rack", d.rack or "", [key], subject_id=d.rack_id,
                          params={"u": d.u_position or "", "size": d.u_size or ""}, visibility=vis))
     if not ctx.global_read:
         # 佈線、電力、電路、VPN 都是全域資料
@@ -608,6 +608,18 @@ async def device_relations(ctx: Ctx) -> None:
                                object_id=p.id, label=p.name, payload={"outlet": p.outlet}, freshness="current"))
         ctx.find(Finding("device.power", "device_power_port", p.name, [key], subject_id=p.id,
                          params={"outlet": p.outlet or ""}))
+    # 這台是 PDU 或 UPS：插在它上面的設備會一起受影響
+    for p in (await ctx.session.execute(text("""
+        SELECT pp.id, pp.name, o.label AS outlet, x.id AS device_id, x.name AS device FROM power_outlets o
+          JOIN device_power_ports pp ON pp.outlet_id = o.id JOIN devices x ON x.id = pp.device_id
+         WHERE o.source_device_id = :d ORDER BY x.name, pp.name
+    """), {"d": dev_id})).all():
+        seen = ("device", p.device_id)
+        key = ctx.add(Evidence(key=f"power_fed:{p.id}", source_type="physical", object_type="device",
+                               object_id=p.device_id, label=p.device, payload={"outlet": p.outlet, "port": p.name},
+                               freshness="current", visibility=seen))
+        ctx.find(Finding("device.feeds", "device", p.device, [key], subject_id=p.device_id, subject_key=f"power_fed:{p.id}",
+                         params={"outlet": p.outlet or "", "port": p.name}, visibility=seen))
     for c in (await ctx.session.execute(text(
             "SELECT id, cid, status FROM circuits WHERE device_id = :d"), {"d": dev_id})).all():
         key = ctx.add(Evidence(key=f"circuit:{c.id}", source_type="physical", object_type="circuit", object_id=c.id,

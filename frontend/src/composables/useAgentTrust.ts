@@ -7,6 +7,9 @@ import { useI18n } from "vue-i18n";
 import { NTag, NTooltip } from "naive-ui";
 import { getServerIdentity, type ServerIdentity } from "@/api/certificates";
 
+/** 下載安裝程式時只跟隨 HTTPS 的轉址：不可以被帶到沒有加密的連線，拿回來的東西馬上就要執行 */
+const HTTPS_ONLY = "--proto-redir =https";
+
 export type TrustMode = "pinned" | "ca" | "insecure";
 
 export function useAgentTrust(opts: { explicitCa?: boolean; noInsecure?: boolean } = {}) {
@@ -25,9 +28,9 @@ export function useAgentTrust(opts: { explicitCa?: boolean; noInsecure?: boolean
   // explicitCa：重跑時會沿用舊設定的安裝程式，「用系統 CA 驗證」要明講（JT_IPAM_INSECURE= 空值），舊指紋才會被清掉
   const linux = computed<[string, string]>(() => {
     const pin = serverId.value?.spki_pin;
-    if (mode.value === "pinned" && pin) return [`-fsSLk --pinnedpubkey '${pin}'`, ` JT_IPAM_PIN='${pin}'`];
-    if (mode.value === "insecure") return ["-fsSLk", " JT_IPAM_INSECURE=1"];
-    return ["-fsSL", opts.explicitCa ? " JT_IPAM_INSECURE=" : ""];
+    if (mode.value === "pinned" && pin) return [`-fsSLk ${HTTPS_ONLY} --pinnedpubkey '${pin}'`, ` JT_IPAM_PIN='${pin}'`];
+    if (mode.value === "insecure") return [`-fsSLk ${HTTPS_ONLY}`, " JT_IPAM_INSECURE=1"];
+    return [`-fsSL ${HTTPS_ONLY}`, opts.explicitCa ? " JT_IPAM_INSECURE=" : ""];
   });
 
   // Windows：PowerShell 5.1 的 iwr 在下載安裝程式之前就要知道要信任誰（比對 jt-ipam 憑證的 SHA-256）

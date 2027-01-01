@@ -248,7 +248,7 @@ def test_all_rack_kinds_have_sensible_defaults() -> None:
     """四種型態各有合理的預設尺寸；U 制的兩種列高相同，層架類的明顯較高。"""
     from app.services.rack import RACK_KINDS, rack_defaults
     assert set(RACK_KINDS) == {"rack", "industrial", "shelf", "wire_shelf", "wood_shelf",
-                               "angle_shelf", "kallax", "lackrack"}
+                               "angle_shelf", "kallax", "lackrack", "desk"}
     rack_w, rack_r = rack_defaults("rack")
     ind_w, ind_r = rack_defaults("industrial")
     sh_w, sh_r = rack_defaults("shelf")

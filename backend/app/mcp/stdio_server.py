@@ -16,6 +16,8 @@ import os
 import sys
 from typing import Any
 
+from fastapi import HTTPException
+
 #: stdio 模式的稽核來源（跑在 jt-ipam 主機上，沒有遠端位址）
 _ORIGIN = {"channel": "mcp-stdio", "ip": None, "user_agent": None}
 
@@ -49,6 +51,19 @@ async def _amain() -> int:
         except json.JSONDecodeError:
             _write({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
             continue
+        # 每個請求重新確認權杖與帳號：連線開著的時候權杖可能過期、被撤銷，帳號可能被停用或降權
+        try:
+            user, readonly = await resolve_token(token)
+        except HTTPException as exc:          # 超過每分鐘次數：這個請求回錯誤，連線留著
+            err = {"code": -32000, "message": str(exc.detail), "data": {"retry_after": (exc.headers or {}).get("Retry-After")}}
+            outs = [{"jsonrpc": "2.0", "id": m["id"], "error": err} for m in (body if isinstance(body, list) else [body])
+                    if isinstance(m, dict) and m.get("id") is not None]
+            if outs:
+                _write(outs if isinstance(body, list) else outs[0])
+            continue
+        if user is None:
+            print("stdio MCP: token expired or revoked", file=sys.stderr, flush=True)
+            return 1
         if isinstance(body, list):           # batch
             outs = [r for m in body
                     if (r := await process_message(m, user, readonly=readonly, origin=_ORIGIN)) is not None]

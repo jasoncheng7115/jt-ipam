@@ -174,6 +174,9 @@ PostgreSQL 叢集早就存在（於是 `pgvector` 裝到錯的那一個）、`pn
   有「Node.js v22... for building the frontend」那一行；從還在用 Node 20 的版本（v0.6.61 以前）升級：記錄顯示
   Node.js v20 -> v22，站台仍經 HTTPS 有回應）。升級時裝不起來 22 的退路（沿用 Node 20 以上、印警告框、`doctor` 提醒；
   全新安裝則停下來）與 nvm 的幾種情況，由 `scripts/tests/test_ensure_node.sh` 守住
+- [ ] **網路不開放 npm 的站台**（`scripts/tests/test_frontend_package.sh`、`scripts/test-upgrade.sh` 最後一段）：擋掉 `registry.npmjs.org` 再升級，
+  記錄顯示改用建置好的網頁介面、站台有回應且 `version.json` 是新版；連 GitHub 也擋時，升級在「Stopping writes」之前就停、程式碼退回原版、
+  網站一直有回應、說明不超過一個畫面。發版後到 GitHub Release 確認有 `jt-ipam-frontend-<版本>.tar.gz` 與 `.sha256`
 - [ ] 這次若新增了目錄 / 套件 / 服務 / DB extension / env，確認 **`install` 與 `upgrade` 兩條路徑都已同步**，
   而且 `doctor` 會檢查它
 - [ ] **部署後在正式環境跑 `scripts/jt-ipam.sh doctor`**：每一行都是綠的，或那一行 `→ fix` 是客戶不用問我們就照做得來的
@@ -2374,6 +2377,14 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 
 ## 8. 近期功能點檢
 
+- [ ] **辦公桌**（`tests/test_rack_desk.py`、`src/utils/__tests__/deskFrame.test.ts`、`e2e/rack-desk.spec.ts`；遷移 0288）：
+  - 新增機櫃選「辦公桌」，表單只剩桌腳、桌面高度、寬、深與顏色，沒有層數、編號方向、層板；寬度超出 800 到 2000、高度超出 600 到 1300 會說明範圍
+  - 桌面與桌下各放兩台：站在桌面上、站在地板上，位置寫「桌面」「桌下」（機櫃圖、裝置清單、裝置頁、裝置群組、匯出、AI 對話）
+  - 升降桌的高度改成 620 與 1250：外管一樣長、內管伸縮，設備大小不變；正面有手控器，背面換成走線槽；輪子選「沒有輪子」時是腳墊、選「有輪子」時四個腳有輪子，固定腳也一樣，桌面高度不變
+  - 十二種顏色都看過；SVG、PNG、draw.io、對外嵌入的圖跟畫面一樣，層架、KALLAX 的嵌入圖也用設定的顏色
+  - 有裝置放在第 3 層以上的層架不能改成辦公桌，訊息列出是哪幾台；改成別的型態後層高回到預設
+  - 系統匯出到另一台主機後桌腳、高度與顏色都在；從 1.0.43 升級後原有機櫃不受影響
+
 - [ ] **Sunshine 配對資料加密保管**（`tests/test_sunshine_gateway.py`、`tests/test_relay_gateway_launcher.py`；遷移 0270）：從 1.0.32 升級後不重新配對就能連線，`/var/lib/jt-ipam-sunshine-gateway/server/data.json` 已經不在；連線中 `/run/jt-ipam-sunshine-gateway/pc` 只有那一台的資料，結束 90 秒後清空；系統匯出到另一台主機後不必重新配對；重新配對與解除配對照常
 
 - [ ] **Sunshine 慢在哪一段**（`src/sunweb/__tests__/trace.test.ts`、`tests/test_sunshine_trace.py`、`e2e/sunshine-player.spec.ts`）：接真的 PC，點 fps 數字打開；PC 吃滿 CPU 時寫「慢在：PC」，靜止的桌面不可以說慢；面板關著時不影響順暢；手機寬度看得完整；
@@ -2468,6 +2479,53 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **偵測強度：對端點防護友善**（`tests/test_scan_intensity.py`、0249）：子網路預設「一般」；改成「對端點防護友善」後代理的 poll 回應帶 `intensity: gentle`，一般強度不帶；代理在友善模式下 nmap 沒有 `-O` / `--osscan-guess`、用 `-T2`、只掃判斷設備類型的十幾個埠、腳本沒有 smb-os-discovery，沒資料時的備援也不會加回 `-O`；一般強度跟以前一模一樣；同一台主機同時被兩個子網路排進佇列時，任一個是友善就用友善；子網路表單只在勾了作業系統或連接埠時顯示這個選項並說明差異；實機：對開著 SEP 的 Windows 用友善模式掃一輪，不跳通知、不封鎖
 - [ ] **SMTP 憑證驗證與自簽憑證的轉信主機**（`tests/test_smtp_tls_verify.py`、`e2e/smtp-tls-verify.spec.ts`）：STARTTLS 與 SMTPS 交給 smtplib 的 context 會驗證憑證與主機名稱（資料庫設定與 `SMTP_*` 環境變數兩條路都是）；對真的 TLS SMTP 伺服器（自簽憑證）：預設拒絕並回代碼 `smtp_cert_verify_failed`，貼上那張憑證當 CA 後寄得出去，貼了但主機名稱不符仍然拒絕（代碼 `smtp_cert_name_mismatch`，列出憑證上的名稱），關閉驗證也寄得出去；貼的不是 PEM 回 `smtp_ca_invalid`（訊息裡沒有 cryptography 網址），有效的顯示「目前信任：CN=…」，清空回到系統信任清單；舊站台沒存過設定時是驗證；畫面上只有 STARTTLS / SMTPS 才出現開關、驗證開著才出現 CA 欄位，關閉驗證時用橘色顯示風險；實機：用自簽憑證的真轉信主機寄測試信，先被拒，貼上憑證後收到
 - [ ] **LibreNMS 未監控的位址與陣列參數**（`tests/test_librenms_coverage_gap.py`、`src/api/__tests__/client.test.ts`、`e2e/librenms-coverage-gap.spec.ts`）：有主機名稱的 IP 會列入，除非它是 LibreNMS 裝置的主要 IP、LibreNMS 的 hostname 就是這個 IP，或它的裝置已對應到這台 LibreNMS 的裝置；沒有主機名稱的不列；別台 LibreNMS 的裝置不算；限定子網路只看那些網段，空範圍回空；不存在的整合回 404；網頁送出的是 `subnet_ids=a&subnet_ids=b`（沒有 `[]`），所以 Zabbix、Checkmk 的清單也照限定範圍；實機：在正式站台開 LibreNMS 整合的未監控清單，抽兩個 IP 確認 LibreNMS 裡真的沒有
+- [ ] 選裝置與選 IP 的搜尋選單（`useDeviceOptions.test.ts`、`useIpOptions.test.ts`）：NAT、無線連線、VPN 對接同一筆連續開兩次編輯，都顯示名稱；打字很快時結果是最後一次的
+- [ ] 機櫃頁的機房、機櫃選單與機櫃表單的機房：打字就篩選，清掉後恢復全部
+- [ ] **機櫃接線圖**（`tests/test_rack_wiring.py`、`src/wiring/__tests__/`、`e2e/rack-wiring.spec.ts`）：機櫃頁按「接線圖」帶著目前這一座
+  打開，打開本身不寫入任何東西；線的兩端在真的插孔正中央，點一條線整條路徑亮起來、其他變淡；點兩個孔（或拖過去）跳出接線，填 8 條就接連續
+  8 孔並把 A-01 編到 A-08，中間有一孔被占用（含規劃中）時最多只能接到它前面，兩個人同時接同一孔時整批都不建；拖線放開後重新整理位置還在，
+  「恢復自動」清掉，兩端、狀態、自動推斷的標記都不變；eno1 這類對不到孔的列在右側，指定後線移到那一孔；沒有設備圖的裝置把登錄的埠排成小方塊
+  照樣能接；層架、LackRack、背面、正面＋背面、兩座機櫃跨櫃、手機寬度、深色主題都看過；匯出 SVG / PNG 跟畫面一樣；沒有權限看的機櫃回 404、
+  看不到的裝置不出現名稱；非管理員只能看，沒有接線與拖線；整張卡片佔滿視窗高度、頁面不用捲，放大後水平捲軸一直在畫面裡，空白處按住可以拖動；
+  同一格並排的設備名稱接成一行不重疊；跨櫃的線選上面、下面、直接拉都對，單獨一條可以跟別條不同；沒有列連接埠的儲存設備孔點得到、接線時取名；
+  推定的孔是橘色問號、對不到的是空心圓、自動推斷的線有白點，圖例只列畫面上有的；松木、鍍鉻、角鋼層架、KALLAX、LackRack 跟機櫃頁同一個樣子；進來是檢視模式（點空孔、拖線都不動），按「編輯」才能改；線頭拖到別的孔會改接、可以復原、有線的孔放不下去；空心圓的線頭拖到同一台的孔會記住那一孔、可以復原，開始拖的時候圖不會跳；拖到空的 PCIe 槽會先選卡、再點是哪一孔；空的與裝了東西的 PCIe、5.25 吋、3.5 吋槽按一下能裝或更換，找孔的時候正面的槽不亮；機身短的設備背後沒有東西時看得到背板；清單不列無線、橋接、VLAN 這類沒有實體孔的介面；放在機櫃頂端的設備畫在頂板上、直立在側邊的 PDU 照電源線朝上或朝下立著，孔都點得到；放大後從清單點線會捲到線頭、拖線到邊緣圖會跟著捲；機殼（例如 SilverStone RM42-502、iEi RACK-3000G）裝了網路卡後卡畫在對的插槽、孔接得到
+- [ ] **U-NAS 與 Innovision NAS 機箱**：型號庫搜尋 `NAS06J`、`U-NAS` 找得到；硬碟槽數跟原廠相符，有門的可以切成關門（`HS-201P`、`NAS-2A`），沒有背面圖的型號在機櫃與辦公桌上不會出錯。
+- [ ] **99 款 Innovision 機箱**：型號庫搜尋 `Innovision` 分得出機架、塔式、NAS、壁掛；正面與背面跟原廠照片一樣，硬碟槽數對，主機板開口、PCIe 槽點得到；IPC 系列可以切換成關門
+- [ ] **接線圖的電力線、點設備、空白鍵、匯出**（`tests/test_rack_wiring.py`、`stage.test.ts`、`export.test.ts`、`e2e/rack-wiring-power.spec.ts`、遷移 0287）：進來只有網路線；切到電力線時網路孔不見、PDU 的插座與主機的電源可以點，網路孔接電源會被擋；點插座再點電源就接好，復原、拖線頭改接、拔掉都對，每台 PDU 一個顏色；只登錄在迴路上的插座拖到 PDU 的孔會記住；看不到那台 PDU 的帳號看不到它的名稱；點設備時只有它的線是亮的，再點一次、點空白處或按 Esc 恢復；滑鼠在圖上按住空白鍵，從孔上、線上、設備上拖都只移動畫面，在搜尋框打空白照常；匯出八種格式都打得開，draw.io 裡搬動設備時線跟著走
+- [ ] **接線圖：拖線停在邊緣、剛好放得下**（`e2e/board-panel.spec.ts`、`e2e/rack-wiring-fit.spec.ts`）：拖線停在離圖邊緣很近的孔上，圖不捲動、線接到那個孔，拖到最邊緣仍會捲動；視窗高度調到圖剛好放得下時，圖不會一大一小一直閃；辦公桌正面＋背面並排時整張看得到、列名是桌面與桌下
+- [ ] **備份加密以服務帳號執行**（`tests/test_backup_script.py`）：有設定備份密碼的站台執行 `systemctl start jt-ipam-backup`，產生 `.jtbak`、明文目錄刪除，用解密工具解得開；家目錄要跟著帳號換，失敗時 `last-run` 寫出真正的原因
+- [ ] **試算表的樣式**（`tableExport.test.ts`）：機櫃頁、接線圖與任一清單頁匯出 .xlsx 與 .ods，用 Excel 與 LibreOffice 打開不跳修復訊息；標題列深色且固定、有篩選按鈕、欄寬看得到完整內容、類型那一格有顏色；數字欄可以加總；以 = 開頭的文字不會被執行
+- [ ] **贊助區塊只有中文**（`test_docs_site_coverage.py`）：網站首頁切到繁體中文才看得到，英文與日文沒有，重新整理也不閃出來；英文與日文 README 沒有
+- [ ] **源碼審查最後一輪的修正**（`tests/test_source_review_final_2027_01.py`、`test_cert_agent_private_files.py`）：
+  - 登入、登出、RADIUS、phpIPAM 相容 API 照常；`POST /auth/login` 送超過 1 MB 回 413
+  - 唯讀 API 權杖下載憑證：憑證本身可以、私鑰 403；webhook 清單的標頭值是 `***`，不改標頭時照樣送得出去
+  - SSH、SFTP 用密碼連線正常，FreeRDP 引擎與剪貼簿正常，PVE 主控台正常；SFTP 覆蓋 root:www-data 的檔案後群組不變
+  - 備份：設了密碼照常加密；解密到已經有舊檔的目錄，檔案是 0600
+  - GeoIP「立即更新」成功；匯入 .xlsx 正常；自訂欄位有格式規則的照常檢查
+  - 代理：Linux 憑證代理在 PVE、Zimbra、nginx 換證成功，重新載入失敗會還原；Windows 安裝程式新裝與重裝都成功，一般使用者先建的 `C:\ProgramData\jt-ipam-cert-agent` 會停下來
+  - Docker：從 1.0.43 更新後平面圖還在，再更新一次也在
+- [ ] **源碼審查複查後的修正**（同上兩支測試）：輸出目錄裡暫存的檔名先被放了連結、硬連結或管線時，憑證代理照樣寫好檔案、內容不外流，暫存目錄在另一個檔案系統也一樣；
+  不收權限設定的檔案系統（Proxmox 的 /etc/pve）照常可用；小網段落在另一個客戶的大網段裡時，只有小網段權限的帳號看不到只靠 IP 對應的資料，管理員看得到；同一個 VRF 的上層子網路看得到在用的位址，找下一個可用 IP 時會跳過；安裝指令在 Linux 與 Windows 都能用；phpIPAM 經 SSH 搬移連得上；
+  選了 aardwolf 或內建 VNC 引擎時 `jt-ipam.sh doctor` 跑得完；Windows 上派送一張含私鑰的憑證，看私鑰檔的權限
+- [ ] **接線圖：窄的視窗**（`e2e/rack-wiring-power.spec.ts`）：視窗寬 1120 時圖例在圖的上方排整齊，「符合寬度」與旁邊的按鈕一樣高，操作說明在最底部
+- [ ] **接線圖：裝滿的機櫃**（`e2e/rack-wiring-speed.spec.ts`）：三十台左右畫得很細的設備、正面＋背面、四十條線，用滑桿縮放、按空白鍵移動、滑過線與孔都不會動到設備圖那一層；
+  縮放停下來之後圖是清楚的；匯出的 SVG、PNG、draw.io 照樣有設備圖、線與名稱
+- [ ] **源碼審查修正的登入**（`tests/test_source_review_auth_2027_01.py`）：開了 TOTP 的帳號打 phpIPAM 相容 API 的登入回 403、沒開的照常；nginx 有無結尾斜線都限流；SAML 正常登入、從 IdP 入口點進來會自動登入、同一份回應第二次被拒；LDAP 用 email 登入進到自己的帳號；錯 5 次驗證碼會鎖定；`create-admin --force-update` 之後原本的登入失效
+- [ ] **每版的安全檢測報告**（`test_security_report.py`）：發版前更新 `security/review.md`（版本與內容）與 `security/maintainer-checks.txt`；推送標籤後，`Release SBOM` 的 report 工作成功，Release 上有 `jt-ipam-security-<版本>.md` 與 `_zh-TW.md`，打開看每一段都有結果、沒有「沒有結果」
+- [ ] **SAML 從別名登入**：用別名或 IP 開登入頁按 SAML 登入，會先轉到設定的主機名稱，登入成功
+- [ ] **源碼審查修正的主控台、工具與部署**（`test_source_review_consoles_2027_01.py`、`test_source_review_ops_2027_01.py`、`warroom-display-token.spec.ts`）：SSH、RDP、VNC、noVNC、SFTP 都照常連得上，SFTP 覆蓋檔案後權限不變；戰情室新舊兩種電視連結都開得起來，nginx 記錄裡沒有權杖；升級後手動執行 `systemctl start jt-ipam-oui-refresh jt-ipam-recog-refresh jt-ipam-device-library-refresh` 都成功；掃描、RustDesk、憑證代理與轉送節點自動更新到新版；/8 子網路按「下一個可用 IP」馬上回應；Docker 新安裝與既有安裝更新都起得來
+- [ ] **PC 機殼 95 款**：裝置型號搜尋 `S5 MAX`、`Lancool`、`Jonsbo` 找得到；正面與背面像實機，主機板開口、PCIe 槽、5.25 / 3.5 吋槽都點得到並能選配件；有門的機殼（CS380、DS380、Silencio S400、S600）可以切換關門的樣子
+- [ ] **源碼審查修正的備份與憑證代理**（`test_backup_script.py`、`test_backup_encryption.py`、`test_cert_agent_private_files.py`）：設定備份密碼後 `systemctl start jt-ipam-backup` 產生 `.jtbak`、用 `backup_crypt.py decrypt` 解得開；`/var/backups/jt-ipam` 是 root:jtipam 0750、系統診斷讀得到狀態；Linux 與 Windows 憑證代理自動更新到新版並派送成功，`ps` 看不到代理金鑰；Zimbra 主機換證成功
+- [ ] **源碼審查修正的權限**（`tests/test_source_review_2027_01.py`）：只有某區段與某單位寫入權的帳號建立包住別人網段的子網路，別的區段的子網路單位不變、仍看不到；「全部機櫃 / 地點 / 單位」授權的清單與單筆判斷一致；裝置群組、機櫃圖、拓樸、虛擬機標示不出現看不到的 IP、機櫃、子網路與別單位的虛擬機
+- [ ] **主機板的背板**（`tests/test_board_panels.py`、`src/faceplate/__tests__/board.test.ts`、`e2e/board-panel.spec.ts`、遷移 0286）：只有外殼的機殼型號多一個「主機板」插槽
+  （升級後既有的型號也要有，手動改過規格的型號也要補上），有自己網路孔的伺服器沒有；38 種通用範本與 250 個主機板型號都挑得到、縮圖正確；搜尋 `x13saz f` 這種打法找得到；拖拉會貼齊旁邊零件的中心或邊、出現對齊線，按 Alt 不貼齊，只按一下不會移動；「加上」兩排按鈕左邊對齊；方向鍵、加零件、刪除、復原、
+  改連接埠名稱與速率都會反映在圖上，名稱重複、沒有名稱時不能儲存；儲存後機殼的圖、機櫃圖、接線圖都看得到同一塊；修改或換一塊時同名的埠與線都留著，
+  拿掉有線的孔會先說清楚；系統已經有連接埠（eno1）時可以對應過去、不會多建；直立的機箱背板跟著轉；接線圖編輯模式按開口可以選、檢視模式沒有；非管理員不能改
+- [ ] **接線的 AI 對話與 MCP 工具**（`tests/test_cabling_tools.py`、`tests/test_mcp_tools_match_rest_permissions.py`、`tests/test_api_manual_tool_counts.py`）：`get_rack_wiring` 列出接到哪裡與空著的孔；
+  `plan_cabling` 接受範圍與清單（`Gi1/0/1-16`、`LAN 1, LAN 2`）、長短名稱都認得，兩邊數量不同、孔不存在、同一孔兩次、已被占用都說明原因且不寫入；`apply_cabling` 只收票，同一張票送兩次
+  不會多建，規劃後孔被別人接走時整批不建，別人的票與過期的票不能用；主控台孔另外列、接到網路孔會提醒；`free:2` 挑前兩個空的孔、不會重複給，已知對面是別台裝置的埠不算空、配線架正背面互相對接的仍算空；配線架的埠登錄成 `10`、`10 (rear)` 時說 F10、R10 接到既有的埠、不會多建；整座機櫃很滿時每條線都還在（只省略空孔名稱並說明）；只要規劃成功就一定出現確認卡；問「哪些裝置沒接線」「兩座之間有哪些線」「某台接了哪些線」答案正確；確認卡列出實際會接的線；非管理員與唯讀金鑰不能規劃或建立；實機：在 AI 對話說「把某台交換器的兩個孔接到配線架」，看過確認卡再按確認，接線圖上出現這兩條線
+- [ ] **AI 對話與 MCP：電力線與網頁位置**（`tests/test_ai_power_location_tools.py`、`tests/test_ui_map.py`）：問「srv-a 插在哪一台 PDU」答得出 PDU 與孔位，問「pdu-a 供電給誰」列出設備；
+  問「每日備份加密在哪設定」指到系統設定的那一組，問「只看電力線在哪」指到機櫃頁
 - [ ] **佈線自動推斷**（`tests/test_cable_inference.py`、`tests/test_cable_inference_api.py`、`e2e/cable-inference.spec.ts`、遷移 0250）：交換器埠只看到一個屬於單一裝置的 MAC 時接到那台裝置的網卡，第二輪只更新確認時間；橋接共用網卡 MAC 時接實體埠；bond 成員共用 MAC、一個埠兩台裝置、同一個 MAC 在同一台交換器兩個埠、超過 24 小時的 FDB 都不接；只有 IP 記錄的裝置會建一個 `auto:cabling` 網卡埠；任一端有人工線時不改它、列成 `conflict_manual` 建議，人工線跟證據相同時什麼都不做；設備換埠時自動線跟著改；沒有證據的自動線 14 天內保留、之後連同自動網卡埠一起撤掉；刪掉的自動線記成已忽略，復原前不再建回；SNMP 鄰居的 LLDP（用系統名稱比對）與 LibreNMS 的 CDP 連線照埠接線，同一個埠鄰居優先於 FDB；只看到主機和它 VM 的埠接到主機；交換器之間的 FDB 配對只列成 `fdb_uplink` 建議；設定預設開啟，關閉時同步步驟跳過；API 列出 `source` / `evidence` / `verified_at` 並可依來源篩選，PATCH 讓自動線變人工，接受建議建立人工線、埠被占用時 409，`replace=true` 先移除占用的線（記一筆刪除稽核）再接，忽略與復原正常，非管理員 403，自動異動有稽核（沒有操作者）；追線的每一段帶 `source` 與依據；畫面上有「來源」欄與依據提示框、來源篩選寫進網址、側欄的開關、立即執行、建議與已忽略頁籤；實機：在正式站台跑一次，抽查每條新的自動線確實是設備實際接的交換器埠
 - [ ] **憑證推送到 NetScaler ADC / WAF**（`tests/test_cert_push_netscaler.py`、`tests/test_cert_push_netscaler_real.py`、`e2e/cert-push-netscaler.spec.ts`、`scripts/netscaler-test-target`）：替換 certkey 的內容、綁定不動；檔案已存在（1642）、同一張 CA 已用別的名稱存在（273「Contents, <名稱>」）、已連結（273）都不算失敗，重推會成功；每次更新後重新連結中繼；有 HA 對端時更新前先 `hafiles sync ssl`；推之前沒有未儲存的變更才存檔（否則警示），`save_config` 關掉就不存；certkey 不存在就建立、換回時刪掉；設備回錯誤停在那一步、不存檔；確認位址是綁定的虛擬伺服器 IP:埠，有填確認位址就用它；設備憑證清單只列有私鑰的 certkey，帶綁定與日期；NITRO 帳號密碼標頭；實機：`bash scripts/netscaler-test-target/run.sh` 印出的 pytest 那行在 CPX 13.1、14.1 都通過（推送、出示的指紋相符、重推、換回原本的、不相干的鏈被拒並換回），e2e 從畫面推送得到「已推送並確認」
 - [ ] **單位的物件層級授權與自訂欄位欄**（`tests/test_customer_object_grant_access.py`、`e2e/customer-object-grant.spec.ts`、`src/composables/__tests__/useCustomFieldColumns.test.ts`、`e2e/custom-field-columns.spec.ts`）：有單位授權時 `/auth/me` 的 `visible_types` 有 customer、沒有授權是空的；被授權的人只列出那個單位、讀得到也改得了、讀不到別的；被授權的人選單有「單位」、頁面進得去、「新增」反灰，沒授權的人看不到選單、網址進去會被送回；子網路、IP、裝置清單與子網路頁的 IP 表的「欄位」選單列出自訂欄位，預設不顯示、勾了顯示值、跟著拖拉排序與還原預設，除了後端排序的 IP 清單都能排序；實機：用客戶只有單位授權的帳號登入確認
@@ -2901,6 +2959,7 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **找型號的圖**（`src/faceplate/__tests__/faceplate.test.ts`）：先用廠牌篩過的結果與逐條比對相同
 - [ ] **設備圖的插座與方向**（`src/faceplate/__tests__/faceplate.test.ts`）：C13、C19 不管外框多扁都不變形；Mac mini 的電源孔是八字形；上下兩列的網路孔方向跟實機一致
 - [ ] **5.25 吋與 3.5 吋外接槽的配件**（`tests/test_drive_bay_accessories.py`、`src/faceplate/__tests__/driveBays.test.ts`）：
+  - 讀卡機、USB 面板、風扇控制器、小螢幕、抽屜裝進 5.25 吋與 3.5 吋槽都畫得出來，機箱立著時跟著轉；配件清單能搜尋
   - MINI-203B 的 5.25 吋槽 1 裝 RW625-12G，圖上出現 6 個 2.5 吋抽取匣，槽 2 仍是蓋板；換成 RW335-12G 後兩槽合成一個 3 顆 3.5 吋的抽取架，槽 2 標示被它占著
   - 占 2 槽的裝在最後一槽、後面已有配件、或裝進被占的槽都會擋下，訊息寫出槽名；移動與更換也一樣
   - 快速自訂只問幾顆、多大、占幾槽，不問連接埠；PCIe 槽的自訂表單不變，兩種混填時 API 回 422

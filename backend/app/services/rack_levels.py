@@ -78,6 +78,8 @@ async def plan_level_op(
     rack = await session.get(Rack, rack_id)
     if rack is None:
         raise LevelOpError("機櫃不存在", code="rack_not_found")
+    if rack.kind == "desk":
+        raise LevelOpError("辦公桌固定兩個位置：桌下與桌面", code="rack_desk_levels")
 
     old = int(rack.u_height or 0)
     if op == "remove":
@@ -202,6 +204,8 @@ async def reorder_levels(session: AsyncSession, rack: Rack, order: list[int | No
     `order[i]`＝重排後第 i+1 層原本是第幾層，None＝新的一層。原本有、清單裡沒有的層就是拿掉的，上面必須是空的。
     「頂」（層架最上面那片板的上面）不是一層：放在那裡的永遠留在頂上。
     """
+    if rack.kind == "desk":
+        raise LevelOpError("辦公桌固定兩個位置：桌下與桌面", code="rack_desk_levels")
     old, new = int(rack.u_height or 0), len(order)
     kept = [o for o in order if o is not None]
     if len(set(kept)) != len(kept) or any(o > old for o in kept):

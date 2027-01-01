@@ -279,6 +279,4 @@ async def upsert_user_from_oidc(
 
     user.last_login_at = datetime.now(UTC)
     user.last_login_ip = actor_ip
-    user.failed_login_count = 0
-    user.locked_until = None
     return user

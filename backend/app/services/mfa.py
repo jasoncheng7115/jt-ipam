@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_one_time_code, verify_password
@@ -109,9 +109,10 @@ async def use_recovery_code(session: AsyncSession, user: User, code: str) -> boo
     norm = _norm(code)
     for r in rows:
         if verify_password(norm, r.code_hash):
-            r.used_at = datetime.now(UTC)
-            await session.flush()
-            return True
+            # 條件更新：兩個同時送來的請求只有一個改得到
+            res = await session.execute(update(UserRecoveryCode).where(
+                UserRecoveryCode.id == r.id, UserRecoveryCode.used_at.is_(None)).values(used_at=datetime.now(UTC)))
+            return bool(res.rowcount)
     return False
 
 

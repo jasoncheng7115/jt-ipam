@@ -58,6 +58,7 @@ test("OCS：限定子網路範圍後，未裝 Agent 的 IP 只列範圍內的", 
     const item = dlg.locator(".n-form-item").filter({ hasText: "限定子網路範圍" });
     await expect(item).toContainText("未裝 Agent 的 IP");
     await item.locator(".n-base-selection").click();
+    await expect(page.locator(".n-base-select-menu")).toBeVisible();     // 等選單開好再打字（整套同時跑時逾時過一次，卡在哪一步沒有留下紀錄）
     await page.keyboard.type("198.51.100.0");                         // 選單只畫看得到的幾列：別的測試同時建了子網路，要先打字篩選
     await page.locator(".n-base-select-option", { hasText: "198.51.100.0/24" }).click();
     await dlg.locator(".n-card-header").click();                      // 收起下拉（Escape 會把整個對話框關掉）

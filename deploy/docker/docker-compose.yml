@@ -15,10 +15,16 @@ services:
     image: docker.io/pgvector/pgvector:pg16   # fully qualified: Podman does not guess registries
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-jt_ipam}
-      POSTGRES_USER: ${POSTGRES_USER:-jt_ipam}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run ./gen-env.sh)}
+      # the server's administrator; init-app-role.sh creates the application's own account (not a superuser)
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-jt_ipam}
+      # empty with an .env from before 1.0.44 (one account for both): the entrypoint then uses APP_DB_PASSWORD
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-}
+      APP_DB_USER: ${POSTGRES_USER:-jt_ipam}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run ./gen-env.sh)}
+    entrypoint: ["bash", "-c", "export POSTGRES_PASSWORD=\"$${POSTGRES_PASSWORD:-$$APP_DB_PASSWORD}\"; exec docker-entrypoint.sh postgres"]
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jt_ipam} -d ${POSTGRES_DB:-jt_ipam}"]
       interval: 5s
@@ -43,6 +49,11 @@ services:
       target: backend
     image: jt-ipam-backend:local
     env_file: .env
+    environment:
+      POSTGRES_SUPERUSER: ""            # the application never gets the administrator's credentials
+      POSTGRES_SUPERUSER_PASSWORD: ""
+    volumes:
+      - appdata:/var/lib/jt-ipam        # uploaded floor plans, GeoIP databases, audit anchors
     depends_on:
       postgres:
         condition: service_healthy
@@ -68,6 +79,11 @@ services:
       target: backend
     image: jt-ipam-backend:local
     env_file: .env
+    environment:
+      POSTGRES_SUPERUSER: ""            # the application never gets the administrator's credentials
+      POSTGRES_SUPERUSER_PASSWORD: ""
+    volumes:
+      - appdata:/var/lib/jt-ipam
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -104,3 +120,4 @@ services:
 
 volumes:
   pgdata:
+  appdata:

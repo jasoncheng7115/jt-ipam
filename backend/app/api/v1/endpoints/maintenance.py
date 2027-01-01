@@ -460,10 +460,16 @@ async def active_for(
     integration_kind: str | None = Query(None, max_length=32),
 ) -> list[dict[str, Any]]:
     """這個物件現在被哪些維護涵蓋（物件頁的橫幅與一鍵維護按鈕用）。"""
+    if not await _may_read_scope(session, user, MaintenanceScope(
+            scope_type=object_type, object_id=object_id, integration_kind=integration_kind)):
+        return []              # 看不到這個物件：跟「沒有維護」一樣的回應
     out = []
     for w, until in await svc.active_for_object(session, object_type, object_id,
                                                 integration_kind=integration_kind):
-        out.append({"id": str(w.id), "title": w.title, "behavior": w.behavior, "source": w.source,
+        scopes = list((await session.execute(select(MaintenanceScope).where(MaintenanceScope.window_id == w.id))).scalars())
+        seen = await _visible(session, user, w, scopes)
+        # 範圍設在看不到的物件上（整個機房、某個整合）：只說在維護中、到幾點，不說是哪一個排程
+        out.append({"id": str(w.id) if seen else None, "title": w.title if seen else "", "behavior": w.behavior, "source": w.source,
                     "until": until, "schedule_type": w.schedule_type,
                     "can_manage": user.is_admin or w.created_by == user.id})
     return out
@@ -472,7 +478,13 @@ async def active_for(
 @router.post("/preview")
 async def preview(payload: Annotated[list[ScopeIn], Field(min_length=1, max_length=50)], user: CurrentUser,
                   session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
-    scopes = [(await _scope_model(session, s))[0] for s in payload]
+    scopes = []
+    for s in payload:
+        sc, _perm = await _scope_model(session, s)
+        if not await _may_read_scope(session, user, sc):
+            raise _err(403, "maintenance_scope_forbidden", "沒有範圍內物件的修改權限，不能替它設定維護",
+                       target=str(s.range or s.object_id or s.scope_type))
+        scopes.append(sc)
     out = await _preview(session, scopes)
     out["large_threshold"] = (await get_settings(session))["large_threshold"]
     return out

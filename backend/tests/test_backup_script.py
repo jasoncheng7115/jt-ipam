@@ -23,9 +23,8 @@ def _run(tmp_path: Path, pg_dump_body: str, encrypt_exit: int | None = None) -> 
     if encrypt_exit is not None:
         py = app_dir / ".venv" / "bin" / "python"
         py.parent.mkdir(parents=True, exist_ok=True)
-        # 0＝加密成功：模擬 CLI 把目錄打包成 .jtbak 並刪掉明文目錄
-        body = ('d="${@: -1}"; tar -czf "$(dirname "$d")/jt-ipam-$(basename "$d").jtbak" -C "$(dirname "$d")" '
-                '"$(basename "$d")" && rm -rf "$d"; echo "encrypted\tx"\n') if encrypt_exit == 0 else "true\n"
+        # 0＝加密成功：標準輸入的 tar 原樣送到標準輸出（真的 CLI 是加密）；記下是誰在跑
+        body = f'id -u > "{tmp_path}/ran-as"; echo "$HOME" > "{tmp_path}/home"; cat\n' if encrypt_exit == 0 else "echo 'PermissionError: no access' >&2\n"
         py.write_text(f"#!/bin/bash\n{body}exit {encrypt_exit}\n")
         py.chmod(0o755)
     fake = tmp_path / "bin"
@@ -102,6 +101,38 @@ def test_encrypted_backup_replaces_the_plain_directory(tmp_path: Path) -> None:
     names = sorted(p.name for p in (tmp_path / "backups").iterdir())
     assert any(n.endswith(".jtbak") for n in names)
     assert not any((tmp_path / "backups" / n).is_dir() for n in names), "明文目錄應該已經刪掉"
+    import tarfile
+    f = next((tmp_path / "backups").glob("*.jtbak"))
+    assert f.stat().st_mode & 0o077 == 0
+    with tarfile.open(f) as t:
+        assert any(n.endswith(".dump") for n in t.getnames())
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="needs root to switch to another account")
+def test_application_code_does_not_run_as_root(tmp_path: Path) -> None:
+    """備份以 root 執行，但後端的程式與套件屬於服務帳號：那一段要以那個帳號執行。"""
+    for d in (tmp_path, *tmp_path.parents):
+        if d != Path("/") and d.stat().st_uid == os.geteuid() and str(d) != "/tmp":      # 讓別的帳號走得進來
+            d.chmod(0o755)
+    tmp_path.chmod(0o777)
+    (tmp_path / "app").mkdir()
+    os.chown(tmp_path / "app", 65534, 65534)
+    r = _run(tmp_path, _OK, encrypt_exit=0)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "ran-as").read_text().strip() == "65534"
+    # 正式站台（2027-01-01）：帳號換了、家目錄還是 /root，資料庫程式庫讀 ~/.postgresql 被拒絕，加密就失敗
+    import pwd
+    assert (tmp_path / "home").read_text().strip() == pwd.getpwuid(65534).pw_dir
+    assert not list((tmp_path / "backups").glob("*.partial"))
+
+
+def test_a_link_in_place_of_the_dated_directory_is_refused(tmp_path: Path) -> None:
+    from datetime import date
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "elsewhere").mkdir()
+    (tmp_path / "backups" / date.today().isoformat()).symlink_to(tmp_path / "elsewhere")
+    assert _run(tmp_path, _OK).returncode != 0
+    assert not list((tmp_path / "elsewhere").iterdir())
 
 
 @pytest.mark.skipif(not SCRIPT.exists(), reason="no backup script")
@@ -116,4 +147,24 @@ def test_encryption_failure_fails_the_run_and_keeps_the_plain_copy(tmp_path: Pat
     r = _run(tmp_path, _OK, encrypt_exit=1)
     assert r.returncode != 0
     assert _status(tmp_path)["status"] == "fail"
+    assert "PermissionError: no access" in _status(tmp_path)["error"], "狀態要寫出真正的原因"
     assert any(p.is_dir() for p in (tmp_path / "backups").iterdir()), "加密失敗時明文要留著"
+
+
+def test_the_plain_copy_stays_when_the_encrypted_one_did_not_reach_the_disk(tmp_path: Path) -> None:
+    (tmp_path / "bin").mkdir()
+    sync = tmp_path / "bin" / "sync"
+    sync.write_text("#!/bin/bash\necho 'sync: Input/output error' >&2\nexit 1\n")
+    sync.chmod(0o755)
+    r = _run(tmp_path, _OK, encrypt_exit=0)
+    assert r.returncode != 0 and _status(tmp_path)["status"] == "fail"
+    assert list((tmp_path / "backups").glob("*/*.dump")) and not list((tmp_path / "backups").glob("*.jtbak*"))
+
+
+def test_the_unit_can_switch_to_the_service_account() -> None:
+    """User=root＋NoNewPrivileges＋seccomp 類的沙箱設定：systemd 會拿掉 CAP_SETUID，加密那一段就切不過去
+    （2027-01-01 安裝關卡與正式站台都重現；手動執行腳本看不到）。"""
+    unit = (SCRIPT.parents[1] / "deploy" / "systemd" / "jt-ipam-backup.service").read_text(encoding="utf-8")
+    lines = [x.strip() for x in unit.splitlines() if not x.lstrip().startswith("#")]
+    assert not [x for x in lines if x.startswith(("User=", "Group=", "CapabilityBoundingSet="))]
+    assert "NoNewPrivileges=true" in lines and "ProtectSystem=strict" in lines

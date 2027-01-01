@@ -20,6 +20,7 @@ export const FINISHES: Record<string, RackFinish[]> = {
   angle_shelf: ["black", "white", "galvanized"],
   kallax: ["white", "black_brown", "oak"],
   lackrack: ["white", "black", "brown"],
+  desk: ["light_white", "light_black", "light_gray", "walnut_white", "walnut_black", "walnut_gray", "white_white", "white_black", "white_gray", "black_white", "black_black", "black_gray"],
 };
 
 export const FINISH_COLORS: Record<string, Record<string, Record<string, string>>> = {
@@ -48,6 +49,21 @@ export const FINISH_COLORS: Record<string, Record<string, Record<string, string>
     white: { wood: "#f4f4f2", line: "#8f8f89" },
     black: { wood: "#2c2c2e", line: "#66666a" },
     brown: { wood: "#5c4736", line: "#221810" },
+  },
+  desk: {
+    // 桌面：wood＝面、rim＝封邊、grain＝木紋；腳架：frame、shade（側面的暗邊）、line
+    light_white: { wood: "#e6cfa6", rim: "#a98a58", grain: "#d3b888", frame: "#f4f4f2", shade: "#dcdddb", line: "#8f8f89" },
+    light_black: { wood: "#e6cfa6", rim: "#a98a58", grain: "#d3b888", frame: "#2c2d30", shade: "#1e1f21", line: "#66676b" },
+    light_gray: { wood: "#e6cfa6", rim: "#a98a58", grain: "#d3b888", frame: "#a9afb6", shade: "#8f969e", line: "#5f656d" },
+    walnut_white: { wood: "#6b4a33", rim: "#3f2a1c", grain: "#593c28", frame: "#f4f4f2", shade: "#dcdddb", line: "#8f8f89" },
+    walnut_black: { wood: "#6b4a33", rim: "#3f2a1c", grain: "#593c28", frame: "#2c2d30", shade: "#1e1f21", line: "#66676b" },
+    walnut_gray: { wood: "#6b4a33", rim: "#3f2a1c", grain: "#593c28", frame: "#a9afb6", shade: "#8f969e", line: "#5f656d" },
+    white_white: { wood: "#f6f6f4", rim: "#b9bab6", grain: "#ebebe8", frame: "#f4f4f2", shade: "#dcdddb", line: "#8f8f89" },
+    white_black: { wood: "#f6f6f4", rim: "#b9bab6", grain: "#ebebe8", frame: "#2c2d30", shade: "#1e1f21", line: "#66676b" },
+    white_gray: { wood: "#f6f6f4", rim: "#b9bab6", grain: "#ebebe8", frame: "#a9afb6", shade: "#8f969e", line: "#5f656d" },
+    black_white: { wood: "#2e2f32", rim: "#111214", grain: "#3a3c40", frame: "#f4f4f2", shade: "#dcdddb", line: "#8f8f89" },
+    black_black: { wood: "#2e2f32", rim: "#111214", grain: "#3a3c40", frame: "#2c2d30", shade: "#1e1f21", line: "#66676b" },
+    black_gray: { wood: "#2e2f32", rim: "#111214", grain: "#3a3c40", frame: "#a9afb6", shade: "#8f969e", line: "#5f656d" },
   },
 };
 

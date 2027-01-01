@@ -14,6 +14,8 @@ export interface ExportColumn {
   label: string;
   /** 自帶匯出值：欄位 key 不等於資料欄位名、或畫面用 render 顯示時用（DataTable 欄位寫 exportValue） */
   value?: (row: Record<string, any>) => unknown;
+  /** 試算表裡這一格的底色（#rrggbb），例如裝置類型、線的顏色；沒有就照一般的格子 */
+  fill?: (row: Record<string, any>) => string | null | undefined;
 }
 
 // ── 下載 ──
@@ -38,10 +40,16 @@ export function xmlEscape(s: string): string {
 }
 
 // ── CSV ──
+/** 開頭是 = + - @ 的文字，試算表會當成公式執行：前面加單引號（後端匯出的 _csv_safe 同一個規則）。
+ *  數字、電話、MAC、減號佔位這些看起來不像公式的照原樣。 */
+export function csvSafe(s: string): string {
+  return /^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s.,()%-]*$/.test(s)) ? `'${s}` : s;
+}
+
 function toCSV(cols: ExportColumn[], rows: Record<string, any>[]): string {
   const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
   const head = cols.map((c) => esc(c.label)).join(",");
-  const body = rows.map((r) => cols.map((c) => esc(cellText(r, c))).join(",")).join("\r\n");
+  const body = rows.map((r) => cols.map((c) => esc(csvSafe(cellText(r, c)))).join(",")).join("\r\n");
   return "﻿" + head + "\r\n" + body;   // BOM → Excel 正確辨識 UTF-8
 }
 
@@ -63,45 +71,68 @@ function toTXT(cols: ExportColumn[], rows: Record<string, any>[]): string {
   return head + "\n" + body + "\n";
 }
 
-// ── XLSX（最小 OOXML，零相依；字串走 inlineStr） ──
-function exportXLSX(filename: string, cols: ExportColumn[], rows: Record<string, any>[]) {
+// ── 試算表的樣式（XLSX 與 ODS 共用同一套：深色標題列、隔行底色、格線、欄寬照內容） ──
+const HEAD_FILL = "#1F6B4A", ZEBRA = "#F2F7F4", GRID = "#CBD5D0";
+/** 顯示寬度：中日文字算兩格 */
+const shown = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 2 : 1), 0);
+const widths = (cols: ExportColumn[], rows: Record<string, any>[]) => cols.map((c) => {
+  let w = shown(c.label) + 3;                                                    // 標題右邊有篩選按鈕
+  for (const r of rows) w = Math.max(w, ...cellText(r, c).split("\n").map(shown));
+  return Math.min(60, Math.max(6, w + 2));
+});
+/** 底色上的字要白還是黑 */
+const ink = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 < 150 ? "#FFFFFF" : "#1F2329"; };
+const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const rawOf = (r: Record<string, any>, c: ExportColumn) => (c.value ? c.value(r) : r[c.key]);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+/** 每一列的格子：文字、是不是數字、底色（自己指定的優先，沒有就隔行） */
+interface Cell { text: string; num: boolean; fill: string | null }
+const gridOf = (cols: ExportColumn[], rows: Record<string, any>[]): Cell[][] => rows.map((r, i) => cols.map((c) => {
+  const own = c.fill?.(r);
+  return { text: cellText(r, c), num: isNum(rawOf(r, c)), fill: isHex(own) ? own.toUpperCase() : i % 2 ? ZEBRA : null };
+}));
+/** 工作表名稱：Excel 不收 : \ / ? * [ ]，最多 31 個字 */
+const sheetName = (s: string) => s.replace(/[:\\/?*[\]']/g, " ").replace(/\s+/g, " ").trim().slice(0, 31) || "Sheet1";
+const colName = (i: number): string => (i >= 26 ? colName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+
+// ── XLSX（OOXML，零相依；字串走 inlineStr） ──
+export function xlsxFiles(title: string, cols: ExportColumn[], rows: Record<string, any>[]): { name: string; text: string }[] {
+  const XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`, MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main", REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", PKG = "http://schemas.openxmlformats.org/package/2006";
+  const grid = gridOf(cols, rows), fills = [...new Set(grid.flat().map((c) => c.fill).filter((f): f is string => !!f))], argb = (h: string) => `FF${h.slice(1)}`;
+  const inks = [...new Set(fills.map(ink))], name = sheetName(title), area = `A1:${colName(cols.length - 1)}${rows.length + 1}`, abs = `'${name}'!$A$1:$${colName(cols.length - 1)}$${rows.length + 1}`;
+  // 樣式編號：0 預設、1 標題、2 沒有底色，之後每種底色一個
+  const styleOf = (c: Cell) => (c.fill ? 3 + fills.indexOf(c.fill) : 2);
+  const solid = (h: string) => `<fill><patternFill patternType="solid"><fgColor rgb="${argb(h)}"/><bgColor indexed="64"/></patternFill></fill>`;
+  const xf = (font: number, fill: number, align: string) => `<xf numFmtId="0" fontId="${font}" fillId="${fill}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ${align}/></xf>`;
+  const styles = `${XML}<styleSheet xmlns="${MAIN}"><fonts count="${2 + inks.length}"><font><sz val="11"/><color rgb="FF1F2329"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>${inks.map((c) => `<font><sz val="11"/><color rgb="${argb(c)}"/><name val="Calibri"/></font>`).join("")}</fonts>`
+    + `<fills count="${3 + fills.length}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${solid(HEAD_FILL)}${fills.map(solid).join("")}</fills>`
+    + `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${["left", "right", "top", "bottom"].map((s) => `<${s} style="thin"><color rgb="${argb(GRID)}"/></${s}>`).join("")}<diagonal/></border></borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="${3 + fills.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1, 2, 'vertical="center"')}${xf(0, 0, 'vertical="center" wrapText="1"')}${fills.map((c, i) => xf(2 + inks.indexOf(ink(c)), 3 + i, 'vertical="center" wrapText="1"')).join("")}</cellXfs>`
+    + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const cell = (at: string, style: number, c: Pick<Cell, "text" | "num">) => (c.num ? `<c r="${at}" s="${style}"><v>${c.text}</v></c>` : `<c r="${at}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${xmlEscape(c.text)}</t></is></c>`);
+  const data = `<row r="1" ht="22" customHeight="1">${cols.map((c, i) => cell(`${colName(i)}1`, 1, { text: c.label, num: false })).join("")}</row>`
+    + grid.map((r, n) => `<row r="${n + 2}">${r.map((c, i) => cell(`${colName(i)}${n + 2}`, styleOf(c), c)).join("")}</row>`).join("");
+  const sheet = `${XML}<worksheet xmlns="${MAIN}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="${area}"/>`
+    + `<sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/>`
+    + `<cols>${widths(cols, rows).map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${data}</sheetData><autoFilter ref="${area}"/>`
+    + `<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  const workbook = `${XML}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets><sheet name="${xmlEscape(name)}" sheetId="1" r:id="rId1"/></sheets>`
+    + `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">${xmlEscape(abs)}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">${xmlEscape(`'${name}'!$1:$1`)}</definedName></definedNames></workbook>`;
+  const rels = (list: [string, string][]) => `${XML}<Relationships xmlns="${PKG}/relationships">${list.map(([type, to], i) => `<Relationship Id="rId${i + 1}" Type="${REL}/${type}" Target="${to}"/>`).join("")}</Relationships>`;
+  const part = (p: string, t: string) => `<Override PartName="/xl/${p}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
+  return [
+    { name: "[Content_Types].xml", text: `${XML}<Types xmlns="${PKG}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${part("workbook", "sheet.main")}${part("worksheets/sheet1", "worksheet")}${part("styles", "styles")}</Types>` },
+    { name: "_rels/.rels", text: rels([["officeDocument", "xl/workbook.xml"]]) },
+    { name: "xl/workbook.xml", text: workbook },
+    { name: "xl/_rels/workbook.xml.rels", text: rels([["worksheet", "worksheets/sheet1.xml"], ["styles", "styles.xml"]]) },
+    { name: "xl/styles.xml", text: styles },
+    { name: "xl/worksheets/sheet1.xml", text: sheet },
+  ];
+}
+function exportXLSX(filename: string, title: string, cols: ExportColumn[], rows: Record<string, any>[]) {
   const enc = new TextEncoder();
-  const cellXml = (v: string) => `<c t="inlineStr"><is><t xml:space="preserve">${xmlEscape(v)}</t></is></c>`;
-  const rowXml = (vals: string[]) => `<row>${vals.map(cellXml).join("")}</row>`;
-  const sheetRows = [
-    rowXml(cols.map((c) => c.label)),
-    ...rows.map((r) => rowXml(cols.map((c) => cellText(r, c)))),
-  ].join("");
-  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
-    + `<sheetData>${sheetRows}</sheetData></worksheet>`;
-  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"`
-    + ` xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`
-    + `<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`;
-  const wbRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
-    + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>`
-    + `</Relationships>`;
-  const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">`
-    + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>`
-    + `</Relationships>`;
-  const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">`
-    + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
-    + `<Default Extension="xml" ContentType="application/xml"/>`
-    + `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`
-    + `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
-    + `</Types>`;
-  const zip = zipStore([
-    { name: "[Content_Types].xml", data: enc.encode(contentTypes) },
-    { name: "_rels/.rels", data: enc.encode(rootRels) },
-    { name: "xl/workbook.xml", data: enc.encode(workbook) },
-    { name: "xl/_rels/workbook.xml.rels", data: enc.encode(wbRels) },
-    { name: "xl/worksheets/sheet1.xml", data: enc.encode(sheet) },
-  ]);
-  download(filename, zip, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  download(filename, zipStore(xlsxFiles(title, cols, rows).map((f) => ({ name: f.name, data: enc.encode(f.text) }))), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 
 // ── PDF（瀏覽器列印） ──
@@ -116,7 +147,7 @@ function exportPDF(title: string, cols: ExportColumn[], rows: Record<string, any
       h1{font-size:16px}
       table{border-collapse:collapse;width:100%}
       th,td{border:1px solid #999;padding:4px 6px;text-align:left;word-break:break-all}
-      th{background:#eee}
+      th{background:#1F6B4A;color:#fff} tr:nth-child(even) td{background:#F2F7F4} *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
       @media print{@page{margin:12mm}}
     </style></head><body>
     <h1>${xmlEscape(title)}</h1>
@@ -203,59 +234,41 @@ export function zipStore(files: { name: string; data: Uint8Array }[]): Uint8Arra
   return out;
 }
 
-const ODF_MANIFEST = (media: string) =>
-  `<?xml version="1.0" encoding="UTF-8"?>
-<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">
- <manifest:file-entry manifest:full-path="/" manifest:media-type="${media}"/>
- <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
-</manifest:manifest>`;
-
-function odfRows(cols: ExportColumn[], rows: Record<string, any>[]): string {
-  const tcell = (s: string) =>
-    `<table:table-cell office:value-type="string"><text:p>${xmlEscape(s)}</text:p></table:table-cell>`;
-  const headRow = `<table:table-row>${cols.map((c) => tcell(c.label)).join("")}</table:table-row>`;
-  const bodyRows = rows.map((r) =>
-    `<table:table-row>${cols.map((c) => tcell(cellText(r, c))).join("")}</table:table-row>`,
-  ).join("");
-  return headRow + bodyRows;
+const ODF_NS = ["office", "table", "text", "style"].map((n) => `xmlns:${n}="urn:oasis:names:tc:opendocument:xmlns:${n}:1.0"`).join(" ") + ` xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0"`;
+/** ODS／ODT 的檔案內容（mimetype 之外） */
+export function odfFiles(kind: "ods" | "odt", title: string, cols: ExportColumn[], rows: Record<string, any>[]): { name: string; text: string }[] {
+  const XML = `<?xml version="1.0" encoding="UTF-8"?>`, sheet = kind === "ods", media = `application/vnd.oasis.opendocument.${sheet ? "spreadsheet" : "text"}`;
+  const grid = gridOf(cols, rows), fills = [...new Set(grid.flat().map((c) => c.fill).filter((f): f is string => !!f))], wide = widths(cols, rows), total = wide.reduce((a, b) => a + b, 0), name = sheetName(title);
+  const style = (id: string, fill: string | null, color: string, bold = false) => `<style:style style:name="${id}" style:family="table-cell"><style:table-cell-properties fo:border="0.5pt solid ${GRID}" fo:padding="0.08cm" style:vertical-align="middle" fo:wrap-option="wrap"${fill ? ` fo:background-color="${fill}"` : ""}/>`
+    + (sheet ? `<style:text-properties fo:color="${color}"${bold ? ' fo:font-weight="bold" style:font-weight-asian="bold"' : ""}/>` : "") + `</style:style>`;
+  // 文字文件的字色要寫在段落樣式，表格格子的樣式管不到
+  const para = (id: string, color: string, bold = false) => (sheet ? "" : `<style:style style:name="${id}" style:family="paragraph"><style:text-properties fo:color="${color}" fo:font-size="9pt"${bold ? ' fo:font-weight="bold"' : ""}/></style:style>`);
+  const auto = `<office:automatic-styles><style:style style:name="ta" style:family="table"${sheet ? ' style:master-page-name="Default"' : ""}><style:table-properties ${sheet ? 'table:display="true"' : 'style:width="17cm" table:align="margins"'}/></style:style>`
+    + wide.map((w, i) => `<style:style style:name="co${i}" style:family="table-column"><style:table-column-properties style:column-width="${(sheet ? w * 0.2 : (w / total) * 17).toFixed(2)}cm"/></style:style>`).join("")
+    + `<style:style style:name="ro" style:family="table-row"><style:table-row-properties ${sheet ? 'style:row-height="0.65cm" style:use-optimal-row-height="false"' : ""}/></style:style>`
+    + `<style:style style:name="rb" style:family="table-row"><style:table-row-properties ${sheet ? 'style:row-height="0.5cm" style:use-optimal-row-height="true"' : ""}/></style:style>`
+    + style("head", HEAD_FILL, "#FFFFFF", true) + style("plain", null, "#1F2329") + fills.map((f, i) => style(`f${i}`, f, ink(f))).join("")
+    + para("phead", "#FFFFFF", true) + para("pplain", "#1F2329") + fills.map((f, i) => para(`pf${i}`, ink(f))).join("") + `</office:automatic-styles>`;
+  const cell = (c: Pick<Cell, "text" | "num">, id: string) => `<table:table-cell table:style-name="${id}" office:value-type="${c.num ? "float" : "string"}"${c.num ? ` office:value="${c.text}"` : ""}>${c.text.split("\n").map((l) => `<text:p${sheet ? "" : ` text:style-name="p${id}"`}>${xmlEscape(l)}</text:p>`).join("")}</table:table-cell>`;
+  const table = `<table:table table:name="${xmlEscape(name)}" table:style-name="ta">${wide.map((_w, i) => `<table:table-column table:style-name="co${i}"/>`).join("")}<table:table-header-rows><table:table-row table:style-name="ro">${cols.map((c) => cell({ text: c.label, num: false }, "head")).join("")}</table:table-row></table:table-header-rows>`
+    + grid.map((r) => `<table:table-row table:style-name="rb">${r.map((c) => cell(c, c.fill ? `f${fills.indexOf(c.fill)}` : "plain")).join("")}</table:table-row>`).join("") + `</table:table>`;
+  const at = `'${name}'`, body = sheet
+    ? `<office:spreadsheet>${table}<table:database-ranges><table:database-range table:name="list" table:target-range-address="${xmlEscape(`${at}.A1:${at}.${colName(cols.length - 1)}${rows.length + 1}`)}" table:display-filter-buttons="true"/></table:database-ranges></office:spreadsheet>`
+    : `<office:text><text:h text:outline-level="1">${xmlEscape(title)}</text:h>${table}</office:text>`;
+  const item = (n: string, type: string, v: string | number) => `<config:config-item config:name="${n}" config:type="${type}">${v}</config:config-item>`;
+  const files = [{ name: "content.xml", text: `${XML}<office:document-content ${ODF_NS} office:version="1.2">${auto}<office:body>${body}</office:body></office:document-content>` }];
+  if (sheet) files.push(
+    // 橫式、縮到一頁寬
+    { name: "styles.xml", text: `${XML}<office:document-styles ${ODF_NS} office:version="1.2"><office:automatic-styles><style:page-layout style:name="pm"><style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape" fo:margin="1cm" style:scale-to-X="1" style:scale-to-Y="0"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Default" style:page-layout-name="pm"/></office:master-styles></office:document-styles>` },
+    // 標題列凍結
+    { name: "settings.xml", text: `${XML}<office:document-settings ${ODF_NS} office:version="1.2"><office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views"><config:config-item-map-entry><config:config-item-map-named config:name="Tables"><config:config-item-map-entry config:name="${xmlEscape(name)}">${item("VerticalSplitMode", "short", 2)}${item("VerticalSplitPosition", "int", 1)}${item("ActiveSplitRange", "short", 2)}${item("PositionBottom", "int", 1)}</config:config-item-map-entry></config:config-item-map-named></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>`.replace("<office:document-settings ", '<office:document-settings xmlns:ooo="http://openoffice.org/2004/office" ') });
+  return [...files, { name: "META-INF/manifest.xml", text: `${XML}<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="${media}"/>${files.map((f) => `<manifest:file-entry manifest:full-path="${f.name}" manifest:media-type="text/xml"/>`).join("")}</manifest:manifest>` }];
 }
 
-function odsContent(cols: ExportColumn[], rows: Record<string, any>[]): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
- <office:body><office:spreadsheet><table:table table:name="Sheet1">
-  ${odfRows(cols, rows)}
- </table:table></office:spreadsheet></office:body>
-</office:document-content>`;
-}
-
-function odtContent(title: string, cols: ExportColumn[], rows: Record<string, any>[]): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
- <office:body><office:text>
-  <text:h>${xmlEscape(title)}</text:h>
-  <table:table table:name="T1">
-   <table:table-column table:number-columns-repeated="${cols.length}"/>
-   ${odfRows(cols, rows)}
-  </table:table>
- </office:text></office:body>
-</office:document-content>`;
-}
-
-function exportODF(kind: "ods" | "odt", filename: string, title: string,
-                   cols: ExportColumn[], rows: Record<string, any>[]) {
-  const enc = new TextEncoder();
-  const media = kind === "ods"
-    ? "application/vnd.oasis.opendocument.spreadsheet"
-    : "application/vnd.oasis.opendocument.text";
-  const content = kind === "ods" ? odsContent(cols, rows) : odtContent(title, cols, rows);
+function exportODF(kind: "ods" | "odt", filename: string, title: string, cols: ExportColumn[], rows: Record<string, any>[]) {
+  const enc = new TextEncoder(), media = `application/vnd.oasis.opendocument.${kind === "ods" ? "spreadsheet" : "text"}`;
   // mimetype 必須是第一個 entry 且 STORE（手刻 zip 全部 STORE，滿足此要求）
-  const zip = zipStore([
-    { name: "mimetype", data: enc.encode(media) },
-    { name: "content.xml", data: enc.encode(content) },
-    { name: "META-INF/manifest.xml", data: enc.encode(ODF_MANIFEST(media)) },
-  ]);
-  download(filename, zip, media);
+  download(filename, zipStore([{ name: "mimetype", data: enc.encode(media) }, ...odfFiles(kind, title, cols, rows).map((f) => ({ name: f.name, data: enc.encode(f.text) }))]), media);
 }
 
 /** 主入口：依格式匯出。filename 不含副檔名。 */
@@ -277,7 +290,7 @@ export function exportTable(
       download(`${filenameBase}.txt`, new TextEncoder().encode(toTXT(cols, rows)), "text/plain;charset=utf-8");
       return;
     case "xlsx":
-      exportXLSX(`${filenameBase}.xlsx`, cols, rows);
+      exportXLSX(`${filenameBase}.xlsx`, ttl, cols, rows);
       return;
     case "md":
       download(`${filenameBase}.md`, new TextEncoder().encode(toMarkdown(cols, rows)), "text/markdown");

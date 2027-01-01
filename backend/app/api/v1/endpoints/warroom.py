@@ -20,7 +20,13 @@ from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, _bearer, get_current_user, require_admin
+from app.api.v1.dependencies import (
+    CurrentUser,
+    _bearer,
+    get_current_user,
+    no_readonly_reveal,
+    require_admin,
+)
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.ui_error import ui_detail
@@ -88,7 +94,7 @@ async def warroom_config(p: WarroomPrincipal, session: Annotated[AsyncSession, D
         # 管理員或戰情室檢視者：頁首寫「全部站台」而不是「可見範圍」
         "full": await full_access(session, p.user),
         # 顯示範圍（頁首顯示「部分範圍：…」）；名稱只給前幾個，不洩漏觀看者看不到的東西以外的資訊
-        "scope": await _scope_summary(session, cfg) if scope_active(cfg) else None,
+        "scope": await _scope_summary(session, cfg, p.user) if scope_active(cfg) else None,
     }
 
 
@@ -117,8 +123,14 @@ async def _scope_labels(session: AsyncSession, cfg: dict[str, Any]) -> dict[str,
     return out
 
 
-async def _scope_summary(session: AsyncSession, cfg: dict[str, Any]) -> dict[str, Any]:
+async def _scope_summary(session: AsyncSession, cfg: dict[str, Any], viewer: User) -> dict[str, Any]:
+    """頁首的「部分範圍：…」：只列觀看者看得到的名稱，看不到的連數量都不給。"""
+    from app.services.permission import visible_ids
     labels = await _scope_labels(session, cfg)
+    for k, kind in (("customers", "customer"), ("sections", "section"), ("subnets", "subnet")):
+        vis = await visible_ids(session, user=viewer, object_type=kind) if labels[k] else None
+        if vis is not None:
+            labels[k] = [x for x in labels[k] if uuid.UUID(x["value"]) in vis]
     names = [x["label"] for k in ("customers", "sections", "subnets") for x in labels[k]]
     return {"names": names[:2], "more": max(len(names) - 2, 0)}
 
@@ -358,7 +370,7 @@ async def rotate_token(payload: TokenRotate, user: CurrentUser, request: Request
     return {"token": cfg["token"], "expires_at": exp.isoformat() if exp else None}
 
 
-@admin_router.get("/token")
+@admin_router.get("/token", dependencies=[Depends(no_readonly_reveal)])
 async def reveal_token(user: CurrentUser, request: Request,
                        session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
     cfg = await wcfg.get_warroom(session)

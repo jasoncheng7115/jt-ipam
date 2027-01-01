@@ -46,3 +46,9 @@ export function rackTypeColor(type: string): string {
       return RACK_OTHER_COLOR;
   }
 }
+
+/** 試算表裡「類型」那一格的底色：跟機櫃圖同一種顏色，混上白底變成不透明的 */
+export function rackTypeHex(type: string): string {
+  const m = /rgba\((\d+), (\d+), (\d+), ([\d.]+)\)/.exec(rackTypeColor(type));
+  return m ? `#${[1, 2, 3].map((i) => Math.round(Number(m[i]) * Number(m[4]) + 255 * (1 - Number(m[4]))).toString(16).padStart(2, "0")).join("")}` : "#6b7280";
+}

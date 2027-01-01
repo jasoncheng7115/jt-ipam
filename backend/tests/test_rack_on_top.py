@@ -8,7 +8,7 @@ from app.services.device_models import search_library
 from app.services.rack_space import find_space
 from app.services.rack_svg import build_rack_svg
 
-from tests.test_rack_side_mount import API, _add, _rack
+from tests.test_rack_side_mount import ADMIN, API, _add, _rack
 
 pytestmark = pytest.mark.anyio
 
@@ -18,7 +18,7 @@ async def test_on_top_takes_no_units(client, auth_headers, db_session):
     a = await _add(client, auth_headers, rack, side_mount="top", rack_slot=0, rack_slot_span=15)
     # 沒說朝哪一面就是正面；沒有第幾 U、長度
     assert (a["side_mount"], a["rack_face"], a["side_u"], a["side_len"], a["u_position"]) == ("top", "front", None, None, None)
-    d = await rack_diagram(rack.id, None, db_session)
+    d = await rack_diagram(rack.id, ADMIN, db_session)
     assert (d.devices, d.side_devices, d.conflicts) == ([], [], [])
     assert [(str(x.device_id), x.rack_slot, x.rack_slot_span, x.rack_face, x.u_size) for x in d.top_devices] == [(a["id"], 0, 15, "front", 1)]
     got = await find_space(db_session, u_size=20, rack_face="front", power_w=None, location_id=None, visible_racks=None, with_power=False)

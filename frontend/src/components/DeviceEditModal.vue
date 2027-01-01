@@ -5,7 +5,7 @@
  */
 import { computed, ref, watch } from "vue";
 import { RACK_SLOTS, WIDTH_PARTS, spanFor, slotFor, partsFor, posFor, usesLevels,
-  rackDefaults, rackPickRows, rackRowIsTop, slotBoxPct, slotWhere } from "@/utils/rackSlots";
+  deskRowText, isDesk, levelMm, rackDefaults, rackPickRows, rackRowIsTop, slotBoxPct, slotWhere } from "@/utils/rackSlots";
 import { useI18n } from "vue-i18n";
 import {
   NModal, NForm, NFormItem, NInput, NInputNumber, NInputGroup, NSelect, NSpace, NIcon,
@@ -107,6 +107,10 @@ const rackFaceOpts = computed(() => [
 /** 所選機櫃是不是以「層」計 —— 表單標籤要跟著換，不然層架上會寫「U 位」。 */
 const rackUsesLevels = computed(() =>
   usesLevels((racks.value.find((r) => r.id === form.value.rack_id) as any)?.kind));
+/** 辦公桌：位置用選的（桌面、桌下），一台一定只佔一層 */
+const onDesk = computed(() => isDesk((racks.value.find((r) => r.id === form.value.rack_id) as any)?.kind));
+const deskOpts = computed(() => [2, 1].map((u) => ({ label: deskRowText(u, t), value: u })));
+watch(onDesk, (on) => { if (on && (form.value.u_position ?? 0) > 2) form.value.u_position = null; });
 /** 存著的位置不是整齊的幾分之一（照實際尺寸排的）：多一個「目前的位置」，不動它就原樣存回去 */
 const keptH = ref<{ at: number; span: number } | null>(null), keptV = ref<{ at: number; span: number } | null>(null);
 const kept = (at: number, span: number) => ((WIDTH_PARTS as readonly number[]).includes(RACK_SLOTS / span) && at % span === 0 ? null : { at, span });
@@ -331,7 +335,7 @@ function uCellText(u: number): string {
 const uRows = computed(() => rackPickRows(uPickerDiagram.value as any));
 /** 列首的字：開放頂多出來的那一列標「頂」，其餘標層號／U 號。 */
 function uRowLabel(u: number): string {
-  return rackRowIsTop(uPickerDiagram.value as any, u) ? t("racks.level_top") : String(u);
+  return rackRowIsTop(uPickerDiagram.value as any, u) ? t("racks.level_top") : isDesk(uPickerDiagram.value?.kind) ? deskRowText(u, t) : String(u);
 }
 async function openUPicker() {
   if (!form.value.rack_id) return;
@@ -381,8 +385,8 @@ async function stackBox(): Promise<Partial<Record<"rack_slot" | "rack_slot_span"
   const below = levelMates.value.find((d) => d.device_id === stackOn.value), was = stackWas.value;
   if (!rackUsesLevels.value || !below || (was && was.on === stackOn.value && was.align === stackAlign.value && was.u === form.value.u_position && was.model === modelId.value)) return {};
   const rack = racks.value.find((r) => r.id === form.value.rack_id) as any, d = rackDefaults(rack?.kind), u = form.value.u_position!;
-  const level: Size = { w: rack?.width_mm || d.width, h: rack?.level_heights?.[u - 1] || rack?.row_height_mm || d.row };
-  const plan = planStack({ id: props.device?.id ?? "", below: spotOf(below), others: levelMates.value.map(spotOf), level, span: hBox().span, vspan: vBox().span, open: u > (rack?.u_height ?? u), align: stackAlign.value ?? "center",
+  const level: Size = { w: rack?.width_mm || d.width, h: levelMm(rack, u) };
+  const plan = planStack({ id: props.device?.id ?? "", below: spotOf(below), others: levelMates.value.map(spotOf), level, span: hBox().span, vspan: vBox().span, open: onDesk.value ? u > 1 : u > (rack?.u_height ?? u), align: stackAlign.value ?? "center",
     size: await sizeOf(modelId.value, form.value.rack_ears, form.value.on_edge), belowSize: await sizeOf(below.photo?.id, below.rack_ears !== false, !!below.on_edge) });
   if (!plan.ok) { msg.error(t(plan.reason === "tall" ? "devices.stack_too_tall" : "devices.stack_no_room", { name: below.name, n: plan.free }), { duration: 8000, closable: true }); return null; }
   if (plan.belowSpan != null) await updateDevice(below.device_id, { rack_vslot_span: plan.belowSpan });
@@ -412,7 +416,7 @@ async function submit() {
       serial: form.value.serial?.trim() || null, description: form.value.description ?? "",
       location_id: form.value.location_id, rack_id: form.value.rack_id,
       ...(onSide.value ? { ...side.value, u_position: null } : onTop.value ? { side_mount: "top" as const, u_position: null, rack_face: form.value.rack_face ?? "front" } : { side_mount: null, u_position: form.value.u_position, rack_face: form.value.rack_id ? form.value.rack_face : null }),
-      u_size: form.value.u_size,
+      u_size: onDesk.value ? 1 : form.value.u_size,
       rack_slot: form.value.rack_id ? h.at : 0,
       rack_slot_span: form.value.rack_id ? h.span : RACK_SLOTS, rack_ears: form.value.rack_ears, on_edge: form.value.on_edge && !offU.value, front_bezel: form.value.front_bezel,
       front_layout: form.value.front_layout || null, rear_layout: form.value.rear_layout || null, mgmt_address: form.value.mgmt_address.trim() || null,
@@ -513,7 +517,8 @@ async function submit() {
       <div v-if="!offU" class="dev-row">
         <n-form-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">
           <n-input-group>
-            <n-input-number v-model:value="form.u_position" :min="1" :max="99" clearable
+            <n-select v-if="onDesk" v-model:value="form.u_position" :options="deskOpts" clearable style="flex: 1" data-testid="device-desk-position" />
+            <n-input-number v-else v-model:value="form.u_position" :min="1" :max="99" clearable
                             :disabled="!form.rack_id" style="flex: 1" />
             <n-button :disabled="!form.rack_id" @click="openUPicker"
                       :title="rackUsesLevels ? t('devices.pick_level') : t('devices.pick_u')">
@@ -521,7 +526,7 @@ async function submit() {
             </n-button>
           </n-input-group>
         </n-form-item>
-        <n-form-item :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">
+        <n-form-item v-if="!onDesk" :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">
           <n-input-number v-model:value="form.u_size" :min="1" :max="99" clearable
                           :disabled="!form.rack_id" style="width: 100%" />
         </n-form-item>

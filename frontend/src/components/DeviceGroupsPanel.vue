@@ -18,6 +18,7 @@ import { apiErrMsg } from "@/api/client";
 import { useAuthStore } from "@/stores/auth";
 import { useEntityLinks } from "@/composables/useEntityLinks";
 import { useTablePagination } from "@/composables/useTablePagination";
+import { rackSpotText } from "@/utils/rackSlots";
 import { cmpNatural } from "@/utils/sort";
 import {
   CancelIcon, DeleteIcon, EditIcon, GroupIcon, InfoIcon, PlusIcon, RefreshIcon, SaveIcon,
@@ -75,7 +76,7 @@ const cols = computed<DataTableColumns<DeviceGroup>>(() => [
           [roleLabel(m.role), m.order ? `#${m.order}` : ""].filter(Boolean).join(" ")) : null,
         m.device_id === g.representative_id
           ? h(NTag, { size: "tiny", bordered: false, type: "success" }, () => t("device_groups.representative")) : null,
-        m.rack_name ? h("span", { class: "dg-meta" }, m.u_position ? `${m.rack_name} U${m.u_position}` : m.rack_name) : null,
+        m.rack_name ? h("span", { class: "dg-meta" }, rackSpotText(m.rack_name, m.rack_kind, m.u_position, t)) : null,
       ]))) },
   { title: t("device_groups.shared_ips"), key: "shared_ips", width: 200,
     render: (g) => (g.shared_ips.length

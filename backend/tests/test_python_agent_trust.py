@@ -190,7 +190,7 @@ def test_self_update_installs_only_a_signed_agent(path, tmp_path, monkeypatch) -
     a.AGENT_PATH, a.AUTO_UPDATE = str(me), True
     execs: list[list[str]] = []
     monkeypatch.setattr(a.os, "execv", lambda exe, args: execs.append(args))
-    new = b"NEW\n"
+    new = f'AGENT_VERSION = "{a.AGENT_VERSION}"\nNEW\n'.encode()
     served: dict[str, bytes] = {}
     monkeypatch.setattr(a, "_get_bytes", lambda p: served[p.rsplit("/", 1)[-1]])
 
@@ -201,6 +201,12 @@ def test_self_update_installs_only_a_signed_agent(path, tmp_path, monkeypatch) -
     served["agent.py.sig"] = _sign(new).encode()
     a._maybe_self_update(hashlib.sha256(new).hexdigest())
     assert me.read_bytes() == new and len(execs) == 1
+
+    # 簽過章的舊版一直都是簽過章的：伺服器拿舊版來也不換回去
+    for old in (b'AGENT_VERSION = "0.9.99"\nOLDER\n', b"no version\n"):
+        served.update({"agent.py": old, "agent.py.sig": _sign(old).encode()})
+        a._maybe_self_update(hashlib.sha256(old).hexdigest())
+        assert me.read_bytes() == new and len(execs) == 1
 
 
 @pytest.mark.parametrize("path", [RUSTDESK, RELAY], ids=["rustdesk", "relay"])

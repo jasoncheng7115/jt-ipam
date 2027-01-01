@@ -17,7 +17,7 @@
 
 | phpIPAM endpoint | jt-ipam endpoint | 說明 |
 |---|---|---|
-| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | 取得 token |
+| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | 取得 token（需要多因素驗證的帳號回 403，請改用 API 權杖） |
 | `DELETE /api/<app_id>/user/` | `DELETE /api/phpipam/<app_id>/user/` | 撤銷 token |
 | `PATCH /api/<app_id>/user/` | `PATCH /api/phpipam/<app_id>/user/` | 延長 token |
 | `GET /api/<app_id>/user/` | `GET /api/phpipam/<app_id>/user/` | 取得 token 資訊 |

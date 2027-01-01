@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,8 +61,9 @@ RACK_REF_ROW_PX = 28.0
 #   wood_shelf  木質層架（松木側架 + 層板，如 IKEA IVAR）
 #   angle_shelf 角鋼層架（台灣最常見的免螺絲角鋼：L 型立柱＋鋼橫桿＋夾板）
 #   kallax      IKEA KALLAX 格子櫃（一格一格，外框比內隔板厚）
+#   desk        辦公桌（固定腳或升降桌）：固定兩層，第 1 層＝桌下的地板、第 2 層＝桌面
 RACK_KINDS: tuple[str, ...] = ("rack", "industrial", "shelf", "wire_shelf", "wood_shelf",
-                               "angle_shelf", "kallax", "lackrack")
+                               "angle_shelf", "kallax", "lackrack", "desk")
 _U_KINDS = frozenset({"rack", "industrial", "lackrack"})
 
 # ── 新型態的實物規格（2026-09-24 查證） ─────────────────────────────────────
@@ -88,25 +90,35 @@ LACK_U_PER_TABLE = 8
 CABINET_ROOF_MM = 50.0
 CABINET_BASE_MM = 75.0
 
+# 辦公桌：`row_height_mm` 存的是**桌面離地高度**（桌面上緣），不是一層的淨空高 —— 升降桌改的就是它。
+# 市售固定腳多為 730～750mm，三節式升降桌大約 600～1300mm；桌面多為 25mm 厚。
+DESK_LEVELS = 2
+DESK_HEIGHT_MM = (600, 1300)
+DESK_WIDTH_MM = (800, 2000)
+DESK_TOP_SPACE_MM = 600.0       # 桌面上方畫多高（放得下直立的主機）
+DESK_LEG_TYPES: tuple[str, ...] = ("fixed", "adjustable")
+#: 其他型態一列最高多少（欄位本身放寬到辦公桌的高度）
+ROW_HEIGHT_MAX_MM = 1000
+
 # 預設尺寸。木質層架取 IKEA IVAR 最小的那組：層板 42×30 公分、側架高 179 公分，
 # 官方要求 179 的側架至少配 4 層，實務上多半放 6 層 → 每層約 300mm。
 # 機櫃的寬度是**外尺寸**（含側板，廠商規格表上的那個「寬」）：標準機櫃最常見 600mm。
 # 角鋼層架最常見 90×45×180 公分 4 層（淨空約 52 公分）；KALLAX 最常見 2×4 格（76.5 公分寬）。
 _DEFAULT_WIDTH_MM = {"rack": 600, "industrial": 600, "shelf": 900,
                      "wire_shelf": 1200, "wood_shelf": 420,
-                     "angle_shelf": 900, "kallax": 765, "lackrack": 550}
+                     "angle_shelf": 900, "kallax": 765, "lackrack": 550, "desk": 1400}
 _DEFAULT_ROW_MM = {"rack": 44.45, "industrial": 44.45, "shelf": 350,
                    "wire_shelf": 400, "wood_shelf": 300,
-                   "angle_shelf": 520, "kallax": KALLAX_CELL_MM, "lackrack": 44.45}
+                   "angle_shelf": 520, "kallax": KALLAX_CELL_MM, "lackrack": 44.45, "desk": 730}
 # 層板本身的厚度（mm）。層高填的是**淨空高**（不含板），所以總高要另外把板算進去。
 # 木質層架 18mm 是 IKEA IVAR 層板的官方規格（1.8 cm）。角鋼層架是鋼橫桿＋夾板。
 _DEFAULT_BOARD_MM = {"rack": 0.0, "industrial": 0.0, "shelf": 20.0,
                      "wire_shelf": 35.0, "wood_shelf": 18.0,
                      "angle_shelf": ANGLE_BEAM_MM + ANGLE_PLY_MM,
-                     "kallax": KALLAX_DIVIDER_MM, "lackrack": 0.0}
+                     "kallax": KALLAX_DIVIDER_MM, "lackrack": 0.0, "desk": 25.0}
 # 離地高度的預設（mm）。沒列的型態維持原本的行為（沒填＝0，畫面上補一截短腳）。
 _DEFAULT_FLOOR_MM = {"angle_shelf": 10.0, "kallax": 0.0,
-                     "lackrack": LACK_HEIGHT_MM - LACK_TOP_MM - LACK_U_PER_TABLE * 44.45}
+                     "lackrack": LACK_HEIGHT_MM - LACK_TOP_MM - LACK_U_PER_TABLE * 44.45, "desk": 0.0}
 
 # 表面顏色，第一個是預設。只有外觀真的會因顏色而不同的型態才有。
 FINISHES: dict[str, tuple[str, ...]] = {
@@ -115,6 +127,11 @@ FINISHES: dict[str, tuple[str, ...]] = {
     "angle_shelf": ("black", "white", "galvanized"),   # 台灣以黑、白為主，其次鍍鋅
     "kallax": ("white", "black_brown", "oak"),         # 白、黑棕、白色染橡木紋
     "lackrack": ("white", "black", "brown"),
+    # 桌面＿腳架：淺木紋、胡桃木紋、白、黑 × 白、黑、灰
+    "desk": ("light_white", "light_black", "light_gray",
+             "walnut_white", "walnut_black", "walnut_gray",
+             "white_white", "white_black", "white_gray",
+             "black_white", "black_black", "black_gray"),
 }
 
 
@@ -190,6 +207,8 @@ def level_boards_px(kind: str | None, u_height: int | None,
     if (kind or "rack") in ("rack", "industrial") and rows >= 1:
         # 頂板在最上面那一 U 之上、底座在最下面那一 U 之下；U 與 U 之間沒有板
         return CABINET_ROOF_MM * per_mm, [*([0.0] * (rows - 1)), CABINET_BASE_MM * per_mm]
+    if kind == "desk" and rows:
+        return 0.0, [board_px, *([0.0] * (rows - 1))]      # 桌面在兩層中間；最下面是地板，沒有板
     if kind == "kallax" and rows >= 2:
         edge = KALLAX_FRAME_MM * per_mm
         return 0.0, [edge, *([board_px] * (rows - 2)), edge]
@@ -212,8 +231,9 @@ def has_open_top(kind: str | None) -> bool:
     層架沒有天花板，最上面那片板的上面本來就是可以放設備的位置（IVAR、鍍鉻層架都是）；
     機櫃有頂蓋，放不了。多出來的那個位置在資料上是「第 u_height + 1 層」。
     LackRack 雖然以 U 計，但它是一張桌子：桌面上也放東西（官方承重 10kg）。
+    辦公桌的桌面就是第 2 層，不再另外多一個。
     """
-    return not uses_rack_units(kind) or kind == "lackrack"
+    return (not uses_rack_units(kind) and kind != "desk") or kind == "lackrack"
 
 
 def placeable_levels(kind: str | None, u_height: int | None) -> int:
@@ -232,7 +252,8 @@ _TOTAL_MAX_PX = 1900.0
 
 
 def level_heights_mm(kind: str | None, row_height_mm: int | None,
-                     level_heights: list[int] | None, rows: int) -> list[float]:
+                     level_heights: list[int] | None, rows: int,
+                     *, board_mm: int | float | None = None) -> list[float]:
     """每一層的實際高度（mm），由**第 1 層起算**（第 1 層＝編號最小的那層）。
 
     層架的層高本來就一層一層可以調（IVAR、鍍鉻層架都是），所以資料上存一個陣列。
@@ -243,6 +264,10 @@ def level_heights_mm(kind: str | None, row_height_mm: int | None,
         return []
     _, dr = rack_defaults(kind)
     uniform = float(row_height_mm or dr)
+    if kind == "desk":
+        # 桌下＝桌面離地高度扣掉桌面厚度；桌面上方固定。逐層高度不適用
+        board = board_default_mm(kind) if board_mm is None else float(board_mm)
+        return ([uniform - board] + [DESK_TOP_SPACE_MM] * (n - 1))[:n]
     out = [uniform] * n
     for i, h in enumerate(level_heights or []):
         if i >= n:
@@ -275,6 +300,8 @@ def rack_render_size(
         w = max(w - 2 * KALLAX_FRAME_MM, 1.0)
     px_w = RACK_REF_WIDTH_PX if uses_rack_units(kind) else RACK_REF_WIDTH_PX * (w / RACK_REF_WIDTH_MM)
     px_r = r * v_px_per_mm(kind)
+    if kind == "desk":
+        return px_w, px_r          # 範圍本來就有限，不夾：夾了寬度，桌上的設備會比實物寬
     # 跟機櫃同一個比例；只有層架的整張圖超過預算才壓（不知道列數時當作一列）。
     # 以 U 計的（機櫃、LackRack）永遠不壓：一 U 就是 28px，既有的圖一張都不能變。
     if uses_rack_units(kind):
@@ -412,6 +439,9 @@ async def assert_placement_ok(
         raise RackPlacementError("機櫃不存在", code="rack_not_found")
 
     top = u_position + u_size - 1
+    desk = rack.kind == "desk"
+    if desk and not (1 <= u_position == top <= DESK_LEVELS):
+        raise RackPlacementError("辦公桌只有「桌下」與「桌面」兩個位置，一台裝置放在其中一個", code="rack_desk_position")
     # 層架多一個可放的位置：最上面那片板的**上面**（＝第 u_height + 1 層）。
     limit = placeable_levels(getattr(rack, "kind", None), rack.u_height)
     if u_position < 1 or top > limit:
@@ -446,6 +476,8 @@ async def assert_placement_ok(
             continue  # 層內垂直格位沒交集（上下疊放），同一層不算重疊
         d_range = set(range(d.u_position, d.u_position + d.u_size))
         clash = sorted(want & d_range)
+        if clash and desk:
+            raise RackPlacementError(f"這個位置已經放了「{d.name}」；請往旁邊移，或改放另一層", code="rack_desk_overlap", name=d.name)
         if clash:
             us = ", ".join(f"U{u}" for u in clash)
             raise RackPlacementError(
@@ -502,6 +534,59 @@ async def assert_top_ok(session: AsyncSession, *, rack_id: uuid.UUID, face: str 
             raise RackPlacementError(f"機櫃頂端的這個位置已經放了「{d.name}」；請換一格", code="rack_top_overlap", name=d.name)
 
 
+def desk_row_name(kind: str | None, u: int | None) -> str | None:
+    """辦公桌的位置名稱（給 AI 工具的英文）；別的型態回 None（照列號說）。"""
+    return None if kind != "desk" or u is None else "desk top" if u >= DESK_LEVELS else "floor below the desk"
+
+
+def fit_kind(old_kind: str | None, values: dict[str, Any], sent: set[str]) -> dict[str, Any]:
+    """把「存檔後會是什麼樣子」（`values`）調成這個型態放得下的值，回要另外寫入的欄位。
+
+    `sent`＝這次明確送來的欄位：送來的不合就擋（RackPlacementError）；沒送來、只是換了型態而不再適用的
+    （層架的 350mm 層高、升降桌的 1200mm 桌高）清成 null，用新型態的預設。
+    """
+    kind = values.get("kind") or "rack"
+    out: dict[str, Any] = {}
+
+    def check(field: str, lo: int, hi: int, message: str, code: str) -> None:
+        v = values.get(field)
+        if v is None or lo <= v <= hi:
+            return
+        if field in sent or kind == old_kind:
+            raise RackPlacementError(message, code=code, low=lo, high=hi)
+        out[field] = None
+
+    if kind != "desk":
+        check("row_height_mm", 0, ROW_HEIGHT_MAX_MM, f"每層高度最多 {ROW_HEIGHT_MAX_MM}mm", "rack_row_height_max")
+        out.update({k: None for k in ("leg_type", "casters") if values.get(k) is not None})
+        return out
+    if values.get("u_height") != DESK_LEVELS:
+        if "u_height" in sent:
+            raise RackPlacementError("辦公桌固定兩個位置：桌下與桌面", code="rack_desk_levels")
+        out["u_height"] = DESK_LEVELS
+    lo, hi = DESK_HEIGHT_MM
+    check("row_height_mm", lo, hi, f"桌面高度要在 {lo} 到 {hi}mm 之間", "rack_desk_height_range")
+    lo, hi = DESK_WIDTH_MM
+    check("width_mm", lo, hi, f"辦公桌的寬度要在 {lo} 到 {hi}mm 之間", "rack_desk_width_range")
+    return out
+
+
+async def rescale_below_desk(session: AsyncSession, *, rack_id: uuid.UUID, old_mm: float, new_mm: float) -> None:
+    """桌子升降後，桌下裝置的高度（存成這一層的 60 分之幾）跟著換算，實際大小才不會變。
+
+    放滿整層的（60/60，沒有量過大小）不動。
+    """
+    if old_mm <= 0 or new_mm <= 0 or old_mm == new_mm:
+        return
+    k = old_mm / new_mm
+    for d in (await session.execute(select(Device).where(Device.rack_id == rack_id, Device.u_position == 1))).scalars():
+        at, span = d.rack_vslot or 0, d.rack_vslot_span or RACK_SLOTS
+        if span >= RACK_SLOTS:
+            continue
+        lo = min(round(at * k), RACK_SLOTS - 1)
+        d.rack_vslot, d.rack_vslot_span = lo, max(1, min(round((at + span) * k), RACK_SLOTS) - lo)
+
+
 async def assert_rack_height_ok(
     session: AsyncSession, *, rack_id: uuid.UUID, new_height: int,
 ) -> None:
@@ -534,6 +619,7 @@ async def assert_rack_height_ok(
 def level_render_px(
     kind: str | None, width_mm: int | None, row_height_mm: int | None,
     level_heights: list[int] | None, rows: int | None,
+    board_mm: int | float | None = None,
 ) -> tuple[float, list[float]]:
     """回 (寬 px, 每一層的高 px)。每層各自換算，所以高的層畫得高、矮的層畫得矮。
 
@@ -544,7 +630,7 @@ def level_render_px(
     px_w, _ = rack_render_size(kind, width_mm, row_height_mm, n)
     if n == 0:
         return px_w, []
-    mm = level_heights_mm(kind, row_height_mm, level_heights, n)
+    mm = level_heights_mm(kind, row_height_mm, level_heights, n, board_mm=board_mm)
     px = [m * v_px_per_mm(kind) for m in mm]
     total = sum(px)
     if total > _TOTAL_MAX_PX and not uses_rack_units(kind):

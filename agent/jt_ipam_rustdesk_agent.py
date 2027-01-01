@@ -81,7 +81,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
-AGENT_VERSION = "1.4.0"
+AGENT_VERSION = "1.4.2"
 SERVER = os.environ.get("JT_IPAM_URL", "").rstrip("/")
 KEY = os.environ.get("JT_IPAM_AGENT_KEY", "")
 INSECURE = os.environ.get("JT_IPAM_INSECURE", "") in ("1", "true", "yes")
@@ -176,11 +176,23 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
 
 
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib 轉址時會把代理金鑰的標頭一起帶過去，也會從 https 轉到 http：只跟同一台伺服器的轉址，或它把 http 換成 https。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        port = {"http": 80, "https": 443}
+        same = a.scheme == b.scheme and (a.port or port.get(a.scheme)) == (b.port or port.get(b.scheme))
+        if a.hostname != b.hostname or not (same or (a.scheme == "http" and b.scheme == "https")):
+            raise urllib.error.HTTPError(req.full_url, code, f"redirect to {b.scheme}://{b.netloc} refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _urlopen(req: urllib.request.Request, timeout: float):  # type: ignore[no-untyped-def]
     """連回伺服器的 HTTP(S) 都走這裡：釘選時在送出請求（與金鑰）之前比對公鑰。"""
     if PIN and SERVER.startswith("https"):
-        return urllib.request.build_opener(_PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout, context=_ctx())  # noqa: S310
+        return urllib.request.build_opener(_SafeRedirect, _PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
+    return urllib.request.build_opener(_SafeRedirect, urllib.request.HTTPSHandler(context=_ctx())).open(req, timeout=timeout)
 
 
 def _verify_signature(data: bytes, sig_b64: str) -> bool:
@@ -393,6 +405,14 @@ def _self_sha() -> str:
         return ""
 
 
+def _not_older(new: bytes) -> bool:
+    """Signed builds stay signed for ever: an older one is refused, so a server cannot undo an update."""
+    def key(v: str) -> list:
+        return [int(x) for x in re.findall(r"\d+", v)]
+    m = re.search(rb'^AGENT_VERSION = "([0-9.]+)"', new, re.M)
+    return m is not None and key(m[1].decode()) >= key(AGENT_VERSION)
+
+
 def _maybe_self_update(server_sha: str | None) -> None:
     """If the server's agent.py differs from this copy, update self and re-exec."""
     if not AUTO_UPDATE or not server_sha or server_sha == _self_sha():
@@ -407,6 +427,9 @@ def _maybe_self_update(server_sha: str | None) -> None:
         sig = _get_bytes(f"{API_BASE}/agent.py.sig").decode("ascii", "replace")
         if not _verify_signature(new, sig):
             print("[update] SIGNATURE CHECK FAILED; keeping the current agent", file=sys.stderr, flush=True)
+            return
+        if not _not_older(new):
+            print(f"[update] the server's agent is older than this one ({AGENT_VERSION}); keeping the current agent", flush=True)
             return
         tmp = AGENT_PATH + ".new"
         with open(tmp, "wb") as f:

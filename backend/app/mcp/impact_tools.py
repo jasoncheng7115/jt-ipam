@@ -119,13 +119,18 @@ async def impact_create_plan(session: AsyncSession, *, user: User, draft_token: 
     if not check_draft_token(draft_token, user.id, payload):
         return {"error": "impact_draft_invalid",
                 "message": "草稿憑證無效、過期，或內容跟草稿不一樣；請先呼叫 impact_prepare_scenario"}
+    # 一份草稿只建一個計畫：同一個憑證再送一次，回原來那一個
+    key = "draft:" + hashlib.sha256(draft_token.encode()).hexdigest()[:40]
     try:
-        plan, _created = await plans.create_plan(
+        plan, created = await plans.create_plan(
             session, user, title=title, scenario_type=scenario_type, target_type=target_type,
             target_id=uuid.UUID(target_id), parameters=parameters or {}, planned_start=None, planned_end=None,
-            idempotency_key=None, request_hash=None)
+            idempotency_key=key, request_hash=None)
     except ScenarioError as exc:
         return {"error": exc.code, "message": str(exc), "params": exc.params}
+    if not created:
+        return {"plan_id": str(plan.id), "title": plan.title, "lifecycle": plan.lifecycle,
+                "message": "這份草稿已經建立過計畫，沒有再建立一份。"}
     await append_audit(session, actor_user_id=str(user.id), actor_ip=None, actor_user_agent="mcp",
                        object_type="change_plan", object_id=str(plan.id), action="change_plan_create",
                        diff={"title": plan.title, "via": "mcp", "parameters": plan.parameters}, request_id=None)

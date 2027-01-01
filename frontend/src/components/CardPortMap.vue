@@ -6,7 +6,7 @@ import { NButton, NIcon, NSelect } from "naive-ui";
 import type { ExistingPort } from "@/api/deviceCards";
 import { LinkIcon } from "@/icons";
 
-const props = defineProps<{ rows: { no: number; default_name: string; media?: string | null }[]; value: Record<number, string | null>; existing: ExistingPort[]; hints?: ExistingPort[][]; disabled?: boolean }>();
+const props = defineProps<{ rows: { no: number; /** 這一孔印在板子上的名稱（沒給就顯示第幾孔） */ label?: string; default_name: string; media?: string | null }[]; value: Record<number, string | null>; existing: ExistingPort[]; hints?: ExistingPort[][]; disabled?: boolean }>();
 const emit = defineEmits<{ (e: "update:value", v: Record<number, string | null>): void }>();
 const { t } = useI18n();
 const NEW = "";
@@ -21,9 +21,9 @@ const useHint = (g: ExistingPort[]) => emit("update:value", Object.fromEntries(p
 </script>
 
 <template>
-  <div class="cpm" data-testid="card-port-map">
+  <div class="cpm" :class="{ named: rows.some((r) => r.label) }" data-testid="card-port-map">
     <div v-for="r in rows" :key="r.no" class="cpm-row">
-      <span class="cpm-no">{{ r.no }}</span>
+      <span class="cpm-no">{{ r.label ?? r.no }}</span>
       <n-select size="small" filterable :value="value[r.no] ?? NEW" :options="options[r.no]" :disabled="disabled" :data-testid="`card-port-${r.no}`" @update:value="(v: string) => set(r.no, v)" />
     </div>
     <div v-for="(g, i) in hints ?? []" :key="i" class="cpm-hint">
@@ -35,7 +35,8 @@ const useHint = (g: ExistingPort[]) => emit("update:value", Object.fromEntries(p
 <style scoped>
 .cpm { display: grid; gap: 6px; }
 .cpm-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: center; gap: 6px; }
-.cpm-no { text-align: right; opacity: 0.65; font-variant-numeric: tabular-nums; }
+.cpm.named .cpm-row { grid-template-columns: minmax(60px, 110px) minmax(0, 1fr); }
+.cpm-no { overflow-wrap: anywhere; text-align: right; opacity: 0.65; font-variant-numeric: tabular-nums; }
 .cpm-hint :deep(.n-button__content) { white-space: normal; text-align: left; }
 .cpm-hint :deep(.n-button) { height: auto; padding: 4px 8px; }
 </style>

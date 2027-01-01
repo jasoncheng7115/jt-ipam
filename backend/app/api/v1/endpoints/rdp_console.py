@@ -37,8 +37,8 @@ from app.api.v1.dependencies import CurrentUser
 from app.core.audit import append_audit
 from app.core.config import get_settings
 from app.core.console_guard import (
+    claim_ticket,
     console_target_blocked,
-    note_ticket,
     require_console_target,
     ticket_fields,
     watch_console,
@@ -224,7 +224,7 @@ async def list_connection_targets(
         r.sunshine_available = ip.id in targets.sunshine
         if ip.novnc_enabled and ip.id in targets.consoles:  # PVE 主控台：已啟用且對應到 PVE VM/CT（權限已在 kept 過濾）
             from app.services.pve_console import resolve_pve_target
-            tgt = await resolve_pve_target(session, ip)
+            tgt = await resolve_pve_target(session, ip, user=user)
             if tgt is not None:
                 r.novnc_available = True
                 from app.schemas.address import PveConsoleTarget
@@ -368,8 +368,7 @@ async def _redeem_ticket(ticket: str, address_id: uuid.UUID) -> tuple[uuid.UUID 
     if not ticket:
         return None, None
     raw = await take_once(_redis_client(), _ticket_key(ticket))
-    note_ticket(raw)
-    if not raw:
+    if not await claim_ticket(raw):
         return None, None
     try:
         data = json.loads(raw)

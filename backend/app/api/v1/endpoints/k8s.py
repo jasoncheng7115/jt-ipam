@@ -274,8 +274,8 @@ async def list_conflicts(cid: uuid.UUID, session: Annotated[AsyncSession, Depend
 
 
 @ip_router.get("/by-ip/{ip_id}", dependencies=[Depends(require_object_perm("ip", "read", path_param="ip_id"))])
-async def by_ip(ip_id: uuid.UUID, _user: CurrentUser,
+async def by_ip(ip_id: uuid.UUID, user: CurrentUser,
                 session: Annotated[AsyncSession, Depends(get_session)]) -> dict[str, Any]:
     """這筆 IP 在 Kubernetes 裡是什麼：哪個叢集的節點、哪個 Service／Pod 在用、哪些網域名稱指向它，
     或落在哪個叢集可直接路由的 Pod 網段裡（掃描看到的可能是某個 Pod）。"""
-    return await svc.by_ip(session, ip_id)
+    return await svc.by_ip(session, ip_id, user=user)

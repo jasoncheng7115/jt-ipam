@@ -16,6 +16,12 @@ EnvironmentFile=/etc/jt-ipam/backend.env
 # Optional data: a failed update is logged and leaves the installed library untouched.
 ExecStart=/opt/jt-ipam/backend/.venv/bin/python -m app.cli.device_library update
 TimeoutStartSec=30min
+# Runs code from /opt/jt-ipam as the service account: may only write its own data, not the program
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=-/var/lib/jt-ipam -/var/log/jt-ipam
 Restart=on-failure
 RestartSec=1h
 StandardOutput=journal

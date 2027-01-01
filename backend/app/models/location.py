@@ -59,11 +59,16 @@ class Rack(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     # 表面顏色（角鋼的黑／白／鍍鋅、KALLAX 的白／黑棕／橡木紋…）。null＝該型態的預設色。
     finish: Mapped[str | None] = mapped_column(String(16))
+    # 辦公桌的桌腳：fixed＝固定腳、adjustable＝升降桌。null＝固定腳；其他型態不用。
+    leg_type: Mapped[str | None] = mapped_column(String(16))
+    # 辦公桌有沒有輪子。null＝沒有；其他型態不用。
+    casters: Mapped[bool | None] = mapped_column(Boolean)
     # 實體尺寸（mm）：機房平面圖用來把機櫃方框依真實腳印按比例呈現；立面圖也用它決定
     # 要畫多寬（非標準寬度的層架才畫得對）。null = 依 kind 取預設。
     width_mm: Mapped[int | None] = mapped_column(Integer)
     # 每一列的高度（mm）：標準機櫃 1U = 44.45mm；層架一層可能 300~400mm。
     # 立面圖用它決定列高，否則三層架會被畫成三條細線。null = 依 kind 取預設。
+    # 辦公桌（desk）存的是桌面離地高度：升降桌改的就是它。
     row_height_mm: Mapped[int | None] = mapped_column(Integer)
     # 逐層高度（mm），由第 1 層起算。層架的層板一層一層各自可調（IVAR、鍍鉻層架都是），
     # 所以存成陣列；null 或長度對不上就用 row_height_mm 補滿 —— 既有資料畫出來不變。

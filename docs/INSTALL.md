@@ -678,6 +678,11 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 # already pulled, skip git pull:  sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
+> **Sites with a restricted network**: an upgrade needs outgoing HTTPS to `github.com`, `pypi.org` and `files.pythonhosted.org`. The packages of
+> the web UI come from `registry.npmjs.org`; without access to it, the prebuilt files of the same version from
+> `release-assets.githubusercontent.com` are used, or a file at hand given with `--frontend-tarball`. Behind a proxy, run
+> `sudo HTTPS_PROXY=http://<proxy>:<port> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade`.
+
 The equivalent manual steps (run individually if needed):
 
 ```bash

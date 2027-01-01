@@ -9,13 +9,16 @@ OWASP A04 / A07：
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import secrets
 import uuid
 from datetime import UTC, datetime
 
 import pyotp
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import or_, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_object_session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.security import decrypt_secret, encrypt_secret
 from app.models.user import User
@@ -101,8 +104,29 @@ async def verify_code(user: User, code: str) -> bool:
         return False
     if user.totp_last_step is not None and step <= user.totp_last_step:
         return False
-    user.totp_last_step = step
+    session = async_object_session(user)
+    if session is not None:
+        # 條件更新：同一組驗證碼同時送兩次，只有一個請求改得到（另一個等到鎖放開後條件已不成立）
+        res = await session.execute(update(User).where(
+            User.id == user.id, or_(User.totp_last_step.is_(None), User.totp_last_step < step),
+        ).values(totp_last_step=step).execution_options(synchronize_session=False))
+        if not res.rowcount:
+            return False
+        set_committed_value(user, "totp_last_step", step)
+    else:
+        user.totp_last_step = step
     return True
+
+
+def challenge_stamp(user: User) -> str:
+    """挑戰發出當下的帳號狀態（密碼、TOTP、強制登出時間）。任何一項變了，還沒用的挑戰就作廢 ——
+    以前重設密碼或強制登出之後，先前發出的挑戰在 5～10 分鐘內仍然能換到新的工作階段。"""
+    from app.core.config import get_settings
+
+    cutoff = user.tokens_valid_after
+    state = f"{user.id}|{user.password_hash or ''}|{(user.totp_secret_enc or b'').hex()}|{cutoff.timestamp() if cutoff else ''}"
+    return hmac.new(get_settings().secret_key.get_secret_value().encode(), f"mfa-challenge|{state}".encode(),
+                    hashlib.sha256).hexdigest()[:32]
 
 
 def issue_mfa_challenge(user: User, *, purpose: str = "mfa_challenge", method: str = "local") -> str:
@@ -116,6 +140,6 @@ def issue_mfa_challenge(user: User, *, purpose: str = "mfa_challenge", method: s
 
     return create_access_token(
         subject=str(user.id),
-        extra_claims={"type": purpose, "method": method, "jti": secrets.token_urlsafe(8)},
+        extra_claims={"type": purpose, "method": method, "st": challenge_stamp(user), "jti": secrets.token_urlsafe(8)},
         expires_in_minutes=10 if purpose == "mfa_setup" else 5,
     )

@@ -29,15 +29,17 @@ export function useIpOptions(pageSize = 200, debounceMs = 250) {
   }
 
   /** 依關鍵字向後端要一批（空字串＝要第一批，開下拉時用）。 */
+  let round = 0;
   async function search(q?: string) {
+    const mine = ++round;                              // 較早的查詢可能比較晚回來：只收最後一次的
     loading.value = true;
     try {
       const res = await listAddresses({ page: 1, pageSize, q: q || undefined });
-      options.value = remember(res.items as never);
+      if (mine === round) options.value = remember(res.items as never);
     } catch {
-      options.value = [];
+      if (mine === round) options.value = [];
     } finally {
-      loading.value = false;
+      if (mine === round) loading.value = false;
     }
   }
 
@@ -53,14 +55,14 @@ export function useIpOptions(pageSize = 200, debounceMs = 250) {
    * 少了這一步，選中的那筆若不在第一批結果內，畫面上會是空白或 UUID。
    */
   async function ensure(id?: string | null) {
-    if (!id || labels.has(id)) return;
+    if (!id || options.value.some((o) => o.value === id)) return;
+    const known = labels.get(id);                      // 看過、但選項重新載入後不在裡面：不必再問一次
+    if (known) { options.value = [{ label: known, value: id }, ...options.value]; return; }
     try {
       const a = await getAddress(id);
       const l = label(String(a.ip), a.hostname);
       labels.set(id, l);
-      if (!options.value.some((o) => o.value === id)) {
-        options.value = [{ label: l, value: id }, ...options.value];
-      }
+      if (!options.value.some((o) => o.value === id)) options.value = [{ label: l, value: id }, ...options.value];
     } catch { /* 那筆被刪掉了就算了，下拉會顯示空白而不是壞掉 */ }
   }
 

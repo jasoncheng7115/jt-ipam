@@ -28,6 +28,7 @@ FreeRDP 沒有可用的 Python 繫結，所以用它的 X11 用戶端：開一�
 from __future__ import annotations
 
 import asyncio
+import atexit
 import contextlib
 import fcntl
 import functools
@@ -37,8 +38,11 @@ import re
 import secrets
 import shutil
 import signal
+import socket
+import struct
 import subprocess
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -137,6 +141,37 @@ _CAPTURE_FPS = 15              # 交給 ffmpeg 的取樣率；畫面沒變時我
 _XVFB_READY_TIMEOUT = 10.0
 #: 顯示編號的搜尋範圍。避開低位號碼（那些可能是真的桌面工作階段）。
 _DISPLAY_MIN, _DISPLAY_MAX = 100, 400
+
+_xauth_lock = threading.Lock()
+_xauth_file: str | None = None
+
+
+def _xauthority() -> str:
+    """這個後端程序專用的 X 授權檔（MIT-MAGIC-COOKIE-1），第一次用到時建立。
+
+    `-nolisten tcp` 只擋網路：同一台主機上的其他帳號仍連得到 X 的本機 socket（抽象 socket 連 PrivateTmp 都隔不開），
+    沒有授權檔就能看到、操作別人的遠端桌面。Xvfb 與每個連它的程式都用同一個檔；編號留空＝適用所有顯示。"""
+    global _xauth_file
+    with _xauth_lock:
+        if _xauth_file is None:
+            fd, path = tempfile.mkstemp(prefix="jtipam-xauth-")      # mkstemp：只有自己讀得到
+            cookie = secrets.token_bytes(16)
+            fields = (socket.gethostname().encode(), b"", b"MIT-MAGIC-COOKIE-1", cookie)
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(struct.pack(">H", 256) + b"".join(struct.pack(">H", len(x)) + x for x in fields))   # 256＝本機
+            atexit.register(_drop_xauthority, path)
+            os.environ["XAUTHORITY"] = path        # python-xlib 只從環境變數讀
+            _xauth_file = path
+        return _xauth_file
+
+
+def _drop_xauthority(path: str) -> None:
+    with contextlib.suppress(OSError):
+        os.unlink(path)
+
+
+def _x_env(display: str | None) -> dict[str, str]:
+    return dict(os.environ, DISPLAY=display or "", XAUTHORITY=_xauthority())
 #: X 的顯示鎖檔前綴。路徑由 X 協定決定，不是我們挑的暫存位置。
 _X11_LOCK_PREFIX = "/tmp/.X"  # noqa: S108
 #: X 伺服器 unix socket 的目錄。這個路徑是 X 協定寫死的，不是我們選的暫存檔位置，
@@ -503,7 +538,7 @@ class _InputMixin:
             raise FreeRdpError("這台沒有安裝 xclip，FreeRDP 引擎無法轉送剪貼簿")
         proc = await asyncio.create_subprocess_exec(
             "xclip", "-selection", "clipboard",
-            env=dict(os.environ, DISPLAY=self._display or ""),
+            env=_x_env(self._display),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
         )
@@ -616,7 +651,7 @@ class FreeRdpConnection(_InputMixin):
         self._xvfb = await asyncio.create_subprocess_exec(
             "Xvfb", f":{num}",
             "-screen", "0", f"{self._width}x{self._height}x24",
-            "-nolisten", "tcp", "-noreset",
+            "-nolisten", "tcp", "-noreset", "-auth", await asyncio.to_thread(_xauthority),
             stdout=asyncio.subprocess.DEVNULL, stderr=self._xvfb_err,
         )
         sock = os.path.join(_X11_SOCKET_DIR, f"X{num}")
@@ -701,7 +736,7 @@ class FreeRdpConnection(_InputMixin):
         # 給它一個這條連線專用的臨時家目錄，就不必管服務的 HOME 是什麼、可不可寫；
         # 順便讓 known_hosts 隨 session 消滅（我們本來就用 /cert:ignore，不靠它釘憑證）。
         self._home = tempfile.mkdtemp(prefix="jtipam-rdp-")
-        env = dict(os.environ, DISPLAY=self._display or "", HOME=self._home)
+        env = dict(_x_env(self._display), HOME=self._home)
         self._rdp = await asyncio.create_subprocess_exec(
             *args, env=env,
             stdin=asyncio.subprocess.PIPE,

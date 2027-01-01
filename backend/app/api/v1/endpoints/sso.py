@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 from typing import Annotated, Any
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, Response
@@ -27,7 +28,7 @@ from app.core.audit import append_audit
 from app.core.config import get_settings
 from app.core.db import get_session
 from app.core.security import create_access_token, decode_access_token
-from app.core.ui_error import detail_of
+from app.core.ui_error import detail_of, ui_detail
 from app.services import oidc as oidc_service
 from app.services import saml as saml_service
 from app.services.system_config import (
@@ -78,12 +79,14 @@ async def _sso_finish(session: AsyncSession, user: Any, request: Request, *, met
     帶回的是短期的 MFA 挑戰（`#mfa_token=…`），通過驗證才發工作階段。"""
     from app.api.v1.endpoints.auth import begin_second_step
     from app.services import sessions
+    from app.services.auth import clear_failures
 
     second = await begin_second_step(session, user, method=method)
     if second is not None:
         await session.commit()
         setup = "1" if second.mfa_setup_required else "0"
         return RedirectResponse(f"{login_url}#mfa_token={second.mfa_token}&mfa_setup={setup}", status_code=302)
+    clear_failures(user)          # 還有第二步的等第二步通過才清
     issued = await sessions.create_session(session, user, request, method=method, mfa=False)
     await session.commit()
     resp = RedirectResponse(f"{login_url}#sso=1", status_code=302)
@@ -134,6 +137,7 @@ async def put_oidc_config_endpoint(
         diff={"oidc": {k: v for k, v in data.items() if k != "client_secret"}},
         request_id=getattr(request.state, "request_id", None),
     )
+    await session.commit()
     cfg = await get_oidc_config(session)
     return OidcConfigOut(
         enabled=cfg.enabled, issuer=cfg.issuer, client_id=cfg.client_id,
@@ -230,6 +234,7 @@ async def put_saml_config_endpoint(
                        if k not in ("sp_private_key", "idp_metadata_xml", "sp_x509_cert")}},
         request_id=getattr(request.state, "request_id", None),
     )
+    await session.commit()
     return _saml_out(await get_saml_config(session))
 
 
@@ -382,20 +387,26 @@ async def oidc_test(
 # ─────────────────── SAML 2.0 ───────────────────
 
 
-def _saml_state_token(relay_state: str) -> str:
-    """relay state 包成 short-lived JWT；A07：防 IdP-initiated 攻擊串接。"""
+async def _first_use(key: str) -> bool:
+    """第一次看到才回 True（一份 SAML 回應只能登入一次）。保留時間比 Cookie 與回應的有效期長。"""
+    from app.core.rate_limit import _redis_client
+    return bool(await _redis_client().set(key, b"1", nx=True, ex=3600))
+
+
+def _saml_state_token(relay_state: str, request_id: str) -> str:
+    """要回到哪一頁＋這次請求的編號，包成短期 JWT 放在這個瀏覽器的 Cookie。"""
     return create_access_token(
         subject="saml-flow",
-        extra_claims={"relay_state": relay_state, "type": "saml_flow"},
+        extra_claims={"relay_state": relay_state, "rid": request_id, "type": "saml_flow"},
         expires_in_minutes=10,
     )
 
 
-def _decode_saml_state(token: str) -> str:
+def _decode_saml_state(token: str) -> tuple[str, str]:
     payload = decode_access_token(token)
     if payload.get("type") != "saml_flow":
         raise ValueError("not a saml flow token")
-    return payload.get("relay_state") or "/"
+    return payload.get("relay_state") or "/", str(payload.get("rid") or "")
 
 
 @router.get("/saml/metadata")
@@ -420,8 +431,12 @@ async def saml_login(
     request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],
     return_to: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
+    canonical: bool = False,
 ) -> Any:
-    """SP-initiated：建 AuthnRequest → 重導 IdP。"""
+    """SP-initiated：建 AuthnRequest → 重導 IdP。
+
+    從別名或 IP 開的網頁，先轉到 ACS 用的那個主機名稱再開始：流程的 Cookie 只屬於發起登入的主機，回應卻是送到 ACS 的主機。
+    `canonical`：已經轉過一次（代理改寫了 Host 的站台不會一直轉）。"""
     settings = get_settings()
     cfg = await get_saml_config(session)
     if not cfg.enabled:
@@ -432,21 +447,27 @@ async def saml_login(
     if return_to and return_to.startswith("/") and not return_to.startswith("//"):
         safe_return_to = return_to
 
+    acs = urlsplit(saml_service.acs_url(cfg))
+    if not canonical and acs.hostname and acs.hostname != (request.url.hostname or "").lower():
+        query = urlencode({"return_to": safe_return_to, "canonical": "true"})
+        return RedirectResponse(f"{acs.scheme}://{acs.netloc}/api/v1/auth/saml/login?{query}", status_code=302)
+
     try:
-        url = await saml_service.build_auth_url(request, cfg, return_to=safe_return_to)
+        url, request_id = await saml_service.build_auth_url(request, cfg, return_to=safe_return_to)
     except saml_service.SAMLNotConfigured as exc:
         raise HTTPException(503, detail=detail_of(exc, "saml_not_configured")) from exc
     except saml_service.SAMLError as exc:
         raise HTTPException(502, detail=detail_of(exc, "saml_error")) from exc
 
-    flow = _saml_state_token(safe_return_to)
+    flow = _saml_state_token(safe_return_to, request_id)
     resp = RedirectResponse(url, status_code=302)
     resp.set_cookie(
         "jt_saml_flow", flow,
         max_age=600,
         secure=settings.session_cookie_secure,
         httponly=True,
-        samesite=settings.session_cookie_samesite,
+        # 身分提供者是用跨站的 POST 送回來，Lax／Strict 的 Cookie 不會跟著來
+        samesite="none" if settings.session_cookie_secure else settings.session_cookie_samesite,
     )
     return resp
 
@@ -458,7 +479,10 @@ async def saml_acs(
     SAMLResponse: Annotated[str, Form(min_length=4, max_length=200_000)],
     RelayState: Annotated[str | None, Form(max_length=512)] = None,
 ) -> Any:
-    """AssertionConsumerService — 收 IdP 回的 SAMLResponse。"""
+    """AssertionConsumerService — 收 IdP 回的 SAMLResponse。
+
+    只接受「這個瀏覽器自己發起的登入」的回應：回應的 InResponseTo 要等於 Cookie 裡的請求編號，而且一份回應只能用一次。
+    從身分提供者的入口網站點進來的（沒有對應的請求）不直接登入，轉去發起一次正常的登入；那邊已經登入過，使用者不會多一步。"""
     settings = get_settings()
     cfg = await get_saml_config(session)
     if not cfg.enabled:
@@ -468,10 +492,28 @@ async def saml_acs(
     if RelayState:
         post_data["RelayState"] = RelayState
 
+    return_to, request_id = "/", ""
+    flow_token = request.cookies.get("jt_saml_flow")
+    if flow_token:
+        try:
+            return_to, request_id = _decode_saml_state(flow_token)
+        except Exception:
+            return_to, request_id = "/", ""
+
     try:
-        claims = await saml_service.process_acs(request, cfg, post_data)
+        claims = await saml_service.process_acs(request, cfg, post_data, request_id=request_id or None)
     except saml_service.SAMLError as exc:
         raise HTTPException(401, detail=detail_of(exc, "saml_error")) from exc
+    answered = claims.get("in_response_to")
+    if not answered and not request_id:
+        return RedirectResponse("login", status_code=303)
+    if not answered or answered != request_id:
+        raise HTTPException(401, detail=ui_detail(
+            "saml_flow_mismatch", "這份 SAML 回應不是這個瀏覽器發起的登入，請回登入頁重新登入"))
+    # 一次登入請求、一份斷言都只能用一次
+    used = [await _first_use(f"saml:{k}:{v}") for k, v in (("request", answered), ("assertion", claims.get("assertion_id"))) if v]
+    if not all(used):
+        raise HTTPException(401, detail=ui_detail("saml_replayed", "這份 SAML 回應已經用過，請回登入頁重新登入"))
 
     try:
         user = await saml_service.upsert_user_from_saml(
@@ -495,15 +537,6 @@ async def saml_acs(
         request_id=getattr(request.state, "request_id", None),
     )
     await session.commit()
-
-    # 驗 RelayState（同 OIDC：透過 cookie 驗一次）
-    return_to = "/"
-    flow_token = request.cookies.get("jt_saml_flow")
-    if flow_token:
-        try:
-            return_to = _decode_saml_state(flow_token) or "/"
-        except Exception:
-            return_to = "/"
 
     target = settings.app_public_url
     resp = await _sso_finish(session, user, request, method="saml",

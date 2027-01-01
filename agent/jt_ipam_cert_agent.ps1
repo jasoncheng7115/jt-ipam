@@ -76,7 +76,7 @@ param(
     [switch] $Help
 )
 
-$AGENT_VERSION = "1.3.0"
+$AGENT_VERSION = "1.3.2"
 
 # Public key (RSA) that signs this script: self-update only installs a copy whose signature verifies, so
 # neither a fake server nor a compromised one can push a script that runs as SYSTEM.
@@ -294,6 +294,14 @@ try {
 
 # ------------------- HTTP -------------------
 
+# A redirect would carry the agent key to wherever it points, over plain http as well: with an https server none is followed.
+$NO_REDIRECT = @{}
+if ($SERVER -like "https:*") { $NO_REDIRECT = @{ MaximumRedirection = 0 } }
+function Assert-NotRedirected {
+    param($Response, [string] $Url)
+    if ([int]$Response.StatusCode -ge 300) { throw "$Url answered with a redirect; set SERVER to the address it points to" }
+}
+
 function Invoke-Jt {
     <# Returns the raw response body as a byte[]. Used for both text and binary parts so the
        PKCS#12 blob never has to touch the disk. #>
@@ -301,7 +309,8 @@ function Invoke-Jt {
     $headers = @{ "X-Agent-Key" = $AGENT_KEY; "X-Agent-Version" = "$AGENT_VERSION-win"; "X-Agent-Tls" = $TLS_MODE }
     foreach ($k in $ExtraHeaders.Keys) { $headers[$k] = $ExtraHeaders[$k] }
     Write-Dbg "GET $Url"
-    $r = Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 30
+    $r = Invoke-WebRequest -Uri $Url -Headers $headers -UseBasicParsing -TimeoutSec 30 @NO_REDIRECT
+    Assert-NotRedirected $r $Url
     return $r.RawContentStream.ToArray()
 }
 
@@ -538,9 +547,10 @@ function Send-Report {
     $body = ($script:ReportLines -join "`n") + "`n"
     try {
         $headers = @{ "X-Agent-Key" = $AGENT_KEY; "X-Agent-Version" = "$AGENT_VERSION-win"; "X-Agent-Tls" = $TLS_MODE }
-        $null = Invoke-WebRequest -Uri "$API/report" -Method Post -Headers $headers `
+        $r = Invoke-WebRequest -Uri "$API/report" -Method Post -Headers $headers `
             -ContentType "text/plain" -Body ([Text.Encoding]::UTF8.GetBytes($body)) `
-            -UseBasicParsing -TimeoutSec 30
+            -UseBasicParsing -TimeoutSec 30 @NO_REDIRECT
+        Assert-NotRedirected $r "$API/report"
     } catch {
         Write-Log "report failed (does not affect deployment): $($_.Exception.Message)"
     }
@@ -875,14 +885,34 @@ function Invoke-DeployStore {
     return $true
 }
 
+function New-PrivateFileStream {
+    <# A new file that only SYSTEM and Administrators can read from the moment it exists. #>
+    param([string] $Path)
+    $acl = New-Object Security.AccessControl.FileSecurity
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($sid in @("S-1-5-18", "S-1-5-32-544")) {   # SYSTEM, Administrators
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule(
+            (New-Object Security.Principal.SecurityIdentifier $sid), "FullControl", "Allow")))
+    }
+    $mode = [IO.FileMode]::CreateNew; $rights = [Security.AccessControl.FileSystemRights]::Write
+    $share = [IO.FileShare]::None; $opt = [IO.FileOptions]::None
+    if ($PSVersionTable.PSVersion.Major -lt 6) { return [IO.FileStream]::new($Path, $mode, $rights, $share, 4096, $opt, $acl) }
+    return [IO.FileSystemAclExtensions]::Create([IO.FileInfo]::new($Path), $mode, $rights, $share, 4096, $opt, $acl)
+}
+
 function Write-JtFile {
     <# Write via a temp file in the same directory and then move it into place, so a reader
-       never sees a half-written certificate. #>
-    param([string] $Path, [byte[]] $Content)
+       never sees a half-written certificate. -Private: only SYSTEM and Administrators can read it. #>
+    param([string] $Path, [byte[]] $Content, [switch] $Private)
     $dir = Split-Path -Parent $Path
     if ($dir -and -not (Test-Path -LiteralPath $dir)) { $null = New-Item -ItemType Directory -Path $dir -Force }
     $tmp = "$Path.new"
-    [IO.File]::WriteAllBytes($tmp, $Content)
+    if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    # CreateNew fails when something else has taken the name, and nobody can open, delete or replace the file while it is
+    # held here. A private file gets its permissions in the same step, before anything is in it.
+    if ($Private) { $stream = New-PrivateFileStream -Path $tmp }
+    else { $stream = New-Object IO.FileStream($tmp, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None) }
+    try { $stream.Write($Content, 0, $Content.Length) } finally { $stream.Dispose() }
     Move-Item -LiteralPath $tmp -Destination $Path -Force
 }
 
@@ -901,7 +931,7 @@ function Set-PrivateFileAcl {
                 (New-Object Security.Principal.SecurityIdentifier $sid), "FullControl", "Allow")))
         }
         Set-Acl -LiteralPath $Path -AclObject $acl
-    } catch { Write-Log "warning: could not tighten permissions on $Path : $($_.Exception.Message)" }
+    } catch { throw "could not restrict the permissions of $Path : $($_.Exception.Message)" }
 }
 
 function Invoke-DeployFiles {
@@ -915,8 +945,7 @@ function Invoke-DeployFiles {
         if (-not $path) { continue }
         if ($DryRun) { $written += "$path ($($map[$field]))"; continue }
         $data = Invoke-Jt -Url "$API/bundle/raw?cert=$([Uri]::EscapeDataString($Cert))&part=$($map[$field])"
-        Write-JtFile -Path $path -Content $data
-        if ($secret -contains $field) { Set-PrivateFileAcl -Path $path }
+        Write-JtFile -Path $path -Content $data -Private:($secret -contains $field)
         $written += $path
     }
 
@@ -929,8 +958,7 @@ function Invoke-DeployFiles {
             $headers = @{}
             if ($pw) { $headers["X-Pfx-Password"] = $pw }
             $data = Invoke-Jt -Url "$API/bundle/raw?cert=$([Uri]::EscapeDataString($Cert))&part=pkcs12" -ExtraHeaders $headers
-            Write-JtFile -Path $pfxPath -Content $data
-            Set-PrivateFileAcl -Path $pfxPath
+            Write-JtFile -Path $pfxPath -Content $data -Private
             $written += $pfxPath
         }
     }
@@ -1003,6 +1031,13 @@ function Invoke-SelfUpdate {
         $sig = Invoke-JtText -Url "$API/agent.ps1.sig"
         if (-not (Test-JtSignature -Bytes $bytes -SignatureB64 $sig)) {
             Write-Log "[update] SIGNATURE CHECK FAILED - the downloaded agent is not signed by jt-ipam; not installing it"
+            Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+            return
+        }
+        # Signed builds stay signed for ever: an older one is refused, so a server cannot undo an update.
+        $m = [regex]::Match([Text.Encoding]::UTF8.GetString($bytes), '(?m)^\$AGENT_VERSION = "([0-9.]+)"')
+        if (-not $m.Success -or ([version] $m.Groups[1].Value) -lt ([version] $AGENT_VERSION)) {
+            Write-Log "[update] the server's agent is older than this one ($AGENT_VERSION); keeping the current agent"
             Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
             return
         }

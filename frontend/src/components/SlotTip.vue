@@ -10,7 +10,7 @@ const { t } = useI18n();
 const fit = ref<CardFit | null>(null), failed = ref(false);
 watch(() => props.bay, async (b) => {
   fit.value = null; failed.value = false;
-  if (!b || b.card || b.covered_by) return;
+  if (!b || b.card || b.covered_by || b.kind === "mb") return;
   try { const r = await cardsThatFit(b.kind, b.height, b.room); if (props.bay === b) fit.value = r; }
   catch { if (props.bay === b) failed.value = true; }
 }, { immediate: true });
@@ -27,6 +27,7 @@ watch(() => props.bay, async (b) => {
         <div v-for="p in bay.card.ports" :key="p.id" class="st-row"><span>{{ p.name }}</span><span class="st-dim">{{ p.cables.map((c) => c.far && `→ ${c.far}`).filter(Boolean).join(" ") }}</span></div>
       </template>
       <div v-else-if="bay.covered_by" class="st-dim" data-testid="slot-tip-covered">{{ t("cards.covered", { card: bay.covered_by }) }}</div>
+      <div v-else-if="bay.kind === 'mb'" class="st-dim">{{ t(admin ? "cards.board_tip_admin" : "cards.empty") }}</div>
       <template v-else>
         <div v-if="fit" class="st-dim" data-testid="slot-tip-total">{{ t(isDriveBay(bay.kind) ? "cards.fit_total_drives" : "cards.fit_total", { n: fit.total }) }}</div>
         <n-spin v-else-if="!failed" size="small" />

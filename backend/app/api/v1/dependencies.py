@@ -16,7 +16,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.api_scope import enforce_method_scope
+from app.core.api_scope import enforce_method_scope, forbid_readonly_reveal
 from app.core.db import get_session
 from app.core.security import hash_api_token
 from app.models.user import APIToken, User
@@ -209,6 +209,13 @@ async def firewall_data_scope(
     if await svc.firewall_scope(session, user) == set():
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No visible firewalls")
     return await svc.firewall_data_scope(session, user)
+
+
+
+
+async def no_readonly_reveal(request: Request, _user: CurrentUser) -> None:
+    """給「顯示金鑰」的 GET 端點：登入後再看這次用的是不是唯讀權杖。"""
+    forbid_readonly_reveal(request)
 
 
 FirewallDataScope = Annotated[set[uuid.UUID] | None, Depends(firewall_data_scope)]

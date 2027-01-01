@@ -177,3 +177,25 @@ def test_doctor_warns_about_unencrypted_backups() -> None:
     assert backup_encryption_check_from(False, None).status == "warn"
     assert backup_encryption_check_from(True, "status=ok\nencrypted=0\n").status == "warn"
     assert backup_encryption_check_from(True, "status=ok\nencrypted=1\n").status == "ok"
+
+
+def test_stream_gives_the_same_format_as_a_directory(tmp_path) -> None:
+    """備份腳本走串流（加密的那一段不必是 root）；解得開、內容一樣，空的輸入要失敗。"""
+    import io
+    import tarfile
+
+    from app.services import backup_crypt as bc
+    src = tmp_path / "2026-10-09"
+    src.mkdir()
+    (src / "a.dump").write_bytes(b"x" * 3_000_000)
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as t:
+        t.add(src, arcname=src.name)
+    buf.seek(0)
+    out = tmp_path / "s.jtbak"
+    with open(out, "wb") as f:
+        bc.encrypt_stream(buf, f, src.name, "a-long-passphrase")
+    assert bc.decrypt_file(out, tmp_path / "r", "a-long-passphrase")["name"] == src.name
+    assert (tmp_path / "r" / src.name / "a.dump").read_bytes() == b"x" * 3_000_000
+    with pytest.raises(bc.BackupCryptError):
+        bc.encrypt_stream(io.BytesIO(), io.BytesIO(), "n", "a-long-passphrase")

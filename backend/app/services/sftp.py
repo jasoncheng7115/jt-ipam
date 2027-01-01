@@ -288,6 +288,8 @@ class UploadTarget:
     tmp_path: str
     replaces: bool                  # 正式檔名目前已有檔案（覆蓋）
     mode: int | None = None         # 被覆蓋的檔案原本的權限，換名前套到新檔上
+    uid: int | None = None          # 原本的擁有者與群組（伺服器有回報時）
+    gid: int | None = None
 
 
 def _split(path: str) -> tuple[str, str]:
@@ -326,22 +328,70 @@ async def begin_upload(sftp: Any, path: str, *, on_conflict: str | None) -> Uplo
     d, n = _split(final)
     tmp = f"{d.rstrip('/')}/.{n}{UPLOAD_TMP_MARK}{uuid.uuid4().hex[:8]}"
     mode = (getattr(st, "permissions", None) & 0o7777) if st is not None and getattr(st, "permissions", None) else None
-    return UploadTarget(final_path=final, tmp_path=tmp, replaces=st is not None, mode=mode)
+    return UploadTarget(final_path=final, tmp_path=tmp, replaces=st is not None, mode=mode,
+                        uid=getattr(st, "uid", None), gid=getattr(st, "gid", None))
+
+
+async def open_upload(sftp: Any, t: UploadTarget) -> Any:
+    """建立暫存檔。覆蓋既有檔案時只有自己讀得到，寫完才套回原本的權限（不然傳輸途中別人讀得到私人檔案的新內容）；
+    新檔案照伺服器的預設權限。"""
+    attrs = asyncssh.SFTPAttrs(permissions=0o600) if t.replaces else asyncssh.SFTPAttrs()
+    return await sftp.open(t.tmp_path, "xb", attrs)
 
 
 async def finish_upload(sftp: Any, t: UploadTarget) -> None:
     """暫存檔換成正式檔名。覆蓋時先套原本的權限，再用 posix-rename（一步取代，原檔不會有不見的空窗）；
-    伺服器不支援時退回「刪原檔再換名」。"""
-    if t.mode is not None:
-        with contextlib.suppress(asyncssh.SFTPError):
-            await sftp.chmod(t.tmp_path, t.mode)
-    if t.replaces:
-        try:
-            await sftp.posix_rename(t.tmp_path, t.final_path)
+    伺服器不支援時退回「刪原檔再換名」。權限設不上去、而且會比原本寬鬆時不取代。
+    原檔還在的時候失敗就把暫存檔刪掉；已經刪了原檔才失敗的，暫存檔是唯一一份，留著。"""
+    try:
+        if await _replace(sftp, t):
             return
-        except (asyncssh.SFTPOpUnsupported, asyncssh.SFTPBadMessage):
-            await sftp.remove(t.final_path)
+    except BaseException:
+        await abort_upload(sftp, t)
+        raise
+    if t.replaces:
+        await sftp.remove(t.final_path)          # 從這裡開始暫存檔可能是唯一一份：失敗也不刪
     await sftp.rename(t.tmp_path, t.final_path)
+
+
+async def _keep_group(sftp: Any, t: UploadTarget) -> None:
+    """取代的是新建的檔案，群組是這個帳號的：同樣的 0640 會變成另一群人讀得到。先設回原本的擁有者與群組；
+    至少群組要對，做不到而群組權限又比「其他人」多時不取代。"""
+    now = await sftp.stat(t.tmp_path)
+    uid, gid = getattr(now, "uid", None), getattr(now, "gid", None)
+    if gid is None or (gid == t.gid and uid == t.uid):
+        return
+    for owner in dict.fromkeys((t.uid, uid)):            # 不是 root 就改不了擁有者，但可以換成自己所屬的群組
+        if owner is None:
+            continue
+        with contextlib.suppress(asyncssh.SFTPError):
+            await sftp.chown(t.tmp_path, owner, t.gid)
+            break
+    if gid != t.gid:
+        gid = getattr(await sftp.stat(t.tmp_path), "gid", None)
+    mode = t.mode or 0
+    if gid != t.gid and (mode >> 3) & 0o7 & ~(mode & 0o7):
+        raise SftpError("原本的群組設不回去，原本的檔案沒有動", code="sftp_mode_failed", path=t.final_path,
+                        reason=f"cannot keep group {t.gid}")
+
+
+async def _replace(sftp: Any, t: UploadTarget) -> bool:
+    """套回權限並一步取代；回 False＝還要呼叫端自己換名（新檔案，或伺服器不支援一步取代）。"""
+    if t.mode is not None and t.gid is not None:
+        await _keep_group(sftp, t)
+    if t.mode is not None:
+        try:
+            await sftp.chmod(t.tmp_path, t.mode)
+        except asyncssh.SFTPError as exc:
+            now = getattr(await sftp.stat(t.tmp_path), "permissions", None)
+            if now is None or (now & 0o777) & ~t.mode:
+                raise SftpError(f"設不了檔案權限，原本的檔案沒有動：{exc}", code="sftp_mode_failed",
+                                path=t.final_path, reason=str(exc)[:200]) from exc
+    if t.replaces:
+        with contextlib.suppress(asyncssh.SFTPOpUnsupported, asyncssh.SFTPBadMessage):
+            await sftp.posix_rename(t.tmp_path, t.final_path)
+            return True
+    return False
 
 
 async def abort_upload(sftp: Any, t: UploadTarget) -> None:

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from app.models.audit import AuditLog
@@ -180,7 +181,7 @@ async def test_a_status_that_has_not_been_confirmed_for_days_is_unknown(db_sessi
         assert (v.status, v.up) == ("unknown", None)
         assert await tunnel_alert.check_tunnels(db_session) == 0
         assert not {"tunnel_down", "tunnel_missing"} & set(await _kinds(db_session))
-        [p] = [p for p in await build_paths(db_session, ipa) if p["id"].startswith("tunnel:")]
+        [p] = [p for p in await build_paths(db_session, SimpleNamespace(is_admin=True), ipa) if p["id"].startswith("tunnel:")]
         assert p["hops"][1].get("up") is None
     t.status, t.last_seen_at, s.feature_status = "healthy", datetime.now(UTC), OK
     await db_session.flush()

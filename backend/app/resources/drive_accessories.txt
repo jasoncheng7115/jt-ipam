@@ -1,5 +1,5 @@
 # 5.25 吋與 3.5 吋外接槽的配件：代號 ; 廠牌 ; 型號 ; 槽（od 5.25 吋、fd 3.5 吋、pcie） ; 占幾槽 ; 裝什麼 ; 說明
-# 裝什麼：`數量x尺寸`（2.5、3.5、M.2、E3.S）、ODD（光碟機）、-（面板看不到，外觀維持原本的蓋板）。
+# 裝什麼：`數量x尺寸`（2.5、3.5、M.2、E3.S）、ODD（光碟機）、READER（讀卡機）、USB（前置 USB 與音源面板）、FAN（風扇控制器）、LCD（小螢幕）、DRAWER（抽屜）、-（面板看不到，外觀維持原本的蓋板）。
 # 代號存在裝置上，寫了就不要改。通用的沒有廠牌。
 od-1x3.5 ; ; 1 x 3.5" hot-swap ; od ; 1 ; 1x3.5 ;
 od-2x2.5 ; ; 2 x 2.5" hot-swap ; od ; 1 ; 2x2.5 ;
@@ -10,8 +10,16 @@ od-3x3.5 ; ; 3 x 3.5" hot-swap (2 bays) ; od ; 2 ; 3x3.5 ;
 od-4x3.5 ; ; 4 x 3.5" hot-swap (3 bays) ; od ; 3 ; 4x3.5 ;
 od-5x3.5 ; ; 5 x 3.5" hot-swap (3 bays) ; od ; 3 ; 5x3.5 ;
 od-odd ; ; Optical drive ; od ; 1 ; ODD ;
+od-reader ; ; Card reader ; od ; 1 ; READER ;
+od-usb ; ; Front USB and audio panel ; od ; 1 ; USB ;
+od-fan ; ; Fan controller ; od ; 1 ; FAN ;
+od-lcd ; ; Display panel ; od ; 1 ; LCD ;
+od-drawer ; ; Storage drawer ; od ; 1 ; DRAWER ;
 fd-1x2.5 ; ; 1 x 2.5" hot-swap ; fd ; 1 ; 1x2.5 ;
 fd-2x2.5 ; ; 2 x 2.5" hot-swap ; fd ; 1 ; 2x2.5 ;
+fd-reader ; ; Card reader ; fd ; 1 ; READER ;
+fd-usb ; ; Front USB and audio panel ; fd ; 1 ; USB ;
+fd-fan ; ; Fan controller ; fd ; 1 ; FAN ;
 # GeneSys（台灣工控）抽取架：https://www.genesysgroup.com.tw/c-mobilerack.htm
 gs-rw1m2-pciex4 ; GeneSys ; RW1M2-PCIeX4 ; pcie ; 1 ; - ; 1 x M.2 NVMe 64G
 gs-rw2m2-pciex16 ; GeneSys ; RW2M2-PCIeX16 ; pcie ; 1 ; - ; 2 x M.2 NVMe 64G
@@ -54,3 +62,97 @@ gs-rw825-1525 ; GeneSys ; RW825-1525 ; od ; 1 ; 8x2.5 ; 8 x 2.5" SATA/SAS 6G
 gs-25-35-bk ; GeneSys ; 25-35-BK ; od ; 1 ; - ; Internal bracket: 1 x 3.5" or 2 x 2.5"
 gs-2525to3hdbk ; GeneSys ; 2525TO3HDBK ; od ; 2 ; - ; Internal bracket: 3 x 3.5"
 gs-3525to5hdbk ; GeneSys ; 3525TO5HDBK ; od ; 3 ; - ; Internal bracket: 5 x 3.5"
+# ICY DOCK: dealer pages https://www.ldlc.com/en/icy-dock/bint000034061/ , https://www.exxactcorp.com/ICY-DOCK-MB326SP-B-E1546502 and https://aerocooler.com/cases-accssories/mobile-rack-backplane/icy-dock/ (icydock.com answered 503)
+icy-mb994sp-4sb-1 ; ICY DOCK ; ToughArmor MB994SP-4SB-1 ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA
+icy-mb608sp-b ; ICY DOCK ; ToughArmor MB608SP-B ; od ; 1 ; 6x2.5 ; 6 x 2.5" SATA 6G
+icy-mb998sk-b ; ICY DOCK ; ToughArmor MB998SK-B ; od ; 1 ; 8x2.5 ; 8 x 2.5" SATA, up to 7 mm
+icy-mb998v4p-b ; ICY DOCK ; ToughArmor MB998V4P-B ; od ; 1 ; 8x2.5 ; 8 x 2.5" U.2/U.3 NVMe 64G, 7 mm
+icy-mb516sp-b ; ICY DOCK ; ToughArmor MB516SP-B ; od ; 2 ; 16x2.5 ; 16 x 2.5" SATA/SAS, up to 7 mm
+icy-mb699vp-b-v3 ; ICY DOCK ; ToughArmor MB699VP-B V3 ; od ; 1 ; 4x2.5 ; 4 x 2.5" U.2/U.3 NVMe 64G
+icy-mb699v5p-b ; ICY DOCK ; ToughArmor MB699V5P-B ; od ; 1 ; 4x2.5 ; 4 x 2.5" U.2/U.3 NVMe 128G
+icy-mb118vp-b ; ICY DOCK ; ToughArmor MB118VP-B ; od ; 1 ; 6x2.5 ; 6 x 2.5" U.2/U.3 NVMe 64G, up to 9.5 mm
+icy-mb720mk-b-v2 ; ICY DOCK ; ToughArmor MB720MK-B V2 ; od ; 1 ; 4xM.2 ; 4 x M.2 NVMe 64G
+icy-mb873mp-b-v2 ; ICY DOCK ; ToughArmor MB873MP-B V2 ; od ; 1 ; 8xM.2 ; 8 x M.2 NVMe 64G
+icy-mb994iko-3sb ; ICY DOCK ; ToughArmor MB994IKO-3SB ; od ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS, plus slim optical drive
+icy-mb732spo-b ; ICY DOCK ; ExpressCage MB732SPO-B ; od ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS, plus slim optical drive
+icy-mb324sp-b ; ICY DOCK ; ExpressCage MB324SP-B ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS
+icy-mb326sp-b ; ICY DOCK ; ExpressCage MB326SP-B ; od ; 1 ; 6x2.5 ; 6 x 2.5" SATA/SAS
+icy-mb024sp-b ; ICY DOCK ; flexiDOCK MB024SP-B ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS, trayless
+icy-mb095sp-b ; ICY DOCK ; flexiDOCK MB095SP-B ; od ; 1 ; 1x3.5 ; 1 x 3.5" and 2 x 2.5" SATA/SAS, trayless
+icy-mb830sp-b ; ICY DOCK ; flexiDOCK MB830SP-B ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS, trayless
+icy-mb971sp-b ; ICY DOCK ; DoubleSwap MB971SP-B ; od ; 1 ; 1x3.5 ; 1 x 3.5" and 1 x 2.5" SATA
+icy-mb171sp-1b ; ICY DOCK ; TurboSwap MB171SP-1B ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA/SAS, trayless
+icy-mb155sp-b ; ICY DOCK ; FatCage MB155SP-B ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA 6G
+icy-mb973sp-2b ; ICY DOCK ; flexCage MB973SP-2B ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA, trayless
+icy-mb974sp-2b ; ICY DOCK ; flexCage MB974SP-2B ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA, trayless
+icy-mb975sp-b ; ICY DOCK ; flexCage MB975SP-B ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA, trayless
+icy-mb601v5k-b ; ICY DOCK ; ToughArmor MB601V5K-B ; fd ; 1 ; 1x2.5 ; 1 x 2.5" U.2/U.3 NVMe 128G
+icy-mb521sp-b ; ICY DOCK ; flexiDOCK MB521SP-B ; fd ; 1 ; 1x2.5 ; 1 x 2.5" SATA/SAS, trayless
+icy-mb522sp-b ; ICY DOCK ; flexiDOCK MB522SP-B ; fd ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS, trayless
+icy-mb992sk-b ; ICY DOCK ; ToughArmor MB992SK-B ; fd ; 1 ; 2x2.5 ; 2 x 2.5" SATA
+icy-mb834mk-b-v2 ; ICY DOCK ; ToughArmor MB834MK-B V2 ; fd ; 1 ; 2xM.2 ; 2 x M.2 NVMe 64G
+icy-mb344spo ; ICY DOCK ; FLEX-FIT Quinto MB344SPO ; od ; 1 ; ODD ; Bracket: slim optical drive in front, 4 x 2.5" inside
+icy-mb343sp ; ICY DOCK ; Flex-Fit Trio MB343SP ; od ; 1 ; - ; Bracket: one 3.5" device, 2 x 2.5" inside
+# SilverStone: dealer pages https://aerocooler.com/cases-accessories/mobile-rack-backplane/silverstone/ (silverstonetek.com answered 403)
+ss-fs202 ; SilverStone ; FS202 ; fd ; 1 ; 2x2.5 ; 2 x 2.5" SATA/SAS, trayless
+ss-fs204 ; SilverStone ; FS204 ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS
+ss-fs208 ; SilverStone ; FS208 ; od ; 2 ; 8x2.5 ; 8 x 2.5" SATA/SAS 6G
+ss-fs212 ; SilverStone ; FS212 ; od ; 3 ; 12x2.5 ; 12 x 2.5" SATA/SAS 6G
+ss-fs303-12g ; SilverStone ; FS303-12G ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS 12G, trayless
+ss-fs304-12g ; SilverStone ; FS304-12G ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G, trayless
+ss-fs305-12g ; SilverStone ; FS305-12G ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS 12G, trayless
+ss-fsr202 ; SilverStone ; FSR202 ; od ; 1 ; 2x2.5 ; 2 x 2.5" SATA, RAID 0/1
+ss-fp510 ; SilverStone ; FP510 ; od ; 1 ; 1x3.5 ; 1 x 3.5" and 1 x 2.5", plus 2 x USB3
+ss-fp59 ; SilverStone ; FP59 ; od ; 1 ; READER ; Card reader, 4 x USB, fan controller
+ss-fp51 ; SilverStone ; FP51 ; od ; 1 ; - ; Bracket: one 3.5" device
+# Supermicro: dealer pages https://ithardwarehub.com/supermicro-cse-m28sab-sas-sata-mobile-rack/ , https://www.serverdataworks.com.au/cse-m35tqb.php , https://www.sabrepc.com/CSE-M14TQC-Supermicro-S119378 , https://ithardwarehub.com/supermicro-cse-m35t-1b-sata-mobile-rack-black/ , https://ithardwarehub.com/supermicro-cse-m28sacb-oem-sas-sata-mobile-rack-black/
+smc-cse-m35t-1b ; Supermicro ; CSE-M35T-1B ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA
+smc-cse-m35tqb ; Supermicro ; CSE-M35TQB ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS, SES2
+smc-cse-m14tqc ; Supermicro ; CSE-M14TQC ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA3/SAS3
+smc-cse-m28sab ; Supermicro ; CSE-M28SAB ; od ; 2 ; 8x2.5 ; 8 x 2.5" SATA/SAS
+smc-cse-m28sacb ; Supermicro ; CSE-M28SACB ; od ; 2 ; 8x2.5 ; 8 x 2.5" SATA3/SAS3
+# iStarUSA: https://istarusa.com/products/storage-drive-solutions/drive-cages-hot-swap-modules
+istar-bpn-de110hd ; iStarUSA ; BPN-DE110HD ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA/SAS 12G, trayless
+istar-bpn-de230hd ; iStarUSA ; BPN-DE230HD ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS 12G, trayless
+istar-bpn-de340hd ; iStarUSA ; BPN-DE340HD ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS 12G, trayless
+istar-bpn-de350hd ; iStarUSA ; BPN-DE350HD ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS 12G, trayless
+istar-bpu-124de-ss ; iStarUSA ; BPU-124DE-SS ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS 6G
+istar-bpu-128de-ss ; iStarUSA ; BPU-128DE-SS ; od ; 1 ; 8x2.5 ; 8 x 2.5" SATA/SAS, slim drives
+istar-t-5k225t-sa ; iStarUSA ; T-5K225T-SA ; od ; 1 ; 2x2.5 ; 2 x 2.5" SATA, plus slim optical drive
+istar-t-5k3525u-sa ; iStarUSA ; T-5K3525U-SA ; od ; 1 ; 1x3.5 ; 1 x 3.5" and 1 x 2.5" SATA, plus USB 3.0
+# StarTech: dealer pages https://www.sabrepc.com/HSB4SATSASBA-StarTech-S200444 , https://www.exxactcorp.com/StarTech-SATSASBP425-E218467 (startech.com answered 429)
+star-hsb100satbk ; StarTech ; HSB100SATBK ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA, trayless
+star-hsb3satsasba ; StarTech ; HSB3SATSASBA ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS, trayless
+star-hsb4satsasba ; StarTech ; HSB4SATSASBA ; od ; 3 ; 4x3.5 ; 4 x 3.5" SATA/SAS, trayless
+star-satsasbp425 ; StarTech ; SATSASBP425 ; od ; 1 ; 4x2.5 ; 4 x 2.5" SATA/SAS
+star-35bayusb3s4 ; StarTech ; 35BAYUSB3S4 ; fd ; 1 ; USB ; 4 x USB3
+star-35fcreadbk3 ; StarTech ; 35FCREADBK3 ; fd ; 1 ; READER ; 22-in-1 card reader, USB 2.0
+# Chenbro: https://www.chenbro.com/en-US/product/Storage_Expansion_Kit/item/SK33502 , .../item/SK32303
+chenbro-sk32303 ; Chenbro ; SK32303 ; od ; 2 ; 3x3.5 ; 3 x 3.5" SATA/SAS
+chenbro-sk33502 ; Chenbro ; SK33502 ; od ; 3 ; 5x3.5 ; 5 x 3.5" SATA/SAS
+# Thermaltake: dealer page https://aerocooler.com/cases-accssories/mobile-rack-backplane/thermaltake/ (thermaltake.com answered 429)
+tt-max-2533 ; Thermaltake ; MAX-2533 ; od ; 2 ; 3x3.5 ; 3 x 3.5" or 2.5"
+tt-max-3543 ; Thermaltake ; MAX-3543 ; od ; 3 ; 4x3.5 ; 4 x 3.5" or 2.5"
+tt-max-1562 ; Thermaltake ; MAX-1562 ; od ; 1 ; 6x2.5 ; 6 x 2.5" SATA/SAS
+# Inter-Tech: https://www.inter-tech.de/produktdetails-131/ST-7227U_EN.html , .../ST-3525_EN.html , .../ST-2523_EN.html
+intertech-st-2523 ; Inter-Tech ; ST-2523 ; fd ; 1 ; 2x2.5 ; 2 x 2.5"
+intertech-st-3525 ; Inter-Tech ; ST-3525 ; od ; 2 ; 2x3.5 ; 2 x 3.5" and 1 x 2.5"
+intertech-st-7227u ; Inter-Tech ; ST-7227U ; od ; 1 ; 1x3.5 ; 1 x 3.5" and 1 x 2.5", plus 2 x USB
+# ORICO: https://orico.cc/index/product/detail/1306.html
+orico-1106ss ; ORICO ; 1106SS ; od ; 1 ; 1x3.5 ; 1 x 3.5" SATA, tool-free
+# Akasa: https://www.akasa.com.tw/search.php?seed=AK-HC-11BK (same address with the other product codes)
+akasa-ak-hc-05u3bk ; Akasa ; InterConnect Pro AK-HC-05U3BK ; od ; 1 ; READER ; 6-slot card reader, USB, eSATA
+akasa-ak-hc-08bk ; Akasa ; InterConnect EF AK-HC-08BK ; od ; 1 ; READER ; 5-slot card reader, 3 x USB, fan controller
+akasa-ak-hc-11bk ; Akasa ; InterConnect GX AK-HC-11BK ; od ; 1 ; USB ; 1 x USB-C 10G, 2 x USB3, 2 x USB2
+akasa-ak-icr-33 ; Akasa ; AK-ICR-33 ; fd ; 1 ; READER ; Card reader, USB-C 10G, USB3
+akasa-ak-icr-36 ; Akasa ; AK-ICR-36 ; fd ; 1 ; USB ; 1 x USB-C 20G, 2 x USB3
+akasa-ak-hda-05u3 ; Akasa ; AK-HDA-05U3 ; od ; 1 ; USB ; Mounting tray for one 3.5" or 2.5" drive, 2 x USB3
+# Fan controllers: https://www.watercoolinguk.co.uk/product/aquacomputer-aquaero-6-pro-black-usb-fan-controller-graphic-lcd/ , https://aerocooler.com/coolers-fans/fan-controllers/
+aqua-aquaero-6-pro ; Aqua Computer ; aquaero 6 PRO ; od ; 1 ; FAN ; 4 channels, graphic LCD
+lamptron-fc5v3 ; Lamptron ; FC5V3 ; od ; 1 ; FAN ; 6 channels, LCD
+lamptron-cm430 ; Lamptron ; CM430 ; od ; 1 ; FAN ; 4 channels, touch screen
+# Displays: https://www.crystalfontz.com/products/lcd-drive-bay-kits.php , https://www.matrixorbital.ca/manuals/gx-series
+cfa-dbbk-cfa635 ; Crystalfontz ; DBBK-CFA635 ; od ; 1 ; LCD ; Character LCD
+mo-gx-typhoon ; Matrix Orbital ; GX Typhoon ; od ; 1 ; LCD ; Graphic LCD
+# Drawer: https://www.simplecom.com.au/simplecom-sc501-desktop-pc-5-25-bay-accessories-storage-box-drawer.html
+simplecom-sc501 ; Simplecom ; SC501 ; od ; 1 ; DRAWER ; Storage drawer

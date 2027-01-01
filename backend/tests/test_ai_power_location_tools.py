@@ -91,3 +91,25 @@ async def test_list_power_fail_feeds_bad_names(db_session, admin_user) -> None:
         await _call(db_session, admin_user, "list_power", fail_feeds="A")
     with pytest.raises(IPAMToolError, match="not found"):
         await _call(db_session, admin_user, "list_power", fail_feeds=["no-such-feed"])
+
+
+async def test_which_pdu_a_server_is_plugged_into(db_session, admin_user) -> None:
+    """接線圖接好的電源線，AI 要答得出「插在哪一台 PDU 的哪一孔」，反過來問 PDU 供電給誰也要有（使用者 2027-01-01）。"""
+    rack = Rack(name="R-pwr", u_height=20)
+    db_session.add(rack)
+    await db_session.flush()
+    pdu, srv = Device(name="pdu-a", type="pdu", rack_id=rack.id), Device(name="srv-a", type="server", rack_id=rack.id)
+    db_session.add_all([pdu, srv])
+    await db_session.flush()
+    hole = PowerOutlet(label="pdu-a Outlet 5", source_device_id=pdu.id, model_outlet="Outlet 5")
+    db_session.add(hole)
+    await db_session.flush()
+    db_session.add_all([DevicePowerPort(device_id=srv.id, name="PSU1", outlet_id=hole.id), DevicePowerPort(device_id=srv.id, name="PSU2")])
+    await db_session.flush()
+    got = {p["name"]: p for p in (await _call(db_session, admin_user, "get_device", name="srv-a"))["power_ports"]}
+    assert (got["PSU1"]["on_device"], got["PSU1"]["socket"]) == ("pdu-a", "Outlet 5") and got["PSU2"]["outlet"] is None
+    d = await _call(db_session, admin_user, "get_device", name="pdu-a")
+    assert d["supplies_power_to"] == [{"socket": "Outlet 5", "device": "srv-a", "power_port": "PSU1"}]
+    out = await _call(db_session, admin_user, "list_power", rack_id=str(rack.id))
+    assert [(o["on_device"], o["socket"]) for o in out["outlets"]] == [("pdu-a", "Outlet 5")]
+    assert {p["name"]: p.get("on_device") for p in out["device_power_ports"]} == {"PSU1": "pdu-a", "PSU2": None}

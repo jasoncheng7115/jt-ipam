@@ -19,6 +19,7 @@ import contextlib
 import hashlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from typing import Any
 
 import asyncssh
 
@@ -181,9 +182,16 @@ def strict_client_factory(expected_fp: str) -> type[asyncssh.SSHClient]:
     return _StrictClient
 
 
+def password_auth_options(password: str) -> dict[str, Any]:
+    """用密碼登入時給 asyncssh 的參數：只用密碼。
+
+    `client_keys` 一定要是 None：不給、給空清單都會去載入服務帳號的 ~/.ssh/id_*，密碼不對也可能用那把金鑰登入成功。"""
+    return {"password": password, "client_keys": None, "preferred_auth": ("keyboard-interactive", "password")}
+
+
 def pinned_connect_options(known_host: str) -> dict[str, object]:
-    """asyncssh.connect 的主機金鑰參數：只接受釘選的那一把。"""
-    return {"known_hosts": pinned_known_hosts(known_host),
+    """asyncssh.connect 的主機金鑰參數：只接受釘選的那一把；也不讀服務帳號的 ~/.ssh/config。"""
+    return {"config": None, "known_hosts": pinned_known_hosts(known_host),
             "client_factory": strict_client_factory(fingerprint_of_line(known_host))}
 
 

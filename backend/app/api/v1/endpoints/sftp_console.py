@@ -39,8 +39,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.dependencies import CurrentUser
 from app.core.console_guard import (
+    claim_ticket,
     console_target_blocked,
-    note_ticket,
     require_console_target,
     ticket_fields,
     watch_console,
@@ -80,6 +80,7 @@ from app.services.ssh_tunnel import (
     SSHHostKeyMismatch,
     SSHTunnelError,
     fetch_host_key,
+    password_auth_options,
     pinned_connect_options,
 )
 
@@ -164,8 +165,7 @@ async def _redeem(ticket: str, address_id: uuid.UUID) -> uuid.UUID | None:
     if not ticket:
         return None
     raw = await take_once(_redis_client(), _ticket_key(ticket))
-    note_ticket(raw)
-    if not raw:
+    if not await claim_ticket(raw):
         return None
     try:
         data = json.loads(raw)
@@ -220,8 +220,8 @@ async def _connect_kwargs(
             auth = cred.auth_type
             secrets_enc = dict(cred.secrets_enc or {})
         if auth == "password":
-            kw["password"] = envelope_decrypt(
-                secrets_enc["password"], aad=cred_aad(user_id, "password"))
+            kw.update(password_auth_options(envelope_decrypt(
+                secrets_enc["password"], aad=cred_aad(user_id, "password"))))
         else:
             pk = envelope_decrypt(secrets_enc["private_key"],
                                   aad=cred_aad(user_id, "private_key"))
@@ -232,7 +232,7 @@ async def _connect_kwargs(
             kw["preferred_auth"] = ("publickey",)
             del pk, pp
     elif auth == "password":
-        kw["password"] = cfg.get("password") or ""
+        kw.update(password_auth_options(cfg.get("password") or ""))
     elif auth == "key":
         pk = cfg.get("private_key") or ""
         pp = cfg.get("passphrase") or None
@@ -482,11 +482,16 @@ async def sftp_ws(websocket: WebSocket, address_id: uuid.UUID, ticket: str = "")
                     # 同名檔案：沒指定 on_conflict 就先問（回 sftp_exists，在 put_ready 之前，一個位元組都還沒送）。
                     # 一律寫到同目錄的暫存檔，完整寫完才換成正式檔名 —— 中途失敗原本的檔案不會受損
                     # （以前 "wb" 一開檔就把同名檔清成 0 位元組、中斷時還會把它刪掉）
-                    from app.services.sftp import abort_upload, begin_upload, finish_upload
+                    from app.services.sftp import (
+                        abort_upload,
+                        begin_upload,
+                        finish_upload,
+                        open_upload,
+                    )
                     target = await begin_upload(sftp, path, on_conflict=req.get("on_conflict"))
                     path = failed_path = target.final_path
                     t_open = time.monotonic()
-                    fh = await sftp.open(target.tmp_path, "wb")
+                    fh = await open_upload(sftp, target)
                     # 開檔成功了才通知對方可以送 —— 這一行在 0.5.225 改寫時被弄丟，
                     # 造成客戶端永遠等不到「可以送了」，上傳完全失效。
                     await reply({"type": "put_ready", "path": path})

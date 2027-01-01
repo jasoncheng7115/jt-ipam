@@ -2,7 +2,7 @@
 
 一個槽存成 `{key, name, kind, position, side, height}`，後三項上游有寫才有（不猜）：
 - `key`：這台裝置裡不重複的代號，從位置整理出來（`PCIe-1`、`PCIE1` → `pcie1`）。之後裝卡與畫圖都用它指名是哪一槽。
-- `kind`：pcie／ocp（含 NDC、LOM）／boss／uplink（交換器的上行模組）／od（5.25 吋外接槽）／fd（3.5 吋外接槽）／psu／other。
+- `kind`：pcie／ocp（含 NDC、LOM）／boss／uplink（交換器的上行模組）／od（5.25 吋外接槽）／fd（3.5 吋外接槽）／mb（機殼上主機板背板的開口）／psu／other。
 - `position`：上游原文，連接埠名稱範本的 `{module}` 要填它。
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-KINDS = ("pcie", "ocp", "boss", "uplink", "od", "fd", "psu", "other")
+KINDS = ("pcie", "ocp", "boss", "uplink", "od", "fd", "mb", "psu", "other")
 MAX_BAYS = 1000
 
 # 記憶卡、記憶體、處理器不是外觀看得到的插槽
@@ -19,6 +19,7 @@ _FAN = re.compile(r"fan|^(?:\d+/)?ft\d|^f\d$|cooling|blower", re.I)
 # 電源的判斷跟前端畫圖用的同一套（frontend/src/faceplate/auto.ts 的 bayKind）
 _PSU = re.compile(r"^(psu|psm|pem|ps[-# ]?[\dabc]|pwr|power(?! tray)|pm ?\d|ps\d|piu|pdm\d)|^\d+/(?:pt\d-)?p[sm][-\d]", re.I)
 _BAY_KIND: list[tuple[str, re.Pattern[str]]] = [
+    ("mb", re.compile(r"^motherboard\b", re.I)),
     ("boss", re.compile(r"\bboss", re.I)),
     ("ocp", re.compile(r"\bocp|flex(?:ible)?lom|\ba?lom\b|\br?ndc\b|^[as]iom\b", re.I)),
     ("pcie", re.compile(r"pci", re.I)),

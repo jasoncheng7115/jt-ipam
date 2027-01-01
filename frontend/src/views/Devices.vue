@@ -26,6 +26,7 @@ import DeviceLifecycleBulk from "@/components/DeviceLifecycleBulk.vue";
 import DueDate from "@/components/DueDate.vue";
 import { EXPIRY_SOON_DAYS, LIFECYCLES, LIFECYCLE_TAG } from "@/utils/deviceLifecycle";
 import DeviceEditModal from "@/components/DeviceEditModal.vue";
+import { rackSpotText } from "@/utils/rackSlots";
 import { cmpNatural } from "@/utils/sort";
 import { listSubnets } from "@/api/subnets";
 import SnmpBulkAssign from "@/components/SnmpBulkAssign.vue";
@@ -314,7 +315,7 @@ const allCols = computed<DataTableColumns<Device>>(() => [
     render: (r) => {
       const rk = racks.value.find((x) => x.id === r.rack_id);
       if (!rk) return "—";
-      const label = r.u_position ? `${rk.name} U${r.u_position}` : rk.name;
+      const label = rackSpotText(rk.name, rk.kind, r.u_position, t);
       return links.rack(r.rack_id, label);
     },
     sorter: (a, b) => {

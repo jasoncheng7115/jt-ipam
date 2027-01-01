@@ -29,7 +29,7 @@
 #                                                            (writable, minus the private key, with --allow-delete)
 # Re-running upgrades the program. JT_IPAM_URL / JT_IPAM_AGENT_KEY / JT_IPAM_INSECURE / JT_IPAM_PIN / JT_IPAM_RUSTDESK_DIR that are
 # not given are kept from the existing config, so on an installed host
-#   curl -fsSL <jt-ipam>/api/v1/rustdesk/agent/installer.sh | sudo env JT_RD_ALLOW_DELETE=1 bash
+#   curl -fsSL --proto-redir =https <jt-ipam>/api/v1/rustdesk/agent/installer.sh | sudo env JT_RD_ALLOW_DELETE=1 bash
 # only switches deleting on. Each run decides it again: re-running without --allow-delete makes it read-only.
 set -euo pipefail
 
@@ -118,17 +118,18 @@ else
     RUN_USER=root RUN_GROUP=root
 fi
 
-CURL_OPTS=(-fsSL --connect-timeout 10 --max-time 60 --retry 2)
+CURL_OPTS=(-fsSL --proto-redir =https --connect-timeout 10 --max-time 60 --retry 2)
+CURL_TRUST=""     # the same trust settings, for the commands printed below
 # 釘選：curl 不看 CA 與主機名稱、只認這把公鑰（-k 之下 --pinnedpubkey 照樣檢查）
-if [[ -n "$JT_IPAM_PIN" ]]; then CURL_OPTS+=(-k --pinnedpubkey "$JT_IPAM_PIN")
-elif [[ -n "$JT_IPAM_INSECURE" ]]; then CURL_OPTS+=(-k); fi
+if [[ -n "$JT_IPAM_PIN" ]]; then CURL_OPTS+=(-k --pinnedpubkey "$JT_IPAM_PIN"); CURL_TRUST="-k --pinnedpubkey '${JT_IPAM_PIN}' "
+elif [[ -n "$JT_IPAM_INSECURE" ]]; then CURL_OPTS+=(-k); CURL_TRUST="-k "; fi
 echo "==> Downloading the agent from ${JT_IPAM_URL}"
 install -d -m 0755 "$DEST"
 TMP="$(mktemp "${DEST}/.agent.XXXXXX")"
 if ! curl "${CURL_OPTS[@]}" "${JT_IPAM_URL}/api/v1/rustdesk/agent/agent.py" -o "$TMP"; then
     rm -f "$TMP"
     echo "ERROR: could not download the agent (timeout / unreachable / TLS)." >&2
-    echo "  Check: curl -fsSL -m 15 ${JT_IPAM_URL}/api/v1/rustdesk/agent/agent.py -o /dev/null" >&2
+    echo "  Check: curl -fsSL --proto-redir =https ${CURL_TRUST}-m 15 ${JT_IPAM_URL}/api/v1/rustdesk/agent/agent.py -o /dev/null" >&2
     exit 1
 fi
 python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$TMP" || { rm -f "$TMP"; echo "ERROR: downloaded file is not the agent" >&2; exit 1; }
@@ -251,5 +252,5 @@ cat <<EOF
   when receiving is switched on in jt-ipam: allow it in this host's firewall if there is one.
 
   Logs:   journalctl -u ${SVC} -f
-  Remove: curl -fsSL ${JT_IPAM_URL}/api/v1/rustdesk/agent/installer.sh | sudo env JT_IPAM_UNINSTALL=1 bash
+  Remove: curl -fsSL --proto-redir =https ${CURL_TRUST}${JT_IPAM_URL}/api/v1/rustdesk/agent/installer.sh | sudo env JT_IPAM_UNINSTALL=1 bash
 EOF

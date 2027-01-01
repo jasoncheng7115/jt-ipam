@@ -28,9 +28,13 @@ async function api(page: Page, method: string, path: string, body?: unknown) {
 
 async function pickRemote(page: Page, testId: string, text: string) {
   const sel = page.locator(".n-modal").getByTestId(testId);
-  await sel.click();
-  await sel.locator("input").fill(text);
-  await page.locator(".n-base-select-option", { hasText: text }).first().click({ timeout: 10_000 });
+  await expect(async () => {                                                          // 搜尋結果換掉選項的那一瞬間會點空：真的選到才往下
+    await sel.click();
+    await sel.locator("input").fill(text);
+    await page.locator(".n-base-select-option", { hasText: text }).first().click({ timeout: 5_000 });
+    await expect(sel.locator(".n-base-selection-label, .n-base-selection-overlay").filter({ hasText: text }).first()).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 25_000 });
+  await expect(page.locator(".n-base-select-menu:visible")).toHaveCount(0);             // 收合中的選單還點得到：等它收完，下一個欄位才不會點到這一個
 }
 
 test("無線連線：新增、表格、編輯、刪除；SSID 認證方式", async ({ page }) => {

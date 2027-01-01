@@ -144,6 +144,9 @@ async def seed() -> None:
                            width_mm=765, depth_mm=390, finish="white")
         lack = await one(Rack, name="LACK-16", location_id=loc.id, kind="lackrack", u_height=16,
                          width_mm=550, depth_mm=550, finish="white")
+        # 升降桌（rack-desk.spec）：140×70 公分，桌面 73 公分高
+        desk = await one(Rack, name="DESK-140", location_id=loc.id, kind="desk", u_height=2, width_mm=1400, depth_mm=700,
+                         row_height_mm=730, leg_type="adjustable", casters=True, finish="light_white")
         # 尺寸照實物（一層橫向與層內上下各 60 格）：90 公分的角鋼一格 15mm、KALLAX 一格 11.4mm。
         # 19 吋交換器 440 寬就是 29 格，不是整層 —— 範例畫成整層寬會被使用者一眼看穿。
         for name, rk, pos, size, slot, span, vspan in (
@@ -151,6 +154,7 @@ async def seed() -> None:
             ("nas-kallax", kallax, 2, 1, 0, 18, 41), ("ups-kallax", kallax, 1, 1, 30, 13, 43),
             ("sw-lack", lack, 15, 1, 0, 60, 60), ("srv-lack", lack, 6, 2, 0, 60, 60),
             ("ap-lack", lack, 17, 1, 0, 20, 60),             # 放在桌面上（第 17 個位置）
+            ("nas-desk", desk, 2, 1, 4, 9, 20), ("ups-desk", desk, 1, 1, 16, 6, 23),      # 桌面上、桌下的地板
         ):
             await one(Device, name=name, type="storage" if name.startswith(("nas", "ups")) else
                       ("switch" if name.startswith("sw") else "server"),

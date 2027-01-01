@@ -27,6 +27,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.dependencies import CurrentUser, require_admin
+from app.core.api_scope import forbid_readonly_reveal
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.security import decrypt_secret, encrypt_secret
@@ -338,6 +339,10 @@ async def rebuild_chain(
     return m
 
 
+#: 不含私鑰的匯出格式；其餘（key、combined、pfx，以及之後新增的）都當成含私鑰
+_PUBLIC_FORMATS = frozenset({"cert", "chain", "fullchain", "der"})
+
+
 class CertExportIn(StrictModel):
     fmt: str = "fullchain"
     # PFX 的保護密碼（選填）。放在 body，不放網址參數 —— 見 download_version_file_post。
@@ -355,6 +360,8 @@ async def _export_version_file(
     ver = await session.get(CertVersion, version_id)
     if ver is None or ver.certificate_id != cert_id:
         raise HTTPException(404, detail="version not found")
+    if fmt not in _PUBLIC_FORMATS:
+        forbid_readonly_reveal(request)          # 含私鑰的格式：唯讀權杖不給
     key_pem = decrypt_secret(ver.key_enc, ver.key_nonce,
                              aad=_key_aad(cert.id, ver.fingerprint_sha256)).decode("utf-8")
     try:

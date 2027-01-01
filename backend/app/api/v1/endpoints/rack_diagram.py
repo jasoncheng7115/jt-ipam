@@ -11,7 +11,12 @@ from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_object_perm
+from app.api.v1.dependencies import (
+    CurrentUser,
+    no_readonly_reveal,
+    require_admin,
+    require_object_perm,
+)
 from app.core.db import get_session
 from app.core.sqlin import in_values
 from app.models.address import IPAddress
@@ -56,6 +61,8 @@ def _floor_px(rack) -> float:  # type: ignore[no-untyped-def]
     per_mm = v_px_per_mm(kind)      # 層架寬高同一個比例，機櫃沿用 1U＝28px
     if mm is None and dflt is not None:
         return dflt * per_mm
+    if kind == "desk":
+        return 0.0                  # 第 1 層就是地板
     if kind == "kallax":
         return float(mm or 0) * per_mm
     px = float(mm) * per_mm if mm else 0.0
@@ -68,7 +75,8 @@ def _size(rack) -> tuple[float, list[float]]:  # type: ignore[no-untyped-def]
                            getattr(rack, "width_mm", None),
                            getattr(rack, "row_height_mm", None),
                            getattr(rack, "level_heights", None),
-                           getattr(rack, "u_height", None))
+                           getattr(rack, "u_height", None),
+                           getattr(rack, "board_mm", None))
 
 router = APIRouter(prefix="/racks", tags=["racks"])
 
@@ -176,6 +184,9 @@ class RackDiagram(StrictModel):
     render_top_px: float = 0.0
     # 表面顏色（沒有顏色選項的型態是 None）
     finish: str | None = None
+    # 辦公桌的桌腳：fixed／adjustable（其他型態是 None）
+    leg_type: str | None = None
+    casters: bool | None = None
     # KALLAX 有幾欄（其他型態是 1）與內隔板的寬 px
     render_cols: int = 1
     render_divider_px: float = 0.0
@@ -190,8 +201,13 @@ class RackDiagram(StrictModel):
 
 
 
-async def _group_info(session: AsyncSession, devices: list[Any], rack_id: uuid.UUID) -> dict[uuid.UUID, dict[str, Any]]:
-    """機櫃裡的裝置群組成員 → 群組資訊；不在這個機櫃的成員依機櫃彙總（沒放機櫃的另外算）。"""
+async def _group_info(session: AsyncSession, devices: list[Any], rack_id: uuid.UUID, *,
+                      vis_dev: set[uuid.UUID] | None = None,
+                      vis_rack: set[uuid.UUID] | None = None) -> dict[uuid.UUID, dict[str, Any]]:
+    """機櫃裡的裝置群組成員 → 群組資訊；不在這個機櫃的成員依機櫃彙總（沒放機櫃的另外算）。
+
+    `vis_dev`：看得到的裝置（None＝全部）。別的機櫃裡看不到的成員不算、也不說在哪一座。
+    `vis_rack`：看得到的機櫃；成員看得到、放的機櫃看不到時不列那一座。"""
     from app.models.device_group import DeviceGroup
     gids = {d.group_id for d in devices if getattr(d, "group_id", None)}
     if not gids:
@@ -200,6 +216,8 @@ async def _group_info(session: AsyncSession, devices: list[Any], rack_id: uuid.U
         select(DeviceGroup).where(in_values(DeviceGroup.id, gids)))).scalars().all()}
     members = (await session.execute(select(Device.id, Device.group_id, Device.rack_id).where(
         in_values(Device.group_id, gids)))).all()
+    if vis_dev is not None:
+        members = [m for m in members if m[2] == rack_id or m[0] in vis_dev]
     other_racks = {r for _i, _g, r in members if r and r != rack_id}
     rack_names = dict((await session.execute(select(Rack.id, Rack.name).where(
         in_values(Rack.id, other_racks)))).all()) if other_racks else {}
@@ -208,7 +226,7 @@ async def _group_info(session: AsyncSession, devices: list[Any], rack_id: uuid.U
         mine = [m for m in members if m[1] == gid]
         away: dict[uuid.UUID, int] = {}
         for _i, _g, r in mine:
-            if r and r != rack_id:
+            if r and r != rack_id and (vis_rack is None or r in vis_rack):
                 away[r] = away.get(r, 0) + 1
         per_group[gid] = {"total": len(mine), "unracked": sum(1 for m in mine if not m[2]),
                           "elsewhere": [{"rack_id": str(r), "rack_name": rack_names.get(r), "count": n}
@@ -286,7 +304,10 @@ async def rack_diagram(
             if ip.device_id is not None and ip.device_id not in fallback_ip:
                 fallback_ip[ip.device_id] = str(ip.ip).split("/")[0]
 
-    group_info = await _group_info(session, devices, rack_id)
+    from app.services.permission import visible_ids
+    group_info = await _group_info(session, devices, rack_id,
+                                   vis_dev=await visible_ids(session, user=_user, object_type="device"),
+                                   vis_rack=await visible_ids(session, user=_user, object_type="rack"))
     photos = await _photos(session, devices)
     from app.services.device_cards import cards_of_many
     cards = await cards_of_many(session, {d.id for d in devices if d.device_model_id})      # 一次查完整座機櫃
@@ -418,6 +439,8 @@ async def rack_diagram(
         render_board_px_list=boards,
         render_top_px=top_px,
         finish=normalize_finish(kind, getattr(rack, "finish", None)),
+        leg_type=(rack.leg_type or "fixed") if kind == "desk" else None,
+        casters=bool(rack.casters) if kind == "desk" else None,
         render_cols=kallax_columns(getattr(rack, "width_mm", None)) if kind == "kallax" else 1,
         render_divider_px=(KALLAX_DIVIDER_MM * RACK_REF_WIDTH_PX / RACK_REF_WIDTH_MM
                            if kind == "kallax" else 0.0),
@@ -427,7 +450,7 @@ async def rack_diagram(
                                   rack.u_height,
                                   getattr(rack, "level_heights", None)),
         location_id=rack.location_id,
-        numbering=rack.numbering,
+        numbering="top-down" if kind == "desk" else rack.numbering,      # 桌面永遠在上面
         face=rack.face,
         devices=slots,
         side_devices=side, top_devices=on_top,
@@ -486,6 +509,7 @@ async def rack_embed_svg(
         row_height_mm=getattr(rack, "row_height_mm", None),
         level_heights=getattr(rack, "level_heights", None),
         board_mm=getattr(rack, "board_mm", None),
+        finish=rack.finish, leg_type=rack.leg_type, casters=bool(rack.casters),
     )
     return Response(
         content=svg,
@@ -537,7 +561,7 @@ async def get_rack_embed_ep(
     return _embed_out(await get_rack_embed(session))
 
 
-@admin_router.get("/rack-embed/token")
+@admin_router.get("/rack-embed/token", dependencies=[Depends(no_readonly_reveal)])
 async def reveal_rack_embed_token(
     user: CurrentUser, request: Request,
     session: Annotated[AsyncSession, Depends(get_session)],

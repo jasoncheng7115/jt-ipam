@@ -9,6 +9,7 @@ import { getDeviceGroup, type DeviceGroup } from "@/api/deviceGroups";
 import type { DeviceGroupSummary } from "@/api/basic";
 import CardTitle from "@/components/CardTitle.vue";
 import { GroupIcon } from "@/icons";
+import { rackSpotText } from "@/utils/rackSlots";
 
 const props = defineProps<{ deviceId: string; group: DeviceGroupSummary }>();
 const { t } = useI18n();
@@ -64,7 +65,7 @@ function goDevice(id: string) { router.push({ name: "device-detail", params: { i
           </td>
           <td class="dgc-col-role">{{ roleMeta(m.role, m.order) || "—" }}</td>
           <td :class="{ 'dgc-dim': !m.rack_name }">
-            {{ m.rack_name ? (m.u_position ? `${m.rack_name} U${m.u_position}` : m.rack_name) : t("device_groups.not_in_rack") }}
+            {{ m.rack_name ? rackSpotText(m.rack_name, m.rack_kind, m.u_position, t) : t("device_groups.not_in_rack") }}
           </td>
         </tr>
       </tbody>

@@ -22,7 +22,12 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.dependencies import CurrentUser, require_admin, require_global_read
+from app.api.v1.dependencies import (
+    CurrentUser,
+    no_readonly_reveal,
+    require_admin,
+    require_global_read,
+)
 from app.core.audit import append_audit
 from app.core.db import get_session
 from app.core.security import decrypt_secret, encrypt_secret
@@ -443,7 +448,7 @@ async def rotate_key(
     return CertAgentCreated(**_to_read(obj).model_dump(), enroll_key=raw_key)
 
 
-@router.get("/{agent_id}/key", dependencies=[Depends(require_admin)])
+@router.get("/{agent_id}/key", dependencies=[Depends(require_admin), Depends(no_readonly_reveal)])
 async def get_agent_key(
     agent_id: uuid.UUID,
     user: CurrentUser,

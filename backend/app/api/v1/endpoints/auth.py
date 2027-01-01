@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import uuid
 from typing import Annotated, Any
 
@@ -42,9 +43,11 @@ from app.services.auth import (
     InvalidCredentials,
     TokenInvalid,
     authenticate,
+    clear_failures,
     decode_token,
     is_locked,
     issue_access_token,
+    locked_now,
     register_failure,
 )
 
@@ -106,6 +109,7 @@ async def _start_session(session: AsyncSession, user: User, request: Request, re
                          method: str, mfa: bool,
                          recovery_codes: list[str] | None = None) -> TokenResponse:
     """建立伺服器端工作階段：更新權杖只放 HttpOnly Cookie，回應本文只有存取權杖。"""
+    clear_failures(user)          # 需要的步驟都走完了（包含第一次設定 MFA）
     issued = await sessions.create_session(session, user, request, method=method, mfa=mfa)
     await session.commit()
     sessions.set_refresh_cookie(response, issued)
@@ -185,6 +189,9 @@ async def _challenge_user(session: AsyncSession, token: str, purpose: str) -> tu
     user = await session.get(User, user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Account inactive")
+    # 挑戰發出之後重設過密碼、MFA 或強制登出：作廢，從頭登入
+    if not hmac.compare_digest(str(claims.get("st") or ""), totp_service.challenge_stamp(user)):
+        raise HTTPException(status_code=401, detail="Invalid MFA challenge")
     return user, str(claims.get("method") or "local")
 
 
@@ -209,13 +216,14 @@ async def mfa_verify(
     if not ok and mfa_service.looks_like_recovery_code(code):
         ok = await mfa_service.use_recovery_code(session, user, code)
         used = "recovery_code"
+    if ok and await locked_now(session, user):       # 驗證的同時被別的請求鎖上了：猜對也不算
+        raise HTTPException(status_code=401, detail="Account temporarily locked", headers={"Retry-After": "900"})
     if not ok:
         await register_failure(session, user, actor_ip=_client_ip(request))
         await _audit_auth(session, request, user.id, "mfa_failed", {"reason": "invalid_code"})
         await session.commit()
         raise HTTPException(status_code=401, detail="Invalid MFA code")
 
-    user.failed_login_count = 0
     diff: dict[str, Any] = {"via": used}
     if used == "recovery_code":
         diff["recovery_remaining"] = await mfa_service.remaining_recovery_codes(session, user.id)
@@ -290,17 +298,33 @@ async def totp_confirm(
     return RecoveryCodesResponse(recovery_codes=codes)
 
 
-async def _reauth(session: AsyncSession, user: User, password: str | None, code: str | None) -> None:
+async def _reauth_gate(request: Request, user: User) -> None:
+    """已登入的人再輸入一次密碼或驗證碼的地方，跟登入用同一組限流與鎖定：否則拿到別人的存取權杖就能在這裡一直猜。"""
+    await limit_per_ip(request, name="auth")
+    if is_locked(user):
+        raise HTTPException(status_code=429, headers={"Retry-After": "900"}, detail=ui_detail(
+            "account_locked", "失敗次數太多，帳號暫時鎖定，請 15 分鐘後再試"))
+
+
+async def _reauth_failed(session: AsyncSession, request: Request, user: User, detail: str) -> HTTPException:
+    await register_failure(session, user, actor_ip=_client_ip(request))
+    await _audit_auth(session, request, user.id, "reauth_failed", {"reason": detail})
+    await session.commit()
+    return HTTPException(status_code=400, detail=detail)
+
+
+async def _reauth(session: AsyncSession, request: Request, user: User, password: str | None, code: str | None) -> None:
     """升級驗證：本機帳號給目前密碼；外部帳號（本地沒有密碼）給目前的 TOTP 驗證碼。"""
     from app.core.security import verify_password
 
+    await _reauth_gate(request, user)
     if password and user.auth_provider == "local" and user.password_hash:
         if not verify_password(password, user.password_hash):
-            raise HTTPException(status_code=400, detail="current_password_incorrect")
+            raise await _reauth_failed(session, request, user, "current_password_incorrect")
         return
     if code:
         if not await totp_service.verify_code(user, code):
-            raise HTTPException(status_code=400, detail="Invalid TOTP code")
+            raise await _reauth_failed(session, request, user, "Invalid TOTP code")
         return
     raise HTTPException(status_code=400, detail="reauth_required")
 
@@ -324,7 +348,7 @@ async def totp_disable(
     if mfa_service.required_for(await mfa_service.get_policy(session), user):
         raise HTTPException(status_code=409, detail=ui_detail(
             "mfa_required_by_policy", "管理員要求這個帳號一定要使用雙因素驗證，不能停用"))
-    await _reauth(session, user, payload.password, payload.code)
+    await _reauth(session, request, user, payload.password, payload.code)
     await totp_service.disable(session, user=user)
     await _audit_auth(session, request, user.id, "totp_disabled", None, object_type="user")
     await session.commit()
@@ -340,7 +364,7 @@ async def regenerate_recovery_codes(
     """重新產生 10 組復原碼（舊的全部作廢）；需要升級驗證。"""
     if not totp_service.is_enabled(user):
         raise HTTPException(status_code=409, detail="TOTP not enabled")
-    await _reauth(session, user, payload.password, payload.code)
+    await _reauth(session, request, user, payload.password, payload.code)
     codes = await mfa_service.regenerate_recovery_codes(session, user)
     await _audit_auth(session, request, user.id, "recovery_codes_regenerated", None, object_type="user")
     await session.commit()
@@ -539,8 +563,9 @@ async def change_password(
     # 僅本機帳號（password_hash 存在且 auth_provider=local）可在此改密碼
     if user.auth_provider != "local" or not user.password_hash:
         raise HTTPException(status_code=400, detail="external_auth")
+    await _reauth_gate(request, user)
     if not verify_password(payload.current_password, user.password_hash):
-        raise HTTPException(status_code=400, detail="current_password_incorrect")
+        raise await _reauth_failed(session, request, user, "current_password_incorrect")
     if payload.new_password == payload.current_password:
         raise HTTPException(status_code=400, detail="same_password")
 

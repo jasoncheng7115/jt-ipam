@@ -57,7 +57,7 @@ const langOpts = computed(() => [
 ]);
 const dayOpts = computed(() => [30, 90, 180, 365].map((d) => ({ label: t("llm_settings.mcp_key_days_n", { n: d }), value: d })));
 const tokenExpired = computed(() => !!s.value?.token_expires_at && new Date(s.value.token_expires_at).getTime() <= Date.now());
-const tvUrl = computed(() => (token.value ? `${location.origin}/warroom?display=${encodeURIComponent(token.value)}` : ""));
+const tvUrl = computed(() => (token.value ? `${location.origin}/warroom#display=${encodeURIComponent(token.value)}` : ""));
 
 /** 顯示範圍：每一種的選項＝已選的（名稱來自後端）＋目前搜尋結果 */
 const SCOPE_KINDS: ScopeKind[] = ["customers", "sections", "subnets"];

@@ -59,6 +59,8 @@ test("側欄：高度等於可見高度、選單自己捲、後面的頁面鎖�
   const sc = page.locator(".app-sider .n-layout-sider-scroll-container");
   const overflow = await sc.evaluate((el) => el.scrollHeight - el.clientHeight);
   expect(overflow, "選單要比畫面長，否則這段驗不到（視窗高度調矮一點）").toBeGreaterThan(50);
+  // 側欄滑進來的動畫還沒停就開始滑，手指會落在遮罩上（2027-01-01 三次有一次）：等它停在左緣
+  await expect.poll(() => page.locator(".app-sider").evaluate((el) => Math.round(el.getBoundingClientRect().left) === 0 && el.getAnimations({ subtree: true }).every((x) => x.playState !== "running"))).toBe(true);
   const cdp = await page.context().newCDPSession(page);
   async function swipe(x: number, y0: number, y1: number) {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0 }] });

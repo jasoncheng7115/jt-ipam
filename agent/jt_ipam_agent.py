@@ -78,12 +78,13 @@ import threading
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-AGENT_VERSION = "1.24.0"
+AGENT_VERSION = "1.24.2"
 SERVER = os.environ.get("JT_IPAM_URL", "").rstrip("/")
 KEY = os.environ.get("JT_IPAM_AGENT_KEY", "")
 INTERVAL = int(os.environ.get("JT_IPAM_INTERVAL", "300"))
@@ -196,11 +197,23 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
 
 
+class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib 轉址時會把代理金鑰的標頭一起帶過去，也會從 https 轉到 http：只跟同一台伺服器的轉址，或它把 http 換成 https。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+        port = {"http": 80, "https": 443}
+        same = a.scheme == b.scheme and (a.port or port.get(a.scheme)) == (b.port or port.get(b.scheme))
+        if a.hostname != b.hostname or not (same or (a.scheme == "http" and b.scheme == "https")):
+            raise urllib.error.HTTPError(req.full_url, code, f"redirect to {b.scheme}://{b.netloc} refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _urlopen(req: urllib.request.Request, timeout: float):  # type: ignore[no-untyped-def]
     """連回伺服器的 HTTP(S) 都走這裡：釘選時在送出請求（與金鑰）之前比對公鑰。"""
     if PIN and SERVER.startswith("https"):
-        return urllib.request.build_opener(_PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout, context=_ctx())  # noqa: S310
+        return urllib.request.build_opener(_SafeRedirect, _PinnedHTTPSHandler(context=_ctx())).open(req, timeout=timeout)
+    return urllib.request.build_opener(_SafeRedirect, urllib.request.HTTPSHandler(context=_ctx())).open(req, timeout=timeout)
 
 
 def _verify_signature(data: bytes, sig_b64: str) -> bool:
@@ -522,6 +535,14 @@ def _reap_inherited() -> None:
             _INHERITED.remove(pid)
 
 
+def _not_older(new: bytes) -> bool:
+    """Signed builds stay signed for ever: an older one is refused, so a server cannot undo an update."""
+    def key(v: str) -> list:
+        return [int(x) for x in re.findall(r"\d+", v)]
+    m = re.search(rb'^AGENT_VERSION = "([0-9.]+)"', new, re.M)
+    return m is not None and key(m[1].decode()) >= key(AGENT_VERSION)
+
+
 def _maybe_self_update(server_sha: str | None) -> None:
     """If the server's agent.py differs from this copy, update self and re-exec."""
     if not AUTO_UPDATE or not server_sha:
@@ -538,6 +559,9 @@ def _maybe_self_update(server_sha: str | None) -> None:
         sig = _get_bytes("/api/v1/scan-agents/agent.py.sig").decode("ascii", "replace")
         if not _verify_signature(new, sig):
             print("[update] SIGNATURE CHECK FAILED; keeping the current agent", file=sys.stderr, flush=True)
+            return
+        if not _not_older(new):
+            print(f"[update] the server's agent is older than this one ({AGENT_VERSION}); keeping the current agent", flush=True)
             return
         tmp = AGENT_PATH + ".new"
         with open(tmp, "wb") as f:
@@ -1803,6 +1827,7 @@ SNMP_OIDS = {
 _SNMP_ALLOWED = frozenset(SNMP_OIDS.values())
 SNMP_SECTIONS = ("arp", "fdb", "neighbors", "interfaces")
 SNMP_MIN_INTERVAL = 60
+SNMP_MAX_BYTES = 32 * 1024 * 1024        # one walk; 150,000 normal rows are about 12 MB
 _SNMP_AUTH = {"MD5": "MD5", "SHA": "SHA", "SHA-224": "SHA-224", "SHA-256": "SHA-256",
               "SHA-384": "SHA-384", "SHA-512": "SHA-512"}
 _SNMP_PRIV = {"DES": "DES", "AES-128": "AES", "AES-192": "AES-192", "AES-256": "AES-256"}
@@ -2080,6 +2105,10 @@ class _SnmpSession:
                 if lines > max_rows:
                     cut = "rows"
                     break
+                if len(out) > SNMP_MAX_BYTES:       # 列數沒超過、但每一列都很長
+                    cut = "bytes"
+                    del out[out.rfind(b"\n") + 1:]
+                    break
         finally:
             sel.close()
             if proc.poll() is None:
@@ -2097,6 +2126,8 @@ class _SnmpSession:
                        if ln.strip() and not ln.startswith("Created directory"))
         if cut == "rows":
             return real[:max_rows], "partial", "row limit reached"
+        if cut == "bytes":
+            return real, "partial", "output limit reached"
         if cut == "timeout":
             return real, ("partial" if real else "error"), "timed out" if real else (msg or "timed out")[:300]
         if proc.returncode != 0:

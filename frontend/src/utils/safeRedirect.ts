@@ -15,7 +15,9 @@ export function safeNextPath(next: unknown, origin: string = window.location.ori
     if (u.origin !== origin) return "/";
     // 登入頁自己不當目的地（登入完又回登入頁會像沒登入成功）
     if (u.pathname === "/login") return "/";
-    return u.pathname + u.search + u.hash;
+    // 正規化（`/a/..//host`）之後才變成 `//` 開頭的也不行：送去導覽時會被當成另一個網站
+    const path = u.pathname + u.search + u.hash;
+    return new URL(path, origin).origin === origin && !path.startsWith("//") ? path : "/";
   } catch {
     return "/";
   }

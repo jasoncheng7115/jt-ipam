@@ -28,6 +28,7 @@ import { BubbleStar } from "@iconoir/vue";
 import { humanToolName } from "@/utils/toolLabel";
 import { CancelIcon, SendIcon, ChatHistoryIcon, ToolsIcon, RefreshIcon, WarnIcon, ExpandIcon, ReduceIcon, GoToIcon, CheckIcon } from "@/icons";
 import { useAuthStore } from "@/stores/auth";
+import { apiErrMsg } from "@/api/client";
 import { renderMarkdown } from "@/utils/markdown";
 import { aiErrText } from "@/utils/wsError";
 
@@ -313,13 +314,14 @@ async function confirmPending(m: UiMessage, a: PendingAction) {
     const r = await confirmAction(a.tool, a.args);
     m.pendingActions = [];                       // 收掉確認卡
     m.actionDone = r.title || a.title;
+    window.dispatchEvent(new CustomEvent("jt:ai-action", { detail: { tool: a.tool } }));      // 開著的畫面自己重新整理
     messages.value.push({
       role: "assistant",
       content: t("chat.confirm_done", { what: r.title || a.title }),
       ts: new Date().toISOString(),
     });
   } catch (e: any) {
-    msg.error(e?.response?.data?.detail ?? t("chat.confirm_fail"));
+    msg.error(apiErrMsg(e));
   } finally {
     confirming.value = false;
     await scroll();

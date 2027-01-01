@@ -6,7 +6,11 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import re
+import subprocess
+import sys
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -69,6 +73,34 @@ def _coerce(value: Any, field_type: str) -> Any:
     raise CustomFieldError(f"unknown field_type: {field_type}")
 
 
+# 驗證規則是管理員寫的、值是一般使用者填的：有些規則遇到「差一點比中」的長字串會算到天荒地老，而 Python 的 re 比對中途
+# 停不下來，整個行程都跟著卡住。只有沒有任何括號（沒有群組，也就沒有
+# 行內旗標）、次數不固定的重複最多兩個、值不長的直接比：工作量最多是長度的平方。其餘一律放到子行程、限時。
+_VARYING = re.compile(r"[*+?]|\{[^}]*,")
+_MATCH_SECONDS = 2.0
+_MATCH_MAX_LEN = 10_000
+_CHILD = "import json,re,sys; p, v = json.load(sys.stdin); sys.exit(0 if re.match(p, v) else 3)"
+
+
+def _is_quick(pattern: str, value: str) -> bool:
+    return len(value) <= 500 and "(" not in pattern and len(_VARYING.findall(pattern)) <= 2
+
+
+async def _matches(name: str, pattern: str, value: str) -> bool:
+    if _is_quick(pattern, value):
+        return re.match(pattern, value) is not None
+    if len(value) > _MATCH_MAX_LEN:
+        raise CustomFieldError(f"{name}: value is too long (limit {_MATCH_MAX_LEN} characters)")
+    try:
+        done = await asyncio.to_thread(subprocess.run, [sys.executable, "-I", "-S", "-c", _CHILD], input=json.dumps([pattern, value]).encode(),
+                                       capture_output=True, timeout=_MATCH_SECONDS, check=False)
+    except subprocess.TimeoutExpired as exc:
+        raise CustomFieldError(f"{name}: checking the value against the pattern takes too long; ask an administrator to simplify the pattern") from exc
+    if done.returncode not in (0, 3):
+        raise CustomFieldError(f"{name}: the value could not be checked against the pattern")
+    return done.returncode == 0
+
+
 async def validate_custom_fields(
     session: AsyncSession,
     *,
@@ -125,10 +157,10 @@ async def validate_custom_fields(
         # validation_regex（text / regex / select 等都可掛）
         if defn.validation_regex and defn.field_type in ("text", "regex"):
             try:
-                pattern = re.compile(defn.validation_regex)
+                re.compile(defn.validation_regex)
             except re.error as exc:
                 raise CustomFieldError(f"{defn.name}: invalid regex on definition") from exc
-            if isinstance(value, str) and not pattern.match(value):
+            if isinstance(value, str) and not await _matches(defn.name, defn.validation_regex, value):
                 raise CustomFieldError(f"{defn.name}: value does not match required pattern")
 
         out[defn.name] = value

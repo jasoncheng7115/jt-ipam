@@ -39,7 +39,7 @@ def test_every_console_websocket_is_watched() -> None:
             assert getattr(r.endpoint, "__console_watch__", None), f"{name}:{r.path} 沒有 @watch_console"
         src = inspect.getsource(mod)
         assert "**ticket_fields(request)" in src, f"{name} 的 ticket 沒帶工作階段"
-        assert "note_ticket(raw)" in src, f"{name} 兌換 ticket 時沒有記下來"
+        assert "await claim_ticket(raw)" in src, f"{name} 兌換 ticket 時沒有記下來"
 
 
 class _FakeWS:

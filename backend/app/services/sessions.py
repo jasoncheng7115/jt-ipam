@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -49,6 +50,23 @@ def _hash(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
+def _mac(sid: uuid.UUID, part: str) -> str:
+    return hmac.new(get_settings().secret_key.get_secret_value().encode(), f"refresh|{sid}|{part}".encode(),
+                    hashlib.sha256).hexdigest()[:32]
+
+
+def _new_secret(sid: uuid.UUID) -> str:
+    part = secrets.token_urlsafe(32)
+    return f"{part}~{_mac(sid, part)}"
+
+
+def _ours(sid: uuid.UUID, secret: str) -> bool:
+    """這把更新權杖是不是這個站台發給這個工作階段的。工作階段編號不是秘密（自己的清單上就有），
+    拿著編號配一段亂數來換發不算「舊權杖被重用」，不能因此把別人的工作階段撤銷。"""
+    part, _, mac = secret.partition("~")
+    return bool(mac) and hmac.compare_digest(_mac(sid, part), mac)
+
+
 def _lifetime() -> timedelta:
     return timedelta(days=get_settings().refresh_token_expire_days)
 
@@ -69,10 +87,11 @@ class Issued:
 
 async def create_session(session: AsyncSession, user: User, request: Any, *, method: str,
                          mfa: bool) -> Issued:
-    secret = secrets.token_urlsafe(32)
+    sid = uuid.uuid4()
+    secret = _new_secret(sid)
     now = datetime.now(UTC)
     ip, ua = _client(request)
-    row = UserSession(user_id=user.id, refresh_hash=_hash(secret), created_at=now, last_used_at=now,
+    row = UserSession(id=sid, user_id=user.id, refresh_hash=_hash(secret), created_at=now, last_used_at=now,
                       expires_at=now + _lifetime(), method=method[:16], mfa=mfa, ip=ip, user_agent=ua)
     session.add(row)
     await session.flush()
@@ -106,6 +125,8 @@ async def rotate(session: AsyncSession, raw: str | None, request: Any) -> tuple[
     elif (h == row.prev_refresh_hash and row.rotated_at is not None
           and now - row.rotated_at <= ROTATION_GRACE):
         pass          # 另一個分頁同時換發：寬限內照樣換（兩邊最後都會拿到最新的 Cookie）
+    elif h != row.prev_refresh_hash and not _ours(sid, secret):
+        raise SessionInvalid("unknown", user_id=row.user_id)
     else:
         row.revoked_at = now
         row.revoked_reason = "refresh_reuse"
@@ -114,7 +135,7 @@ async def rotate(session: AsyncSession, raw: str | None, request: Any) -> tuple[
     user = await session.get(User, row.user_id)
     if user is None or not user.is_active:
         raise SessionInvalid("inactive", user_id=row.user_id)
-    new_secret = secrets.token_urlsafe(32)
+    new_secret = _new_secret(sid)
     # 上一把＝換發前的「目前」那一把：兩個分頁同時換發時，瀏覽器最後存下的可能是任何一個回應
     # 給的 Cookie，兩把都要能用
     row.prev_refresh_hash = row.refresh_hash

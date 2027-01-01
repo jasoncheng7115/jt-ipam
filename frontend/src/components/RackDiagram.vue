@@ -9,7 +9,7 @@
  *  - U 編號從上到下標示，符合機房現場認知
  */
 import { computed, ref, watch, onMounted, onBeforeUnmount } from "vue";
-import { RACK_SLOTS, usesLevels, rackPixelHeight, slotNotation, boardList } from "@/utils/rackSlots";
+import { RACK_SLOTS, usesLevels, rackPixelHeight, slotNotation, boardList, isDesk, deskRowText, rackRowNames, rackRowsText } from "@/utils/rackSlots";
 import { alignOf, supportOf } from "@/utils/stacking";
 import { finishColors, normalizeFinish, keyholeTile, PLY_COLOR, ANGLE_HOLE_PITCH_PX, ANGLE_PLY_PX } from "@/utils/rackFinish";
 import { useI18n } from "vue-i18n";
@@ -29,9 +29,9 @@ import RackGroupsToggle from "@/components/RackGroupsToggle.vue";
 import RackNameAlignPicker from "@/components/RackNameAlign.vue";
 import RackNamesToggle from "@/components/RackNamesToggle.vue";
 import { fmtDate } from "@/utils/datetime";
-import { rackTypeFill as colorFor, RACK_DEVICE_TYPES } from "@/utils/rackColors";
+import { rackTypeFill as colorFor, rackTypeHex, RACK_DEVICE_TYPES } from "@/utils/rackColors";
 import { rackPictures } from "@/utils/platePictures";
-import { exportRacksDrawio, exportRacksPng, exportRacksSvg,
+import { deskFrame, exportRacksDrawio, exportRacksPng, exportRacksSvg,
   type ExportDiagram } from "@/utils/rackGraphicsExport";
 import { exportTable, type ExportColumn } from "@/utils/tableExport";
 import { ExportIcon, EyeIcon, EyeOffIcon, GroupIcon, RacksIcon, SyncIcon } from "@/icons";
@@ -59,6 +59,7 @@ const isWood = computed(() => rackKind.value === "wood_shelf");
 const isAngle = computed(() => rackKind.value === "angle_shelf");
 const isKallax = computed(() => rackKind.value === "kallax");
 const isLack = computed(() => rackKind.value === "lackrack");
+const desk = computed(() => isDesk(rackKind.value));      // 辦公桌：桌下、桌面兩層
 /** 標準與工業機櫃的顏色（層架類另有自己的配色，見 finishVars） */
 const cabinetFinish = computed(() => (["rack", "industrial"].includes(rackKind.value) ? normalizeFinish(rackKind.value, (props.diagram as any)?.finish) : null));
 /** 表面顏色換成 CSS 變數（配色與匯出、嵌入圖共用 utils/rackFinish.ts 那一份） */
@@ -100,15 +101,14 @@ const braceStyle = computed(() => {
  *  原本寫死 `Empty (U3)` —— 對層架是錯的字，而且是唯一沒進翻譯的一段。 */
 function cellPosLabel(c: { u: number; isTop: boolean }): string {
   if (c.isTop) return t("racks.level_top");
+  if (desk.value) return deskRowText(c.u, t);
   return isShelf.value ? t("racks.level_at", { n: c.u }) : t("racks.level_at_u", { n: c.u });
 }
 /** 「16U」或「4 層」—— 標題與匯出都叫這支，兩邊不會各寫各的。 */
-function rowsText(n: number, kind?: string | null): string {
-  return usesLevels(kind) ? t("racks.rows_levels", { n }) : `${n}U`;
-}
+const rowsText = (n: number, kind?: string | null): string => rackRowsText(n, kind, t);
 const rowsLabel = computed(() => rowsText(props.diagram?.u_height ?? 0, rackKind.value));
 // 層架不是機櫃 —— 標題寫「機櫃：」會讓人以為型態沒存到。標點交給各語系（中日文全形）。
-const cardTitle = computed(() => t("racks.card_title", {
+const cardTitle = computed(() => desk.value ? t("racks.card_title_desk", { name: props.diagram?.name ?? "" }) : t("racks.card_title", {
   kind: usesLevels(rackKind.value) ? t("racks.card_shelf") : t("racks.card_rack"),   // 單數（英文曾顯示「Racks: TYO-R01」）
   name: props.diagram?.name ?? "", rows: rowsLabel.value,
 }));
@@ -269,6 +269,14 @@ const lackParts = computed(() => {
   }
   return tops.length ? { slab, tops, legTop: tops[0] } : null;
 });
+/** 辦公桌：桌面、桌腳、橫樑（背面多走線槽），跟匯出與接線圖同一份形狀 */
+const deskParts = computed(() => {
+  if (!desk.value || !cells.value.length) return null;
+  let y = 0;
+  const rows = cells.value.map((c) => { const r = { y, h: c.px, board: c.board }; y += c.px; return r; });
+  const f = deskFrame(props.diagram as unknown as ExportDiagram, rows, colPx.value, effFace.value);
+  return { ...f, w: colPx.value, h: y - f.y };
+});
 /** KALLAX 直的內隔板：每一條的位置（占設備區寬的比例）、寬 px，以及從哪裡畫到哪裡。
  *  畫在裝置**上面**：資料上的橫向格位是整片寬度切 60 格，隔板不占格位，
  *  蓋在上面才看得出「裝置放在格子裡」。 */
@@ -295,7 +303,7 @@ const kallaxDividers = computed(() => {
 function exportDiagram(): ExportDiagram | null {
   const d = props.diagram as any;
   if (!d) return null;
-  return { ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"),
+  return { ...(showGroups.value ? d : withoutGroups(d)), rowsLabel: rowsText(d.u_height, d.kind), topLabel: t("racks.level_top"), rowNames: rackRowNames(d.kind, t), viewFace: effFace.value,
            pictures: rackPictures(wrapEl.value, plateStyle.value === "line"), hideNames: !showNames.value };
 }
 function exportSvg() {
@@ -331,11 +339,11 @@ function exportData(fmt: "csv" | "xlsx" | "ods" | "md" | "txt") {
   const unit = isShelf.value ? t("racks.levels") : "U";
   const cols: ExportColumn[] = [
     { key: "u_position", label: unit },
-    { key: "u_size", label: `${unit} Size` },
+    { key: "u_size", label: t(isShelf.value ? "racks.size_levels" : "racks.u_size") },
     { key: "slot", label: t("devices.rack_width") },
     { key: "name", label: t("cols.name") },
-    { key: "type", label: t("cols.type") },
-    { key: "rack_face", label: t("racks.face") },
+    { key: "type", label: t("cols.type"), value: (r) => t(`devices.type_${r.type}`, String(r.type ?? "")), fill: (r) => rackTypeHex(r.type) },
+    { key: "rack_face", label: t("racks.face"), value: (r) => t(`racks.face_${r.rack_face === "rear" ? "rear" : "front"}`) },
     { key: "primary_ip", label: "IP" },
     { key: "vendor", label: t("cols.vendor") },
     { key: "model", label: t("cols.model") },
@@ -343,7 +351,7 @@ function exportData(fmt: "csv" | "xlsx" | "ods" | "md" | "txt") {
   const rows = [...d.devices]
     .sort((a, b) => (b.u_position ?? 0) - (a.u_position ?? 0)
                  || (a.rack_slot ?? 0) - (b.rack_slot ?? 0))
-    .map((dev: any) => ({ ...dev, slot: slotNotation(dev) }))
+    .map((dev: any) => ({ ...dev, slot: slotNotation(dev), ...(desk.value ? { u_position: deskRowText(dev.u_position, t) } : {}) }))
     .concat((d.side_devices ?? []).map((dev) => ({ ...dev, slot: sideText(dev, t), u_position: dev.side_u, u_size: dev.side_len })))
     .concat((d.top_devices ?? []).map((dev) => ({ ...dev, slot: sideText({ ...dev, side_mount: "top" }, t), u_position: null, u_size: null })) as any[]);
   exportTable(fmt, `rack-${d.name}`, cols, rows as any, `Rack ${d.name}`);
@@ -543,7 +551,7 @@ const conflictLines = computed<string[]>(() => {
     if (c.type === "overlap") {
       const names = (c.device_ids ?? [])
         .map((id: string) => nameOf.get(String(id)) ?? String(id).slice(0, 8)).join("、");
-      return t("rack_diagram.conflict_overlap", { u: c.u, names });
+      return desk.value ? t("rack_diagram.conflict_overlap_at", { pos: deskRowText(c.u, t), names }) : t("rack_diagram.conflict_overlap", { u: c.u, names });
     }
     if (c.type === "out_of_bounds") {
       return t("rack_diagram.conflict_oob",
@@ -729,7 +737,7 @@ function hintLabel(h: FaceHint): string {
   return t(effFace.value === "front" ? "racks.rear_hint" : "racks.front_hint", { n: h.devices.length });
 }
 function hintTitle(h: FaceHint): string {
-  const where = isShelf.value
+  const where = desk.value ? deskRowText(h.from, t) : isShelf.value
     ? (h.from > (props.diagram?.u_height ?? 0) ? t("racks.level_top") : t("racks.level_at", { n: h.from }))
     : (h.from === h.to ? `U${h.from}` : `U${h.from}–U${h.to}`);
   return t(effFace.value === "front" ? "racks.rear_devices_at" : "racks.front_devices_at", { where });
@@ -925,11 +933,11 @@ function goGroup(id: string) {
           <!-- 編號置中在那一列**自己的**空間（扣掉底下那片板）：機櫃最下面那一 U 底下是 75mm 的底座，
                連板一起置中的話編號會掉進底座裡（使用者回報）。 -->
           <div v-for="cell in cells" :key="'g' + cell.u" class="u-num-out"
-               :style="{ height: cell.px + 'px', paddingBottom: cell.board + 'px', boxSizing: 'border-box' }">{{ cell.isTop ? t("racks.level_top") : cell.u }}</div>
+               :style="{ height: cell.px + 'px', paddingBottom: cell.board + 'px', boxSizing: 'border-box' }">{{ cell.isTop || desk ? cellPosLabel(cell) : cell.u }}</div>
         </div>
         <div class="rack-frame"
              :class="{ 'is-shelf': isShelf, 'is-wire': isWire, 'is-industrial': isIndustrial, 'is-wood': isWood,
-                       'is-angle': isAngle, 'is-kallax': isKallax, 'is-lack': isLack,
+                       'is-angle': isAngle, 'is-kallax': isKallax, 'is-lack': isLack, 'is-desk': desk,
                        'fin-white': cabinetFinish === 'white', 'fin-black': cabinetFinish === 'black' }"
              :style="{ '--rd-col-w': colPx + 'px', '--rd-side': sidePx + 'px', '--rd-row-h': rowPx + 'px',
                        '--rd-board': boardPx + 'px', '--rd-post-top': postTop + 'px',
@@ -953,11 +961,16 @@ function goGroup(id: string) {
             <i v-for="(y, i) in lackParts.tops" :key="'lt' + i" class="lack-top"
                :style="{ top: y + 'px', height: lackParts.slab + 'px' }" aria-hidden="true" />
           </template>
+          <!-- 辦公桌：墊在裝置後面 -->
+          <svg v-if="deskParts" class="desk-frame" data-testid="desk-frame" aria-hidden="true" :style="{ top: 4 + deskParts.y + 'px' }"
+               :width="deskParts.w" :height="deskParts.h + 2" :viewBox="`0 0 ${deskParts.w / deskParts.k} ${(deskParts.h + 2) / deskParts.k}`">
+            <rect v-for="(s, i) in deskParts.shapes" :key="i" :class="s.k" :x="s.x" :y="s.y" :width="s.w" :height="s.h" :rx="s.r || undefined" :fill="s.fill" :stroke="s.line ?? undefined" stroke-width="1.5" />
+          </svg>
           <!-- 頂板：CSS 是用每一列的 border-bottom 畫層板，最上面那片畫不出來 ——
                層架頂端幾乎一定有一片板，少了就像少一層（SVG 那邊是多畫一片解決的）。 -->
           <!-- 開放頂端時**不畫**這片：最上面那一列就是頂板的上面，那裡沒有板。
                11 列的 border-bottom 剛好給出 11 片板（10 層 + 頂板）。 -->
-          <div v-if="isShelf && !openTop" class="shelf-top" aria-hidden="true" />
+          <div v-if="isShelf && !openTop && !desk" class="shelf-top" aria-hidden="true" />
           <!-- 鍍鉻層架的套環：每一片層板的位置各一個（層高逐層可調，不能用固定間距畫） -->
           <i v-for="(y, i) in (isWire ? boundaryTops : [])" :key="'c' + i"
              class="wire-collar" :style="{ top: y + 'px' }" aria-hidden="true" />
@@ -1061,7 +1074,7 @@ function goGroup(id: string) {
                     <div v-if="p.model" class="rt-row"><span>{{ t("cols.model") }}</span><b>{{ p.model }}</b></div>
                   </template>
                   <div v-if="p.primary_ip" class="rt-row"><span>IP</span><b>{{ p.primary_ip }}</b></div>
-                  <div class="rt-row"><span>{{ t("rack_diagram.height") }}</span><b>{{ rowsText(p.u_size, rackKind) }}</b></div>
+                  <div class="rt-row"><span>{{ t(desk ? "devices.level_position" : "rack_diagram.height") }}</span><b>{{ desk ? cellPosLabel(cell) : rowsText(p.u_size, rackKind) }}</b></div>
                   <div v-if="p.group" class="rt-row">
                     <span>{{ t("device_groups.group") }}</span>
                     <b>{{ p.group.name }}{{ p.group.role ? ` · ${t(`device_groups.role_${p.group.role}`)}` : "" }}{{ p.group.order ? ` #${p.group.order}` : "" }}</b>
@@ -1605,6 +1618,17 @@ function goGroup(id: string) {
    兩處看起來才一樣 —— 以前上面那段有底色、最下面沒有，最下面那截桌腳就像突出去。 */
 .rack-frame.is-lack .u-row:not(.is-top) { background: rgba(127, 127, 127, 0.04) padding-box; }
 .rack-frame.is-lack .u-row.has-board { border-bottom: var(--rd-board) solid transparent; }
+
+/* 辦公桌：桌面與桌腳是一張 SVG，墊在裝置後面；列本身不畫線 */
+.rack-frame.is-desk {
+  position: relative;
+  isolation: isolate;
+  border: none; border-radius: 0; background: transparent;
+  padding: 4px 0;
+}
+.rack-frame.is-desk::after { content: none; }
+.desk-frame { position: absolute; left: 0; z-index: -1; pointer-events: none; overflow: visible; }
+.rack-frame.is-desk .u-row { border-bottom: var(--rd-board, 0px) solid transparent; }
 
 /* 卡片寬度跟著機櫃走：窄機櫃（例如 42 公分的層架）不要再撐滿整欄，旁邊留一大片空白。
    下限是工具列本身的寬度，否則正面／背面、拉桿、匯出會被擠到換行。 */

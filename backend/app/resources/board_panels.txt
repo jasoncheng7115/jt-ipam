@@ -1,0 +1,300 @@
+# 主機板背板的常見樣子：代號 ; 用途 ; 名稱 ; 由左到右一欄一欄的零件
+# 用途：desktop 桌上型、itx 迷你、workstation 工作站、server 伺服器、industrial 工業電腦。
+# 左邊是鍵盤滑鼠那一端，右邊是音效與擴充槽那一端。同一欄用 / 由上往下寫，欄與欄之間空白。
+# 網路孔 `rj1`、`rj2.5`、`rj5`、`rj10`（數字是 Gb/s）、`sfp1`、`sfp10`、`sfp25`、`qsfp40`、`qsfp100`，後面接 `:名稱`（底線代替空白）；
+# 序列埠 `com:COM_1`。其他：ps2 usb usb2（上下兩個）usbc hdmi dp vga dvi audio1 audio3 audio5 wifi btn mdp（Mini DP） esata lpt（並列埠） audio2 spdif（光纖音效） dc（電源插孔）。
+# 欄的後面可以寫 `@mm`：這一欄從背板左緣幾 mm 開始，照實機量的；要寫就每一欄都寫。
+# 前半是通用的樣子，不代表某一張主機板；後半是真的型號，照官方手冊或實機照片的孔位寫。代號存在裝置上，寫了就不要改。
+d-1g-basic ; desktop ; 1 x RJ45 1G, VGA, HDMI ; ps2/usb2 vga/hdmi usb2 rj1:LAN_1/usb2 audio3
+d-1g-dvi ; desktop ; 1 x RJ45 1G, VGA, DVI ; ps2/ps2 dvi/vga usb2 rj1:LAN_1/usb2 audio3
+d-1g-dvi-hdmi ; desktop ; 1 x RJ45 1G, VGA, DVI, HDMI ; ps2/usb2 dvi/vga hdmi/usb2 rj1:LAN_1/usb2 audio3
+d-1g-hdmi-dp ; desktop ; 1 x RJ45 1G, HDMI, DP ; ps2/usb2 dp/hdmi usb2/usb rj1:LAN_1/usb2 audio3
+d-1g-triple ; desktop ; 1 x RJ45 1G, VGA, HDMI, DP ; ps2/usb2 vga/dp/hdmi usb2 rj1:LAN_1/usb2 audio3
+d-1g-com ; desktop ; 1 x RJ45 1G, COM, VGA, HDMI ; ps2/usb2 com:COM_1/vga hdmi/usb2 rj1:LAN_1/usb2 audio3
+d-1g-old ; desktop ; 1 x RJ45 1G, 2 x PS/2, COM, VGA ; ps2/ps2 com:COM_1/vga usb2 rj1:LAN_1/usb2 audio3
+d-2.5g-hdmi-dp ; desktop ; 1 x RJ45 2.5G, HDMI, DP ; ps2/usb2 dp/hdmi usb2/usbc rj2.5:LAN_1/usb2 audio3
+d-2.5g-wifi ; desktop ; 1 x RJ45 2.5G, HDMI, DP, Wi-Fi ; btn/usb2 dp/hdmi usb2/usbc rj2.5:LAN_1/usb2 wifi audio3
+d-2.5g-wifi-full ; desktop ; 1 x RJ45 2.5G, Wi-Fi, 8 x USB ; btn/btn hdmi/usb2 usb2/usb2 usb2/usbc rj2.5:LAN_1/usb2 wifi audio5
+d-5g-wifi ; desktop ; 1 x RJ45 5G, Wi-Fi, USB-C ; btn/btn hdmi/usbc/usbc usb2/usb2 usb2/usb2 rj5:LAN_1/usb2 wifi audio1
+d-10g-wifi ; desktop ; 1 x RJ45 10G, 1 x RJ45 2.5G, Wi-Fi ; btn/btn hdmi/usbc usb2/usb2 rj2.5:LAN_1/usb2 rj10:LAN_2/usb2 wifi audio5
+d-2x1g ; desktop ; 2 x RJ45 1G, HDMI, DP ; ps2/usb2 dp/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+d-2x2.5g ; desktop ; 2 x RJ45 2.5G, HDMI, DP ; usb2/usb2 dp/hdmi/usbc rj2.5:LAN_1/usb2 rj2.5:LAN_2/usb2 audio5
+i-1g ; itx ; Mini-ITX, 1 x RJ45 1G, HDMI, DP ; usb2/usb dp/hdmi usb2 rj1:LAN_1/usb2 audio3
+i-2.5g-wifi ; itx ; Mini-ITX, 1 x RJ45 2.5G, HDMI, Wi-Fi ; btn/usb2 hdmi/dp usb2/usbc rj2.5:LAN_1/usb2 wifi audio3
+i-2x1g ; itx ; Mini-ITX, 2 x RJ45 1G, VGA, HDMI ; ps2/usb2 vga/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+i-2x2.5g ; itx ; Mini-ITX, 2 x RJ45 2.5G, HDMI, DP ; usb2 hdmi/dp rj2.5:LAN_1/usb2 rj2.5:LAN_2/usb2 audio3
+i-4x2.5g ; itx ; Mini-ITX, 4 x RJ45 2.5G ; hdmi/dp usb2 rj2.5:LAN_1/rj2.5:LAN_2 rj2.5:LAN_3/rj2.5:LAN_4 usb2
+i-server ; itx ; Mini-ITX server, IPMI, 2 x RJ45 1G ; usb2 vga rj1:IPMI/usb2 rj1:LAN_1 rj1:LAN_2
+i-server-10g ; itx ; Mini-ITX server, IPMI, 2 x RJ45 1G, 2 x RJ45 10G ; vga rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 rj10:LAN_3/rj10:LAN_4
+w-2x1g ; workstation ; 2 x RJ45 1G, 8 x USB ; ps2/usb2 usb2/usb2 usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio5
+w-1g-10g ; workstation ; 1 x RJ45 1G, 1 x RJ45 10G ; btn/usb2 usb2/usb2 usb2/usbc rj1:LAN_1/usb2 rj10:LAN_2/usb2 audio5
+w-2x10g-ipmi ; workstation ; IPMI, 2 x RJ45 10G, VGA ; vga/com:COM_1 rj1:IPMI/usb2 usb2/usb2 rj10:LAN_1/usb2 rj10:LAN_2/usb2 audio3
+w-2x10g-wifi ; workstation ; 2 x RJ45 10G, Wi-Fi ; btn/btn usb2/usb2 usb2/usbc rj10:LAN_1/usb2 rj10:LAN_2/usb2 wifi audio5
+s-2x1g ; server ; IPMI, 2 x RJ45 1G, VGA ; usb2 rj1:IPMI/usb2 rj1:LAN_1 rj1:LAN_2 vga
+s-2x1g-com ; server ; IPMI, 2 x RJ45 1G, COM, VGA ; com:COM_1 rj1:IPMI/usb2 rj1:LAN_1 rj1:LAN_2 vga
+s-4x1g ; server ; IPMI, 4 x RJ45 1G, VGA ; com:COM_1 rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 rj1:LAN_3/rj1:LAN_4 vga
+s-2x10g ; server ; IPMI, 2 x RJ45 10G, VGA ; com:COM_1 rj1:IPMI/usb2 rj10:LAN_1 rj10:LAN_2 vga
+s-2x1g-2x10g ; server ; IPMI, 2 x RJ45 1G, 2 x RJ45 10G ; com:COM_1 rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 rj10:LAN_3/rj10:LAN_4 vga
+s-2x1g-2xsfp ; server ; IPMI, 2 x RJ45 1G, 2 x SFP+ 10G ; com:COM_1 rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 sfp10:SFP+_1/sfp10:SFP+_2 vga
+s-4x1g-2xsfp ; server ; IPMI, 4 x RJ45 1G, 2 x SFP+ 10G ; rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 rj1:LAN_3/rj1:LAN_4 sfp10:SFP+_1/sfp10:SFP+_2 vga
+s-2xsfp28 ; server ; IPMI, 2 x RJ45 1G, 2 x SFP28 25G ; com:COM_1 rj1:IPMI/usb2 rj1:LAN_1/rj1:LAN_2 sfp25:SFP28_1/sfp25:SFP28_2 vga
+s-1g-ipmi-old ; server ; 2 x RJ45 1G, 2 x PS/2, COM, VGA ; ps2/ps2 com:COM_1/vga usb2 rj1:LAN_1 rj1:LAN_2
+n-2x1g-4com ; industrial ; 2 x RJ45 1G, 4 x COM, VGA ; ps2/ps2 com:COM_1/com:COM_2 com:COM_3/com:COM_4 vga rj1:LAN_1/usb2 rj1:LAN_2/usb2
+n-2x1g-2com ; industrial ; 2 x RJ45 1G, 2 x COM, VGA, HDMI ; com:COM_1/com:COM_2 vga/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-3x1g ; industrial ; 3 x RJ45 1G, DP, HDMI, COM ; com:COM_1/usb2 dp/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 rj1:LAN_3/usb2 audio3
+n-6x1g ; industrial ; 6 x RJ45 1G, HDMI, COM ; com:COM_1/hdmi usb2 rj1:LAN_1/rj1:LAN_2 rj1:LAN_3/rj1:LAN_4 rj1:LAN_5/rj1:LAN_6
+# ── 型號：一般桌上型 ──
+d-msi-b450-tomahawk-max ; desktop ; MSI B450 TOMAHAWK MAX ; btn ps2/usb2 dvi usb2/hdmi rj1:LAN_1/usb/usbc audio3 audio3
+d-msi-mag-b550-tomahawk ; desktop ; MSI MAG B550 TOMAHAWK ; btn ps2/usb2 dp/hdmi rj2.5:LAN_1/usb2 rj1:LAN_2/usb/usbc audio5
+d-msi-b550m-pro-vdh-wifi ; desktop ; MSI B550M PRO-VDH WIFI ; btn vga/dp usb2/hdmi ps2/usb2 rj1:LAN_1/usb2 wifi audio3
+d-msi-b550-a-pro ; desktop ; MSI B550-A PRO ; btn ps2/usb2 dp/hdmi usb2 rj1:LAN_1/usb2 usb/usbc audio3 audio3
+d-msi-b450m-pro-vdh-max ; desktop ; MSI B450M PRO-VDH MAX ; ps2/usb2 vga/dvi usb2/hdmi usb2 rj1:LAN_1/usb2 audio3
+d-msi-mag-b550m-mortar-wifi ; desktop ; MSI MAG B550M MORTAR WIFI ; dp/hdmi btn ps2/usb2 rj2.5:LAN_1/usb2 usb/usbc wifi audio5
+d-msi-mag-b650-tomahawk-wifi ; desktop ; MSI MAG B650 TOMAHAWK WIFI ; btn dp/hdmi rj2.5:LAN_1/usb2 usb2/usb/usbc usb2/usb2 wifi audio5
+d-msi-pro-z690-a-wifi-ddr4 ; desktop ; MSI PRO Z690-A WIFI DDR4 ; btn ps2/usb2 dp/hdmi usb2/usb2 rj2.5:LAN_1/usb/usbc wifi audio3 audio3
+d-msi-pro-b760m-a-wifi ; desktop ; MSI PRO B760M-A WIFI ; ps2/usb2 dp/hdmi dp/hdmi usb2 rj2.5:LAN_1/usb2 wifi audio3
+d-msi-mag-b760-tomahawk-wifi ; desktop ; MSI MAG B760 TOMAHAWK WIFI ; usb2/usb2 dp/hdmi usb2 rj2.5:LAN_1/usb2 usbc wifi audio5
+d-msi-mag-z490-tomahawk ; desktop ; MSI MAG Z490 TOMAHAWK ; ps2/usb2 dp/hdmi usb/usbc rj1:LAN_1/usb2 rj2.5:LAN_2/usb2 audio5
+d-msi-h510m-a-pro ; desktop ; MSI H510M-A PRO ; hdmi vga ps2/usb2 usb2 rj1:LAN_1/usb2 audio3
+d-msi-mag-x870-tomahawk-wifi ; desktop ; MSI MAG X870 TOMAHAWK WIFI ; btn/btn hdmi usb/usbc usb2/usb/usbc usb2/usb2 rj5:LAN_1/usb/usbc wifi audio2/spdif
+d-msi-b860-gaming-plus-wifi ; desktop ; MSI B860 GAMING PLUS WIFI ; dp/hdmi usbc usb2/usb2 usb2 rj5:LAN_1/usb2 wifi btn audio3
+d-gigabyte-b450m-ds3h ; desktop ; Gigabyte B450M DS3H ; usb2/ps2 dvi hdmi usb2 usb2 rj1:LAN_1/usb2 audio3
+d-gigabyte-b550m-ds3h ; desktop ; Gigabyte B550M DS3H ; usb2/ps2 dvi dp/hdmi usb2/usb2 rj1:LAN_1/usb2 audio3
+d-gigabyte-b550-aorus-elite-v2 ; desktop ; Gigabyte B550 AORUS ELITE V2 ; usb2 dp/hdmi btn usb usb2 rj2.5:LAN_1/usb2 audio5
+d-gigabyte-b650-aorus-elite-ax ; desktop ; Gigabyte B650 AORUS ELITE AX ; btn wifi dp/hdmi usb2/usb2 usb/usbc usb2/usb2 rj2.5:LAN_1/usb2 audio3
+d-gigabyte-b650-eagle-ax ; desktop ; Gigabyte B650 EAGLE AX ; dp/hdmi usb2/ps2 usb2 wifi usb2/usbc rj1:LAN_1/usb2 audio3
+d-gigabyte-x570-aorus-elite ; desktop ; Gigabyte X570 AORUS ELITE ; usb2/usb2 hdmi usb2 usb2 rj1:LAN_1/usb2 audio5
+d-gigabyte-z390-aorus-pro-wifi ; desktop ; Gigabyte Z390 AORUS PRO WIFI ; usb2/usb2 wifi hdmi usb2 usb/usbc rj1:LAN_1/usb2 audio5
+d-gigabyte-b760m-ds3h-ddr4 ; desktop ; Gigabyte B760M DS3H DDR4 ; usb2/ps2 vga/hdmi dp/dp usb/usbc rj2.5:LAN_1/usb2 audio3
+d-gigabyte-z790-aorus-elite-ax ; desktop ; Gigabyte Z790 AORUS ELITE AX ; usb2/usb2 wifi usb2 dp/hdmi usb/usbc rj2.5:LAN_1/usb2 audio2/spdif
+d-gigabyte-a520m-s2h ; desktop ; Gigabyte A520M S2H ; usb2/ps2 vga/dvi hdmi usb2 btn rj1:LAN_1/usb2 audio3
+d-gigabyte-ga-h110m-s2h ; desktop ; Gigabyte GA-H110M-S2H ; ps2/ps2 vga/dvi hdmi usb2 usb2 rj1:LAN_1/usb2 audio3
+d-gigabyte-b360m-ds3h ; desktop ; Gigabyte B360M DS3H ; usb2/ps2 vga/dvi hdmi usb2 rj1:LAN_1/usb2 audio3
+d-gigabyte-b850-aorus-elite-wifi7 ; desktop ; Gigabyte B850 AORUS ELITE WIFI7 ; dp btn usb2/usb2 usb/usbc usb2/usb2 rj2.5:LAN_1/usb2 wifi audio2/spdif
+d-asus-prime-b450m-a ; desktop ; ASUS PRIME B450M-A ; ps2/ps2 vga/dvi hdmi usb2 usb2 rj1:LAN_1/usb2 audio3
+d-asus-tuf-gaming-b550-plus ; desktop ; ASUS TUF GAMING B550-PLUS ; usb/usbc btn rj2.5:LAN_1/usb2 dp/hdmi usb2/usb2 audio5
+d-asus-rog-strix-b550-f-gaming ; desktop ; ASUS ROG STRIX B550-F GAMING ; btn usb2/usb2 usb/usbc rj2.5:LAN_1/usb2 dp/hdmi audio5
+d-asus-tuf-gaming-x570-plus-wi-fi ; desktop ; ASUS TUF GAMING X570-PLUS (WI-FI) ; ps2/usb2 usb2/usbc dp/hdmi wifi rj1:LAN_1/usb2 audio5
+d-asus-prime-b550m-k ; desktop ; ASUS PRIME B550M-K ; ps2/usb2 vga/dvi hdmi usb2 rj1:LAN_1/usb2 audio3
+d-asus-tuf-gaming-b650-plus-wifi ; desktop ; ASUS TUF GAMING B650-PLUS WIFI ; dp/hdmi usb/usbc usb2/usb2 rj2.5:LAN_1/usb/usbc wifi audio2/btn audio3
+d-asus-tuf-gaming-b850-plus-wifi ; desktop ; ASUS TUF GAMING B850-PLUS WIFI ; dp/hdmi usb2 rj2.5:LAN_1/usb2 usb/usbc usb2/usb2 wifi audio2/btn audio3
+d-asus-prime-z390-a ; desktop ; ASUS PRIME Z390-A ; ps2/usb2 usb/usbc dp/hdmi usb2 rj1:LAN_1/usb2 audio5
+d-asus-prime-b460m-a ; desktop ; ASUS PRIME B460M-A ; ps2/usb2 dp/hdmi dvi usb2 rj1:LAN_1/usb2 audio3
+d-asus-tuf-gaming-z690-plus-wifi-d4 ; desktop ; ASUS TUF GAMING Z690-PLUS WIFI D4 ; dp/hdmi usb2/usbc usb2 rj2.5:LAN_1/usb2 usbc wifi audio5
+d-asus-prime-b760m-a-wifi-d4 ; desktop ; ASUS PRIME B760M-A WIFI D4 ; dp/hdmi hdmi ps2/usb2 usb2 rj2.5:LAN_1/usb2 wifi audio3
+d-asus-prime-h610m-k-d4 ; desktop ; ASUS PRIME H610M-K D4 ; ps2/usb2 hdmi vga usb2 rj1:LAN_1/usb2 audio3
+d-asus-prime-q270m-c ; desktop ; ASUS PRIME Q270M-C ; ps2/ps2 vga/dvi usb2 dp/hdmi usb2/usb2 rj1:LAN_1/usb2 audio3
+d-asus-h110m-k ; desktop ; ASUS H110M-K ; ps2/ps2 vga/dvi usb2 usb2 rj1:LAN_1/usb2 audio3
+d-asus-z170-a ; desktop ; ASUS Z170-A ; usb2 dp/hdmi vga/dvi ps2/usb2 rj1:LAN_1/usb/usbc audio5
+d-asus-b85m-g ; desktop ; ASUS B85M-G ; ps2/ps2 vga/dvi usb2 usb2 hdmi rj1:LAN_1/usb2 audio3
+d-asus-h81m-k ; desktop ; ASUS H81M-K ; ps2/ps2 dvi vga usb2 rj1:LAN_1/usb2 audio3
+d-asrock-a320m-hdv ; desktop ; ASRock A320M-HDV ; usb2/ps2 dvi vga hdmi usb2 rj1:LAN_1/usb2 audio3
+d-asrock-b365m-pro4 ; desktop ; ASRock B365M Pro4 ; usb2/ps2 hdmi vga/dvi usbc usb2 rj1:LAN_1/usb2 audio3
+d-asrock-b450m-steel-legend ; desktop ; ASRock B450M Steel Legend ; usb2/ps2 dp hdmi usb2 usb2 rj1:LAN_1/usb/usbc audio5
+d-asrock-b560m-pro4 ; desktop ; ASRock B560M Pro4 ; usb2/ps2 hdmi dp usb2 rj1:LAN_1/usb2 audio3
+d-asrock-b650m-pro-rs-wifi ; desktop ; ASRock B650M Pro RS WiFi ; wifi/btn dp/hdmi usb/usbc usb2 usb2 rj2.5:LAN_1/usb2 audio3
+d-biostar-b450mh ; desktop ; Biostar B450MH ; ps2/usb2 hdmi vga usb2 rj1:LAN_1/usb2 audio3
+# ── 型號：Mini-ITX ──
+i-asrockrack-x570d4i-2t ; itx ; ASRock Rack X570D4I-2T ; rj1:IPMI/usb2@32 rj10:LAN_2/rj10:LAN_1@53 vga@75 btn@105.5
+i-supermicro-x11sdv-8c+-tln2f ; itx ; Supermicro X11SDV-8C+-TLN2F ; rj1:IPMI/usb2@2.3 rj10:LAN_2/rj10:LAN_1@46.5 vga@112.4
+i-supermicro-x10sdv-tln4f ; itx ; Supermicro X10SDV-TLN4F ; rj1:IPMI/usb2@2 rj1:LAN_2/rj1:LAN_1@68.5 rj10:LAN_4/rj10:LAN_3@90 vga@113.6
+i-supermicro-x10sdv-4c-tln2f ; itx ; Supermicro X10SDV-4C-TLN2F ; rj1:IPMI/usb2@2 rj10:LAN_4/rj10:LAN_3@90 vga@113.6
+i-supermicro-a2sdi-8c+-hln4f ; itx ; Supermicro A2SDi-8C+-HLN4F ; rj1:IPMI/usb2@2.1 rj1:LAN_3/rj1:LAN_1@68.5 rj1:LAN_4/rj1:LAN_2@90.2 vga@113.4
+i-supermicro-a2sdi-tp8f ; itx ; Supermicro A2SDi-TP8F ; rj1:IPMI/usb2@2.6 rj1:LAN_3/rj1:LAN_1@25.2 rj1:LAN_4/rj1:LAN_2@47.2 rj10:LAN_6/rj10:LAN_5@68.7 sfp10:LAN_8/sfp10:LAN_7@90.5 vga@113.7
+i-supermicro-a1sri-2758f ; itx ; Supermicro A1SRi-2758F ; com:COM_1@4.2 rj1:IPMI/usb2@35.2 usb2@54 rj1:LAN_3/rj1:LAN_1@71.7 rj1:LAN_4/rj1:LAN_2@90.4 vga@113
+i-supermicro-x11scl-if ; itx ; Supermicro X11SCL-IF ; com:COM_1@4.4 rj1:IPMI/usb2@35.8 usb2@54.8 rj1:LAN_2/rj1:LAN_1@72.2 vga@113.4 btn@142
+i-asrockrack-e3c246d4i-2t ; itx ; ASRock Rack E3C246D4I-2T ; rj1:IPMI/usb2@33.7 rj10:LAN_2/rj10:LAN_1@53.2 vga@73 btn@103
+i-asrockrack-c2750d4i ; itx ; ASRock Rack C2750D4I ; com:COM_1/vga@0.2 rj1:IPMI/usb2@32 rj1:LAN_1/rj1:LAN_2@55.5 btn@77
+i-asrockrack-e3c236d2i ; itx ; ASRock Rack E3C236D2I ; rj1:IPMI/usb2 com:COM_1/vga rj1:LAN_1/usb2 rj1:LAN_2/usb2
+i-topton-n18 ; itx ; Topton N18 ; usb2 dp/hdmi usb/usbc rj2.5:LAN_1 rj2.5:LAN_2 rj10:LAN_3
+i-bkhd-nvr-n5105 ; itx ; BKHD NVR N5105 ; usb2 dp/hdmi usb2 rj2.5:LAN_4 rj2.5:LAN_3 rj2.5:LAN_2 rj2.5:LAN_1
+i-bkhd-1264-nas ; itx ; BKHD 1264 NAS ; usb2 dp/hdmi btn usb2 rj2.5:LAN_1 rj2.5:LAN_2 rj2.5:LAN_3 rj2.5:LAN_4 audio1
+i-minisforum-bd790i ; itx ; Minisforum BD790i ; audio3@11 rj2.5:LAN_1/usb2@25.5 wifi/btn@46 usbc@57.3 dp@71 hdmi@93.6 usb@114 usb@131.5
+i-minisforum-bd795i-se ; itx ; Minisforum BD795i SE ; audio3@11 rj2.5:LAN_1/usb2@25.5 btn@48.4 usbc@57.3 dp@71 hdmi@93.6 usb@114 usb@131.5
+i-asrock-j5040-itx ; itx ; ASRock J5040-ITX ; ps2/ps2 vga/dvi hdmi usb2 rj1:LAN_1/usb2 audio5
+i-asrock-j4125-itx ; itx ; ASRock J4125-ITX ; ps2/ps2 vga/dvi hdmi usb2 rj1:LAN_1/usb2 audio5
+i-asrock-j3455-itx ; itx ; ASRock J3455-ITX ; ps2/ps2 vga/dvi hdmi usb2 rj1:LAN_1/usb2 audio5
+i-asrock-q1900-itx ; itx ; ASRock Q1900-ITX ; ps2/ps2 vga/dvi usb2/hdmi rj1:LAN_1/usb2 audio5
+i-asrock-n100dc-itx ; itx ; ASRock N100DC-ITX ; dc usb2/ps2 rj1:LAN_1/usb2 vga/hdmi com:COM_1 usb2 audio3
+i-asus-prime-n100i-d-d4 ; itx ; ASUS PRIME N100I-D D4 ; ps2/usb2 rj1:LAN_1/usb2 usb2 dp/hdmi com:COM_1/vga audio3
+i-gigabyte-ga-j1900n-d3v ; itx ; GIGABYTE GA-J1900N-D3V ; ps2/ps2 com:COMA/com:COMB vga/dvi rj1:LAN_2/usb2 rj1:LAN_1/usb2 audio3
+i-gigabyte-b550i-aorus-pro-ax ; itx ; GIGABYTE B550I AORUS PRO AX ; dp/hdmi usb2/hdmi usb2 btn rj2.5:LAN_1/usb/usbc wifi audio3
+i-gigabyte-b650i-aorus-ultra ; itx ; GIGABYTE B650I AORUS ULTRA ; dp/hdmi audio1/usb2 audio1/usb2 usbc rj2.5:LAN_1/usb2 btn wifi
+i-gigabyte-b650i-ax ; itx ; GIGABYTE B650I AX ; dp/hdmi usb2 usb2 btn rj2.5:LAN_1/usb/usbc wifi audio3
+i-gigabyte-b450-i-aorus-pro-wifi ; itx ; GIGABYTE B450 I AORUS PRO WIFI ; dp/hdmi usb2/hdmi usb2 rj1:LAN_1/usb2 wifi audio3
+i-gigabyte-x570-i-aorus-pro-wifi ; itx ; GIGABYTE X570 I AORUS PRO WIFI ; dp/hdmi usb2/hdmi usb2 btn rj1:LAN_1/usb/usbc wifi audio3
+i-gigabyte-b760i-aorus-pro ; itx ; GIGABYTE B760I AORUS PRO ; usb/usbc usb2/usb2 dp/hdmi btn rj2.5:LAN_1/usb2 wifi audio2/spdif
+i-gigabyte-a520i-ac ; itx ; GIGABYTE A520I AC ; dp/hdmi usb2/hdmi usb2 btn rj1:LAN_1/usb2 wifi audio3
+i-gigabyte-z390-i-aorus-pro-wifi ; itx ; GIGABYTE Z390 I AORUS PRO WIFI ; usb/usbc usb2 dp/hdmi rj1:LAN_1/usb2 wifi audio5
+i-gigabyte-z370n-wifi ; itx ; GIGABYTE Z370N WIFI ; usb2/usb2 hdmi dp/hdmi rj1:LAN_2/usbc rj1:LAN_1/usb2 wifi audio3
+i-asus-rog-strix-b550-i-gaming ; itx ; ASUS ROG STRIX B550-I GAMING ; dp/hdmi usb btn usb2 rj2.5:LAN_1/usb/usbc wifi audio1/usbc audio1 audio1
+i-asus-rog-strix-b650e-i-gaming-wifi ; itx ; ASUS ROG STRIX B650E-I GAMING WIFI ; usb2/hdmi usb2/usb/usbc rj2.5:LAN_1/usb/usbc wifi audio1/btn audio1/btn audio1/spdif
+i-asus-rog-strix-b450-i-gaming ; itx ; ASUS ROG STRIX B450-I GAMING ; hdmi usb2 usb2 rj1:LAN_1/usb2 wifi audio1 audio1 audio1
+i-asus-rog-strix-b760-i-gaming-wifi ; itx ; ASUS ROG STRIX B760-I GAMING WIFI ; dp/hdmi usb usb2 rj2.5:LAN_1/usb2 usb/usbc wifi audio2/usbc audio3
+i-asus-rog-strix-x570-i-gaming ; itx ; ASUS ROG STRIX X570-I GAMING ; dp/hdmi usb/usbc usb2/usb2 rj1:LAN_1/usb2 wifi audio1 audio1 audio1
+i-asus-rog-strix-z390-i-gaming ; itx ; ASUS ROG STRIX Z390-I GAMING ; dp/hdmi usb2/usb2 usbc rj1:LAN_1/usb2 wifi audio5
+i-asus-prime-h610i-plus-d4 ; itx ; ASUS PRIME H610I-PLUS D4 ; ps2/usb2 hdmi dp vga rj1:LAN_1/usb2 audio3
+i-msi-b450i-gaming-plus-ac ; itx ; MSI B450I GAMING PLUS AC ; usb2/ps2 dp/hdmi usb2 rj1:LAN_1/usb2 wifi audio3
+i-msi-mpg-b550i-gaming-edge-wifi ; itx ; MSI MPG B550I GAMING EDGE WIFI ; btn usb2/ps2 hdmi wifi usb/usbc btn rj2.5:LAN_1/usb2 audio5
+i-msi-mpg-b650i-edge-wifi ; itx ; MSI MPG B650I EDGE WIFI ; btn/btn hdmi usb2 usb2 rj2.5:LAN_1/usb/usbc wifi audio3
+i-msi-mpg-b760i-edge-wifi ; itx ; MSI MPG B760I EDGE WIFI ; usb2/usb2 dp/hdmi usb/usbc rj2.5:LAN_1/usb2 wifi audio3
+i-msi-mpg-b850i-edge-ti-wifi ; itx ; MSI MPG B850I EDGE TI WIFI ; btn/btn hdmi usb2 usb2 rj5:LAN_1/usb/usbc wifi audio2/spdif
+i-asrock-b550m-itx-ac ; itx ; ASRock B550M-ITX/ac ; dp/hdmi usb2 usb2/ps2 rj1:LAN_1/usb/usbc audio3 wifi
+i-asrock-b650i-lightning-wifi ; itx ; ASRock B650I Lightning WiFi ; rj2.5:LAN_1/usb/usbc usb2/hdmi usb2/usb2 audio3 btn wifi
+i-asrock-b450-gaming-itx-ac ; itx ; ASRock Fatal1ty B450 Gaming-ITX/ac ; usb2/ps2 dp hdmi usb/usbc rj1:LAN_1/usb2 audio5 wifi
+i-asrock-x570-pg-itx-tb3 ; itx ; ASRock X570 Phantom Gaming-ITX/TB3 ; ps2/usb2 btn dp/hdmi usbc wifi rj1:LAN_1/usb2 audio5
+i-asrock-h610m-itx-ac ; itx ; ASRock H610M-ITX/ac ; hdmi dp ps2/usb2 rj1:LAN_1/usb2 wifi audio3
+i-asrock-b760m-itx-d4-wifi ; itx ; ASRock B760M-ITX/D4 WiFi ; dp/hdmi usb2 rj1:LAN_1/usb2 usbc wifi audio3
+# ── 型號：工作站 ──
+w-supermicro-x13saz-f ; workstation ; Supermicro X13SAZ-F ; rj1:IPMI/usb2@6.2 usb2@29.6 rj2.5:LAN_2/rj2.5:LAN_1@46 vga/dvi@67 dp/hdmi@105.4 audio1@125.5 dp/audio1@133
+w-supermicro-m12swa-tf ; workstation ; Supermicro M12SWA-TF ; com:COM_1/vga@7.2 rj1:LAN_1/usb/usbc@42.7 usb2@65.5 rj10:LAN_2/usb2@87.2 usb2@110.6 audio5@131.5
+w-supermicro-x10sra-f ; workstation ; Supermicro X10SRA-F ; ps2/usb2@6.8 vga@34.5 rj1:LAN_1/usb2@69.8 rj1:LAN_2/usb2@93.7 btn@116.7 audio5@130.2
+w-supermicro-x11spa-tf ; workstation ; Supermicro X11SPA-TF ; rj1:LAN_1/usb/usbc@8.7 com:COM_1/vga@39.9 rj1:IPMI/usb2@79.4 rj10:LAN_2/usb2@103.8 audio5@130.7
+w-supermicro-x11sra-f ; workstation ; Supermicro X11SRA-F ; ps2/usb2@6.4 vga@26.7 usb2@60.2 rj5:LAN_1/usb2@82.5 rj1:LAN_2/usb2@105.7 audio5@131.5
+w-supermicro-x12sca-f ; workstation ; Supermicro X12SCA-F ; dp/hdmi@6.6 vga/dvi@28 rj1:IPMI/usb2@68 rj1:LAN_1/usb/usbc@89.2 rj2.5:LAN_2/usb2@109.9 audio5@132.9
+w-supermicro-x13sae-f ; workstation ; Supermicro X13SAE-F ; dp/hdmi@6.1 vga/dvi@29.3 rj1:IPMI/usb2@68.3 rj1:LAN_1/usb/usbc@89.5 rj2.5:LAN_2/usb2@111.7 audio5@133.1
+w-supermicro-x13swa-tf ; workstation ; Supermicro X13SWA-TF ; usb2@5.1 com:COM_1/vga@28.3 rj1:LAN_1/usb2@62.7 rj10:LAN_2/usb2@87.2 usbc@113.6 audio5@132.3
+w-asus-prime-trx40-pro ; workstation ; ASUS PRIME TRX40-PRO ; usb2/usb2@5.8 btn@35.5 usb2@53.1 usb/usbc@76.5 rj1:LAN_1/usb2@100.8 audio5@131.2
+w-asus-prime-x299-a ; workstation ; ASUS PRIME X299-A ; btn@4.9 usb2@19.9 rj1:LAN_1/usb2@43 usb2@67.3 usb/usbc@90.7 audio5@133.1
+w-asus-prime-x399-a ; workstation ; ASUS PRIME X399-A ; btn@5.3 usb2/usb2@40.3 rj1:LAN_1/usb2@59.8 usb2@84.2 usb/usbc@107.3 audio5@132.7
+w-asus-pro-ws-trx50-sage-wifi ; workstation ; ASUS Pro WS TRX50-SAGE WIFI ; btn/btn@5.7 usbc@27.5 wifi@50.8 rj2.5:LAN_1/usb2@69.8 rj10:LAN_2/usb2@94.1 usb2/usb2@121.8 audio2/spdif@144
+w-asus-pro-ws-w680-ace ; workstation ; ASUS Pro WS W680-ACE ; dp/hdmi@7.1 vga@32 usb2/usb2@65.2 rj2.5:LAN_2/usb2@86.5 rj2.5:LAN_1/usb/usbc@109.3 audio2/btn@131.9 audio3@144.7
+w-asus-pro-ws-w680m-ace-se ; workstation ; ASUS Pro WS W680M-ACE SE ; dp/hdmi@6.6 vga@31.3 rj2.5:LAN_2/usb2@64.3 rj2.5:LAN_1/usb2@83.9 rj1:IPMI/usb/usbc@103.6 btn@124 audio3@139.7
+w-asus-pro-ws-w790e-sage-se ; workstation ; ASUS Pro WS W790E-SAGE SE ; btn/btn@6.1 rj1:IPMI/usb2@20.5 rj10:LAN_1/usb2@42.5 rj10:LAN_2/usb2@65.1 vga/usbc/usbc@91.5 audio5@130
+w-asus-pro-ws-wrx80e-sage-se-wifi ; workstation ; ASUS Pro WS WRX80E-SAGE SE WIFI ; btn/btn@7.5 wifi@23.2 usb2/usb2@39.1 rj10:LAN_1/rj10:LAN_2@61.5 usb2/usbc@84.8 usb2/usbc@108 audio5@131.6
+w-asus-pro-ws-wrx90e-sage-se ; workstation ; ASUS Pro WS WRX90E-SAGE SE ; usb@3 btn@18 usbc/usbc@31.2 mdp/mdp@42.4 rj1:IPMI/usb2@59.1 vga@75.7 rj10:LAN_1/usb2@102.7 rj10:LAN_2/usb2@119.4 audio2/btn@143.1
+w-asus-rampage-v-extreme ; workstation ; ASUS RAMPAGE V EXTREME ; btn/btn@6.8 ps2/usb2@21.2 usb2/usb2@43.6 usb2/usb2@66 rj1:LAN_1/usb2@87.7 wifi@112.3 audio5@131.4
+w-asus-rog-rampage-vi-extreme ; workstation ; ASUS ROG RAMPAGE VI EXTREME ; btn/btn@6 wifi@20.4 usb2/usb2@40.5 rj10:10G_LAN/usb2@62.8 usb2@86.1 rj1:LAN_1/usb/usbc@107.3 audio5@132.6
+w-asus-rog-strix-x299-e-gaming ; workstation ; ASUS ROG STRIX X299-E GAMING ; btn@5.3 usb2@19.5 rj1:LAN_1/usb2@41.6 usb2@65.4 usb/usbc@88.4 wifi@111.8 audio5@132.4
+w-asus-rog-zenith-extreme ; workstation ; ASUS ROG ZENITH EXTREME ; btn/btn@6.5 wifi@21.6 usb2/usb2@40.6 rj1:LAN_1/usb2@63.6 usb2@85.9 usb/usbc@108.5 audio5@132
+w-asus-rog-zenith-ii-extreme ; workstation ; ASUS ROG ZENITH II EXTREME ; btn/btn@7.2 wifi@21.4 usb2/usb2@36.9 rj1:LAN_2/usb/usbc@60.9 usb2/usb2@84.2 rj10:LAN_1/usb/usbc@107.6 audio5@132.3
+w-asus-ws-c621e-sage ; workstation ; ASUS WS C621E SAGE ; ps2/usb2@4 btn@22.5 usb/usbc@35 rj1:LAN_2/usb2@80 rj1:LAN_1/usb2@106 audio5@131.5
+w-asus-ws-x299-sage-10g ; workstation ; ASUS WS X299 SAGE/10G ; usb/usbc@4 rj10:LAN_2@32.5 rj10:LAN_1@53 usb2/usb2@104.5 audio5@129.5
+w-asus-x99-a ; workstation ; ASUS X99-A ; btn@6.1 ps2/usb2@17.7 usb2@36 rj1:LAN_1/usb2@54.4 usb2@76.4 usb2@94.6 audio5@131.6
+w-asus-x99-deluxe ; workstation ; ASUS X99-DELUXE ; btn@5 rj1:LAN_2/usb2@16.4 rj1:LAN_1/usb2@37 usb2/usb2@57.5 usb2@76.7 usb2@94.8 wifi@116 audio5@132.6
+w-asus-x99-e-ws ; workstation ; ASUS X99-E WS ; btn/btn@6.8 usb2/esata/esata@20.6 usb2@42.2 usb2@63.2 rj1:LAN_2/usb2@84.4 rj1:LAN_1/usb2@107 audio5@131.6
+w-asrock-trx40-creator ; workstation ; ASRock TRX40 Creator ; btn@6 ps2/usb2@20.3 wifi@41.7 btn@56 audio5@68.9 rj2.5:LAN_1/usb2@98.4 rj10:LAN_2/usb2@123.1 usbc@145.3
+w-asrock-trx40-taichi ; workstation ; ASRock TRX40 Taichi ; wifi@5 btn@21.9 rj1:LAN_1/usb2@38.6 ps2/usb2@63.6 usbc@89.2 rj2.5:LAN_2/usb2@109 audio5@132
+w-asrock-trx50-ws ; workstation ; ASRock TRX50 WS ; wifi@5 btn/btn@25.3 usb2/usb2@44.9 rj2.5:LAN_1/usb/usbc@80.2 rj10:LAN_2/usb/usbc@116.3 audio2/spdif@144.7
+w-asrock-wrx90-ws-evo ; workstation ; ASRock WRX90 WS EVO ; dp@7.5 usb2/usb2@33.5 usb/usbc@59.1 rj1:IPMI/usb/usbc@86.9 rj10:LAN_2/rj10:LAN_1@115.2 audio2/spdif@142.6
+w-asrock-x299-extreme4 ; workstation ; ASRock X299 Extreme4 ; ps2/ps2@5.3 btn@23.5 usb2@35.6 usb2@56.8 usb/usbc@78 rj1:LAN_1/usb2@113.6 audio5@134.9
+w-asrock-x299-taichi ; workstation ; ASRock X299 Taichi ; usb2/ps2@5.5 wifi@30.3 btn@46.4 btn@58.5 rj1:LAN_1/usb2@70 usb2@91.8 rj1:LAN_2/usb/usbc@112.1 audio5@134.3
+w-asrock-x399-taichi ; workstation ; ASRock X399 Taichi ; btn@5.9 ps2/usb2@15.2 wifi@32.1 usb2@46.3 audio5@68.5 usb2@95.5 rj1:LAN_1/usb2@116.3 rj1:LAN_2/usb/usbc@137.6
+w-asrock-x99-taichi ; workstation ; ASRock X99 Taichi ; usb2/ps2@4.5 wifi@31.3 btn@48 usb/usbc@61 rj1:LAN_1/usb2@80.5 rj1:LAN_2/usb2@105.1 audio5@131.9
+w-asrock-x99e-itx-ac ; workstation ; ASRock X99E-ITX/ac ; usb2/ps2@4.4 btn@24.5 esata@49.3 rj1:LAN_1/usb2@70.3 rj1:LAN_2/usb2@91.3 usb2@112.7 audio5@134.5
+w-gigabyte-ga-x99-ud4 ; workstation ; Gigabyte GA-X99-UD4 ; ps2/ps2@5.3 usb2/usb2@31.1 usb2/usb2@58.8 rj1:LAN_1/usb2@84.7 audio5@115.3
+w-gigabyte-trx40-aorus-master ; workstation ; Gigabyte TRX40 AORUS MASTER ; btn/btn@6.9 usb2@22.6 usb2@47.2 rj5:5GLAN/usb2@72 rj1:LAN/usb/usbc@96.2 wifi@117.8 audio5@132.9
+w-gigabyte-trx40-designare ; workstation ; Gigabyte TRX40 DESIGNARE ; btn/btn@6.6 usb2@22.2 usb2@44.6 rj1:LAN_2/usb2@66.2 rj1:LAN_1/usb/usbc@90 wifi@114.3 audio5@133.1
+w-gigabyte-trx50-aero-d ; workstation ; Gigabyte TRX50 AERO D ; btn@3.7 wifi@14.8 usb2@30.7 audio2/dp@59.9 rj2.5:LAN/usb/usbc@95.3 rj10:LAN_1/usb/usbc@119.4 usb2/usb2@140.5
+w-gigabyte-x299-aorus-gaming-7 ; workstation ; Gigabyte X299 AORUS Gaming 7 ; ps2/usb2@4.8 usb2@27.5 usbc@51.9 rj1:LAN_2/usb2@70.8 rj1:LAN_1/usb2@93.6 wifi@115.3 audio5@132.2
+w-gigabyte-x399-aorus-gaming-7 ; workstation ; Gigabyte X399 AORUS Gaming 7 ; ps2/usb2@4.4 usb2@27.7 usb2@50 rj1:LAN_1/usb2@73.9 wifi@96.3 usb/usbc@109.1 audio5@132.7
+w-msi-creator-trx40 ; workstation ; MSI Creator TRX40 ; btn/btn@9.1 wifi@23.8 usb2@39.3 usb2/usb2@62.7 rj1:LAN_1/usb2@85.3 rj10:LAN_2/usb/usbc@107.3 audio5@131.3
+w-msi-meg-x399-creation ; workstation ; MSI MEG X399 CREATION ; btn/btn@7.1 usb2@20.2 usb2/usb2@40.5 wifi@61.9 rj1:LAN_1/usb2@80.3 rj1:LAN_2/usb/usbc@103.9 audio5@131.1
+w-msi-trx40-pro-wifi ; workstation ; MSI TRX40 PRO WIFI ; btn/btn@9 usb2/usb2@31.5 wifi@58.6 rj1:LAN_1/usb2@76.5 rj1:LAN_2/usb/usbc@102.5 audio5@130.6
+w-msi-x299-gaming-pro-carbon-ac ; workstation ; MSI X299 GAMING PRO CARBON AC ; btn/btn@6.6 ps2/usb2@22.1 usb@39.5 wifi@58.8 usb2/usb2@78 rj1:LAN_1/usb/usbc@101.9 audio5@130.5
+w-msi-x299-sli-plus ; workstation ; MSI X299 SLI PLUS ; btn/btn@7.4 ps2/usb2@21.7 usb2/usb2@46.4 rj1:LAN_1/usb2@71.8 rj1:LAN_2/usb/usbc@99.5 audio5@129.4
+w-msi-x399-sli-plus ; workstation ; MSI X399 SLI PLUS ; btn/btn@8.3 ps2/usb2@36.4 usb2/usb2@59.4 usb2/usb2@82 rj1:LAN_1/usb/usbc@104.3 audio5@132.2
+w-msi-x99s-sli-plus ; workstation ; MSI X99S SLI PLUS ; ps2/usb2@4.7 btn@25.1 usb2@37.2 usb2@57 usb2@80.4 rj1:LAN_1/usb2@104.1 audio5@133.2
+w-evga-x299-dark ; workstation ; EVGA X299 DARK ; ps2/usb2@5 rj1:LAN_1/usb2@31.3 rj1:LAN_2/usb2@58.6 usb/usbc@83.4 btn@103.7 audio5@132.7
+# ── 型號：伺服器 ──
+s-supermicro-x9scm-f ; server ; Supermicro X9SCM-F ; ps2/ps2@5 rj1:IPMI/usb2@20.4 com:COM_1@42.9 vga@79.5 rj1:LAN_1@115.7 rj1:LAN_2@135.7
+s-supermicro-x9srl-f ; server ; Supermicro X9SRL-F ; ps2/ps2@5 rj1:IPMI/usb2@20.4 com:COM_1@42.9 vga@79.5 rj1:LAN_1@115.7 rj1:LAN_2@135.7
+s-supermicro-x9drl-if ; server ; Supermicro X9DRL-iF ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x10sll-f ; server ; Supermicro X10SLL-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118
+s-supermicro-x10slm-f ; server ; Supermicro X10SLM-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118
+s-supermicro-x10sl7-f ; server ; Supermicro X10SL7-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118
+s-supermicro-x10srl-f ; server ; Supermicro X10SRL-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x10dri ; server ; Supermicro X10DRi ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118
+s-supermicro-x10drl-i ; server ; Supermicro X10DRL-i ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11ssm-f ; server ; Supermicro X11SSM-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11ssl-f ; server ; Supermicro X11SSL-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11ssh-f ; server ; Supermicro X11SSH-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11scl-f ; server ; Supermicro X11SCL-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11sch-f ; server ; Supermicro X11SCH-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11scm-f ; server ; Supermicro X11SCM-F ; vga@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.6 rj1:LAN_2@95.6 btn@149.3
+s-supermicro-x11sca-f ; server ; Supermicro X11SCA-F ; dp/hdmi@5.9 vga/dvi@48 rj1:LAN_1/usb/usbc@86.7 rj1:LAN_2/usb2@107.9 audio5@128.5
+s-supermicro-x11spl-f ; server ; Supermicro X11SPL-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11spi-tf ; server ; Supermicro X11SPi-TF ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj10:LAN_1@76.9 rj10:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11dpi-nt ; server ; Supermicro X11DPi-NT ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj10:LAN_1@76.9 rj10:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x11dpl-i ; server ; Supermicro X11DPL-i ; vga@4 rj1:IPMI/usb2@104.7 rj1:LAN_2/rj1:LAN_1@123.2 btn@149.5
+s-supermicro-h11ssl-i ; server ; Supermicro H11SSL-i ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-h11dsi ; server ; Supermicro H11DSi ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-h12ssl-i ; server ; Supermicro H12SSL-i ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118
+s-supermicro-h13ssl-nt ; server ; Supermicro H13SSL-NT ; rj1:IPMI/usb2@40.8 usb2@59.5 rj10:LAN_2@76.9 rj10:LAN_1@95.8 vga@118 btn@147.3
+s-supermicro-x12spl-f ; server ; Supermicro X12SPL-F ; vga@8.5 rj1:IPMI/usb2@42.2 usb2@61 rj1:LAN_1@94.2 rj1:LAN_2@113.2 btn@149.3
+s-supermicro-x12sth-f ; server ; Supermicro X12STH-F ; com:COM_1/vga@7 rj1:IPMI/usb2@40.5 usb2@64.7 rj1:LAN_1/rj1:LAN_2@84.7 btn@142
+s-supermicro-x10sri-f ; server ; Supermicro X10SRi-F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_1@76.9 rj1:LAN_2@95.8 vga@118 btn@147.3
+s-supermicro-x10srh-cln4f ; server ; Supermicro X10SRH-CLN4F ; com:COM_1@10 rj1:IPMI/usb2@40.8 usb2@59.5 rj1:LAN_3/rj1:LAN_1@76.9 rj1:LAN_4/rj1:LAN_2@95.8 vga@118
+s-supermicro-x13sch-f ; server ; Supermicro X13SCH-F ; com:COM_1/vga@9.4 rj1:IPMI/usb2@42.7 usb2@68.2 rj1:LAN_2/rj1:LAN_1@88.5 btn@148.6
+s-asrockrack-e3c246d4u ; server ; ASRock Rack E3C246D4U ; com:COM_1/vga@11.8 rj1:IPMI@49.3 rj1:LAN_1/usb2@93.1 rj1:LAN_2/usb2@114.9 btn@135.1
+s-asrockrack-e3c256d4u-2l2t ; server ; ASRock Rack E3C256D4U-2L2T ; btn@5 com:COM_1/vga@17.8 rj1:IPMI@52.5 hdmi@68.1 rj10:LAN_1@83.1 rj10:LAN_2@103.2 rj1:LAN_3/usb2@122.9 rj1:LAN_4/usb2@141.7
+s-asrockrack-b650d4u ; server ; ASRock Rack B650D4U ; com:COM_1/vga@10 rj1:IPMI/usb2@47.1 rj1:LAN_1/usb@69.4 dp/hdmi@91.9 rj1:LAN_2/usb@114.2 btn@149.5
+s-asrockrack-w680d4u-2l2t ; server ; ASRock Rack W680D4U-2L2T ; com:COM_1/vga@12.2 rj1:IPMI/usb2@46.7 rj1:LAN_2/rj1:LAN_1@65.8 dp/hdmi@86.1 rj10:LAN_3@106.2 rj10:LAN_4@125.2 btn@142.8
+s-asrockrack-epycd8-2t ; server ; ASRock Rack EPYCD8-2T ; btn@7.8 com:COM_1/vga@46 rj1:IPMI/usb2@84.7 rj10:LAN_1@108.7 rj10:LAN_2@132.7
+s-asrockrack-romed8-2t ; server ; ASRock Rack ROMED8-2T ; btn@4.5 com:COM_1/vga@42 rj1:IPMI/usb2@79.7 rj10:LAN_1@102.7 rj10:LAN_2@125.7 usbc@147.5
+s-asrockrack-x470d4u ; server ; ASRock Rack X470D4U ; btn@7.2 com:COM_1/vga@20.8 rj1:LAN_1@58.2 rj1:LAN_2@80.4 rj1:IPMI/usb2@102
+s-asrockrack-x470d4u2-2t ; server ; ASRock Rack X470D4U2-2T ; btn@7.5 com:COM_1/vga@21.2 rj1:IPMI/usb2@102.8 rj10:LAN_4/rj10:LAN_3@125
+s-asrockrack-x570d4u ; server ; ASRock Rack X570D4U ; com:COM_1/vga@11.4 rj1:LAN_2/rj1:LAN_1@46.2 rj1:IPMI/usb2@67.2 hdmi@83.1 btn@117.3
+s-asrockrack-x570d4u-2l2t ; server ; ASRock Rack X570D4U-2L2T ; com:COM_1/vga@11.4 rj1:LAN_2/rj1:LAN_1@46.2 rj1:IPMI/usb2@67.2 hdmi@83.1 rj10:LAN_4/rj10:LAN_3@98.4 btn@117.3
+s-gigabyte-mc12-le0 ; server ; Gigabyte MC12-LE0 ; com:COM_1/vga@20 rj1:IPMI/usb2@55 rj1:LAN_3/rj1:LAN_4@78 btn@133.8
+s-gigabyte-mc13-le0 ; server ; Gigabyte MC13-LE0 ; com:COM_1/vga@10 rj1:IPMI/usb2@81.6 rj1:LAN_2/rj1:LAN_1@103.5 btn@126.9
+s-gigabyte-mz01-ce0 ; server ; Gigabyte MZ01-CE0 ; btn/btn@4.3 rj1:LAN_3/rj1:LAN_4@15.5 rj1:IPMI/usb2@36.7 rj10:LAN_2@56.2 rj10:LAN_1@73.7 vga@94.5
+s-gigabyte-mz31-ar0 ; server ; Gigabyte MZ31-AR0 ; com:COM_1/vga@6.4 sfp10:LAN_2@42.5 sfp10:LAN_1@57.7 rj1:IPMI/usb2@81.2 usb2@102 btn@124.7
+s-gigabyte-mz32-ar0 ; server ; Gigabyte MZ32-AR0 ; com:COM_1/vga@6.6 btn@71.6 rj1:IPMI/usb2@82.2 rj1:LAN_1/rj1:LAN_2@104.1 usb@120.8
+s-gigabyte-mz72-hb0 ; server ; Gigabyte MZ72-HB0 ; com:COM_1@6.5 rj1:IPMI/usb2@38.5 rj10:LAN_2@59.2 rj10:LAN_1@77.2 btn@99 vga@112.2
+s-asus-kgpe-d16 ; server ; ASUS KGPE-D16 ; ps2/ps2@7.7 rj1:IPMI/usb2@26 com:COM_1@47.6 vga@81.2 rj1:LAN_1@114.8 rj1:LAN_2@136.4
+s-asus-p13r-e ; server ; ASUS P13R-E ; vga@10.4 rj1:IPMI/usb2@43.2 usb2/usb2@65 rj1:LAN_1@86.2 rj1:LAN_2@108.2
+s-intel-s2600cp2 ; server ; Intel S2600CP2 ; com:COM_1@9.8 vga@43.7 rj1:NIC_1/usb2@74.2 rj1:NIC_2/usb2@96.1
+s-intel-s2600cw2 ; server ; Intel S2600CW2 ; vga@18 usb2@53 rj1:IPMI@70.2 usb2@89.4 rj1:NIC_1@107.2 rj1:NIC_2@126.9
+s-intel-s1200v3rpl ; server ; Intel S1200V3RPL ; com:COM_1@10.6 vga@66 rj1:NIC_1/usb2@98.6 rj1:NIC_2/usb2@120.5
+# ── 型號：工業用 ──
+n-advantech-aimb-705g2 ; industrial ; Advantech AIMB-705G2 ; ps2/ps2 com:COM_1/com:COM_2 vga/dvi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-707g2 ; industrial ; Advantech AIMB-707G2 ; vga/dvi com:COM_1/com:COM_2 usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-708g2 ; industrial ; Advantech AIMB-708G2 ; vga/hdmi com:COM_1/com:COM_2 usb2 rj1:LAN_1/usb2 rj2.5:LAN_2/usb2 audio2
+n-advantech-aimb-785 ; industrial ; Advantech AIMB-785 ; dvi/dvi com:COM_1/vga usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-786 ; industrial ; Advantech AIMB-786 ; vga/dvi com:COM_1/dp usb2/usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-788 ; industrial ; Advantech AIMB-788 ; com:COM_1/vga dp/hdmi usb2/usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-505 ; industrial ; Advantech AIMB-505 ; vga/dvi com:COM_1/dp usb2/usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-advantech-aimb-588 ; industrial ; Advantech AIMB-588R ; dp/dp usb2/hdmi rj2.5:LAN_3/rj2.5:LAN_4 usb2/usb2 rj1:LAN_1/usb2 rj2.5:LAN_2/usb/usbc audio2
+n-advantech-aimb-205 ; industrial ; Advantech AIMB-205 ; usb2/usb2 vga/dvi dp rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-advantech-aimb-275 ; industrial ; Advantech AIMB-275 ; dp/hdmi@69 rj1:LAN_1/usb2@85 rj1:LAN_2/usb2@103.5 audio3@122
+n-advantech-aimb-276 ; industrial ; Advantech AIMB-276 ; dp/dp@32 usb2/hdmi@51 rj1:LAN_1/usb2@70.5 rj1:LAN_2/usb2@89.5 usb/usbc@108 audio3@122.5
+n-advantech-aimb-277 ; industrial ; Advantech AIMB-277 ; dp/hdmi@17 rj1:LAN_2/usb2@60 rj1:LAN_1/usb2@79.5 audio3@116.5
+n-advantech-aimb-278 ; industrial ; Advantech AIMB-278 ; dp/dp@5 hdmi@29 rj1:LAN_1/usb2@49 rj2.5:LAN_2/usb2@72 usb2@97 audio3@118
+n-iei-imba-q370 ; industrial ; iEi IMBA-Q370 ; ps2/usb2 dp/hdmi com:COM_1/vga rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-iei-imba-h110 ; industrial ; iEi IMBA-H110 ; ps2/usb2 dvi/hdmi com:COM_1/com:COM_2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-iei-imba-h310 ; industrial ; iEi IMBA-H310 ; ps2/usb2 com:COM_1/com:COM_2 vga/dvi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-iei-imba-adl-q670 ; industrial ; iEi IMBA-ADL-Q670 ; com:COM_1/com:COM_2 dp/hdmi rj2.5:LAN_1/usb2 rj2.5:LAN_2/usb2 rj1:IPMI/usb2
+n-iei-imb-adl-h610 ; industrial ; iEi IMB-ADL-H610 ; com:COM_1/com:COM_2 dp/hdmi rj1:LAN_1/usb2 rj2.5:LAN_2/usb2 usb2/usb2
+n-iei-imb-h110 ; industrial ; iEi IMB-H110 ; vga/dvi usb2/usb2 usb2 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-iei-kino-dh420 ; industrial ; iEi KINO-DH420 ; dc dp/hdmi rj2.5:LAN_3/usb2 rj2.5:LAN_2/usb2 rj2.5:LAN_1/usb2 com:COM_1/com:COM_2 audio2
+n-iei-kino-adl-h610 ; industrial ; iEi KINO-ADL-H610 ; dp/hdmi usb2 rj2.5:LAN_2/usb2 rj2.5:LAN_1/usb2 com:COM_1/com:COM_2
+n-iei-kino-aq170 ; industrial ; iEi KINO-AQ170 ; ps2/usb2 hdmi vga/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-dfi-cs630-q370 ; industrial ; DFI CS630-Q370 ; ps2/usb2 com:COM_1/vga dvi/dp rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-dfi-sd631-q170 ; industrial ; DFI SD631-Q170 ; ps2/usb2 com:COM_1/vga dvi/hdmi rj1:LAN_2/usb2 rj1:LAN_1/usb2 audio2
+n-dfi-hd620-h81 ; industrial ; DFI HD620-H81 ; ps2/usb2 com:COM_2/com:COM_1 vga/dvi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-dfi-cs100 ; industrial ; DFI CS100-H310 ; usb2/usb2 com:COM_1/vga dp/dp rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-dfi-cms630-w480e ; industrial ; DFI CMS630-W480E ; usb2/usb2 com:COM_1/vga dp/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-dfi-cs101-q370 ; industrial ; DFI CS101-Q370 ; dc usb2 usb2 rj1:LAN_2 rj1:LAN_1 hdmi dp dp
+n-dfi-rps630-r680e ; industrial ; DFI RPS630-R680E ; vga/hdmi dp/dp rj2.5:LAN_1/usb2 rj2.5:LAN_2/usb2 rj2.5:LAN_3/usb2 rj1:LAN_4/usb2 audio2
+n-dfi-rps310-r680e ; industrial ; DFI RPS310-R680E ; vga/hdmi dp/dp rj2.5:LAN_1/usb2 rj2.5:LAN_2/usb2 rj2.5:LAN_3/usb2 rj2.5:LAN_4/usb2 audio2
+n-fujitsu-d3417-b2 ; industrial ; Fujitsu D3417-B2 ; ps2/ps2 usb2 dp/dp com:COM_1/dvi usb2 rj1:LAN_1/usb2 audio3
+n-fujitsu-d3433-s ; industrial ; Fujitsu D3433-S ; ps2/ps2 usb2/usb2 dp/dp com:COM_1/dvi rj1:LAN_2/usb2 rj1:LAN_1/usb2 audio2
+n-fujitsu-d3446-s ; industrial ; Fujitsu D3446-S ; ps2/ps2 usb2/usb2 dp/dp com:COM_1/dvi rj1:LAN_2/usb2 rj1:LAN_1/usb2 audio3
+n-kontron-k3851-r ; industrial ; Kontron K3851-R ; dp/dp dp/dp rj1:LAN_1/usb2 rj2.5:LAN_2/usb2 rj2.5:LAN_3/usb2 com:COM_1/usbc audio3
+n-kontron-k3843-b ; industrial ; Kontron K3843-B ; dp/dp dp/dp rj1:LAN_1/usb2 usb2 usb2 com:COM_1 audio3
+n-kontron-k3833-q ; industrial ; Kontron K3833-Q ; usb/usbc usb2 dp/dp dp/dp rj2.5:LAN_2/usb2 rj1:LAN_1/usb2 audio2
+n-kontron-k3931-n ; industrial ; Kontron K3931-N ; dc dp/dp dp rj2.5:LAN_2/usb2 rj1:LAN_1/usb2 com:COM_2/com:COM_1 audio2
+n-kontron-d3713-vr ; industrial ; Kontron D3713-V/R ; dc dp/dp dp/dp rj1:LAN_2/usb2 rj1:LAN_1/usb2 com:COM_2/com:COM_1 audio2
+n-axiomtek-imb523 ; industrial ; Axiomtek IMB523 ; com:COM_1/ps2 vga/dvi dp/hdmi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-axiomtek-imb540 ; industrial ; Axiomtek IMB540 ; com:COM_1/com:COM_2 vga/dvi dp/hdmi rj2.5:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-axiomtek-imb541 ; industrial ; Axiomtek IMB541 ; ps2/usb2 vga/dvi com:COM_1/hdmi rj2.5:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-axiomtek-imb700 ; industrial ; Axiomtek IMB700 ; com:COM_1/ps2@24.3 rj1:LAN_1/usb2@58.9 rj1:LAN_2/usb2@81.2 vga@105.8
+n-msi-ms-98k9 ; industrial ; MSI MS-98K9 ; ps2/usb2 vga/hdmi dp/dp rj1:LAN_1/usb2 rj1:LAN_2/usb2 rj1:LAN_3/usb2 audio3
+n-msi-ms-98l9 ; industrial ; MSI MS-98L9 ; ps2/usb2 vga/hdmi com:COM_2/com:COM_1 rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-msi-ms-98n9 ; industrial ; MSI MS-98N9 ; dp/hdmi com:COM_1/vga rj1:LAN_1/usb2 rj1:LAN_2/usb2 rj1:LAN_3/usb2 rj1:LAN_4/usb2 audio2
+n-msi-ms-98j0 ; industrial ; MSI MS-98J0 ; dc usb2 usb2 vga hdmi rj1:LAN_1 rj1:LAN_2 audio1
+n-portwell-ruby-d811-q370 ; industrial ; Portwell RUBY-D811-Q370 ; dp/dp com:COM_1/hdmi ps2 com:COM_2/vga rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-portwell-wade-8211-q370 ; industrial ; Portwell WADE-8211-Q370 ; com:COM_3/com:COM_4 dp/dp vga rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2
+n-aaeon-imbm-q170a ; industrial ; AAEON IMBM-Q170A ; ps2/usb2 usb2/usb2 hdmi/hdmi com:COM_1/dvi rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio3
+n-aaeon-emb-q170a ; industrial ; AAEON EMB-Q170A ; ps2/usb2 dp dp vga/dp rj1:LAN_1/usb2 rj1:LAN_2/usb2 audio2

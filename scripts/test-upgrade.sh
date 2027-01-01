@@ -306,6 +306,33 @@ else
     fail "doctor is unhappy after the upgrade:"; tail -30 "/tmp/$NAME.doctor.log"
 fi
 
+# ── 網路不開放 npm registry 的站台（2026-12-31 客戶實例）──
+# 擋掉 registry、清掉主機上現有的套件，從前一個提交再升級一次。
+say "Upgrading again on a network that does not allow the npm registry"
+serving() { [[ "$(dex curl -sk -o /dev/null -w '%{http_code}' --max-time 20 https://127.0.0.1/api/v1/system/version || true)" =~ ^(200|401)$ ]]; }
+dex sh -c 'printf "0.0.0.0 registry.npmjs.org\n:: registry.npmjs.org\n" >> /etc/hosts; mkdir -p /srv/fe/v'"$TO_VER"'
+           cd /opt/jt-ipam && bash scripts/frontend-package.sh pack '"$TO_VER"' /srv/fe/v'"$TO_VER"'
+           rm -rf frontend/node_modules /var/lib/jt-ipam/.local/share/pnpm /var/lib/jt-ipam/.cache/pnpm' || fail "could not prepare the blocked network"
+back="$(dex su jtipam -s /bin/sh -c 'git -C /opt/jt-ipam reset -q --hard HEAD~1 && git -C /opt/jt-ipam rev-parse HEAD')"
+if dex env DEBIAN_FRONTEND=noninteractive JT_IPAM_RELEASE_BASE=file:///srv/none bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade \
+        >/tmp/$NAME.blocked.log 2>&1; then
+    fail "npm and GitHub both blocked: the upgrade should have stopped"
+else
+    if grep -q 'registry.npmjs.org' /tmp/$NAME.blocked.log && grep -q -- '--frontend-tarball' /tmp/$NAME.blocked.log && ! grep -q '    at ' /tmp/$NAME.blocked.log; then
+        pass "npm and GitHub both blocked: stops with an explanation"
+    else fail "npm and GitHub both blocked: no usable explanation:"; tail -40 /tmp/$NAME.blocked.log; fi
+    if ! grep -q 'Stopping writes' /tmp/$NAME.blocked.log && serving; then pass "the site kept running"; else fail "the site was stopped"; fi
+    [[ "$(dex git -c safe.directory=/opt/jt-ipam -C /opt/jt-ipam rev-parse HEAD)" == "$back" ]] \
+        && pass "the source is back at the version that is running" || fail "the source was left at the new version"
+fi
+if dex env DEBIAN_FRONTEND=noninteractive JT_IPAM_RELEASE_BASE=file:///srv/fe bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade \
+        >/tmp/$NAME.prebuilt.log 2>&1 && grep -q 'Using the prebuilt web UI' /tmp/$NAME.prebuilt.log; then
+    pass "only npm blocked: upgraded with the prebuilt web UI"
+    serving && [[ "$(dex curl -sk https://127.0.0.1/version.json)" == *"\"$TO_VER\""* ]] && pass "the site answers and serves the new web UI" || fail "the site does not answer after the prebuilt upgrade"
+else
+    fail "only npm blocked: upgrade failed -- last 40 lines:"; tail -40 /tmp/$NAME.prebuilt.log
+fi
+
 say "Result"
 if [[ $FAILED -eq 0 ]]; then
     printf '\033[1;32mUpgrade %s -> v%s on %s is clean.\033[0m\n' "$FROM_REF" "$TO_VER" "$IMAGE"

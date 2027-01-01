@@ -24,7 +24,7 @@ export interface ScheduleIn {
 }
 export interface WindowIn { title: string; note?: string | null; ticket?: string | null; behavior: "mute" | "mark";
                             schedule: ScheduleIn; scopes: ScopeIn[]; confirm_large?: boolean }
-export interface ActiveFor { id: string; title: string; behavior: string; source: string; until: string | null;
+export interface ActiveFor { /** null＝排程的範圍是看不到的物件，只知道正在維護 */ id: string | null; title: string; behavior: string; source: string; until: string | null;
                              schedule_type: string; can_manage: boolean }
 
 /** 維護有變動（建立、延長、結束、刪除）：頂端列的「維護中 N」與物件頁按鈕馬上更新，不用等下一次輪詢 */

@@ -17,6 +17,7 @@ from __future__ import annotations
 import ssl
 import urllib.parse
 from dataclasses import dataclass
+from typing import Any
 
 import httpx
 from sqlalchemy import select
@@ -24,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.safe_http import UnsafeOutboundURL, safe_request, transport_detail
 from app.core.ui_error import UiError
+from app.models.subnet import Subnet
 from app.models.virt import ProxmoxInstance, VirtCluster, VirtualMachine, VMInterface
 
 
@@ -51,8 +53,29 @@ def _q(s: object) -> str:
     return urllib.parse.quote(str(s), safe="")
 
 
-async def resolve_pve_target(session: AsyncSession, ip: object) -> PveTarget | None:
-    """IP → 對應的 Proxmox VM/CT 主控台目標；非 PVE VM/CT 回 None。"""
+async def _vm_by_mac(session: AsyncSession, ip: Any, mac: str, user: Any) -> VirtualMachine | None:
+    """用 MAC 找 VM（一台 VM 有多個 IP 時，非主要 IP 走這裡）。
+
+    MAC 是 IP 記錄上的欄位、可以手動改，所以要守單位的界線：叢集屬於別的單位就不算；IP 沒有單位時，只給看得到
+    那個叢集的人。對到不只一台 VM（複製出來的網卡）就分不出是哪一台，不猜。規則同 fw_lookup.vm_match_for。"""
+    rows = (await session.execute(
+        select(VirtualMachine, VirtCluster.customer_id)
+        .outerjoin(VirtCluster, VirtCluster.id == VirtualMachine.cluster_id)
+        .where(VirtualMachine.id.in_(select(VMInterface.vm_id).where(VMInterface.mac == mac))).limit(8))).all()
+    if not rows:
+        return None
+    owner = ip.customer_id or await session.scalar(select(Subnet.customer_id).where(Subnet.id == ip.subnet_id))
+    seen: set[Any] | None = set()
+    if owner is None and user is not None and any(r[1] for r in rows):
+        from app.services.permission import virt_scope
+        seen = await virt_scope(session, user)
+    ok = [vm for vm, cust in rows if cust is None or cust == owner
+          or (owner is None and (seen is None or vm.cluster_id in seen))]
+    return ok[0] if len(ok) == 1 else None
+
+
+async def resolve_pve_target(session: AsyncSession, ip: object, *, user: Any) -> PveTarget | None:
+    """IP → 對應的 Proxmox VM/CT 主控台目標；非 PVE VM/CT 回 None。`user`：給誰看、給誰連。"""
     ip_id = getattr(ip, "id", None)
     if ip_id is None:
         return None
@@ -70,11 +93,7 @@ async def resolve_pve_target(session: AsyncSession, ip: object) -> PveTarget | N
         mac = getattr(ip, "mac", None)
         if mac:
             # MACADDR 欄位 Postgres 原生正規化比對（不需 lower）；以字串傳入由 PG cast。
-            vm_id = (await session.execute(
-                select(VMInterface.vm_id).where(VMInterface.mac == str(mac)).limit(1)
-            )).scalars().first()
-            if vm_id is not None:
-                vm = await session.get(VirtualMachine, vm_id)
+            vm = await _vm_by_mac(session, ip, str(mac), user)
     if vm is None or vm.legacy_vmid is None or not vm.node:
         return None
     inst = (await session.execute(

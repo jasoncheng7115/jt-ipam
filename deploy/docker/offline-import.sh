@@ -36,10 +36,12 @@ if [[ "$ENGINE" == podman ]]; then
     && echo "[import] enabled podman-restart.service (containers start again after a reboot)" \
     || echo "[import] could not enable podman-restart.service: after a reboot start the stack again with this script" >&2
 fi
+save_app_files
 echo "[import] starting stack (--no-build, no pull: images come only from the archive)..."
 if dc_uses_podman_compose; then
   dc up -d --no-build
 else
   dc up -d --no-build --pull never
 fi
+restore_app_files
 echo "[import] done. follow boot/migration logs with: $ENGINE compose logs -f backend"

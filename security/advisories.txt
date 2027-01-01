@@ -1,0 +1,11 @@
+# Published security advisories and the regression tests that keep each defect from coming back.
+# <GHSA id> ; <fixed in> ; <title> ; <tests: file or file::test, separated by commas>
+# security/report.py shows the result of each test in the CI run of the released commit.
+# backend/tests/test_security_report.py checks that the named tests exist.
+GHSA-75w9-p7q7-7c25 ; 0.5.116 ; Read-only API tokens were not limited to read access ; backend/tests/test_api_token_scope.py
+GHSA-m2gg-gf9p-v54p ; 0.5.116 ; Missing authorization on some read functions ; backend/tests/test_rbac_gaps.py
+GHSA-vp8w-xfgq-69rh ; 0.6.59 ; Server-side request forgery in the notification feature (administrators only) ; backend/tests/test_rbac_gaps.py::test_webhook_notify_goes_through_ssrf_guard, backend/tests/test_safe_http_guard.py
+GHSA-px84-gq6c-8w22 ; 0.6.59 ; Server-side request forgery in the network diagnostic tools ; backend/tests/test_safe_http_guard.py::test_netdiag_http_check_is_guarded_at_connect_time, backend/tests/test_safe_http_guard.py::test_netdiag_refuses_mapped_loopback
+GHSA-p979-6ff6-rf28 ; 0.6.54 ; Open redirect in the login flow ; frontend/src/utils/__tests__/safeRedirect.test.ts, frontend/src/api/__tests__/client.test.ts
+GHSA-v76m-fp5q-f7jr ; 1.0.6 ; Insufficient scope check for scan agent results ; backend/tests/test_scan_agent_scope.py::test_agent_without_subnets_cannot_touch_any_ip, backend/tests/test_scan_agent_scope.py::test_agent_cannot_touch_ips_outside_its_subnets
+GHSA-p93j-35qm-2r5j ; 1.0.31 ; Improper encoding of the OIDC token request ; backend/tests/test_oidc_id_token_verify.py::test_token_request_encodes_every_field

@@ -229,3 +229,13 @@ async def test_ai_tools_know_the_tunnels(db_session, admin_user) -> None:
     assert "wiki.example.com → http://10.20.0.5:8080" in svc["services"]
     g = await tools.get_topology(db_session, user=admin_user, include_vpn=False)
     assert "cf_tunnel" not in {n.get("type") for n in g["nodes"]}
+
+
+async def test_the_tunnel_layer_leaves_out_subnets_the_account_cannot_see(client, db_session) -> None:
+    from app.models.permission import Permission
+    _t, _dw, _dg, wiki, loose = await _site(db_session)
+    u, *_ = await _world(db_session)
+    db_session.add(Permission(principal_type="user", principal_id=u.id, object_type="infra", object_id=None, level="read"))
+    await db_session.commit()
+    body = (await client.get("/api/v1/topology", params={"include_tunnels": "true"}, headers=_hdr(u))).json()
+    assert "cftunnel:" in str(body) and str(wiki.subnet_id) not in str(body) and str(loose.id) not in str(body) and "nodev" not in str(body)

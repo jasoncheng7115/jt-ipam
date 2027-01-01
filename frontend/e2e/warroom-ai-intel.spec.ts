@@ -364,6 +364,7 @@ test("段落由上往下長、上面不留空；換下一批不清掉已播的�
   await open(page);
   await page.keyboard.press("p");                     // 釘選：不然播完一輪就換主題了
   // 第一則緊接在標題下面（不是貼在最底下、上面一大片空白）
+  await expect(page.locator("[data-testid=wr-intel-main] .ai-p").first()).toBeVisible({ timeout: 30_000 });     // 忙的時候標題會先出現一下子
   const gap = await page.evaluate(() => {
     const h = document.querySelector("[data-testid=wr-intel-main] .ai-h")!.getBoundingClientRect();
     const p = document.querySelector("[data-testid=wr-intel-main] .ai-p")!.getBoundingClientRect();

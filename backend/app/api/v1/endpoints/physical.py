@@ -575,6 +575,7 @@ class DevicePortRead(StrictModel):
     card_id: uuid.UUID | None = None
     card_port: int | None = None
     card_slot: str | None = None
+    model_port: str | None = None        # 型號圖上的哪一孔（接線圖用；背面的孔是 rear:<埠名>）
 
 
 class DevicePortWrite(StrictModel):
@@ -592,6 +593,7 @@ class DevicePortUpdate(StrictModel):
     peer_port_id: uuid.UUID | None = None
     position: int | None = None
     description: Annotated[str | None, Field(max_length=1024)] = None
+    model_port: Annotated[str | None, Field(max_length=128)] = None
     # 目標埠已經跟第三個埠配對時，要明確帶 true 才重配（不然 409 port_peer_taken）
     replace_peer: bool = False
 
@@ -915,7 +917,8 @@ class PowerOutletRead(StrictModel):
     label: str
     device_id: uuid.UUID | None
     description: str | None
-    # 清單才填：「機房 / 機櫃 / 配電盤 / 迴路 / 插座」（同名插座才分得出來）與接在上面的電源
+    source_device_id: uuid.UUID | None = None       # 插座所在的設備（PDU、UPS）；device_id 是舊欄位：供電給誰
+    # 清單才填：「機房 / 機櫃 / 配電盤 / 迴路 / 設備 / 插座」（同名插座才分得出來）與接在上面的電源
     path: str | None = None
     occupied_by: list[str] | None = None
 
@@ -1066,14 +1069,15 @@ async def list_power_outlets(
     where: dict[uuid.UUID, tuple[Any, ...]] = {}
     used: dict[uuid.UUID, list[str]] = {}
     if ids:
-        for oid, feed, panel, rack, loc in (await session.execute(
-                select(PowerOutlet.id, PowerFeed.name, PowerPanel.name, Rack.name, Location.name)
+        for oid, feed, panel, rack, loc, pdu in (await session.execute(
+                select(PowerOutlet.id, PowerFeed.name, PowerPanel.name, Rack.name, Location.name, Device.name)
                 .outerjoin(PowerFeed, PowerFeed.id == PowerOutlet.feed_id)
                 .outerjoin(PowerPanel, PowerPanel.id == PowerFeed.panel_id)
                 .outerjoin(Rack, Rack.id == PowerOutlet.rack_id)
                 .outerjoin(Location, Location.id == Rack.location_id)
+                .outerjoin(Device, Device.id == PowerOutlet.source_device_id)
                 .where(in_values(PowerOutlet.id, ids)))).all():
-            where[oid] = (loc, rack, panel, feed)
+            where[oid] = (loc, rack, panel, feed, pdu)
         for oid, dev, port in (await session.execute(
                 select(DevicePowerPort.outlet_id, Device.name, DevicePowerPort.name)
                 .join(Device, Device.id == DevicePowerPort.device_id)

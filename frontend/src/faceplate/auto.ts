@@ -178,7 +178,7 @@ export function autoSpec(m: PlateModel, given?: string): Drawn {
     const sff = bayNames(c).filter((b) => /^2\.5/.test(b)).length, big = (bays.drive ?? 0) - sff, wide = big > 6 || sff > 6;
     const outer = [bays.slim ? `slim${bays.slim}` : "", bays.od ? (bays.od <= Math.min(4, u) ? `od${bays.od}` : `od${Math.ceil(bays.od / 2)} od${Math.floor(bays.od / 2)}`) : "", bays.fd ? `fd${bays.fd}` : ""], trays = [big ? grid(big, wide ? (u === 1 ? Math.ceil(big / 2) : 4) : [1, 2, 3, 4, 5, 6].find((n) => big % n === 0 && big / n <= Math.floor(u * 1.4)) ?? big) : "", sff > 6 ? (u === 1 ? grid(sff, Math.ceil(sff / 2)) : `v${sff}`) : sff ? `b${sff}x1` : ""].filter(Boolean);
     const right = [...outer.filter(Boolean), ...(wide ? [] : trays)].join(" / ");
-    const slots = bays.pcie ?? 0, flat = u === 1 || (u === 2 && slots < 5), side = slots < 9 || io.length ? ["vent", ...io, ...(io.length ? [] : ["_"])] : [];
+    const slots = bays.pcie ?? 0, flat = u === 1 || (u === 2 && slots < 5), side = slots < 9 || io.length ? ["vent", ...io, ...(io.length ? [] : [bays.mb && u > 1 ? "mb2:mb1" : "_"])] : [];
     const cage = !slots ? "" : flat ? (u === 1 ? "slot1" : `slot${slots}`) : `slotv${slots}`;
     return { size, look, front: `name / ${wide ? `${u * 44 > Math.ceil(big / 4) * 55 && big ? "vent / " : ""}${trays.join(" / ")}` : "vent"} / pwr led3 usb usb _${right ? ` | ${right}` : ""}`,
       rear: [side.join(" / ") || (cage ? "" : "vent"), cage, psus ? `psu${psus > 1 && u > 1 ? " / psu" : psus}` : ""].filter(Boolean).join(" | ") };

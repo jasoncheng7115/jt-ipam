@@ -43,7 +43,7 @@ const activeOpts = computed(() => cur.value?.can_manage && cur.value.source === 
   ? [{ key: "x60", label: t("maint.extend_n", { n: 1 }), icon: ico(ExtendIcon) },
      { key: "x120", label: t("maint.extend_n", { n: 2 }), icon: ico(ExtendIcon) },
      { key: "end", label: t("maint.end_now"), icon: ico(EndNowIcon) }, { type: "divider", key: "d" }, viewOpt]
-  : [viewOpt]);
+  : cur.value?.id ? [viewOpt] : []);
 
 async function onStart(k: string) {
   if (k === "custom") { editShow.value = true; return; }
@@ -57,7 +57,7 @@ async function onStart(k: string) {
 }
 async function onActive(k: string) {
   const w = cur.value;
-  if (!w) return;
+  if (!w?.id) return;
   if (k === "view") { void router.push({ name: "maintenance-detail", params: { id: w.id } }); return; }
   busy.value = true;
   try {
@@ -74,9 +74,9 @@ onBeforeUnmount(() => window.removeEventListener(MAINT_CHANGED, load));
 </script>
 
 <template>
-  <n-dropdown v-if="cur" trigger="click" :options="activeOpts" @select="onActive">
+  <n-dropdown v-if="cur" trigger="click" :options="activeOpts" :disabled="!activeOpts.length" @select="onActive">
     <n-button size="small" type="warning" :loading="busy" data-testid="maint-quick-active"
-              :title="cur.title + (cur.until ? ` · ${remaining(cur.until, t)}` : '')">
+              :title="[cur.title, cur.until ? remaining(cur.until, t) : ''].filter(Boolean).join(' · ')">
       <template #icon><n-icon><MaintenanceIcon /></n-icon></template>
       {{ cur.until ? t("maint.in_maint_until", { time: hhmm(cur.until) }) : t("maint.in_maint") }}
     </n-button>

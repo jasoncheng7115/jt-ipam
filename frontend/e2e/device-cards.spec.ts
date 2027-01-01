@@ -205,6 +205,7 @@ test("R750 的 BOSS 插槽：在圖上點空槽裝開機卡，沒有連接埠也
     if (DIR) { await panel.evaluate((e) => e.scrollIntoView({ block: "start" })); await page.waitForTimeout(500); await page.screenshot({ path: `${DIR}/cards-boss-panel.png` }); }
     await panel.getByTestId("card-remove-boss1").click();
     await chg.getByTestId("card-change-apply").click();
+    await expect(chg).toBeHidden({ timeout: 15_000 });
     await expect(panel.getByTestId("slot-boss1")).not.toContainText("BOSS-S2");
   } finally {
     await clean();

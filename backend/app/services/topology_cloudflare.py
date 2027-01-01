@@ -36,8 +36,10 @@ async def any_tunnel(session: AsyncSession) -> bool:
 
 
 async def add_tunnels(session: AsyncSession, nodes: dict[str, dict[str, Any]], edges: list[dict[str, Any]], *,
-                      visible_device_ids: set[str], subnet_filter: set[uuid.UUID] | None, filtered: bool) -> None:
-    """`filtered`：圖已經限縮到某些子網路或地點 —— 只畫連得到圖上東西的 tunnel，不補篩選範圍外的節點。"""
+                      visible_device_ids: set[str], subnet_filter: set[uuid.UUID] | None, filtered: bool,
+                      vis_sub: set[uuid.UUID] | None = None) -> None:
+    """`filtered`：圖已經限縮到某些子網路或地點 —— 只畫連得到圖上東西的 tunnel，不補篩選範圍外的節點。
+    `vis_sub`：這個帳號看得到的子網路（None＝全部）；看不到的子網路與其中的位址不畫。"""
     tunnels = await load(session)
     if not tunnels:
         return
@@ -62,7 +64,8 @@ async def add_tunnels(session: AsyncSession, nodes: dict[str, dict[str, Any]], e
             if h is not None and h.device_id and str(h.device_id) in visible_device_ids:
                 return str(h.device_id)
             if h is not None:
-                if h.device_id or (filtered and h.subnet_id not in (subnet_filter or ())):
+                if h.device_id or (filtered and h.subnet_id not in (subnet_filter or ())) or (
+                        vis_sub is not None and h.subnet_id not in vis_sub):
                     return None
                 nid = f"cfhost:{h.ip_id}"
                 _mine[nid] = {"id": nid, "label": h.hostname or h.ip, "type": "cf_target", "kind": "cf_target",
@@ -103,6 +106,8 @@ async def add_tunnels(session: AsyncSession, nodes: dict[str, dict[str, Any]], e
         for r in t.routes:
             cidr = str(r.network)
             hit = subs.get(cidr, [])
+            if vis_sub is not None and any(sn.id not in vis_sub for sn in hit):
+                continue
             if len(hit) == 1:
                 if subnet_filter is not None and hit[0].id not in subnet_filter:
                     continue

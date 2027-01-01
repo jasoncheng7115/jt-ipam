@@ -9,6 +9,8 @@ export interface Picture { x: number; y: number; w: number; h: number; /** SVG �
 export function esc(s: string): string {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+/** draw.io 的文字（style 有 html=1 的 value、label 與 tooltip）：那裡是 HTML，所以先跳脫成 HTML、再跳脫成 XML 屬性；只做一次的話，名稱裡的標籤會被當成 HTML */
+export const escHtmlLabel = (s: string) => esc(esc(s)).replace(/\n/g, "&#10;");
 const b64 = (s: string) => btoa(Array.from(new TextEncoder().encode(s), (c) => String.fromCharCode(c)).join(""));
 const r1 = (n: number) => Math.round(n * 100) / 100;
 
@@ -66,7 +68,7 @@ export function drawioObject(id: string, p: Picture, x: number, y: number, o: { 
   const tip = [o.name, o.model].filter(Boolean).join("\n"), data = Object.entries({ name: o.name, type: o.type, model: o.model }).filter(([, v]) => v).map(([k, v]) => ` ${k}="${esc(v!)}"`).join("");
   const size = Math.max(5, Math.min(10, Math.floor((p.w / ([...o.label].length * 0.62 || 1)) * 2) / 2));      // 窄的（刀鋒伺服器）名稱縮小，不蓋到隔壁
   const label = `verticalLabelPosition=middle;labelPosition=center;verticalAlign=middle;align=${o.align ?? "center"};spacingLeft=6;spacingRight=6;fontSize=${size};fontStyle=1;fontColor=#FFFFFF;labelBackgroundColor=#1F2329;`;
-  return `<UserObject label="${esc(o.label)}" tooltip="${esc(tip).replace(/\n/g, "&#10;")}"${data} id="${id}"><mxCell style="shape=image;html=1;imageAspect=0;${label}${o.back ? `imageBackground=${o.back};` : ""}image=${drawioImage(p)};" vertex="1" parent="1"><mxGeometry x="${r1(x)}" y="${r1(y)}" width="${p.w}" height="${p.h}" as="geometry"/></mxCell></UserObject>`;
+  return `<UserObject label="${escHtmlLabel(o.label)}" tooltip="${escHtmlLabel(tip)}"${data} id="${id}"><mxCell style="shape=image;html=1;imageAspect=0;${label}${o.back ? `imageBackground=${o.back};` : ""}image=${drawioImage(p)};" vertex="1" parent="1"><mxGeometry x="${r1(x)}" y="${r1(y)}" width="${p.w}" height="${p.h}" as="geometry"/></mxCell></UserObject>`;
 }
 export const drawioFile = (title: string, cells: string[]) => `<mxfile host="jt-ipam"><diagram name="${esc(title)}"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join("")}</root></mxGraphModel></diagram></mxfile>`;
 
@@ -102,7 +104,7 @@ export function buildSheetSvg(s: Sheet): { svg: string; W: number; H: number } {
   return { W, H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="sans-serif"><rect width="${W}" height="${H}" fill="#ffffff"/><text x="${PAD}" y="${PAD + 14}" font-size="18" font-weight="bold" fill="#1f2937">${esc(s.title)}</text>${faces.map((f) => `<text x="${f.x}" y="${f.y - 7}" font-size="13" fill="#6b7280">${esc(f.label)}</text>${pictureSvg(f.pic, f.x, f.y)}`).join("")}</svg>` };
 }
 export function buildSheetDrawio(s: Sheet): string {
-  const { faces } = place(s), text = (id: string, v: string, x: number, y: number, size: number, bold: boolean) => `<mxCell id="${id}" value="${esc(v)}" style="text;html=1;align=left;verticalAlign=middle;fontSize=${size};fontStyle=${bold ? 1 : 0};fontColor=${bold ? "#1F2937" : "#6B7280"};" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="${Math.max(80, v.length * size)}" height="20" as="geometry"/></mxCell>`;
+  const { faces } = place(s), text = (id: string, v: string, x: number, y: number, size: number, bold: boolean) => `<mxCell id="${id}" value="${escHtmlLabel(v)}" style="text;html=1;align=left;verticalAlign=middle;fontSize=${size};fontStyle=${bold ? 1 : 0};fontColor=${bold ? "#1F2937" : "#6B7280"};" vertex="1" parent="1"><mxGeometry x="${x}" y="${y}" width="${Math.max(80, v.length * size)}" height="20" as="geometry"/></mxCell>`;
   return drawioFile(s.title, [text("title", s.title, PAD, PAD, 16, true), ...faces.flatMap((f, i) => [text(`cap${i}`, f.label, f.x, f.y - CAP, 12, false), drawioObject(`face${i}`, f.pic, f.x, f.y, { label: "", name: `${s.name} (${f.label})`, type: s.type, model: s.model })])]);
 }
 export async function exportSheet(fmt: "svg" | "png" | "drawio", s: Sheet, filename: string): Promise<void> {

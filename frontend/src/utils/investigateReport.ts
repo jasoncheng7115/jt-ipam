@@ -10,8 +10,8 @@
  * - `.md` 不加 BOM：多數 Markdown 工具會把 BOM 當成內容的一部分，第一個標題會壞掉。
  * - `.html` 用 `<meta charset="utf-8">` 宣告，不靠 BOM。
  */
-
 import { saveBlob } from "@/utils/saveFile";
+import { csvSafe } from "@/utils/tableExport";
 
 export type ReportFormat = "md" | "txt" | "html" | "csv";
 
@@ -67,9 +67,9 @@ function esc(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** CSV 欄位跳脫：逗號、引號、換行都要包起來，否則欄位會錯位。 */
+/** CSV 欄位跳脫：逗號、引號、換行都要包起來，否則欄位會錯位；看起來像公式的當文字。 */
 function csvCell(s: string): string {
-  const v = String(s ?? "");
+  const v = csvSafe(String(s ?? ""));
   return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 

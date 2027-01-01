@@ -527,7 +527,12 @@ async def _backup_encryption_check(session: AsyncSession) -> Check | None:
     if timer.get("LoadState", "not-found") == "not-found":
         return None          # 沒有每日備份（開發環境）就不講加密
     from app.services.system_config import get_backup_encryption
-    configured = (await get_backup_encryption(session))["enabled"]
+    cfg = await get_backup_encryption(session)
+    if cfg["unreadable"]:
+        return Check("backup_encryption", "備份加密", "bad", "設定過備份密碼，但現在解不開（資料損毀或主金鑰不同）：備份會失敗",
+                     "管理 → 系統設定 → 每日備份加密：重新設定密碼", title_key="doctor.c_backup_enc",
+                     detail_key="doctor.d_backup_enc_unreadable", fix_key="doctor.f_backup_enc_unreadable")
+    configured = cfg["enabled"]
     try:
         status_text: str | None = (BACKUP_DIR / "last-run").read_text(encoding="utf-8")
     except OSError:

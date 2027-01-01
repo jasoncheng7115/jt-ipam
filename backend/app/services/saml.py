@@ -71,6 +71,10 @@ def _resolve_sp_endpoints(cfg: Any) -> dict[str, str]:
     }
 
 
+def acs_url(cfg: Any) -> str:
+    return _resolve_sp_endpoints(cfg)["acs_url"]
+
+
 async def _fetch_idp_metadata(cfg: Any) -> _IdPInfo:
     """從 idp_metadata_url（safe_request）或 idp_metadata_xml 取 IdP info。"""
     if not cfg.enabled:
@@ -211,17 +215,22 @@ def _request_dict_from_starlette(req: Any, post_data: dict[str, Any] | None = No
 # ─────────────────── 核心 API ───────────────────
 
 
-async def build_auth_url(request: Any, cfg: Any, *, return_to: str | None = None) -> str:
-    """產生 SP-initiated SSO 的 IdP 重導 URL。"""
+async def build_auth_url(request: Any, cfg: Any, *, return_to: str | None = None) -> tuple[str, str]:
+    """產生 SP-initiated SSO 的 IdP 重導 URL，連同這次請求的編號（回應的 InResponseTo 要對得上）。"""
     from onelogin.saml2.auth import OneLogin_Saml2_Auth
 
     settings_dict = await build_settings(cfg)
     auth = OneLogin_Saml2_Auth(_request_dict_from_starlette(request), settings_dict)
-    return auth.login(return_to=return_to or "/")  # type: ignore[no-any-return]
+    url = auth.login(return_to=return_to or "/")
+    return url, str(auth.get_last_request_id() or "")
 
 
-async def process_acs(request: Any, cfg: Any, post_data: dict[str, Any]) -> dict[str, Any]:
-    """處理 IdP 送回的 SAMLResponse；回傳 normalized claims。"""
+async def process_acs(request: Any, cfg: Any, post_data: dict[str, Any], *,
+                      request_id: str | None = None) -> dict[str, Any]:
+    """處理 IdP 送回的 SAMLResponse；回傳 normalized claims。
+
+    `request_id`：這個瀏覽器發起登入時的請求編號。`in_response_to` 是回應聲稱在回答哪一個請求，
+    由呼叫端決定對不上、或根本沒有請求時怎麼辦。"""
     from onelogin.saml2.auth import OneLogin_Saml2_Auth
 
     settings_dict = await build_settings(cfg)
@@ -229,7 +238,7 @@ async def process_acs(request: Any, cfg: Any, post_data: dict[str, Any]) -> dict
         _request_dict_from_starlette(request, post_data=post_data),
         settings_dict,
     )
-    auth.process_response()
+    auth.process_response(request_id=request_id)
     errors = auth.get_errors()
     if errors:
         reason = auth.get_last_error_reason() or ",".join(errors)
@@ -244,6 +253,8 @@ async def process_acs(request: Any, cfg: Any, post_data: dict[str, Any]) -> dict
         "session_index": auth.get_session_index(),
         "attributes": {k: list(v) if isinstance(v, list) else [v] for k, v in attrs.items()},
         "relay_state": post_data.get("RelayState"),
+        "in_response_to": auth.get_last_response_in_response_to(),
+        "assertion_id": auth.get_last_assertion_id(),
     }
 
 
@@ -346,6 +357,4 @@ async def upsert_user_from_saml(
 
     user.last_login_at = datetime.now(UTC)
     user.last_login_ip = actor_ip
-    user.failed_login_count = 0
-    user.locked_until = None
     return user

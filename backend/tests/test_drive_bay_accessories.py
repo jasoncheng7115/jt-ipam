@@ -126,14 +126,15 @@ async def test_the_picker_and_the_summary_know_the_accessories(client, auth_head
         assert r["total"] == sum(t["n"] for t in r["types"])
         return {t["type"]: (t["n"], t["speeds"]) for t in r["types"]} | {"total": r["total"]}
     od = await get("kind=od")
-    assert od["d25"][1] == ["2 x", "4 x", "6 x", "8 x"]
-    assert od["d35"][1] == ["1 x", "3 x", "4 x", "5 x"]
-    assert {"dm2", "odd", "bracket"} <= set(od)
+    assert od["d25"][1] == ["2 x", "4 x", "6 x", "8 x", "12 x", "16 x"]
+    assert od["d35"][1] == ["1 x", "2 x", "3 x", "4 x", "5 x"]
+    assert {"dm2", "odd", "panel", "bracket"} <= set(od)
+    assert od["panel"][1] == []
     # 只剩一槽：占兩槽、三槽的不算
     one = await get("kind=od&room=1")
     assert one["d35"][1] == ["1 x"]
     assert one["total"] < (await get("kind=od&room=2"))["total"] < od["total"]
-    assert set(await get("kind=fd")) == {"d25", "dm2", "de3", "total"}
+    assert set(await get("kind=fd")) == {"d25", "dm2", "de3", "panel", "total"}
 
 
 async def test_the_rack_diagram_gets_what_it_needs_to_draw_the_cage(client, auth_headers, db_session) -> None:

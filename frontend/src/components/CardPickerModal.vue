@@ -11,6 +11,7 @@ import CardPortMap from "@/components/CardPortMap.vue";
 import ModelFaceplate from "@/components/ModelFaceplate.vue";
 import { crowded, type SlotCard } from "@/faceplate/draw";
 import { CancelIcon, ExpansionCardIcon, ReplaceIcon, SearchIcon } from "@/icons";
+import { looseMatch } from "@/utils/looseMatch";
 
 const props = defineProps<{ show: boolean; deviceId: string; model?: DeviceModel | null; bay: DeviceBay | null; cards: (SlotCard & { id: string })[]; /** 這個槽畫在哪一面；沒畫到就不顯示預覽圖 */ side?: "front" | "rear" | null }>();
 const emit = defineEmits<{ (e: "update:show", v: boolean): void; (e: "done"): void }>();
@@ -33,6 +34,9 @@ const custom = ref<{ ports: number | null; media: string; height: "fh" | "lp" | 
 const drive = computed(() => isDriveBay(props.bay?.kind));
 const SIZES = [{ label: '2.5"', value: "2.5" }, { label: '3.5"', value: "3.5" }, { label: "M.2", value: "M.2" }, { label: "E3.S", value: "E3.S" }];
 const cage = ref<{ drives: number | null; size: string; span: number }>({ drives: 4, size: "2.5", span: 1 });
+/** 外接槽的配件很多：在常用清單裡直接篩選 */
+const find = ref("");
+const common = computed(() => [{ k: "used", items: used.value }, { k: "builtin", items: builtin.value }].map((g) => ({ ...g, items: g.items.filter((c) => looseMatch(find.value, `${nameOf(c)} ${c.description ?? ""}`)) })));
 const replacing = computed(() => props.bay?.card ?? null);
 const mediaOpts = MEDIA.map((v) => ({ label: MEDIA_NAME[v], value: v }));
 const keyOf = (c: CardModel) => c.id ?? c.builtin ?? c.library ?? "";
@@ -52,7 +56,7 @@ async function load(to = 1) {
 function onSearch() { if (timer) clearTimeout(timer); timer = setTimeout(() => void load(), 300); }
 watch(() => props.show, (v) => {
   if (!v) return;
-  tab.value = "common"; q.value = ""; picked.value = null; plan.value = null; planError.value = ""; map.value = {}; deleteCables.value = false;
+  tab.value = "common"; q.value = find.value = ""; picked.value = null; plan.value = null; planError.value = ""; map.value = {}; deleteCables.value = false;
   serial.value = ""; notes.value = ""; custom.value = { ports: 2, media: "10gbase-x-sfpp", height: null }; cage.value = { drives: props.bay?.kind === "fd" ? 2 : 4, size: "2.5", span: 1 };
   used.value = builtin.value = library.value = [];
   void load();
@@ -119,9 +123,10 @@ async function apply() {
       <div class="cp-list">
         <n-tabs v-model:value="tab" type="segment" size="small">
           <n-tab-pane name="common" :tab="t('cards.tab_common')">
+            <n-input v-if="drive" v-model:value="find" size="small" clearable :placeholder="t('cards.search_ph')" data-testid="card-find" style="margin-bottom: 8px"><template #prefix><n-icon><SearchIcon /></n-icon></template></n-input>
             <n-spin :show="loading">
               <div class="cp-scroll">
-                <template v-for="g in [{ k: 'used', items: used }, { k: 'builtin', items: builtin }]" :key="g.k">
+                <template v-for="g in common" :key="g.k">
                   <div v-if="g.items.length" class="cp-group">{{ t(`cards.group_${g.k}`) }}</div>
                   <button v-for="c in g.items" :key="keyOf(c)" type="button" class="cp-item" :class="{ on: picked?.key === keyOf(c) }" :disabled="!!misfit(c) || saving" :title="misfit(c)"
                           :data-testid="`card-pick-${keyOf(c)}`" @click="pickCard(c)">
@@ -131,7 +136,7 @@ async function apply() {
                     <span v-if="c.used" class="cp-dim">{{ t(drive ? "cards.used_n_drives" : "cards.used_n", { n: c.used }) }}</span>
                   </button>
                 </template>
-                <n-empty v-if="!loading && !used.length && !builtin.length" size="small" :description="t('cards.no_common')" />
+                <n-empty v-if="!loading && !common.some((g) => g.items.length)" size="small" :description="t('cards.no_common')" />
               </div>
             </n-spin>
           </n-tab-pane>

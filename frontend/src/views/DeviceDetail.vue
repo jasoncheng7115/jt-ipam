@@ -3,7 +3,7 @@ import { virtTagText } from "@/utils/virt";
 import { computed, h, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
-import { usesLevels } from "@/utils/rackSlots";
+import { deskRowText, isDesk, rackRowsText, usesLevels } from "@/utils/rackSlots";
 import {
   NCard, NSpace, NIcon, NButton, NDescriptions, NDescriptionsItem,
   NTag, NDataTable, NSpin, NTooltip, NModal, NSelect, NPopconfirm, NAlert, NDropdown,
@@ -564,14 +564,13 @@ onMounted(() => {
           </n-descriptions-item>
           <n-descriptions-item :label="t('nav.racks')">
             <a v-if="rack" href="#" class="entity-link"
-               @click.prevent="openRackPage()">{{ rack.name }} ({{ rackUsesLevels
-                 ? t("racks.rows_levels", { n: rack.u_height }) : rack.u_height + "U" }})</a>
+               @click.prevent="openRackPage()">{{ rack.name }} ({{ rackRowsText(rack.u_height, rack.kind, t) }})</a>
             <span v-else>—</span>
           </n-descriptions-item>
           <n-descriptions-item v-if="device.side_mount" :label="t(device.side_mount === 'top' ? 'devices.mount_mode' : 'devices.side_name')" :span="2">{{ sideText(device as unknown as SideMount, t) }}</n-descriptions-item>
           <template v-else>
-            <n-descriptions-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">{{ device.u_position ?? "—" }}</n-descriptions-item>
-            <n-descriptions-item :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">{{ device.u_size ?? "—" }}</n-descriptions-item>
+            <n-descriptions-item :label="rackUsesLevels ? t('devices.level_position') : t('devices.u_position')">{{ device.u_position && isDesk(rack?.kind) ? deskRowText(device.u_position, t) : device.u_position ?? "—" }}</n-descriptions-item>
+            <n-descriptions-item v-if="!isDesk(rack?.kind)" :label="rackUsesLevels ? t('devices.level_size') : t('devices.u_size')">{{ device.u_size ?? "—" }}</n-descriptions-item>
           </template>
           <n-descriptions-item :label="t('devices.rack_face')">
             {{ (device as any).rack_face === "rear" ? t("devices.rack_face_rear")

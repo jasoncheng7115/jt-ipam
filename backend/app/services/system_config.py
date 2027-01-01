@@ -1500,7 +1500,7 @@ async def set_oidc_config(
     row.value = val
     row.updated_by = updated_by_user_id
     flag_modified(row, "value")
-    await session.commit()
+    await session.flush()          # 由呼叫端跟稽核一起 commit
     return val
 
 
@@ -1618,7 +1618,7 @@ async def set_saml_config(
     row.value = val
     row.updated_by = updated_by_user_id
     flag_modified(row, "value")
-    await session.commit()
+    await session.flush()          # 由呼叫端跟稽核一起 commit
     return val
 
 
@@ -2070,11 +2070,13 @@ BACKUP_PASS_AAD = b"setting:backup_encryption:passphrase"
 
 
 async def get_backup_encryption(session: AsyncSession) -> dict[str, Any]:
-    """{enabled, set_at, passphrase（明文，僅程序內用）}。"""
+    """{enabled, set_at, passphrase（明文，僅程序內用）, unreadable}。"""
     row = await session.get(SystemSetting, BACKUP_ENC_KEY)
     v = dict(row.value) if (row and isinstance(row.value, dict)) else {}
     pw = _dec(str(v["passphrase_enc"]), BACKUP_PASS_AAD) if v.get("passphrase_enc") else None
-    return {"enabled": bool(pw), "set_at": v.get("set_at"), "passphrase": pw}
+    # unreadable：設定過、但解不開（資料損毀或主金鑰不對）。不可以當成「沒有設定」，否則備份會靜靜變回明文
+    return {"enabled": bool(pw), "set_at": v.get("set_at"), "passphrase": pw,
+            "unreadable": bool(v.get("passphrase_enc")) and not pw}
 
 
 async def set_backup_encryption(session: AsyncSession, passphrase: str | None, *,

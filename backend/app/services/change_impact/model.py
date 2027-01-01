@@ -162,8 +162,11 @@ RULES: dict[str, Rule] = {
                                          "DEVICE_HOSTS_STOPPED_WORKLOADS"),
     "device.is_vm": _r("virt", "reference_only", "info", "informational", "explicit", "DEVICE_IS_VM"),
     "device.cables": _r("physical", "change_required", "low", "review", "explicit", "DEVICE_CABLES"),
+    # 這台是 PDU 或 UPS：插在它上面的設備會斷電（或少一路電源）
+    "device.feeds": _r("physical", "potential_disruption", "high", "review", "explicit", "DEVICE_FEEDS"),
     "device.power": _r("physical", "reference_only", "info", "informational", "explicit", "DEVICE_POWER"),
     "device.rack": _r("physical", "reference_only", "info", "informational", "explicit", "DEVICE_RACK"),
+    "device.desk": _r("physical", "reference_only", "info", "informational", "explicit", "DEVICE_DESK"),
     "device.cert_agent": _r("cert", "change_required", "medium", "review", "explicit", "DEVICE_CERT_AGENT"),
     "device.vpn_tunnel": _r("config", "change_required", "high", "review", "explicit", "DEVICE_VPN_TUNNEL"),
     "device.circuit": _r("physical", "change_required", "medium", "review", "explicit", "DEVICE_CIRCUIT"),

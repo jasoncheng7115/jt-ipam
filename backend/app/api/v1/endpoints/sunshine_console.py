@@ -38,7 +38,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser
 from app.core.audit import append_audit
 from app.core.console_guard import (
-    note_ticket,
+    claim_ticket,
     require_console_target,
     revoked_reason,
     ticket_fields,
@@ -392,8 +392,7 @@ async def _redeem(ticket: str, address_id: uuid.UUID, session_id: uuid.UUID) -> 
     data = json.loads(raw)
     if data.get("ip_id") != str(address_id) or data.get("session_id") != str(session_id):
         return None
-    note_ticket(raw)
-    return dict(data)
+    return dict(data) if await claim_ticket(raw) else None
 
 
 async def busy_params(exc: sessions.SessionError, user_id: str, address_id: uuid.UUID) -> dict[str, Any]:

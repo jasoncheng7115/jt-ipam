@@ -5,10 +5,12 @@ import pytest
 from app.api.v1.endpoints.rack_diagram import rack_diagram
 from app.models.device import Device
 from app.models.location import Location, Rack
+from app.models.user import User
 from app.services.rack_space import find_space
 from app.services.rack_svg import build_rack_svg
 
 pytestmark = pytest.mark.anyio
+ADMIN = User(username="rack-admin", is_admin=True)
 API = "/api/v1/devices"
 
 
@@ -34,7 +36,7 @@ async def test_upright_pdus_take_no_units_and_share_a_side(client, auth_headers,
     # 沒說裝在哪一面就是背面；下緣預設從 U1 起
     assert (a["rack_face"], a["side_u"], a["side_col"], a["side_flip"], a["u_position"]) == ("rear", 1, 0, False, None)
     b = await _add(client, auth_headers, rack, side_mount="left", side_col=1, side_len=41, side_flip=True)
-    d = await rack_diagram(rack.id, None, db_session)
+    d = await rack_diagram(rack.id, ADMIN, db_session)
     assert d.devices == []
     assert d.conflicts == []
     assert [(str(x.device_id), x.side_mount, x.side_col, x.side_u, x.side_len, x.side_flip, x.rack_face) for x in d.side_devices] == [
@@ -85,7 +87,7 @@ async def test_longer_than_the_rack_is_kept_and_reported(client, auth_headers, d
     dev = await _add(client, auth_headers, rack, side_mount="left", side_len=41)
     r = await _add(client, auth_headers, rack, 409, side_mount="right", side_u=40, side_len=1)
     assert r["detail"]["code"] == "rack_out_of_range"
-    d = await rack_diagram(rack.id, None, db_session)
+    d = await rack_diagram(rack.id, ADMIN, db_session)
     assert [(c["type"], c["device_id"], c["over"]) for c in d.conflicts] == [("side_too_long", dev["id"], 5)]
 
 

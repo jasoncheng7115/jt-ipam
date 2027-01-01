@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -75,7 +76,7 @@ async def import_devices(
     raw = await file.read(MAX_UPLOAD + 1)
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, detail=ui_detail("device_import_too_large", "檔案太大（上限 16 MB）"))
-    rows = _parse(raw)
+    rows = await asyncio.to_thread(_parse, raw)
 
     if dry_run:
         outcome = await svc.import_devices(session, rows, on_existing=on_existing, dry_run=True)

@@ -153,10 +153,11 @@ docker compose down -v             # stop and DELETE data (⚠️ drops the DB t
 
 ## Backup
 
-All data is in the `pgdata` volume; example backup:
+The database is in the `pgdata` volume, uploaded files (floor plans) in `appdata`. Back up both:
 
 ```bash
 docker compose exec -T postgres pg_dump -U jt_ipam jt_ipam | gzip > jt-ipam-$(date +%F).sql.gz
+docker compose exec -T backend tar cz -C /var/lib/jt-ipam . > jt-ipam-files-$(date +%F).tar.gz
 ```
 
 ## Differences from the systemd install / notes
@@ -167,4 +168,8 @@ docker compose exec -T postgres pg_dump -U jt_ipam jt_ipam | gzip > jt-ipam-$(da
 - GeoIP / OUI scheduled refreshes are not bundled — add a cron or run them separately if needed.
 - HTTPS is enforced: the app sets Secure cookies and https public URLs; do not expose plain http externally.
 - The backend and sync containers run as the unprivileged `jtipam` account (uid 10001), which owns only
-  `/var/lib/jt-ipam`. If you mount a volume there, make it writable by uid 10001.
+  `/var/lib/jt-ipam` (the `appdata` volume). If you mount something else there, make it writable by uid 10001.
+- **Updating from 1.0.43 or older**: uploaded floor plans were kept inside the backend container. Save them before the
+  first update: `docker compose cp backend:/var/lib/jt-ipam/uploads ./uploads-before-update`, then after it
+  `docker compose cp ./uploads-before-update/. backend:/var/lib/jt-ipam/uploads` and
+  `docker compose exec -u 0 backend chown -R 10001:10001 /var/lib/jt-ipam/uploads`.

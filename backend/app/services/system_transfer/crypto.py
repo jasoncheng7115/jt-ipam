@@ -26,6 +26,8 @@ FORMAT_VERSION = 1
 _SCRYPT_N = 2**15  # 32768
 _SCRYPT_R = 8
 _SCRYPT_P = 1
+#: 讀檔時接受的 n（寫檔一律用 _SCRYPT_N；往上留兩級給以後調高）
+_SCRYPT_ALLOWED_N = frozenset({2**14, 2**15, 2**16, 2**17})
 _KEY_LEN = 32
 _SALT_LEN = 16
 _NONCE_LEN = 12
@@ -44,6 +46,9 @@ def _b64d(s: str) -> bytes:
 
 
 def _derive_key(passphrase: str, salt: bytes, *, n: int, r: int, p: int) -> bytes:
+    # 參數來自檔案標頭，在驗證內容之前就要用到：不設上限的話，一個小檔就能讓後端吃掉大量記憶體與 CPU
+    if n not in _SCRYPT_ALLOWED_N or r != _SCRYPT_R or p != _SCRYPT_P:
+        raise TransferCryptoError("匯出檔封套損毀或欄位缺失", code="xfer_envelope_broken")
     kdf = Scrypt(salt=salt, length=_KEY_LEN, n=n, r=r, p=p)
     return kdf.derive(passphrase.encode("utf-8"))
 

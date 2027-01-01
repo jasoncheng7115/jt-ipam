@@ -225,9 +225,13 @@ def resolve_kind(scan_kind: str | None, f: Facts, *, os_family: str | None = Non
     return kind, reason
 
 
-async def ipam_facts(session: AsyncSession, ipa: IPAddress) -> Facts:
-    """查 IPAM 對這個 IP 已知的事實（每次最多幾個走索引的小查詢）。"""
-    from sqlalchemy import func, or_, select, text
+async def ipam_facts(session: AsyncSession, ipa: IPAddress, *, by_ip: bool = True, limited: bool = False,
+                     user: Any = None, customer_id: Any = None) -> Facts:
+    """查 IPAM 對這個 IP 已知的事實（每次最多幾個走索引的小查詢）。
+
+    結果要給只被授權部分子網路的帳號看時：by_ip＝只靠 IP 對到的資料可不可以算這個位址的（investigate 的 ip_is_enough），
+    limited＝已經關聯到別台裝置的不算，user、customer_id＝虛擬機比對用的範圍（見 vm_match_for）。"""
+    from sqlalchemy import and_, false, func, or_, select, text
 
     from app.core.os_fingerprint import normalize_os
     from app.services.fw_lookup import virtual_guest_kind
@@ -239,12 +243,15 @@ async def ipam_facts(session: AsyncSession, ipa: IPAddress) -> Facts:
         f.device_type = (await session.execute(text("SELECT type FROM devices WHERE id = :d"),
                                                {"d": ipa.device_id})).scalar_one_or_none()
     from app.models.librenms import LibreNMSDevice
-    conds = [LibreNMSDevice.primary_ip == ip_text]
+    conds: list[Any] = []
+    if by_ip:
+        mine = or_(LibreNMSDevice.jt_ipam_device_id.is_(None), LibreNMSDevice.jt_ipam_device_id == ipa.device_id)
+        conds.append(and_(LibreNMSDevice.primary_ip == ip_text, mine) if limited else LibreNMSDevice.primary_ip == ip_text)
     if ipa.device_id is not None:
         conds.append(LibreNMSDevice.jt_ipam_device_id == ipa.device_id)
     row = (await session.execute(select(LibreNMSDevice.type, LibreNMSDevice.os, LibreNMSDevice.last_seen_at,
                                         LibreNMSDevice.hardware)
-                                 .where(or_(*conds)).limit(1))).first()
+                                 .where(or_(false(), *conds)).limit(1))).first()
     if row is not None and (row[2] is None or row[2] >= now - FACT_FRESH * 4):
         f.lnms_type, f.lnms_os, f.lnms_hw = row[0], row[1], row[3]
     # 代理：Wazuh → RustDesk → OCS，第一個新鮮的為準
@@ -270,7 +277,8 @@ async def ipam_facts(session: AsyncSession, ipa: IPAddress) -> Facts:
         if fam != "unknown":
             f.agent_family, f.agent_source = fam, src
             break
-    f.guest_kind = await virtual_guest_kind(session, ip_text, str(ipa.mac) if ipa.mac else None)
+    f.guest_kind = await virtual_guest_kind(session, ip_text, str(ipa.mac) if ipa.mac else None, user=user,
+                                            customer_id=customer_id, ip_clear=by_ip)
     f.guest = f.guest_kind is not None
     f.hostname = ipa.hostname
     f.mac = str(ipa.mac) if ipa.mac else None
@@ -319,7 +327,10 @@ async def apply_summary(session: AsyncSession, ipa: IPAddress, summary: dict[str
                              note=str(os_text)[:200])
 
     kind = summary.get("device_type")
-    facts = await ipam_facts(session, ipa)
+    # 結果寫進記錄，之後看得到這個子網路的人都看得到：同一段網路還有別的登記、分不出是哪一台時，不採用只靠 IP 對到的資料
+    from app.services.unmanaged import owner_of, sole_container
+    facts = await ipam_facts(session, ipa, by_ip=await sole_container(session, ipa.subnet_id, str(ipa.ip).split("/")[0], vrf_only=True),
+                             customer_id=await owner_of(session, ipa.subnet_id, ipa.customer_id))
     resolved, reason = resolve_kind(kind, facts, os_family=normalize_os(os_text) if os_text else None)
     explicit_unknown = (source == "identify" and kind == "unknown" and not summary.get("no_response"))
     if reason is not None:

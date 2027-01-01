@@ -65,8 +65,10 @@ test("零食包放櫃頂、換圖、到期更換", async ({ page, request }) => 
     expect(f.y - before.y).toBeGreaterThan(b.height * 0.9);
     expect(b.height / b.width).toBeGreaterThan(1.4);
     // 讓出來的高度有算進去：最下面那一 U 沒有被切掉
-    const view = (await card.locator(".rack-zoom").boundingBox())!;
-    expect(view.y + view.height).toBeGreaterThanOrEqual(f.y + f.height - 2);
+    await expect.poll(async () => {                                              // 外框的高度在下一次重排才更新
+      const v = (await card.locator(".rack-zoom").boundingBox())!, g = (await card.locator(".rack-frame").boundingBox())!;
+      return v.y + v.height - g.y - g.height;
+    }).toBeGreaterThanOrEqual(-2);
     await page.screenshot({ path: `${DIR}/snack-top.png` });
     // 背面：左右對調
     await card.getByText(/^背面/).first().click();

@@ -152,10 +152,13 @@ async def get_device_integrations(
     wa = (await session.execute(
         select(WazuhAgent).where(WazuhAgent.jt_ipam_address_id.in_(ip_ids)).limit(1)  # bounded: IPs of one device
     )).scalar_one_or_none()
-    if wa is None and ip_strs:
-        wa = (await session.execute(
-            select(WazuhAgent).where(WazuhAgent.ip.in_(ip_strs)).limit(1)  # bounded: IPs of one device
-        )).scalar_one_or_none()
+    if wa is None:
+        from app.services.wazuh import agents_for_address
+        for _ipid in ip_ids:                  # bounded: IPs of one device
+            _ip = await session.get(IPAddress, _ipid)
+            if _ip is not None and (found := await agents_for_address(session, _ip, limit=5)):
+                wa = found[0]
+                break
     if wa is not None:
         # 位址換給另一台設備之後就沒再回報的 agent 說的是上一台，不放進這台裝置（2026-10-12）。
         # 只看換手：卡片顯示的是 agent 本身的狀態（含「離線」），「離線後位址又被看到活著」那條
@@ -442,7 +445,7 @@ async def list_devices(
         items.append(d)
     # 裝置群組（堆疊／HA／叢集）摘要：清單的「群組」欄
     from app.services.device_groups import summaries as _group_summaries
-    gs = await _group_summaries(session, list(rows))
+    gs = await _group_summaries(session, list(rows), visible=vis)
     for d, r in zip(items, rows, strict=False):
         d.group = gs.get(r.id)
     return Paginated[DeviceRead](
@@ -592,14 +595,18 @@ async def get_device(
     # 改過名的 VM 名稱比對不到，IP/MAC 仍然對得到
     from app.models.physical import DevicePort
     from app.services.fw_lookup import vm_match_for
+    from app.services.unmanaged import device_ip_is_enough
     macs = [str(m) for (m,) in (await session.execute(
         select(DevicePort.mac_address).where(DevicePort.device_id == obj.id,
                                              DevicePort.mac_address.is_not(None)).limit(10))).all()]
-    d.virt_vm = await vm_match_for(session, ip=d.ip, macs=macs or None)
+    d.virt_vm = await vm_match_for(session, ip=d.ip, ip_clear=await device_ip_is_enough(session, _user, obj.id, d.ip), macs=macs or None, user=_user,
+                                   customer_id=obj.customer_id)
     if d.virt_vm:
         d.is_virtual = True
     from app.services.device_groups import summaries as _group_summaries
-    d.group = (await _group_summaries(session, [obj])).get(obj.id)
+    from app.services.permission import visible_ids
+    d.group = (await _group_summaries(session, [obj], visible=await visible_ids(
+        session, user=_user, object_type="device") if obj.group_id else None)).get(obj.id)
     d.mgmt_links = await links_for(session, _user, obj)
     return d
 

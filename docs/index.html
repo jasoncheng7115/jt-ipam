@@ -31,8 +31,11 @@
   /* 最上面的贊助按鈕：寬螢幕在導覽列，窄螢幕導覽列放不下，改放在首屏的按鈕旁 */
   .zh-only.btn{display:none}                      /* 後面的 .btn 會蓋過 .zh-only，要寫得更明確 */
   body.lang-zh .zh-only.btn{display:inline-flex}
-  .btn.sp{background:#c2560a;border-color:#c2560a;color:#fff}
-  .btn.sp:hover{background:#a84807;border-color:#a84807;color:#fff}
+  .btn.sp{background:#c25400;border-color:#c25400;color:#fff;box-shadow:none}
+  .btn.sp:hover{background:#a84a00;border-color:#a84a00;color:#fff}
+  .btn.sp-nav,.btn.sp-hero{background:#fff3e6;border-color:#f2bd85;color:#a84a00}
+  .btn.sp-nav:hover,.btn.sp-hero:hover{background:#ffe6cc;border-color:#e9a65f;color:#a84a00}
+  .btn.sp-nav svg,.btn.sp-hero svg{color:#e57000}
   @media(max-width:1100px){body.lang-zh .zh-only.sp-nav{display:none}}
   @media(min-width:1101px){body.lang-zh .zh-only.sp-hero{display:none}}
   body.lang-en .en{display:initial}
@@ -549,7 +552,7 @@
       <a href="api.html">API</a>
       <a href="compliance.html"><span class="zh">合規對照</span><span class="en">Compliance</span><span class="ja">コンプライアンス</span></a>
       <a class="btn btn-ghost btn-sm" href="https://github.com/jasoncheng7115/jt-ipam" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn btn-sm zh-only sp sp-nav" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.1C.5 8.400 2.300 4.500 6 4.100c2.400-.3 4.600 1 6 3.100 1.400-2.100 3.600-3.400 6-3.100 3.700.4 5.500 4.300 3.800 7.800C19.500 16.400 12 21 12 21z"/></svg>贊助</a>
+      <a class="btn btn-sm zh-only sp sp-nav" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.2C.6 8.4 2.3 4.5 6 4.5c2.5 0 4.6 1.5 6 3.6 1.4-2.1 3.5-3.6 6-3.6 3.7 0 5.4 3.9 3.8 7.3C19.5 16.4 12 21 12 21z"/></svg>贊助</a>
       <span class="langsw">
         <button type="button" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
           <span id="langCur">繁體中文</span><span class="chev" aria-hidden="true"></span>
@@ -590,7 +593,7 @@
     <div class="cta">
       <a class="btn btn-primary" href="#install"><span class="zh">一行指令立刻安裝</span><span class="en">Install now in one line</span><span class="ja">一行でいますぐインストール</span></a>
       <a class="btn btn-ghost" href="https://github.com/jasoncheng7115/jt-ipam" target="_blank" rel="noopener"><span class="zh">前往 GitHub 專案</span><span class="en">Go to GitHub project</span><span class="ja">GitHub プロジェクトへ</span></a>
-      <a class="btn zh-only sp sp-hero" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.1C.5 8.400 2.300 4.500 6 4.100c2.400-.3 4.600 1 6 3.100 1.400-2.100 3.600-3.400 6-3.100 3.700.4 5.500 4.300 3.800 7.800C19.500 16.400 12 21 12 21z"/></svg>贊助</a>
+      <a class="btn zh-only sp sp-hero" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.2C.6 8.4 2.3 4.5 6 4.5c2.5 0 4.6 1.5 6 3.6 1.4-2.1 3.5-3.6 6-3.6 3.7 0 5.4 3.9 3.8 7.3C19.5 16.4 12 21 12 21z"/></svg>贊助</a>
     </div>
     <!-- hero 輪播：儀表板 / 戰情室 / 機櫃（截圖由 scripts/docs-shots.mjs 在 demo_dataset.py --busy 的資料上拍）-->
     <div class="hero-shot hcar" id="heroCar" role="region" aria-roledescription="carousel"
@@ -1248,7 +1251,7 @@ cd jt-ipam/deploy/docker &amp;&amp; <span class="g">./offline-export.sh</span>  
   <div class="wrap" style="text-align:center">
     <h2>贊助</h2>
     <p style="max-width:640px;margin:0 auto 18px">這個專案由 Jason Cheng 開發與維護。如果對你有幫助，歡迎贊助，讓專案能持續更新與修補安全問題。</p>
-    <a class="btn sp" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.1C.5 8.400 2.300 4.500 6 4.100c2.400-.3 4.600 1 6 3.100 1.400-2.100 3.600-3.400 6-3.100 3.700.4 5.500 4.300 3.800 7.800C19.500 16.400 12 21 12 21z"/></svg>贊助這個專案</a>
+    <a class="btn sp" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.2C.6 8.4 2.3 4.5 6 4.5c2.5 0 4.6 1.5 6 3.6 1.4-2.1 3.5-3.6 6-3.6 3.7 0 5.4 3.9 3.8 7.3C19.5 16.4 12 21 12 21z"/></svg>贊助這個專案</a>
     <p style="margin:16px 0 0;font-size:13px;opacity:.75">支援信用卡、Apple Pay、ATM 虛擬帳號（新台幣）。贊助是自願支持，不包含技術支援或其他服務。</p>
   </div>
 </section>

@@ -4,9 +4,11 @@ from app.api.v1.endpoints.rack_diagram import rack_diagram
 from app.models.device import Device
 from app.models.device_model import DeviceModel
 from app.models.location import Location, Rack
+from app.models.user import User
 from app.schemas.device import DeviceCreate, DeviceUpdate
 
 pytestmark = pytest.mark.asyncio
+ADMIN = User(username="rack-admin", is_admin=True)
 
 
 async def test_ears_and_depth_reach_the_diagram(db_session):
@@ -23,7 +25,7 @@ async def test_ears_and_depth_reach_the_diagram(db_session):
         Device(name="bezel", type="server", rack_id=rack.id, u_position=8, u_size=2, front_bezel=True),
     ])
     await db_session.commit()
-    out = {d.name: d for d in (await rack_diagram(rack.id, None, db_session)).devices}
+    out = {d.name: d for d in (await rack_diagram(rack.id, ADMIN, db_session)).devices}
     assert out["with"].rack_ears is True
     assert out["without"].rack_ears is False
     assert (out["with"].on_edge, out["without"].on_edge) == (False, True)
@@ -60,7 +62,7 @@ async def test_drive_layout_is_kept_per_device(client, auth_headers, db_session)
     url = f"/api/v1/devices/{d['id']}"
     r = await client.patch(url, headers=auth_headers, json={"rear_layout": "4x3.5+2x2.5:NVMe"})
     assert (r.json()["front_layout"], r.json()["rear_layout"]) == ("12x3.5", "4x3.5+2x2.5:NVMe")
-    out = (await rack_diagram(rack.id, None, db_session)).devices[0]
+    out = (await rack_diagram(rack.id, ADMIN, db_session)).devices[0]
     assert (out.front_layout, out.rear_layout) == ("12x3.5", "4x3.5+2x2.5:NVMe")
     assert (await client.patch(url, headers=auth_headers, json={"front_layout": None})).json()["front_layout"] is None
     for bad in ("<b>", "x" * 41, ""):

@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.change_impact import (
@@ -53,14 +54,18 @@ async def create_plan(session: AsyncSession, user: Any, *, title: str, scenario_
                       target_id: uuid.UUID, parameters: dict[str, Any] | None, planned_start: datetime | None,
                       planned_end: datetime | None, idempotency_key: str | None,
                       request_hash: str | None) -> tuple[ChangePlan, bool]:
-    if idempotency_key:
+    async def existing() -> ChangePlan | None:
+        if not idempotency_key:
+            return None
         old = (await session.execute(select(ChangePlan).where(
             ChangePlan.created_by == user.id, ChangePlan.idempotency_key == idempotency_key))).scalars().first()
-        if old is not None:
-            if old.request_hash != request_hash:
-                raise PlanError("impact_idempotency_conflict", "Idempotency-Key reused with a different request",
-                                status=409)
-            return old, False
+        if old is not None and old.request_hash != request_hash:
+            raise PlanError("impact_idempotency_conflict", "Idempotency-Key reused with a different request",
+                            status=409)
+        return old
+
+    if (old := await existing()) is not None:
+        return old, False
     if planned_start and planned_end and planned_end < planned_start:
         raise PlanError("impact_invalid_window", "The maintenance window ends before it starts")
     sc = await build(session, user, scenario_type=scenario_type, target_type=target_type, target_id=target_id,
@@ -71,8 +76,15 @@ async def create_plan(session: AsyncSession, user: Any, *, title: str, scenario_
                       planned_start=planned_start, planned_end=planned_end, created_by=user.id,
                       owner_user_id=user.id, revision=1, lifecycle="draft", idempotency_key=idempotency_key,
                       request_hash=request_hash)
-    session.add(plan)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(plan)
+            await session.flush()
+    except IntegrityError:
+        # 同一個請求同時送了兩次：另一個先建好了，回那一個
+        if (old := await existing()) is None:
+            raise
+        return old, False
     session.add(ChangePlanRevision(plan_id=plan.id, revision=1, payload=_rev_payload(plan), created_by=user.id))
     return plan, True
 

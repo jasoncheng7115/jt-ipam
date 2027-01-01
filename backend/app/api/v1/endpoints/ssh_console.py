@@ -29,8 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.dependencies import CurrentUser
 from app.core.audit import append_audit
 from app.core.console_guard import (
+    claim_ticket,
     console_target_blocked,
-    note_ticket,
     require_console_target,
     ticket_fields,
     watch_console,
@@ -65,6 +65,7 @@ from app.services.ssh_tunnel import (
     _parse_pubkey_line,
     fetch_host_key,
     host_key_fetch_args,
+    password_auth_options,
     pinned_connect_options,
     server_key_fingerprint_sha256,
 )
@@ -244,8 +245,7 @@ async def _redeem_ticket(ticket: str, address_id: uuid.UUID) -> tuple[uuid.UUID 
     if not ticket:
         return None, None
     raw = await take_once(_redis_client(), _ticket_key(ticket))
-    note_ticket(raw)
-    if not raw:
+    if not await claim_ticket(raw):
         return None, None
     try:
         data = json.loads(raw)
@@ -439,7 +439,8 @@ async def ssh_ws(websocket: WebSocket, address_id: uuid.UUID, ticket: str = "") 
                 secrets_enc = dict(cred.secrets_enc or {})
             try:
                 if auth == "password":
-                    connect_kw["password"] = envelope_decrypt(secrets_enc["password"], aad=cred_aad(user_id, "password"))
+                    connect_kw.update(password_auth_options(
+                        envelope_decrypt(secrets_enc["password"], aad=cred_aad(user_id, "password"))))
                 else:
                     pk = envelope_decrypt(secrets_enc["private_key"], aad=cred_aad(user_id, "private_key"))
                     pp = (envelope_decrypt(secrets_enc["passphrase"], aad=cred_aad(user_id, "passphrase"))
@@ -464,7 +465,7 @@ async def ssh_ws(websocket: WebSocket, address_id: uuid.UUID, ticket: str = "") 
                 await websocket.close()
                 return
             if auth == "password":
-                connect_kw["password"] = cfg.get("password") or ""
+                connect_kw.update(password_auth_options(cfg.get("password") or ""))
             elif auth == "key":
                 try:
                     connect_kw["client_keys"] = [

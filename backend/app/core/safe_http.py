@@ -154,7 +154,6 @@ def assert_url_safe(url: str) -> list[Addr]:
     這是送出前的快速檢查（錯誤訊息清楚）；真正的防線在連線當下（`GuardedTransport`）：
     這裡解析完到 httpx 連線之間，DNS 可以換答案。
     """
-    settings = get_settings()
     parsed = urlparse(url)
     if parsed.scheme not in _ALLOWED_SCHEMES:
         raise UnsafeOutboundURL(f"Disallowed scheme: {parsed.scheme!r}")
@@ -168,9 +167,6 @@ def assert_url_safe(url: str) -> list[Addr]:
         addrs = [addr]
     except ValueError:
         # 走 DNS
-        if settings.outbound_allow_hosts and host not in settings.outbound_allow_hosts:
-            # host 允許清單存在則必須命中
-            pass  # fallthrough：仍會檢 IP 允許清單
         addrs = _resolve(host)
 
     check_addrs(host, addrs)

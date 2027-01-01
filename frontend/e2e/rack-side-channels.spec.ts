@@ -23,6 +23,7 @@ test("800mm 機櫃外框比 600mm 寬、寬在兩側，設備區一樣寬", asyn
   const room = await (await request.get(`/api/v1/locations/${rack.location_id}`, { headers })).json();
   await page.goto("/racks");
   await page.locator(".n-base-selection").first().click();
+  await page.keyboard.type(room.name);
   await page.locator(".n-base-select-option").filter({ hasText: room.name }).first().click();
   await page.locator(".rack-row .rack-frame").first().waitFor({ timeout: 20_000 });
   await page.waitForTimeout(800);

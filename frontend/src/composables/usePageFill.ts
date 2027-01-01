@@ -41,7 +41,7 @@ export function fillHeight(p: { visible: number; above: number; below: number; m
 }
 
 export function useFillHeight(target: Ref<HTMLElement | null>, anchor: Ref<HTMLElement | null>,
-                              opts: { min?: number } = {}) {
+                              opts: { min?: number; /** 整張卡片剛好一頁（anchor 給卡片本身）：連版面上方的留白也扣掉，頁面不用捲 */ page?: boolean } = {}) {
   const height = ref<number | null>(null);
   const min = opts.min ?? 480;
   let ro: ResizeObserver | null = null;
@@ -55,7 +55,8 @@ export function useFillHeight(target: Ref<HTMLElement | null>, anchor: Ref<HTMLE
     const pad = content ? parseFloat(getComputedStyle(content).paddingBottom) || 0 : 0;
     // 圖下方到頁面底部的固定距離：卡片內距＋版面底部留白（與圖本身多高無關）
     const below = card.getBoundingClientRect().bottom - r.bottom + pad;
-    const above = r.top - a.getBoundingClientRect().top;     // 工具列頂端到圖頂端
+    const lead = opts.page && content ? parseFloat(getComputedStyle(content).paddingTop) || 0 : 0;
+    const above = r.top - a.getBoundingClientRect().top + lead;     // 工具列頂端到圖頂端
     const laidOut = el.isConnected && el.getClientRects().length > 0 && a.getClientRects().length > 0;
     const h = fillHeight({ visible: visibleHeight(el), above, below, min, laidOut });
     if (h !== null) height.value = h;

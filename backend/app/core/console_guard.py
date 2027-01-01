@@ -6,7 +6,7 @@
 
 這裡每 30 秒重新檢查一次：
 - 帳號還在、還是啟用的
-- 開這個主控台的那個登入工作階段還在（登出或被撤銷 → 結束）
+- 開這個主控台的那個登入工作階段還在（登出或被撤銷 → 結束）；用 API 權杖開的看那把權杖（撤銷或過期 → 結束）
 - 對這個 IP 仍然有這種主控台的權限
 
 不通過就先以 4403 關閉 WebSocket（reason 帶原因，前端據此說明），再取消連線（各主控台既有的收尾
@@ -34,13 +34,27 @@ log = logging.getLogger("jt_ipam.console_guard")
 #: 重新檢查的間隔（秒）；測試會調小
 WATCH_INTERVAL = 30.0
 #: 每條連線一個可變的容器：兌換 ticket 時填進去，看守的背景工作讀同一個物件
+_API_PREFIX = "api:"
 _holder: ContextVar[dict[str, Any] | None] = ContextVar("console_ticket", default=None)
 
 
 def ticket_fields(request: Any) -> dict[str, Any]:
-    """換發 ticket 時要多帶的欄位：開主控台的登入工作階段（API 權杖沒有工作階段 → None）。"""
-    sid = getattr(getattr(request, "state", None), "session_id", None)
-    return {"sid": str(sid) if sid else None}
+    """換發 ticket 時要多帶的欄位：開主控台的登入工作階段；用 API 權杖開的記 `api:<權杖 id>`。"""
+    state = getattr(request, "state", None)
+    sid = getattr(state, "session_id", None)
+    if sid:
+        return {"sid": str(sid)}
+    token = getattr(state, "api_token", None)
+    return {"sid": f"{_API_PREFIX}{token.id}" if token is not None else None}
+
+
+async def _api_token_alive(s: Any, user: Any, token_id: str) -> bool:
+    """開這個主控台的 API 權杖還有效嗎：還在、還是這個人的、沒被撤銷、沒過期。"""
+    from datetime import UTC, datetime
+
+    from app.models.user import APIToken
+    t = await s.get(APIToken, uuid.UUID(token_id))
+    return t is not None and t.user_id == user.id and t.revoked_at is None and t.expires_at > datetime.now(UTC)
 
 
 def note_ticket(raw: bytes | str | None) -> None:
@@ -54,6 +68,30 @@ def note_ticket(raw: bytes | str | None) -> None:
         return
     if isinstance(data, dict):
         holder.update({k: data.get(k) for k in ("user_id", "ip_id", "sid")})
+
+
+async def claim_ticket(raw: bytes | str | None) -> bool:
+    """兌換 ticket：記下來給看守用，並確認發 ticket 的登入工作階段或 API 權杖現在還有效（發出之後可能撤銷、過期）。"""
+    from app.core.db import SessionLocal
+    from app.models.user import User
+    note_ticket(raw)
+    try:
+        data = json.loads(raw or "")
+        user_id, sid = uuid.UUID(str(data["user_id"])), data.get("sid")
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return bool(raw)          # 看不懂的內容由各主控台自己拒絕
+    if not sid:
+        return True               # 升級前發的 ticket
+    async with SessionLocal() as s:
+        user = await s.get(User, user_id)
+        return user is not None and user.is_active and await _opener_alive(s, user, str(sid))
+
+
+async def _opener_alive(s: Any, user: Any, sid: str) -> bool:
+    from app.services.sessions import session_alive
+    if sid.startswith(_API_PREFIX):
+        return await _api_token_alive(s, user, sid[len(_API_PREFIX):])
+    return await session_alive(s, user, sid)
 
 
 async def _permission(kind: str) -> Callable[..., Awaitable[bool]]:
@@ -71,17 +109,15 @@ async def revoked_reason(kind: str, user_id: Any, ip_id: Any, sid: Any,
     from app.core.db import SessionLocal
     from app.models.address import IPAddress
     from app.models.user import User
-    from app.services.sessions import session_alive
 
     async with SessionLocal() as s:
         user = await s.get(User, uuid.UUID(str(user_id)))
         if user is None or not user.is_active:
             return "account_inactive"
-        if sid:
-            if not await session_alive(s, user, sid):
-                return "session_revoked"
-        elif (user.tokens_valid_after is not None and started_at is not None
-              and user.tokens_valid_after > started_at):
+        if sid and not await _opener_alive(s, user, str(sid)):
+            return "session_revoked"
+        if (not sid or str(sid).startswith(_API_PREFIX)) and (user.tokens_valid_after is not None and started_at is not None
+                and user.tokens_valid_after > started_at):
             return "session_revoked"      # 用 API 權杖開的：連線之後被強制登出 → 一併結束
         ip = await s.get(IPAddress, uuid.UUID(str(ip_id)))
         if ip is None:

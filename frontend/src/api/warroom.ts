@@ -101,7 +101,7 @@ export interface PageData {
   [k: string]: unknown;
 }
 
-/** 這台電視的顯示權杖（網址帶 ?display= 時存起來，網址列隨即清掉）。
+/** 這台電視的顯示權杖（網址帶 #display= 時存起來，網址列隨即清掉）。
  *  存 localStorage 而不是 sessionStorage：電視每天關機，隔天瀏覽器還原的是已經清掉權杖的網址，
  *  sessionStorage 又跟著瀏覽器關閉被清空，就會掉到登入頁（10-23 使用者問到）。權杖只能讀戰情室、
  *  隨時可撤銷。失效時不清掉：電視會一直顯示「權杖無效」而不是掉到登入頁，用新的網址開一次就覆蓋。

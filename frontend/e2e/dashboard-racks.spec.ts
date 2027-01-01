@@ -17,6 +17,7 @@ async function login(page: Page) {
 }
 
 async function openSettings(page: Page) {
+  await expect(page.locator(".n-modal")).toHaveCount(0);                  // 上一次儲存的對話框還在收合時，會點到舊的那個
   await page.getByTestId("dash-racks-settings").click();
   await expect(page.locator(".n-modal")).toBeVisible();
 }
@@ -30,6 +31,7 @@ test("選機房 → 那一間的機櫃都畫出來；改成挑一個機櫃 → �
   await openSettings(page);
   await page.getByText("一個機房的全部機櫃").click();
   await page.getByTestId("dash-racks-room").click();
+  await page.getByTestId("dash-racks-room").locator("input").fill("測試機房 A");                                    // 機房很多時選單只畫看得到的幾列
   await page.locator(".n-base-select-option", { hasText: "測試機房 A" }).click();
   await page.getByTestId("dash-racks-save").click();
   await expect(card).toContainText("測試機房 A");
@@ -92,7 +94,6 @@ test("選機房 → 那一間的機櫃都畫出來；改成挑一個機櫃 → �
   // 還原：不要影響其他 spec 的儀表板
   await openSettings(page);
   await page.getByText("一個機房的全部機櫃").click();
-  await page.getByTestId("dash-racks-room").locator(".n-base-clear").click({ force: true }).catch(() => {});
   await page.getByTestId("dash-racks-save").click();
   await expect(page.getByTestId("dash-racks")).toContainText("還沒選要顯示哪個機房或哪些機櫃");
 });

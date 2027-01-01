@@ -17,7 +17,7 @@
 
 | phpIPAM のエンドポイント | jt-ipam のエンドポイント | 備考 |
 |---|---|---|
-| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | トークンの取得 |
+| `POST /api/<app_id>/user/` | `POST /api/phpipam/<app_id>/user/` | トークンの取得（多要素認証が必要なアカウントは 403。API トークンを使ってください） |
 | `DELETE /api/<app_id>/user/` | `DELETE /api/phpipam/<app_id>/user/` | トークンの失効 |
 | `PATCH /api/<app_id>/user/` | `PATCH /api/phpipam/<app_id>/user/` | トークンの期限延長 |
 | `GET /api/<app_id>/user/` | `GET /api/phpipam/<app_id>/user/` | トークンの情報 |

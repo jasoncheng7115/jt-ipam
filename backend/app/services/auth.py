@@ -12,8 +12,9 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from sqlalchemy import false, func, select
+from sqlalchemy import false, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.audit import append_audit
 from app.core.config import get_settings
@@ -54,8 +55,18 @@ class AccountInactive(AuthError):
     public_message = "Account is not active"
 
 
+class SecondStepNeeded(AuthError):
+    """密碼對，但這個帳號登入要第二步，而呼叫端沒有第二步可做（phpIPAM 相容登入）。"""
+
+
 class TokenInvalid(AuthError):
     public_message = "Invalid or expired token"
+
+
+def clear_failures(user: User) -> None:
+    """整個登入都通過之後才呼叫：失敗次數歸零，過期的鎖定時間也清掉（畫面才不會一直顯示鎖定）。"""
+    user.failed_login_count = 0
+    user.locked_until = None
 
 
 async def _would_orphan_admins(session: AsyncSession, user: User) -> bool:
@@ -89,6 +100,7 @@ async def authenticate(
     actor_ip: str | None,
     actor_user_agent: str | None,
     request_id: str | None,
+    single_step: bool = False,
 ) -> User:
     """以使用者名 / Email + 密碼驗證。
 
@@ -133,6 +145,29 @@ async def authenticate(
         await session.commit()
         raise InvalidCredentials
 
+    async def _success(u: User, realm_used: str) -> User:
+        """密碼對了：記錄登入成功。
+
+        失敗次數要等整個登入（包含第二步）都通過、建立工作階段時才清：否則每輸對一次密碼，驗證碼的失敗次數就重新計算，
+        永遠鎖不到。呼叫端沒有第二步可做（`single_step`）而帳號需要第二步時，這次登入就是失敗，不留下成功的記錄。"""
+        from app.services import mfa as mfa_service
+        if await locked_now(session, u):          # 驗證密碼的這段時間裡被別的請求鎖上了：猜對也不算
+            await _audit("login_failed", success=False, reason="locked", target_user=u)
+            await session.commit()
+            raise AccountLocked
+        if single_step and (u.totp_secret_enc is not None
+                            or mfa_service.required_for(await mfa_service.get_policy(session), u)):
+            await _audit("login_failed", success=False, reason="second_step_needed", target_user=u)
+            await session.commit()
+            raise SecondStepNeeded
+        if single_step:
+            clear_failures(u)          # 其他呼叫端在建立工作階段時清（auth.py::_start_session）
+        u.last_login_at = now
+        u.last_login_ip = actor_ip
+        await _audit("login_success", success=True, reason=realm_used, target_user=u)
+        await session.commit()
+        return u
+
     async def _bump_lock(u: User) -> None:
         await register_failure(session, u, actor_ip=actor_ip)
 
@@ -149,11 +184,13 @@ async def authenticate(
         ldap_by_email = ((User.email == username) & (User.auth_provider == "ldap")) if "@" in username else false()
         user = (await session.execute(
             select(User).where(
-                (User.username == stored) | ldap_by_email,
+                ((User.username == stored) & (User.auth_provider == "ldap")) | ldap_by_email,
             ).order_by((User.username == stored).desc()).limit(1)   # 帳號精準命中優先
         )).scalars().first()
         if user is not None:
             await _ensure_active(user)
+        elif (await session.execute(select(User.id).where(User.username == stored).limit(1))).first() is not None:
+            await _reject("wrong_realm")       # 同名的帳號不是 LDAP 帳號
         try:
             info = await ldap_auth.authenticate(ldap_cfg, account, password)
         except ldap_auth.LDAPInvalidCredentials as exc:
@@ -166,6 +203,17 @@ async def authenticate(
             await _audit("login_failed", success=False, reason="ldap_error", target_user=user)
             await session.commit()
             raise InvalidCredentials from exc
+        if user is not None and user.username != stored:
+            # 這一筆是用 email 找到的，密碼卻是拿「@ 前面那一段」去目錄驗的：要確定是同一個人才能用它登入
+            if not user.external_subject:
+                # 還沒有對應到目錄項目的帳號：email 可以改，不能當成身分。用帳號名稱登入一次就會對應起來
+                await _audit("login_failed", success=False, reason="ldap_use_account_name", target_user=user)
+                await session.commit()
+                raise InvalidCredentials
+            if ldap_auth.normalize_dn(user.external_subject).lower() != ldap_auth.normalize_dn(info.dn).lower():
+                user = None
+        elif user is not None and not user.external_subject:
+            user.external_subject = info.dn
         if user is None:
             # 目錄沒有 email 就留空：以前會塞「帳號@ldap.local」，通知信寄過去只會被退信。
             # email 早就不是唯一鍵（0120），不必再為了避開撞號編地址
@@ -207,13 +255,7 @@ async def authenticate(
                     User.email == info.email, User.id != user.id))).first()
                 if not clash:
                     user.email = info.email
-        user.failed_login_count = 0
-        user.locked_until = None
-        user.last_login_at = now
-        user.last_login_ip = actor_ip
-        await _audit("login_success", success=True, reason="ldap", target_user=user)
-        await session.commit()
-        return user
+        return await _success(user, "ldap")
 
     # ───────────── 本機 realm（預設）─────────────
     # 同上：email 可重複 → 以 email 登入時排除 LDAP 帳號（那要走 ldap 領域），
@@ -236,19 +278,14 @@ async def authenticate(
             await session.commit()
             raise InvalidCredentials
         try:
-            await radius_auth.authenticate(username, password)
+            # 用帳號名稱去驗證，不用使用者輸入的字串：輸入的可能是這個人的電子郵件，而 RADIUS 上同名的是另一個人
+            await radius_auth.authenticate(user.username, password)
         except (radius_auth.RadiusInvalidCredentials, radius_auth.RadiusAuthError) as exc:
             await _bump_lock(user)
             await _audit("login_failed", success=False, reason="radius_reject", target_user=user)
             await session.commit()
             raise InvalidCredentials from exc
-        user.failed_login_count = 0
-        user.locked_until = None
-        user.last_login_at = now
-        user.last_login_ip = actor_ip
-        await _audit("login_success", success=True, reason="radius", target_user=user)
-        await session.commit()
-        return user
+        return await _success(user, "radius")
 
     # 外部帳號（ldap 等）不可走本機 realm
     if user.auth_provider != "local":
@@ -262,13 +299,7 @@ async def authenticate(
         raise InvalidCredentials
     if password_needs_rehash(user.password_hash or ""):
         user.password_hash = hash_password(password)
-    user.failed_login_count = 0
-    user.locked_until = None
-    user.last_login_at = now
-    user.last_login_ip = actor_ip
-    await _audit("login_success", success=True, reason="local", target_user=user)
-    await session.commit()
-    return user
+    return await _success(user, "local")
 
 
 async def register_failure(session: AsyncSession, user: User, *, actor_ip: str | None) -> None:
@@ -276,13 +307,24 @@ async def register_failure(session: AsyncSession, user: User, *, actor_ip: str |
 
     MFA 驗證碼錯誤以前不算進來：知道密碼的人可以對 6 位數驗證碼無限次嘗試（只受每分鐘限流）。"""
     now = datetime.now(UTC)
-    user.failed_login_count = (user.failed_login_count or 0) + 1
+    # 在資料庫裡加一再讀回來：同時送來的多個請求各自拿舊的次數加一會互相蓋掉，永遠到不了門檻
+    count = await session.scalar(
+        update(User).where(User.id == user.id)
+        .values(failed_login_count=func.coalesce(User.failed_login_count, 0) + 1)
+        .returning(User.failed_login_count).execution_options(synchronize_session=False))
+    set_committed_value(user, "failed_login_count", int(count or 0))
     if user.failed_login_count >= _MAX_FAILED_ATTEMPTS:
         user.locked_until = now + _LOCK_DURATION
         # 鎖定原本只改欄位就 commit —— 「這個帳號什麼時候被鎖過、從哪個位址打的」
         # 事後完全查不到。鎖定是資安事件，一定要留下記錄。
         from app.services.security_alert import audit_lockout
         await audit_lockout(session, user=user, actor_ip=actor_ip, until=user.locked_until)
+
+
+async def locked_now(session: AsyncSession, user: User) -> bool:
+    """直接問資料庫這個帳號現在是不是鎖著（同時送來的其他請求可能剛剛把它鎖上）。"""
+    until = await session.scalar(select(User.locked_until).where(User.id == user.id))
+    return until is not None and until > datetime.now(UTC)
 
 
 def is_locked(user: User) -> bool:

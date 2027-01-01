@@ -1133,8 +1133,8 @@ async function doPreviewAutolink() {
         <div class="ss-grid">
           <div class="fld">
             <label>{{ t("system_settings.backup_enc_status") }}</label>
-            <n-tag :type="backupEnc?.enabled ? 'success' : 'warning'" size="small" :bordered="false">
-              {{ backupEnc?.enabled ? t("system_settings.backup_enc_on", { at: fmtDate(backupEnc.set_at) })
+            <n-tag :type="backupEnc?.enabled ? 'success' : backupEnc?.unreadable ? 'error' : 'warning'" size="small" :bordered="false">
+              {{ backupEnc?.unreadable ? t("system_settings.backup_enc_unreadable") : backupEnc?.enabled ? t("system_settings.backup_enc_on", { at: fmtDate(backupEnc.set_at) })
                                     : t("system_settings.backup_enc_off") }}
             </n-tag>
             <div class="hint">{{ t("system_settings.backup_enc_hint") }}</div>

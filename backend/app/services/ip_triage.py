@@ -191,13 +191,16 @@ async def full_ip_context(session: AsyncSession, user: Any, ip: str) -> list[str
                 lines.append(f"連結裝置: <data>{fence(dev.name)}</data> 類型={fence(dev.type)}")
 
     # Wazuh：這台有沒有裝安全代理（有代理＝受管；沒有＝多一分可疑）
-    wa = await safe("wazuh", session.execute(
-        select(WazuhAgent).where(WazuhAgent.ip == ip).limit(1)))
+    from app.services.wazuh import agent_represents_ip, agents_for_address
+
+    async def _agents() -> list[Any]:
+        if ipa is not None:            # 網段可以重複：只拿這筆 IP 的，不拿別的單位同一個位址那台的
+            return await agents_for_address(session, ipa)
+        return list((await session.execute(select(WazuhAgent).where(WazuhAgent.ip == ip).limit(1))).scalars().all())
+    wa = await safe("wazuh", _agents())
     if wa is not None:
-        agent = wa.scalars().first()
-        from app.services.wazuh import agent_represents_ip
-        if agent is not None and ipa is not None and not agent_represents_ip(agent, ipa):
-            agent = None   # 舊登記說的是上一台設備（位址換手或 agent 早已失聯），不拿來判讀（2026-10-12）
+        agent = next((a for a in wa if ipa is None or agent_represents_ip(a, ipa)), None)
+        # 舊登記說的是上一台設備（位址換手或 agent 早已失聯），不拿來判讀（2026-10-12）
         if agent is not None:
             lines.append(f"Wazuh 代理: <data>{fence(agent.name)}</data> 狀態={fence(agent.status)} "
                          f"OS=<data>{fence(getattr(agent, 'os_name', None))}</data>")
