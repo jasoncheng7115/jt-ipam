@@ -475,7 +475,7 @@ async def _fdb_findings(session: AsyncSession, ports: _Ports, now: datetime,
     for f in out:
         claims.setdefault(f.b_port or (f.b_device, f.b_mac), set()).add(f.a_port)
     for f in out:
-        if len(claims[f.b_port or (f.b_device, f.b_mac)]) > 1 or f.b_port is not None and ports.socket(f.b_port) in taken:
+        if len(claims[f.b_port or (f.b_device, f.b_mac)]) > 1 or (f.b_port is not None and ports.socket(f.b_port) in taken):
             f.certain, f.reason = False, "conflicting_evidence"
 
     # 交換器之間的直連：只建議
