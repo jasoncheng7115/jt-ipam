@@ -155,6 +155,10 @@ def test_sponsor_block_is_chinese_only() -> None:
     for name in ("README.md", "README_ja.md"):
         assert "ecpay" not in (root / name).read_text(encoding="utf-8"), f"{name} 不放贊助資訊"
     page = (DOCS / "index.html").read_text(encoding="utf-8")
-    assert page.count(link) == 1 and re.search(r'<section id="sponsor" class="zh-only[^"]*"', page)
+    # 三處：導覽列（寬螢幕）、首屏（窄螢幕）、頁尾前的段落；每一處都只有中文看得到
+    assert page.count(link) == 3
+    assert len(re.findall(r'<a class="btn btn-ghost[^"]* zh-only sp-(?:nav|hero)" href="' + re.escape(link), page)) == 2
+    assert re.search(r'<section id="sponsor" class="zh-only[^"]*"', page)
     assert ".zh-only{display:none}" in page and "body.lang-zh .zh-only{display:block}" in page
+    assert ".zh-only.btn{display:none}" in page, "按鈕的 display 會蓋過 .zh-only，英文版就看得到了"
     assert not (root / ".github" / "FUNDING.yml").exists()

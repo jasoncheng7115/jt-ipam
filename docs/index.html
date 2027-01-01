@@ -28,6 +28,11 @@
   /* 刻意只有中文的區塊（贊助：付款頁只有中文）；英文、日文都不顯示 */
   .zh-only{display:none}
   body.lang-zh .zh-only{display:block}
+  /* 最上面的贊助按鈕：寬螢幕在導覽列，窄螢幕導覽列放不下，改放在首屏的按鈕旁 */
+  .zh-only.btn{display:none}                      /* 後面的 .btn 會蓋過 .zh-only，要寫得更明確 */
+  body.lang-zh .zh-only.btn{display:inline-flex}
+  @media(max-width:1100px){body.lang-zh .zh-only.sp-nav{display:none}}
+  @media(min-width:1101px){body.lang-zh .zh-only.sp-hero{display:none}}
   body.lang-en .en{display:initial}
   body.lang-ja .ja{display:initial}
   .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
@@ -548,6 +553,7 @@
       <a href="api.html">API</a>
       <a href="compliance.html"><span class="zh">合規對照</span><span class="en">Compliance</span><span class="ja">コンプライアンス</span></a>
       <a class="btn btn-ghost btn-sm" href="https://github.com/jasoncheng7115/jt-ipam" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-ghost btn-sm zh-only sp-nav" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener">贊助</a>
       <span class="langsw">
         <button type="button" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Language">
           <span id="langCur">繁體中文</span><span class="chev" aria-hidden="true"></span>
@@ -588,6 +594,7 @@
     <div class="cta">
       <a class="btn btn-primary" href="#install"><span class="zh">一行指令立刻安裝</span><span class="en">Install now in one line</span><span class="ja">一行でいますぐインストール</span></a>
       <a class="btn btn-ghost" href="https://github.com/jasoncheng7115/jt-ipam" target="_blank" rel="noopener"><span class="zh">前往 GitHub 專案</span><span class="en">Go to GitHub project</span><span class="ja">GitHub プロジェクトへ</span></a>
+      <a class="btn btn-ghost zh-only sp-hero" href="https://p.ecpay.com.tw/4CADF26" target="_blank" rel="noopener">贊助</a>
     </div>
     <!-- hero 輪播：儀表板 / 戰情室 / 機櫃（截圖由 scripts/docs-shots.mjs 在 demo_dataset.py --busy 的資料上拍）-->
     <div class="hero-shot hcar" id="heroCar" role="region" aria-roledescription="carousel"
