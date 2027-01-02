@@ -204,7 +204,7 @@ fi
 # Sunshine gateway (optional, off until an administrator turns it on): a host that can reach GitHub
 # must end up with it running, answering to the backend, and reachable on loopback only -- it holds
 # the pairing keys of the PCs.
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.sunshine_gateway check"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.sunshine_gateway check"' \
         >"/tmp/$NAME.sunshine.log" 2>&1; then
     pass "Sunshine gateway $(dex cat /opt/jt-ipam-sunshine-gateway/VERSION 2>/dev/null) is running on 127.0.0.1:18111"
 else
@@ -220,6 +220,15 @@ else
 fi
 sperm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null || echo missing)
 [[ "$sperm" == "root:jtipam 640" ]] && pass "Sunshine gateway secret is private ($sperm)" || fail "Sunshine gateway secret is $sperm"
+
+# 3b2. root runs the upgrade from the program directory: the service account must not be able to change anything there
+bad=$(dex sh -c "find /opt/jt-ipam/ \\( ! -user root -o -type f -perm /022 -o -type d -perm /022 \\) | head -5" 2>&1 || true)
+[[ -z "$bad" ]] && pass "the program directory belongs to root alone" || fail "others can change the program directory: $bad"
+if dex runuser -u jtipam -- sh -c 'for p in /opt/jt-ipam /opt/jt-ipam/scripts/jt-ipam.sh /opt/jt-ipam/backend/.venv/bin/pip /opt/jt-ipam/frontend/dist/index.html; do [ -r "$p" ] && [ ! -w "$p" ] || { echo "$p"; exit 1; }; done'; then
+    pass "the service account can read the program and change nothing in it"
+else fail "the service account can change the program, or cannot read it"; fi
+[[ "$(dex sh -c 'stat -c %U /var/lib/jt-ipam-build /var/lib/jt-ipam-build/home; pgrep -u jtipam-build | wc -l; ls -d /var/lib/jt-ipam-build/work.* 2>/dev/null' | tr '\n' ' ')" == "root jtipam-build 0 " ]] \
+    && pass "the build account has its own work area, and nothing of it is left running" || fail "the work area of the build account is not as expected"
 
 # 3c. Reference-data refresh (GeoIP / OUI / Recog): the timers are enabled and each unit
 #     really runs to Result=success. Until 2026-09-29 install never installed these at all,
@@ -249,7 +258,7 @@ for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-i
     fi
 done
 # Recog is optional, but a host that can reach GitHub must end up with it installed
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.recog status"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.recog status"' \
         >"/tmp/$NAME.recog.log" 2>&1; then
     pass "Recog fingerprint database: $(tr '\t' ' ' <"/tmp/$NAME.recog.log" | head -1)"
 else
@@ -263,7 +272,7 @@ else
     pass "install installed Recog without warnings"
 fi
 # The device model library ships with jt-ipam: every host must have it, online or not
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
         >"/tmp/$NAME.devlib.log" 2>&1; then
     pass "Device model library: $(tr '\t' ' ' <"/tmp/$NAME.devlib.log" | head -1)"
 else

@@ -63,17 +63,17 @@ upgrade head` -> build -> restart) broken out so you can get past a stuck stage.
 public repo. Align it by hand:
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
-sudo -u jtipam git -C /opt/jt-ipam fetch origin
-sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main   # customer config lives in /etc/jt-ipam, not the repo, so this is safe
-sudo -u jtipam git -C /opt/jt-ipam log --oneline -1           # confirm you are at the latest commit
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main   # customer config lives in /etc/jt-ipam, not the repo, so this is safe
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam log --oneline -1           # confirm you are at the latest commit
 ```
 
 If `origin` points at an old URL or fetch fails, reset the remote:
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
-sudo -u jtipam git -C /opt/jt-ipam fetch origin && sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin && sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main
 ```
 
 ---
@@ -125,13 +125,6 @@ build** -> restart, plus nginx WebSocket fix-ups):
 sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
-To rebuild by hand instead:
-
-```bash
-cd /opt/jt-ipam/frontend && sudo npm run build
-sudo systemctl restart jt-ipam-backend
-```
-
 ---
 
 ## Step 6: Verify
@@ -159,7 +152,7 @@ secrets still decrypt), and login (including TOTP) works.
 
 ```bash
 # Code back to the old commit
-sudo -u jtipam git -C /opt/jt-ipam reset --hard <old-commit>
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard <old-commit>
 # Database restore
 sudo -u postgres pg_restore --clean --no-owner -d jt_ipam /root/jt_ipam_YYYY-MM-DD_HHMM.dump
 # Restart

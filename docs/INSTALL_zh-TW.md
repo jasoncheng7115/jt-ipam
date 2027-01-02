@@ -644,17 +644,19 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 > `registry.npmjs.org`；不開放也可以，會改用 `release-assets.githubusercontent.com` 上同一版建置好的檔案，或用
 > `--frontend-tarball` 指定手上的檔案。走代理時執行 `sudo HTTPS_PROXY=http://<代理>:<埠> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade`。
 
-等同的手動步驟（需要時逐步執行）：
+**誰擁有什麼。**程式目錄屬於 root，服務帳號（`jtipam`）只能讀；它只寫 `/var/lib/jt-ipam` 與 `/var/log/jt-ipam`。下載套件、建置網頁介面由專用的
+`jtipam-build` 帳號在 `/var/lib/jt-ipam-build` 進行，完成後再由 root 放進去。舊站台升級時會自動轉換。要自己在那裡用 git：`sudo git -C /opt/jt-ipam …`。
+
+後端部分的手動步驟（網頁介面建議交給腳本）：
 
 ```bash
 cd /opt/jt-ipam
-git pull
+sudo git pull
 sudo systemctl stop jt-ipam-backend
-sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/pip install -e backend
+sudo /opt/jt-ipam/backend/.venv/bin/pip install -e backend
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify snapshot --out /var/lib/jt-ipam/upgrade-checks/manual/before.json'
 sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/alembic -c backend/alembic.ini upgrade head
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify compare --before /var/lib/jt-ipam/upgrade-checks/manual/before.json --report /var/lib/jt-ipam/upgrade-checks/manual/report.json'
-cd frontend && sudo -u jtipam pnpm install --frozen-lockfile && sudo -u jtipam pnpm run build
 sudo systemctl start jt-ipam-backend
 ```
 

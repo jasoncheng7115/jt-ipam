@@ -22,6 +22,8 @@ describe("the wiring diagram as a draw.io file", () => {
     expect(doc.querySelector("parsererror")).toBeNull();
     const names = [...doc.querySelectorAll("UserObject[name]")].map((e) => e.getAttribute("name"));
     expect(names).toEqual(["name <a>", "name <b>"]);
+    // 沒有邊上的連接點：在 draw.io 拖設備是搬動，不是拉出新的線（2027-01-02 用真正的 draw.io 試出來的）
+    for (const e of doc.querySelectorAll("UserObject[name] > mxCell")) expect(e.getAttribute("style")).toContain("points=[];");
     // draw.io 把 label 與 tooltip 當 HTML：解開 XML 之後還要是跳脫過的文字
     const o = doc.querySelector("UserObject[name]")!, shown = [...doc.querySelectorAll("[label],[value]")].map((e) => e.getAttribute("label") || e.getAttribute("value")).filter((x) => x?.includes("name"));
     expect(shown).toContain("name &lt;b&gt;"); expect(shown.join()).not.toMatch(/[<>]/); expect(o.getAttribute("tooltip")).toContain("name &lt;a&gt;");

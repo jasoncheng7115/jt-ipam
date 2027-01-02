@@ -2524,6 +2524,12 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
   不收權限設定的檔案系統（Proxmox 的 /etc/pve）照常可用；小網段落在另一個客戶的大網段裡時，只有小網段權限的帳號看不到只靠 IP 對應的資料，管理員看得到；同一個 VRF 的上層子網路看得到在用的位址，找下一個可用 IP 時會跳過；安裝指令在 Linux 與 Windows 都能用；phpIPAM 經 SSH 搬移連得上；
   選了 aardwolf 或內建 VNC 引擎時 `jt-ipam.sh doctor` 跑得完；Windows 上派送一張含私鑰的憑證，看私鑰檔的權限
 - [ ] **接線圖：窄的視窗**（`e2e/rack-wiring-power.spec.ts`）：視窗寬 1120 時圖例在圖的上方排整齊，「符合寬度」與旁邊的按鈕一樣高，操作說明在最底部
+- [ ] **接線圖：兩座機櫃從空的接到滿**（`e2e/rack-wiring-room.spec.ts`、`src/wiring/__tests__/route.test.ts`、`stage.test.ts`、`export.test.ts`）：兩座各正面＋背面，只用點的接完交換器到配線架、跨機櫃、伺服器與電源 A / B；
+  一次接 12 條按「復原」全部拿掉；放不下一排時排成上下兩排、整張都在視窗裡，跨排的線走中間的空隙、不壓到設備；圖例列出網路線的顏色，PDU 的顏色與網路線不同；兩個孔中間夾著別台設備時線走側邊；深色主題、重新整理後都一樣；
+  匯出的 draw.io 檔用真正的 draw.io 打開沒有錯誤訊息，拖動一台設備時設備移動、線跟著走，不會拉出新的線
+- [ ] **PDU 的插座只畫一次**（`src/faceplate/__tests__/onceOnly.test.ts`）：APC AP7921B 的插座只在實際的那一面，接線圖上每個插座只有一個位置
+- [ ] **AI 對話與 MCP 的電源線**（`tests/test_power_cabling_tools.py`）：`plan_cabling` 加 `power: true` 列出插座與電源的配對、不寫入；C14 優先挑 C13；已經有接的插座與電源不給；兩顆電源在同一台 PDU 或同一個迴路時確認卡寫明沒有備援；票用過、過期、別人的都不行；
+  `get_device`、`list_power`（給機櫃）、`get_rack_wiring` 都列出空的插座與還沒插的電源；實測：問「把某台的兩顆電源接到某台 PDU」會直接出現確認卡，確認後接線圖看得到兩條電源線
 - [ ] **接線圖：裝滿的機櫃**（`e2e/rack-wiring-speed.spec.ts`）：三十台左右畫得很細的設備、正面＋背面、四十條線，用滑桿縮放、按空白鍵移動、滑過線與孔都不會動到設備圖那一層；
   縮放停下來之後圖是清楚的；匯出的 SVG、PNG、draw.io 照樣有設備圖、線與名稱
 - [ ] **源碼審查修正的登入**（`tests/test_source_review_auth_2027_01.py`）：開了 TOTP 的帳號打 phpIPAM 相容 API 的登入回 403、沒開的照常；nginx 有無結尾斜線都限流；SAML 正常登入、從 IdP 入口點進來會自動登入、同一份回應第二次被拒；LDAP 用 email 登入進到自己的帳號；錯 5 次驗證碼會鎖定；`create-admin --force-update` 之後原本的登入失效
@@ -2550,6 +2556,7 @@ ARP 被當成有時間概念的證據，讓一台關機數週的 VM 顯示 52 �
 - [ ] **釘選存檔失敗**（`usePinned.test.ts`）：儀表板卡片的設定視窗不關並提示；連續釘兩個子網路都在
 - [ ] **MAC 連號建議**（`tests/test_device_cards.py`、`cardPortMap.test.ts`）：有 COM 埠的主機板，兩個 LAN 對到連號的兩個埠，COM 不動
 - [ ] **匯入不完整**（`tests/test_system_transfer.py`）：合併模式下寫不進去的那一列完全不變；命令列列出原因、結束代碼是 1；暫存檔過期（410）或結果不明時「套用」不能再按、旁邊寫原因；失敗的可以再試
+- [ ] **程式目錄屬於 root**（`scripts/tests/test_tree_ownership.sh`、`tests/test_backup_script.py`、兩套容器關卡）：全新安裝、從每一種起點升級之後，`/opt/jt-ipam` 底下沒有任何東西屬於 root 以外的帳號或能被它們寫入，`jtipam` 讀得到，`doctor` 也這樣顯示；沒有留下 `jtipam-build` 的程序與 `work.*` 資料夾；舊的套件暫存區 `/var/lib/jt-ipam/.local/share/pnpm` 已經刪掉（以前由 root 建立的也要刪得掉）；由新版腳本自己 pull 的升級也要過（以 root 執行 git）；設在 `jtipam` 家目錄的代理、npm 與 pip 鏡像站仍然有效；版本資訊頁與 SBOM 仍列得出前端套件；每日備份以服務帳號加密；建置途中按 Ctrl-C 會停下來而且網站照常；Node.js 來自 sudo 使用者的 nvm 時仍能建置
 - [ ] **從舊版本升級**（`tests/test_upgrade_verify.py`、`scripts/test-upgrade.sh v0.6.15`）：有半寬裝置時資料核對要通過；占寬換算錯了仍要抓到；新的遷移改寫核對範圍內的資料時，要寫進 `CONVERSIONS`。發版前升級關卡要從 v0.4.32、v0.6.15、v1.0.3 與前一版各跑一次
 - [ ] **背景作業的最後狀態**（`tests/test_background_task_final_state.py`、`src/utils/taskSummary.test.ts`）：作業結束時停掉 PostgreSQL 再啟動，作業會結束並帶著報告；報告裡有資料庫不收的字元時，筆數仍在；整份存不進去時標示「沒有報告」；匯入 CSV 時放幾列錯的，右下角面板要列出失敗筆數並用警告圖示
 - [ ] **分析過的檔案只能匯入一次**（`tests/test_system_transfer_streaming.py`）：兩個視窗套用同一份，只有一個成功、另一個顯示過期；匯入失敗後可以再試；commit 途中斷線、或匯入途中重新啟動服務時，「套用」不能再按並說明可能已經匯入（`e2e/settings-cards-and-transfer.spec.ts`）；只有稽核記錄寫不成時，匯入仍算成功並寫明

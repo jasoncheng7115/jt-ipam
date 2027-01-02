@@ -168,3 +168,19 @@ def test_the_unit_can_switch_to_the_service_account() -> None:
     lines = [x.strip() for x in unit.splitlines() if not x.lstrip().startswith("#")]
     assert not [x for x in lines if x.startswith(("User=", "Group=", "CapabilityBoundingSet="))]
     assert "NoNewPrivileges=true" in lines and "ProtectSystem=strict" in lines
+
+
+@pytest.mark.skipif(os.geteuid() != 0, reason="needs root to switch to another account")
+def test_a_program_directory_of_root_still_encrypts_as_the_service_account(tmp_path: Path) -> None:
+    """1.0.47 起程式目錄屬於 root：改看服務以哪個帳號執行，不可以退回用 root 跑後端程式。"""
+    for d in (tmp_path, *tmp_path.parents):
+        if d != Path("/") and d.stat().st_uid == os.geteuid() and str(d) != "/tmp":
+            d.chmod(0o755)
+    tmp_path.chmod(0o777)
+    (tmp_path / "bin").mkdir()
+    sc = tmp_path / "bin" / "systemctl"
+    sc.write_text('#!/bin/bash\n[[ "$*" == *"-p User"*"jt-ipam-backend.service"* ]] && echo nobody\n')
+    sc.chmod(0o755)
+    r = _run(tmp_path, _OK, encrypt_exit=0)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "ran-as").read_text().strip() == "65534"

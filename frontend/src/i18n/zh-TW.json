@@ -7473,7 +7473,7 @@
     "d_check_failed": "檢查本身失敗：{detail}",
     "f_run_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade",
     "f_rebuild_frontend": "重新建置前端",
-    "f_rebuild_or_upgrade": "cd /opt/jt-ipam/frontend && npm run build（或重跑 upgrade）",
+    "f_rebuild_or_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull",
     "f_schema_probe": "確認後端能連到資料庫，且 alembic 目錄完整",
     "f_upgrade_or_alembic": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade（或 alembic upgrade head 後重啟後端）",
     "f_create_extension": "psql -d <db> -c 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;'",
@@ -7565,6 +7565,7 @@
       "backups": "備份",
       "install": "程式與套件",
       "data": "資料目錄",
+      "build": "下載與建置",
       "logs": "日誌"
     },
     "storage_child": {

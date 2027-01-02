@@ -66,17 +66,17 @@ sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade 2>&1 | tee /root/upgrade.log
 食い違っていると中止されます。手作業で揃えます。
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
-sudo -u jtipam git -C /opt/jt-ipam fetch origin
-sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main   # 顧客の設定は /etc/jt-ipam にあり、リポジトリ内には無いので安全です
-sudo -u jtipam git -C /opt/jt-ipam log --oneline -1           # 最新のコミットにいることを確認します
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main   # 顧客の設定は /etc/jt-ipam にあり、リポジトリ内には無いので安全です
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam log --oneline -1           # 最新のコミットにいることを確認します
 ```
 
 `origin` が古い URL を指している、あるいは fetch が失敗する場合は、リモートを設定し直します。
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
-sudo -u jtipam git -C /opt/jt-ipam fetch origin && sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin && sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main
 ```
 
 ---
@@ -127,13 +127,6 @@ sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; source /etc/jt-ipam/bac
 sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
-手作業で再ビルドする場合は次のとおりです。
-
-```bash
-cd /opt/jt-ipam/frontend && sudo npm run build
-sudo systemctl restart jt-ipam-backend
-```
-
 ---
 
 ## 手順 6：確認
@@ -162,7 +155,7 @@ curl -sk https://localhost/api/v1/health || curl -sk https://127.0.0.1:8443/api/
 
 ```bash
 # コードを以前のコミットへ戻します
-sudo -u jtipam git -C /opt/jt-ipam reset --hard <old-commit>
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard <old-commit>
 # データベースを戻します
 sudo -u postgres pg_restore --clean --no-owner -d jt_ipam /root/jt_ipam_YYYY-MM-DD_HHMM.dump
 # 再起動します

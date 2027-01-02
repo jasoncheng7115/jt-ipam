@@ -41,7 +41,7 @@ The script automatically:
 5. Builds the Python venv + installs the backend
 6. Auto-generates `SECRET_KEY` / `ENCRYPTION_KEY` / `AUDIT_CHAIN_GENESIS`
 7. Runs `alembic upgrade head`
-8. `pnpm build` the frontend into `frontend/dist`
+8. `pnpm build` (as `jtipam-build`) the frontend into `frontend/dist`
 9. **Generates `/etc/jt-ipam/backend.env` according to the TLS mode**
 10. Installs the systemd unit: `jt-ipam-backend.service`
 11. Mode A: installs the nginx site; Mode B: generates a self-signed certificate
@@ -182,7 +182,7 @@ To change mode later, **no reinstall is needed**:
 ```
 /opt/jt-ipam/                      # source code (git checkout)
 ├── backend/
-│   ├── .venv/                     # Python venv (owned by jtipam)
+│   ├── .venv/                     # Python venv (owned by root, read by jtipam)
 │   └── ...
 └── frontend/
     └── dist/                      # static files after vite build (nginx points here)
@@ -237,26 +237,10 @@ sudo systemd-analyze security jt-ipam-backend
 
 ## 4. Upgrade procedure
 
+The script does everything: backup, packages, migration with a data check, web UI, restart.
+
 ```bash
-cd /opt/jt-ipam
-sudo -u jtipam git pull --ff-only
-
-# Backend dependencies
-sudo -u jtipam backend/.venv/bin/pip install -e backend
-
-# DB migration (back up first)
-sudo -u postgres pg_dump jt_ipam | gzip > /var/backups/jt-ipam-$(date +%F).sql.gz
-sudo -u jtipam --preserve-env=PATH bash -c \
-  'set -a; source /etc/jt-ipam/backend.env; set +a; cd backend && .venv/bin/alembic upgrade head'
-
-# Frontend
-cd /opt/jt-ipam/frontend
-sudo -u jtipam pnpm install --frozen-lockfile
-sudo -u jtipam pnpm build
-
-# Restart
-sudo systemctl restart jt-ipam-backend
-sudo systemctl reload nginx
+sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 ```
 
 ---

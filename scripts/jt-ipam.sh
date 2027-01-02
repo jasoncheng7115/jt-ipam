@@ -113,6 +113,7 @@ resume_services_on_exit() {
 on_exit_hint() {
     local rc=$?
     [[ $rc -eq 0 ]] || resume_services_on_exit
+    close_frontend_work
     # 2 = usage / unknown command; it has already printed the usage text.
     [[ $rc -eq 0 || $rc -eq 2 ]] || print_help_hint
 }
@@ -124,14 +125,14 @@ trap on_exit_hint EXIT
 # instead of pulling an sdist and triggering a Rust toolchain build. Failure is harmless.
 install_rdp_optional() {
     local bd="${REPO_ROOT}/backend"
-    local u; u="$(stat -c '%U' "$bd/.venv" 2>/dev/null || echo jtipam)"
+    local u; u="$(service_user jtipam)"
     [ -x "$bd/.venv/bin/pip" ] || return 0
     log "Installing optional fallback console engine (aardwolf, prebuilt wheel only)…"
     # pip 找不到合適的 wheel 時會印兩行紅色 ERROR（Python 3.14 必然如此）。這是選用的備援引擎，
     # 紅字只會讓人以為升級失敗（客戶 2026-10-08，Ubuntu 26.04）→ pip 的輸出收進暫存檔，下面一行講清楚。
     local pip_log; pip_log="$(mktemp /tmp/jt-ipam-aardwolf.XXXXXX.log)"
     chmod 0644 "$pip_log"
-    if ( cd "$bd" && sudo -u "$u" "$bd/.venv/bin/pip" install --quiet --only-binary=:all: -e ".[rdp]" ) >"$pip_log" 2>&1; then
+    if venv_run "$bd" .venv/bin/pip install --quiet --only-binary=:all: -e ".[rdp]" >"$pip_log" 2>&1; then
         log "aardwolf installed (optional fallback engine)."
         rm -f "$pip_log"
     else
@@ -145,7 +146,7 @@ install_rdp_optional() {
     # pure-Python packages, so they go on every host -- the heavy part is the apt side
     # (freerdp2-x11, xvfb), which is opt-in. Without these the FreeRDP engine reports
     # itself unavailable in Admin -> System settings rather than failing at connect time.
-    if ( cd "$bd" && sudo -u "$u" "$bd/.venv/bin/pip" install --quiet -e ".[rdp-freerdp]" ); then
+    if venv_run "$bd" .venv/bin/pip install --quiet -e ".[rdp-freerdp]"; then
         log "FreeRDP engine (Python side) installed."
     else
         warn "FreeRDP engine Python dependencies not installed; that engine stays unavailable."
@@ -158,7 +159,7 @@ install_rdp_optional() {
 # without it the Kerberos option shows as unavailable in the Hyper-V form, NTLM keeps working.
 ensure_kerberos_support() {
     local bd="${REPO_ROOT}/backend"
-    local u; u="$(stat -c '%U' "$bd/.venv" 2>/dev/null || echo jtipam)"
+    local u; u="$(service_user jtipam)"
     [ -x "$bd/.venv/bin/pip" ] || return 0
     if ! command -v kinit >/dev/null 2>&1 || ! command -v krb5-config >/dev/null 2>&1; then
         local krb_pkgs=(krb5-user libkrb5-dev)
@@ -169,14 +170,14 @@ ensure_kerberos_support() {
             return 0
         fi
     fi
-    # as the owner of the environment: what it holds belongs to the service account and must not run as root
+    # as the service account: nothing of the Python environment runs as root
     if sudo -u "$u" "$bd/.venv/bin/python" -c 'import kerberos' >/dev/null 2>&1; then
         log "Kerberos for WinRM present (kinit, pykerberos)"
         return 0
     fi
     local pip_log; pip_log="$(mktemp /tmp/jt-ipam-kerberos.XXXXXX.log)"
     chmod 0644 "$pip_log"
-    if ( cd "$bd" && sudo -u "$u" "$bd/.venv/bin/pip" install --quiet -e ".[kerberos]" ) >"$pip_log" 2>&1; then
+    if venv_run "$bd" .venv/bin/pip install --quiet -e ".[kerberos]" >"$pip_log" 2>&1; then
         log "Kerberos for WinRM installed (pykerberos)."
         rm -f "$pip_log"
     else
@@ -344,6 +345,9 @@ ensure_freerdp_if_selected() {
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guacd/install.sh"
 # shellcheck source=frontend-package.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/frontend-package.sh"
+# Who owns the program directory, the build account, and how the two meet
+# shellcheck source=tree-ownership.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/tree-ownership.sh"
 # shellcheck source=sunshine-gateway/install.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sunshine-gateway/install.sh"
 
@@ -552,31 +556,28 @@ ensure_build_memory() {
     fi
 }
 
-# Build the frontend as root with a clean toolchain, then hand ownership back to $2.
-# Why as root: avoids (a) stale corepack pnpm shims pinned to an old /usr/bin/node, and
-# (b) sudo -u / PAM failures when the owner is a nologin system account on restrictive hosts.
-# $1 = frontend dir, $2 = owner (user:group), $3 = install | upgrade, $4 = prebuilt web UI given by hand (optional).
+# Build the web UI as the build account (scripts/tree-ownership.sh), then put the finished files in place as root.
+# $1 = frontend dir, $2 = install | upgrade, $3 = prebuilt web UI given by hand (optional).
 # Where the packages come from, and what happens when they cannot be downloaded: scripts/frontend-package.sh
 build_frontend() {
-    local fdir="$1" owner="$2" mode="${3:-install}"
-    prepare_frontend "$(dirname "$fdir")" "$mode" "${4:-}" || die "The web UI could not be built (see above)."
-    cd "$fdir"
-    if [[ "$FRONTEND_READY" == prebuilt ]]; then
-        place_frontend "$fdir"
-        chown -R "$owner" dist 2>/dev/null || true
-        selinux_label_dist
-        return 0
-    fi
-    ensure_build_memory
-    if ! HOME=/var/lib/jt-ipam "$PNPM_BIN" run build; then
-        # a failed upgrade must not leave the site down because we paused the backend for the build
-        if (( BUILD_PAUSED_BACKEND == 1 )); then
-            systemctl start jt-ipam-backend.service 2>/dev/null || true
+    local fdir="$1" mode="${2:-install}"
+    prepare_frontend "$(dirname "$fdir")" "$mode" "${3:-}" || die "The web UI could not be built (see above)."
+    if [[ "$FRONTEND_READY" == packages ]]; then
+        ensure_build_memory
+        if ! in_frontend_work "$PNPM_BIN" run build || ! collect_frontend; then
+            # a failed upgrade must not leave the site down because we paused the backend for the build
+            if (( BUILD_PAUSED_BACKEND == 1 )); then
+                systemctl start jt-ipam-backend.service 2>/dev/null || true
+            fi
+            die "Frontend build failed (see the output above). If it was killed for lack of memory, add swap and re-run."
         fi
-        die "Frontend build failed (see the output above). If it was killed for lack of memory, add swap and re-run."
+        collect_package_list "$fdir"
+        drop_old_package_store
+        end_build_processes
+        close_frontend_work
     fi
-    chown -R "$owner" node_modules dist 2>/dev/null || true
-    # The build recreates dist/, and new files take their parent's SELinux type, not the web-content one
+    place_frontend "$fdir"
+    # new files take their parent's SELinux type, not the web-content one
     selinux_label_dist
 }
 
@@ -1396,8 +1397,8 @@ install_ai_audit_timer() {
 # It drops a request into /var/lib/jt-ipam/tls-apply/ and jt-ipam-tls-apply.path starts a small
 # root helper that backs up, swaps, restarts, checks the live certificate and rolls back on
 # failure or when the administrator does not confirm in time. The helper is copied root-owned to
-# /usr/local/libexec and run with the system python3: /opt/jt-ipam is owned by jtipam, and root
-# must never run code jtipam can edit. Installed by BOTH install and upgrade, in every TLS mode
+# /usr/local/libexec and run with the system python3, so it does not depend on the program directory
+# or on the Python environment of the service. Installed by BOTH install and upgrade, in every TLS mode
 # (the page only offers the swap in direct mode; switching modes later needs nothing else).
 TLS_APPLY_HELPER=/usr/local/libexec/jt-ipam-tls-apply
 # The account jt-ipam-backend runs as; $1 when the unit does not say, or says root.
@@ -1817,11 +1818,14 @@ cmd_sbom() {
         echo "[error] $py not found: is jt-ipam installed in $REPO_ROOT?" >&2
         exit 1
     fi
+    # the packages that are listed are not run as root: as the account of the service
+    local user run=("$py"); user="$(service_user jtipam)"
+    if [[ $EUID -eq 0 && -z "${JT_IPAM_PYTHON:-}" ]] && id -u "$user" >/dev/null 2>&1; then run=(run_as "$user" "$py"); fi
     if [[ -n "$out" ]]; then
-        ( cd "$REPO_ROOT/backend" && "$py" -m app.services.sbom "$REPO_ROOT/frontend" ) > "$out"
+        ( cd "$REPO_ROOT/backend" && "${run[@]}" -m app.services.sbom "$REPO_ROOT/frontend" ) > "$out"
         echo "SBOM written to $out" >&2
     else
-        ( cd "$REPO_ROOT/backend" && "$py" -m app.services.sbom "$REPO_ROOT/frontend" )
+        ( cd "$REPO_ROOT/backend" && "${run[@]}" -m app.services.sbom "$REPO_ROOT/frontend" )
     fi
 }
 
@@ -2160,6 +2164,7 @@ cmd_install() {
 
     # -- required checks --
     require_root
+    umask 022          # a stricter one of the administrator would leave program files that the service cannot read
 
     case "$OS_FAMILY" in
         debian|el) ;;
@@ -2200,9 +2205,8 @@ cmd_install() {
     # thing -- a customer lost time to exactly this.
     ensure_unit_dirs
 
-    # Make jtipam own the whole project directory (including .git): so venv / node_modules / dist are writable,
-    # and so later upgrades running git pull as jtipam don't fail because .git is owned by root (especially when bootstrap clones as root).
-    chown -R "$JTIPAM_USER:$JTIPAM_GROUP" "$REPO_ROOT"
+    # root owns the program directory, the service account reads it (scripts/tree-ownership.sh)
+    take_ownership "$REPO_ROOT" "$JTIPAM_GROUP"
 
     # -- 3. PostgreSQL --
     log "Configuring PostgreSQL…"
@@ -2291,11 +2295,12 @@ SQL
     # -- 5. backend venv --
     log "Setting up backend venv…"
     cd "$BACKEND_DIR"
-    sudo -u "$JTIPAM_USER" "$PYTHON_BIN" -m venv .venv
+    venv_run "$BACKEND_DIR" "$PYTHON_BIN" -m venv .venv
     # pip 至少 26.2.2：舊版 pip 內嵌的 certifi 仍信任 2026-10 金鑰外洩的 eMudhra/emSign 中間憑證，從 PyPI 下載會被冒充
-    sudo -u "$JTIPAM_USER" .venv/bin/pip install --upgrade "pip>=26.2.2" wheel
+    venv_run "$BACKEND_DIR" .venv/bin/pip install --upgrade "pip>=26.2.2" wheel
     # prod installs runtime deps only (matching upgrade); for dev/test tools run pip install -e ".[dev]" separately
-    sudo -u "$JTIPAM_USER" .venv/bin/pip install -e .
+    venv_run "$BACKEND_DIR" .venv/bin/pip install -e .
+    compile_backend "$BACKEND_DIR"
     install_rdp_optional
     ensure_kerberos_support
     if [[ "$WITH_FREERDP" == "1" ]]; then
@@ -2428,7 +2433,7 @@ EOF
 
     # -- 8. frontend build (as root with a clean toolchain, then chown back) --
     log "Building frontend…"
-    build_frontend "$FRONTEND_DIR" "$JTIPAM_USER:$JTIPAM_GROUP" install "$FRONTEND_TARBALL"
+    build_frontend "$FRONTEND_DIR" install "$FRONTEND_TARBALL"
 
     # -- 9. TLS certificate --
     # Unified cert paths: /etc/jt-ipam/tls/server.{crt,key}
@@ -2696,6 +2701,15 @@ cmd_doctor() {
     TLS_MODE="$(grep -oP '^BACKEND_TLS_MODE=\K\S+' "$ENV_FILE" 2>/dev/null || echo nginx)"
     PORT="$(grep -oP '^BACKEND_BIND_PORT=\K\S+' "$ENV_FILE" 2>/dev/null || echo 8000)"
     _ok "TLS mode: $TLS_MODE (backend port $PORT)"
+    # root runs the upgrade from this directory: nobody else may be able to change anything in it
+    if [[ $EUID -eq 0 ]]; then
+        local loose; loose="$(ownership_problem "$ROOT")"
+        if [[ -z "$loose" ]]; then
+            _ok "program directory belongs to root, the service can only read it"
+        else
+            _warn "the program directory is not closed to other accounts: $loose" "sudo bash $ROOT/scripts/jt-ipam.sh upgrade --no-pull"
+        fi
+    fi
 
     # ── services ──
     echo
@@ -3068,30 +3082,30 @@ cmd_doctor() {
 # timestamped branch, and the message says where they went.
 recover_diverged_repo() {
     local root="$1" branch upstream local_only backup
-    branch="$(as_user git -C "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo main)"
+    branch="$(repo_git "$root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo main)"
     upstream="origin/${branch}"
 
-    as_user git -C "$root" fetch origin --prune >/dev/null 2>&1 || true
-    if ! as_user git -C "$root" rev-parse --verify --quiet "$upstream" >/dev/null; then
+    repo_git "$root" fetch origin --prune >/dev/null 2>&1 || true
+    if ! repo_git "$root" rev-parse --verify --quiet "$upstream" >/dev/null; then
         die "Cannot reach ${upstream}. Check network access to the git remote, then re-run upgrade."
     fi
 
     # A dirty tree was already handled (discarded or aborted) before the pull, so
     # anything left here is committed history -- safe to move aside, not to lose.
-    local_only="$(as_user git -C "$root" log --oneline "${upstream}..HEAD" 2>/dev/null || true)"
+    local_only="$(repo_git "$root" log --oneline "${upstream}..HEAD" 2>/dev/null || true)"
 
     warn "The local repository no longer fast-forwards onto ${upstream}."
     if [[ -n "$local_only" ]]; then
         warn "These commits exist only in ${root}:"
         printf '%s\n' "$local_only" | sed 's/^/      /' >&2
         backup="upgrade-recovery/$(date +%Y%m%d-%H%M%S)"
-        as_user git -C "$root" branch "$backup" HEAD >/dev/null 2>&1 || true
+        repo_git "$root" branch "$backup" HEAD >/dev/null 2>&1 || true
         warn "Kept on branch '${backup}' -- nothing is lost."
     fi
 
     log "Resetting the source tree to ${upstream} so the upgrade can continue…"
-    as_user git -C "$root" reset --hard "$upstream"
-    log "Recovered: $(as_user git -C "$root" rev-parse --short HEAD)"
+    repo_git "$root" reset --hard "$upstream"
+    log "Recovered: $(repo_git "$root" rev-parse --short HEAD)"
 }
 
 cmd_upgrade() {
@@ -3126,13 +3140,15 @@ cmd_upgrade() {
     [[ -r "$ENV_FILE" ]] || die "cannot read $ENV_FILE"
     [[ -d "$ROOT/backend/.venv" ]] || die "cannot find $ROOT/backend/.venv; this host does not look like an installed jt-ipam"
 
-    # Run git / pip / pnpm as the repo owner (avoid root touching jtipam's files and venv)
-    local JTIPAM_USER="${JTIPAM_USER:-$(stat -c '%U' "$ROOT")}"
-    # The account the service runs as: on sites whose checkout belongs to root (0.4.x) the owner above is root, and files
-    # handed to root cannot be read or written by the backend (uploads, certificate swap, Sunshine gateway secret).
-    local SVC_USER; SVC_USER="$(service_user "$JTIPAM_USER")"
-    # the proxy of the person running this (sudo HTTPS_PROXY=… jt-ipam.sh upgrade) goes along to git and pip
-    as_user() { sudo --preserve-env=HTTPS_PROXY,HTTP_PROXY,NO_PROXY,https_proxy,http_proxy,no_proxy -u "$JTIPAM_USER" "$@"; }
+    umask 022          # a stricter one of the administrator would leave program files that the service cannot read
+    # The program directory belongs to root, git runs as root in it; everything of the application itself (migrations,
+    # data check) runs as the account of the service; downloads and builds have an account of their own. Sites whose
+    # directory still belongs to the service account are converted here (scripts/tree-ownership.sh).
+    local SVC_USER; SVC_USER="$(service_user "${JTIPAM_USER:-jtipam}")"
+    local SVC_GROUP; SVC_GROUP="$(id -gn "$SVC_USER" 2>/dev/null)" || die "the account of the service ($SVC_USER) does not exist on this host"
+    take_ownership "$ROOT" "$SVC_GROUP"
+    # the proxy of the person running this (sudo HTTPS_PROXY=… jt-ipam.sh upgrade) goes along
+    as_user() { sudo --preserve-env=HTTPS_PROXY,HTTP_PROXY,NO_PROXY,https_proxy,http_proxy,no_proxy -u "$SVC_USER" "$@"; }
 
     ver_of() { grep -m1 '"version"' "$ROOT/frontend/package.json" | sed -E 's/.*"version"\s*:\s*"([^"]+)".*/\1/'; }
     alembic_head() {
@@ -3142,7 +3158,7 @@ cmd_upgrade() {
 
     local OLD_VER OLD_REV
     OLD_VER="$(ver_of)"
-    OLD_REV="$(as_user git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    OLD_REV="$(repo_git "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
     log "Before upgrade: version ${OLD_VER}  commit ${OLD_REV}  alembic $(alembic_head)"
 
     # Same OS packages as a fresh install — a feature added in a newer version may need a
@@ -3154,25 +3170,24 @@ cmd_upgrade() {
     local DUMP_PATH=""
     on_err() {
       warn "Upgrade aborted. How to roll back:"
-      warn "  1) Code: sudo -u $JTIPAM_USER git -C $ROOT reset --hard $OLD_REV"
+      warn "  1) Code: sudo git -C $ROOT reset --hard $OLD_REV"
       if [[ "$DUMP_PATH" == *.jtbak ]]; then
         warn "  2) Database: decrypt first: python3 $ROOT/backend/app/services/backup_crypt.py decrypt $DUMP_PATH --out /root/jt-ipam-restore"
         warn "     then: pg_restore --clean --no-owner -d <db> /root/jt-ipam-restore/*/*.dump"
       elif [[ -n "$DUMP_PATH" ]]; then
         warn "  2) Database: pg_restore --clean --no-owner -d <db> $DUMP_PATH"
       fi
-      warn "  3) Rebuild frontend and restart: run build in $ROOT/frontend, then systemctl restart $SVC"
+      warn "  3) Web UI and restart, with the version of step 1: sudo bash $ROOT/scripts/jt-ipam.sh upgrade --no-pull"
     }
     trap on_err ERR
 
     # -- 2. git pull --
     if [[ $DO_PULL -eq 1 ]]; then
-      as_user git config --global --add safe.directory "$ROOT" 2>/dev/null || true
       # Handle a dirty working tree (local changes to tracked files — e.g. a hand-edited or
       # partially-updated scripts/jt-ipam.sh) so the upgrade doesn't just abort with
       # "Your local changes to the following files would be overwritten by merge".
       local DIRTY
-      DIRTY="$(as_user git -C "$ROOT" status --porcelain --untracked-files=no 2>/dev/null || true)"
+      DIRTY="$(repo_git "$ROOT" status --porcelain --untracked-files=no 2>/dev/null || true)"
       if [[ -n "$DIRTY" ]]; then
         warn "Local changes to tracked files were found in $ROOT:"
         printf '%s\n' "$DIRTY" | sed 's/^/      /' >&2
@@ -3191,13 +3206,13 @@ cmd_upgrade() {
           # Only touches tracked files; untracked/ignored files (customer config lives outside
           # the repo, in /etc/jt-ipam) are left alone. reset to HEAD, then the pull fast-forwards.
           log "Discarding local changes (git reset --hard HEAD)…"
-          as_user git -C "$ROOT" reset --hard >/dev/null
+          repo_git "$ROOT" reset --hard >/dev/null
         else
           die "Aborted: local changes kept. Commit or stash them, then re-run upgrade (or use --force)."
         fi
       fi
       log "git pull --ff-only"
-      if ! as_user git -C "$ROOT" pull --ff-only; then
+      if ! repo_git "$ROOT" pull --ff-only; then
           recover_diverged_repo "$ROOT"
       fi
     else
@@ -3206,7 +3221,7 @@ cmd_upgrade() {
 
     local NEW_VER NEW_REV
     NEW_VER="$(ver_of)"
-    NEW_REV="$(as_user git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
+    NEW_REV="$(repo_git "$ROOT" rev-parse --short HEAD 2>/dev/null || echo '?')"
     if [[ "$OLD_REV" == "$NEW_REV" && $DO_PULL -eq 1 ]]; then
       log "Already up to date (commit unchanged); still runs migration / build once to ensure consistency."
     fi
@@ -3237,8 +3252,8 @@ cmd_upgrade() {
     if ! prepare_frontend "$ROOT" upgrade "$FRONTEND_TARBALL"; then
         local _from="${JT_IPAM_UPGRADE_FROM:-}"
         # handed over by a script from before 2026-12-31, which did not pass it on: git keeps where the pull started
-        [[ -z "$_from" && "${JT_IPAM_UPGRADE_REEXEC:-0}" == 1 ]] && _from="$(as_user git -C "$ROOT" rev-parse --verify --quiet ORIG_HEAD || true)"
-        if [[ -n "$_from" ]] && as_user git -C "$ROOT" reset --hard --quiet "$_from"; then
+        [[ -z "$_from" && "${JT_IPAM_UPGRADE_REEXEC:-0}" == 1 ]] && _from="$(repo_git "$ROOT" rev-parse --verify --quiet ORIG_HEAD || true)"
+        if [[ -n "$_from" ]] && repo_git "$ROOT" reset --hard --quiet "$_from"; then
             warn "Nothing was changed: the source is back at $(ver_of), and the database and the services were not touched."
         else
             warn "The database and the services were not touched."
@@ -3258,18 +3273,18 @@ cmd_upgrade() {
     fi
 
     # -- 3c. ensure upload directories exist (floorplans etc.; may not exist yet when upgrading from an old version) --
-    install -d -o "$SVC_USER" -g "$(id -gn "$SVC_USER")" -m 0750 \
+    install -d -o "$SVC_USER" -g "$SVC_GROUP" -m 0750 \
       /var/lib/jt-ipam/uploads /var/lib/jt-ipam/uploads/floorplans 2>/dev/null || true
 
     # -- 4. backend dependencies --
     log "Updating backend dependencies to the latest compatible versions…"
     # 先把 pip 升到安全版本（以前升級完全不升 pip）：舊版 pip 內嵌的 certifi 仍信任 2026-10 外洩的 emSign 中間憑證
-    ( cd "$ROOT/backend"; as_user .venv/bin/pip install --quiet --upgrade "pip>=26.2.2" ) \
+    venv_run "$ROOT/backend" .venv/bin/pip install --quiet --upgrade "pip>=26.2.2" \
         || warn "Could not upgrade pip to 26.2.2 or later; continuing with the current pip"
     # 相依套件一起升到最新（--upgrade-strategy eager）：以前只裝缺的，已經裝著的一律不動 → 升級上來的站台
     # 一直停在舊版，帶著已公開的弱點（11-25：正式站台 Authlib 1.7.2、pyasn1 0.6.4…），而全新安裝與 CI 的
     # pip-audit 拿的都是最新版，看不出來。現在升級後與全新安裝是同一組版本
-    if ! ( cd "$ROOT/backend"; as_user .venv/bin/pip install --quiet --upgrade --upgrade-strategy eager -e . ); then
+    if ! venv_run "$ROOT/backend" .venv/bin/pip install --quiet --upgrade --upgrade-strategy eager -e .; then
         warn "The Python packages could not be updated (see above). If the messages speak of a timeout, a connection or a"
         warn "proxy, this host cannot reach  pypi.org  and  files.pythonhosted.org : allow HTTPS to both, or run"
         warn "  sudo HTTPS_PROXY=http://<proxy>:<port> bash scripts/jt-ipam.sh upgrade"
@@ -3278,6 +3293,7 @@ cmd_upgrade() {
     fi
     install_rdp_optional
     ensure_kerberos_support
+    compile_backend "$ROOT/backend"
     ensure_freerdp_if_selected
     ensure_guacd_current "$GUACD_TARBALL"
     # IPMI tools for the BMC console (install on upgrade of existing setups; best-effort)
@@ -3295,7 +3311,7 @@ cmd_upgrade() {
     # first (backend + the jt-ipam timers and their services) so the baseline and the migration
     # see the same data. The inventory and the report contain site data: 0700 directory, 0600 files.
     CHECK_DIR="/var/lib/jt-ipam/upgrade-checks/$(date +%Y%m%d-%H%M%S)"
-    install -d -m 0700 -o "$JTIPAM_USER" -g "$JTIPAM_USER" /var/lib/jt-ipam/upgrade-checks "$CHECK_DIR"
+    install -d -m 0700 -o "$SVC_USER" -g "$SVC_GROUP" /var/lib/jt-ipam/upgrade-checks "$CHECK_DIR"
     mapfile -t PAUSED_TIMERS < <(systemctl list-units --type=timer --state=active --no-legend --plain 'jt-ipam-*.timer' 2>/dev/null | awk '{print $1}')
     log "Stopping writes for the migration: $SVC ${PAUSED_TIMERS[*]}"
     # a job that runs right now is cut off; a weekly one would then wait for its next turn, so it is run again at the end
@@ -3350,9 +3366,9 @@ cmd_upgrade() {
     # -- 5c. Sunshine gateway (optional): install if missing, update when this release pins a newer one --
     install_sunshine_gateway "$ROOT/backend" "$ENV_FILE" "$SVC_USER" "$SUNSHINE_TARBALL"
 
-    # -- 6. frontend build (as root with a clean toolchain, then chown back) --
+    # -- 6. frontend build (by the build account; root puts the result in place) --
     log "Building frontend…"
-    build_frontend "$ROOT/frontend" "$SVC_USER:$(id -gn "$SVC_USER")" upgrade "$FRONTEND_TARBALL"
+    build_frontend "$ROOT/frontend" upgrade "$FRONTEND_TARBALL"
 
     # -- 6b. ensure nginx forwards WebSocket (SSH terminal); idempotent, safe no-op if already present --
     patch_nginx_websocket
@@ -3397,7 +3413,7 @@ cmd_upgrade() {
     # -- 6e. scheduled AI review now has its own timer (it used to run inside jt-ipam-sync) --
     install_ai_audit_timer
     # -- 6f. server certificate swap from System settings (2026-12-15) --
-    install_tls_apply "$SVC_USER" "$(id -gn "$SVC_USER" 2>/dev/null || echo "$SVC_USER")"
+    install_tls_apply "$SVC_USER" "$SVC_GROUP"
 
     # -- 7. restart backend --
     log "Restarting $SVC…"
@@ -3558,7 +3574,7 @@ cmd_uninstall() {
     echo -e "\033[1;31m#   * $ETC_DIR (config / secrets / TLS certs)\033[0m" >&2
     echo -e "\033[1;31m#   * $DATA_DIR (uploads / floorplans / logs)\033[0m" >&2
     echo -e "\033[1;31m#   * /var/lib/jt-ipam-tls (earlier server certificates and keys)\033[0m" >&2
-    echo -e "\033[1;31m#   * system user $JTIPAM_USER\033[0m" >&2
+    echo -e "\033[1;31m#   * system users $JTIPAM_USER and $BUILD_USER\033[0m" >&2
     echo -e "\033[1;31m#   * $GUACD_PREFIX (guacd, if installed)\033[0m" >&2
     echo -e "\033[1;31m#   * $SUNSHINE_PREFIX (Sunshine gateway and its pairing keys, if installed)\033[0m" >&2
     echo -e "\033[1;31m# (the source $REPO_ROOT will not be deleted)\033[0m" >&2
@@ -3627,6 +3643,11 @@ cmd_uninstall() {
     if id -u "$JTIPAM_USER" >/dev/null 2>&1; then
         userdel "$JTIPAM_USER" 2>/dev/null || warn "userdel $JTIPAM_USER failed (may have running processes)"
         log "Removed system user $JTIPAM_USER"
+    fi
+    if id -u "$BUILD_USER" >/dev/null 2>&1; then
+        userdel "$BUILD_USER" 2>/dev/null || warn "userdel $BUILD_USER failed (may have running processes)"
+        rm -rf "${BUILD_BASE:?}"
+        log "Removed system user $BUILD_USER and $BUILD_BASE"
     fi
 
     log "Purge complete. The source $REPO_ROOT was kept (rm it yourself if you want it gone)."

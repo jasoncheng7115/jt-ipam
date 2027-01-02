@@ -49,6 +49,10 @@ describe("shapes", () => {
   it("lets short jumpers go straight down and sends long ones to the side", () => {
     const ws: Wire[] = Array.from({ length: 16 }, (_, i) => ({ id: `j${i}`, a: at(3, 100 + i * 20), b: at(5, 100 + i * 20) }));
     expect(of(ws, "smart", "auto").every((x) => x.shape === "direct")).toBe(true);
+    // 中間夾著別台設備就不斜拉過去；那台在旁邊（沒擋到）或只是兩端自己，照樣直接連
+    const near: Wire = { id: "n", a: at(3, 100), b: at(5, 120) }, box = (id: string, u: number, x = 100, w = 500) => ({ id, x, y: 50 + u * 56, w, h: 56 });
+    const go = (...boxes: ReturnType<typeof box>[]) => layout([{ ...P(), boxes }], [near], { shape: "auto", side: "smart" })[0].shape;
+    expect([go(box("d0-3", 3), box("d0-5", 5)), go(box("d0-3", 3), box("other", 4), box("d0-5", 5)), go(box("half", 4, 400, 200))]).toEqual(["direct", "side", "direct"]);
     expect(of(EIGHT, "smart", "auto").find((x) => x.id === "a3")!.shape).toBe("side");
   });
   it("does not lose a cable in a full 112 cable rack", () => {
@@ -125,5 +129,29 @@ describe("other racks", () => {
     expect(ys.length).toBeGreaterThan(0);
     for (const t of tags) for (const y of ys) expect(Math.abs(t.tag!.y - y)).toBeGreaterThanOrEqual(13);
     const at2 = tags.map((t) => t.tag!.y).sort((a, b) => a - b); expect(at2.every((y, i) => !i || y - at2[i - 1] >= 19.9)).toBe(true);
+  });
+});
+
+describe("racks in two rows", () => {
+  // 上排兩面、下排兩面；每一面寬 500，左右間隔 300，兩排相隔 200
+  const ps = [0, 1, 2, 3].map((i): Panel => { const x = 100 + (i % 2) * 800, y = i < 2 ? 50 : 1150; return { left: x, right: x + 500, top: y, bottom: y + 900, outL: x, outR: x + 500, outT: y - 14, outB: y + 914, pxPerMm: 1, unit: 56, row: i < 2 ? 0 : 1 }; });
+  const on = (panel: number, u: number, x: number): EndAt => { const p = ps[panel], y = p.top + u * 56; return { panel, x: p.left + x, y: y + 34, half: 6, top: y, bottom: y + 56, device: `d${panel}-${u}` }; };
+  const one = (a: number, b: number, mode: "auto" | "over" | "under" | "direct" = "auto") => layout(ps, [{ id: "w", a: on(a, 3, 100), b: on(b, 8, 300) }], { shape: "auto", side: "smart", cross: mode })[0];
+  const inside = (d: ReturnType<typeof one>, skip: number[]) => d.pts.some((p, i) => { const q = d.pts[i + 1]; return q && ps.some((r, k) => !skip.includes(k) && Math.max(p.x, q.x) > r.left && Math.min(p.x, q.x) < r.right && Math.max(p.y, q.y) > r.top && Math.min(p.y, q.y) < r.bottom); });
+  it("goes through the gap between the rows, whatever is chosen for racks side by side", () => {
+    for (const [a, b] of [[0, 2], [0, 3], [1, 2], [3, 0], [2, 1]]) for (const mode of ["auto", "over", "under", "direct"] as const) {
+      const d = one(a, b, mode), level = d.pts.filter((p, i) => d.pts[i + 1] && Math.abs(p.y - d.pts[i + 1].y) < 0.1).map((p) => p.y);
+      expect(level.some((y) => y > 964 && y < 1136), `${a}-${b} ${mode}`).toBe(true);
+      expect(inside(d, [a, b]), `${a}-${b} ${mode}`).toBe(false);
+    }
+  });
+  it("leaves towards the other rack, and on one side when they are in the same column", () => {
+    expect(one(1, 2).side).toBe("left"); expect(one(0, 3).side).toBe("right");
+    const same = one(0, 2); expect(same.pts.slice(2, 6).every((p) => p.x > 600)).toBe(true);
+  });
+  it("keeps over and under of each row outside the racks of that row", () => {
+    const over = one(2, 3, "over"), under = one(0, 1, "under");
+    expect(Math.min(...over.pts.map((p) => p.y))).toBeGreaterThan(964); expect(Math.min(...over.pts.map((p) => p.y))).toBeLessThan(1136);
+    expect(Math.max(...under.pts.map((p) => p.y))).toBeLessThan(1136);
   });
 });

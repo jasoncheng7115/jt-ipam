@@ -7473,7 +7473,7 @@
     "d_check_failed": "チェック自体が失敗しました：{detail}",
     "f_run_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade",
     "f_rebuild_frontend": "フロントエンドをビルドし直してください",
-    "f_rebuild_or_upgrade": "cd /opt/jt-ipam/frontend && npm run build（または upgrade をやり直す）",
+    "f_rebuild_or_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull",
     "f_schema_probe": "バックエンドからデータベースに到達できること、alembic ディレクトリが揃っていることを確認してください",
     "f_upgrade_or_alembic": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade（または alembic upgrade head のあとバックエンドを再起動）",
     "f_create_extension": "psql -d <db> -c 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;'",
@@ -7565,6 +7565,7 @@
       "backups": "バックアップ",
       "install": "プログラムとパッケージ",
       "data": "データディレクトリ",
+      "build": "ダウンロードとビルド",
       "logs": "ログ"
     },
     "storage_child": {

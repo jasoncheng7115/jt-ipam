@@ -719,17 +719,20 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 > `--frontend-tarball` で手元のファイルを指定します。プロキシ経由の場合は
 > `sudo HTTPS_PROXY=http://<プロキシ>:<ポート> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade` を実行します。
 
-同等の手動手順（必要に応じて個別に実行します）：
+**所有者。**プログラムのディレクトリは root が所有し、サービスのアカウント（`jtipam`）は読み取りだけができます。書き込み先は `/var/lib/jt-ipam` と
+`/var/log/jt-ipam` だけです。パッケージのダウンロードと Web 画面のビルドは専用のアカウント `jtipam-build` が `/var/lib/jt-ipam-build` で行い、
+完成したものを root が配置します。以前のサイトはアップグレード時に自動で切り替わります。そこで git を使うときは `sudo git -C /opt/jt-ipam …` です。
+
+バックエンドの手動手順（Web 画面はスクリプトに任せるのがよいでしょう）：
 
 ```bash
 cd /opt/jt-ipam
-git pull
+sudo git pull
 sudo systemctl stop jt-ipam-backend
-sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/pip install -e backend
+sudo /opt/jt-ipam/backend/.venv/bin/pip install -e backend
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify snapshot --out /var/lib/jt-ipam/upgrade-checks/manual/before.json'
 sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/alembic -c backend/alembic.ini upgrade head
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify compare --before /var/lib/jt-ipam/upgrade-checks/manual/before.json --report /var/lib/jt-ipam/upgrade-checks/manual/report.json'
-cd frontend && sudo -u jtipam pnpm install --frozen-lockfile && sudo -u jtipam pnpm run build
 sudo systemctl start jt-ipam-backend
 ```
 

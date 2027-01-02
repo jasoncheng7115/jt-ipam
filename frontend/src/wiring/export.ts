@@ -28,7 +28,7 @@ export function buildWiringDrawio(o: DrawioInput): string {
     const top = Math.min(p.y, ...p.boxes.map((b) => b.y)) - 4, size = { x: p.x - 2, y: top, w: p.w + 4, h: p.y + p.h + 30 - top };
     const put = (id: string, body: string) => `<mxCell id="${id}" value="" style="shape=image;imageAspect=0;image=${drawioImage(image(size.x, size.y, size.w, size.h, body))};" vertex="1" parent="1"><mxGeometry x="${r1(size.x)}" y="${r1(size.y)}" width="${r1(size.w)}" height="${r1(size.h)}" as="geometry"/></mxCell>`;
     const c = o.colors(p);
-    cells.push(label(`cap${i}`, o.caption(p), p.left, o.text * 1.4, p.right - p.left, o.text * 1.4, "center", true), put(`rack${i}`, frame(p, c, false, o.text)));
+    cells.push(label(`cap${i}`, o.caption(p), p.left, p.cap - o.text * 0.4, p.right - p.left, o.text * 1.4, "center", true), put(`rack${i}`, frame(p, c, false, o.text)));
     p.boxes.forEach((b, n) => {
       const id = `d${i}_${n}`, body = b.drawn ? `<g transform="${b.transform}">${b.shapes.map((s) => `<path d="${s.d}" fill="${s.fill ?? "none"}"${s.stroke ? ` stroke="${s.stroke}" stroke-width="${s.sw ?? 1}"` : ""}/>`).join("")}</g>`
         : `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" rx="2" fill="${rackTypeHex(b.type)}"/>${b.holes.map((q) => `<rect x="${r1(q.x - q.w / 2)}" y="${r1(q.y - q.h / 2)}" width="${r1(q.w)}" height="${r1(q.h)}" rx="1.5" fill="#1d2126" stroke="#e8ebef" stroke-width="0.9"/>`).join("")}`;

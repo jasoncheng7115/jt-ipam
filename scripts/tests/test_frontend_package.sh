@@ -57,7 +57,8 @@ run() {   # run <bash 片段>：載入腳本後執行，結果在 $OUT / $RC
     : > "$TMP/calls"; set +e
     OUT="$(SCRIPT="$SCRIPT" T="$TMP" PATH="$TMP/bin:$PATH" HOME="$TMP" bash -c '
         source "$SCRIPT" >/dev/null 2>&1; set +e
-        ensure_node() { :; }
+        ensure_node() { :; }; ensure_build_user() { :; }; ensure_build_node() { :; }; take_over_package_store() { :; }
+        run_as() { shift; "$@"; }; open_frontend_work() { FRONTEND_WORK="$(mktemp -d)"; }
         frontend_pnpm() { PNPM_BIN="$T/bin/pnpm"; }        # 真的那支會動 /usr/local/bin
         '"$1" t 2>&1)"; RC=$?; set -e
 }

@@ -48,11 +48,11 @@ git clone -q "$TMP/upstream" "$TMP/clone"
 
 # 載入腳本裡的函式（source 不該啟動任何升級流程）
 # shellcheck disable=SC1090
-as_user() { "$@"; }          # 測試環境不切換使用者
+repo_git() { git -C "$@"; }
 log()  { :; }
 warn() { :; }
 die()  { echo "die: $*" >&2; exit 1; }
-export -f as_user 2>/dev/null || true
+export -f repo_git 2>/dev/null || true
 source "$SCRIPT" >/dev/null 2>&1 || true
 
 if declare -F recover_diverged_repo >/dev/null; then

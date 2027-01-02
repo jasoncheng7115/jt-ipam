@@ -247,7 +247,7 @@ probe="$(dex bash -c 'set -a; . /etc/jt-ipam/backend.env; set +a;
 # Sunshine gateway (optional, off until an administrator turns it on): a host that can reach GitHub
 # must end up with it running, answering to the backend, and reachable on loopback only -- it holds
 # the pairing keys of the PCs.
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.sunshine_gateway check"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.sunshine_gateway check"' \
         >"/tmp/$NAME.sunshine.log" 2>&1; then
     pass "Sunshine gateway $(dex cat /opt/jt-ipam-sunshine-gateway/VERSION 2>/dev/null) is running on 127.0.0.1:18111"
 else
@@ -266,6 +266,15 @@ sperm=$(dex stat -c '%U:%G %a' /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null 
 # what the service writes to must belong to the account it runs as, also when the checkout belongs to root (0.4.x)
 bad_own=$(dex sh -c "stat -c '%U %n' /var/lib/jt-ipam /var/lib/jt-ipam/uploads /var/lib/jt-ipam/uploads/floorplans /var/lib/jt-ipam/tls-apply | grep -v '^jtipam '" 2>&1 || true)
 [[ -z "$bad_own" ]] && pass "the folders the service writes to belong to it" || fail "folders the service cannot write to: $bad_own"
+
+# the upgrade runs as root from the program directory: the service account must not be able to change anything there
+bad=$(dex sh -c "find /opt/jt-ipam/ \\( ! -user root -o -type f -perm /022 -o -type d -perm /022 \\) | head -5" 2>&1 || true)
+[[ -z "$bad" ]] && pass "the program directory belongs to root alone" || fail "others can change the program directory: $bad"
+if dex runuser -u jtipam -- sh -c 'for p in /opt/jt-ipam /opt/jt-ipam/scripts/jt-ipam.sh /opt/jt-ipam/backend/.venv/bin/pip /opt/jt-ipam/frontend/dist/index.html; do [ -r "$p" ] && [ ! -w "$p" ] || { echo "$p"; exit 1; }; done'; then
+    pass "the service account can read the program and change nothing in it"
+else fail "the service account can change the program, or cannot read it"; fi
+[[ "$(dex sh -c 'stat -c %U /var/lib/jt-ipam-build /var/lib/jt-ipam-build/home; pgrep -u jtipam-build | wc -l; ls -d /var/lib/jt-ipam-build/work.* 2>/dev/null' | tr '\n' ' ')" == "root jtipam-build 0 " ]] \
+    && pass "the build account has its own work area, and nothing of it is left running" || fail "the work area of the build account is not as expected"
 
 # 參考資料排程（GeoIP／OUI／Recog）：舊版站台從來沒有這三個 timer —— upgrade 要補上，而且每支都要真的跑成功
 for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-ipam-device-library-refresh; do
@@ -293,7 +302,7 @@ for unit in jt-ipam-geoip-refresh jt-ipam-oui-refresh jt-ipam-recog-refresh jt-i
     fi
 done
 # Recog is optional, but a host that can reach GitHub must end up with it installed
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.recog status"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.recog status"' \
         >"/tmp/$NAME.recog.log" 2>&1; then
     pass "Recog fingerprint database: $(tr '\t' ' ' <"/tmp/$NAME.recog.log" | head -1)"
 else
@@ -307,7 +316,7 @@ else
     pass "upgrade installed Recog without warnings"
 fi
 # The device model library ships with jt-ipam: every host must have it, online or not
-if dex bash -c 'u=$(stat -c %U /opt/jt-ipam); sudo -u "$u" bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
+if dex bash -c 'sudo -u jtipam bash -c "cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.device_library status"' \
         >"/tmp/$NAME.devlib.log" 2>&1; then
     pass "Device model library: $(tr '\t' ' ' <"/tmp/$NAME.devlib.log" | head -1)"
 else
@@ -325,16 +334,22 @@ else
     fail "doctor is unhappy after the upgrade:"; tail -30 "/tmp/$NAME.doctor.log"
 fi
 
+if dex test -e /var/lib/jt-ipam/.local/share/pnpm; then
+    fail "the package store in the home of the service account is still there"
+else
+    pass "the old package store is gone"
+fi
+
 # ── 網路不開放 npm registry 的站台（2026-12-31 客戶實例）──
 # 擋掉 registry、清掉主機上現有的套件，從前一個提交再升級一次。
 say "Upgrading again on a network that does not allow the npm registry"
 serving() { [[ "$(dex curl -sk -o /dev/null -w '%{http_code}' --max-time 20 https://127.0.0.1/api/v1/system/version || true)" =~ ^(200|401)$ ]]; }
 dex sh -c 'printf "0.0.0.0 registry.npmjs.org\n:: registry.npmjs.org\n" >> /etc/hosts; mkdir -p /srv/fe/v'"$TO_VER"'
            cd /opt/jt-ipam && bash scripts/frontend-package.sh pack '"$TO_VER"' /srv/fe/v'"$TO_VER"'
-           rm -rf frontend/node_modules /var/lib/jt-ipam/.local/share/pnpm /var/lib/jt-ipam/.cache/pnpm' || fail "could not prepare the blocked network"
+           rm -rf frontend/node_modules /var/lib/jt-ipam-build/home/.local /var/lib/jt-ipam-build/home/.cache' || fail "could not prepare the blocked network"
 # a secret that an earlier upgrade left to root alone is handed back by the next one, with its contents
 key_was="$(dex sh -c 'chown root:root /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null; cat /etc/jt-ipam/sunshine-gateway.secret 2>/dev/null')"
-back="$(dex su "$(dex stat -c %U /opt/jt-ipam)" -s /bin/sh -c 'git -C /opt/jt-ipam reset -q --hard HEAD~1 && git -C /opt/jt-ipam rev-parse HEAD')"
+back="$(dex sh -c 'git -C /opt/jt-ipam reset -q --hard HEAD~1 && git -C /opt/jt-ipam rev-parse HEAD')"
 if dex env DEBIAN_FRONTEND=noninteractive JT_IPAM_RELEASE_BASE=file:///srv/none bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade \
         >/tmp/$NAME.blocked.log 2>&1; then
     fail "npm and GitHub both blocked: the upgrade should have stopped"

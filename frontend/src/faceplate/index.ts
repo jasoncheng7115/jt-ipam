@@ -146,7 +146,15 @@ function holesOn(spec: string): { n: Record<string, number>; tags: string } {
   for (const x of spec.matchAll(NET)) { n[x[1]] += Number(x[2] || 1) * Number(x[3] ?? 1); tags += `,${x[4] ?? ""},`; }
   return { n, tags };
 }
-function unseen(known: string, auto: string, m: PlateModel): string {
+/** 看過的那一面已經有全部的插座（或進線孔），沒看過的那一面就不再排一份：實物只有一組 */
+function onceOnly(known: string, auto: string, m: PlateModel): string {
+  const n = (k: string) => (known.match(new RegExp(`[:,]${k}\\b`, "g")) ?? []).length, gone = [["out", m.components.outlets.length], ["in", m.components.power.length]].filter(([k, want]) => want && n(k as string) >= (want as number)).map(([k]) => k);
+  if (!gone.length) return auto;
+  const left = auto.replace(new RegExp(`(?<![\\w@])[a-z]+\\d*:(?:${gone.join("|")})(?:,(?:${gone.join("|")}))*(?![\\w,])`, "g"), "").replace(/ {2,}/g, " ").split(" | ").map((c) => c.split(" / ").map((r) => r.trim()).filter((r) => /[^_ ]/.test(r)).join(" / ")).filter(Boolean).join(" | ");
+  return left || "_";
+}
+function unseen(known: string, guess: string, m: PlateModel): string {
+  const auto = onceOnly(known, guess, m);
   const s = stockOf(m, false);
   if (!s) return auto;
   const seen = holesOn(known), kinds = Object.keys(seen.n), all = (k: string) => s.holes.filter((h) => h.kind === k).length;
@@ -160,7 +168,7 @@ function unseen(known: string, auto: string, m: PlateModel): string {
   return side === "_" || !side ? row : `${side} | ${row}`;
 }
 /** 這個型號要畫的描述：寫好的、照系列畫的、或依規格排的 */
-const planOf = (model: PlateModel): Drawn => { const m = withCages(model), e = drawn(m);
+export const planOf = (model: PlateModel): Drawn => { const m = withCages(model), e = drawn(m);
   if (e?.rear === "=") return outlets({ ...e, rear: unseen(e.front, autoSpec(m).rear, m) }, m);        // 沒看過背面的照規格排
   if (e?.front === "=") return outlets(fit({ ...e, front: unseen(e.rear, autoSpec(m).front, m) }, m), m);
   if (e) return outlets(fit(e, m), m);

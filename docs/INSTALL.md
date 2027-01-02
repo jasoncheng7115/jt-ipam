@@ -683,17 +683,21 @@ sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 > `release-assets.githubusercontent.com` are used, or a file at hand given with `--frontend-tarball`. Behind a proxy, run
 > `sudo HTTPS_PROXY=http://<proxy>:<port> bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade`.
 
-The equivalent manual steps (run individually if needed):
+**Who owns what.** The program directory belongs to root, and the service account (`jtipam`) can only read it; it writes to
+`/var/lib/jt-ipam` and `/var/log/jt-ipam`. Packages are downloaded and the web UI is built by an account of its own,
+`jtipam-build`, in `/var/lib/jt-ipam-build`; root then puts the result in place. An upgrade converts older sites by itself.
+To use git in there by hand: `sudo git -C /opt/jt-ipam …`.
+
+The steps it takes for the backend, by hand (the web UI is best left to the script):
 
 ```bash
 cd /opt/jt-ipam
-git pull
+sudo git pull
 sudo systemctl stop jt-ipam-backend
-sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/pip install -e backend
+sudo /opt/jt-ipam/backend/.venv/bin/pip install -e backend
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify snapshot --out /var/lib/jt-ipam/upgrade-checks/manual/before.json'
 sudo -u jtipam /opt/jt-ipam/backend/.venv/bin/alembic -c backend/alembic.ini upgrade head
 sudo -u jtipam bash -c 'cd /opt/jt-ipam/backend; set -a; . /etc/jt-ipam/backend.env; set +a; .venv/bin/python -m app.cli.upgrade_verify compare --before /var/lib/jt-ipam/upgrade-checks/manual/before.json --report /var/lib/jt-ipam/upgrade-checks/manual/report.json'
-cd frontend && sudo -u jtipam pnpm install --frozen-lockfile && sudo -u jtipam pnpm run build
 sudo systemctl start jt-ipam-backend
 ```
 

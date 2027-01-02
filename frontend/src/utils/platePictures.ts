@@ -63,12 +63,12 @@ export function drawioImage(p: Picture): string {
   if (p.href) return p.href.replace(";base64", "");
   return `data:image/svg+xml,${b64(`<svg xmlns="http://www.w3.org/2000/svg" width="${p.w}" height="${p.h}" viewBox="${p.viewBox}" preserveAspectRatio="${p.ratio}">${p.body}</svg>`)}`;
 }
-/** draw.io 的一個物件：點得到，滑過看得到名稱與型號，也能在「編輯資料」裡看 */
+/** draw.io 的一個物件：點得到，滑過看得到名稱與型號，也能在「編輯資料」裡看。`points=[]`：不放邊上的連接點，設備很薄，留著的話一拖就變成拉出一條新線 */
 export function drawioObject(id: string, p: Picture, x: number, y: number, o: { label: string; name: string; type?: string; model?: string; back?: string; align?: string }): string {
   const tip = [o.name, o.model].filter(Boolean).join("\n"), data = Object.entries({ name: o.name, type: o.type, model: o.model }).filter(([, v]) => v).map(([k, v]) => ` ${k}="${esc(v!)}"`).join("");
   const size = Math.max(5, Math.min(10, Math.floor((p.w / ([...o.label].length * 0.62 || 1)) * 2) / 2));      // 窄的（刀鋒伺服器）名稱縮小，不蓋到隔壁
   const label = `verticalLabelPosition=middle;labelPosition=center;verticalAlign=middle;align=${o.align ?? "center"};spacingLeft=6;spacingRight=6;fontSize=${size};fontStyle=1;fontColor=#FFFFFF;labelBackgroundColor=#1F2329;`;
-  return `<UserObject label="${escHtmlLabel(o.label)}" tooltip="${escHtmlLabel(tip)}"${data} id="${id}"><mxCell style="shape=image;html=1;imageAspect=0;${label}${o.back ? `imageBackground=${o.back};` : ""}image=${drawioImage(p)};" vertex="1" parent="1"><mxGeometry x="${r1(x)}" y="${r1(y)}" width="${p.w}" height="${p.h}" as="geometry"/></mxCell></UserObject>`;
+  return `<UserObject label="${escHtmlLabel(o.label)}" tooltip="${escHtmlLabel(tip)}"${data} id="${id}"><mxCell style="shape=image;html=1;imageAspect=0;points=[];${label}${o.back ? `imageBackground=${o.back};` : ""}image=${drawioImage(p)};" vertex="1" parent="1"><mxGeometry x="${r1(x)}" y="${r1(y)}" width="${p.w}" height="${p.h}" as="geometry"/></mxCell></UserObject>`;
 }
 export const drawioFile = (title: string, cells: string[]) => `<mxfile host="jt-ipam"><diagram name="${esc(title)}"><mxGraphModel dx="800" dy="600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cells.join("")}</root></mxGraphModel></diagram></mxfile>`;
 

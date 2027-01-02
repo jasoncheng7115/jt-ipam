@@ -1354,6 +1354,7 @@ async def get_device(
              for n, t, m, d, pn, pd, pid in port_rows]
     # 空的孔直接給（收成範圍、放在前面）：連接埠清單很長會被截斷，模型就說「無法判斷哪些是空的」
     from app.mcp.cabling_tools import free_ranges
+    from app.mcp.power_cabling import power_hint
     unused = free_ranges([(n, t) for n, t, _m, _d, _pn, pd, pid in port_rows if pd in (None, dev.id) and pid not in cabled])      # 配線架正背面互相對接，不算接了線
     from app.services.device_cards import card_name, device_cards
     cards = [{"slot": b["label"], "card": card_name(b["card"]["card"]), **({"drives": b["card"]["card"]["drives"]} if b["card"]["card"]["drives"] else {}), "serial": b["card"]["serial"], "notes": b["card"]["notes"],
@@ -1380,6 +1381,8 @@ async def get_device(
         "rack": rack_info,
         # 裝置群組（堆疊／HA／叢集）：同組成員、角色與序號、整組共用的 IP（只列看得到的）
         "group": await _device_group(session, dev, vis, vis_ip),
+        # 空的插座、還沒插的電源：放在前面，結果太長被截掉時還在
+        **await power_hint(session, user, [dev]),
         "custom_fields": dev.custom_fields or None,
         **await _timestamps(session, Device, dev.id),
         "ips": [{"ip": _host(o.ip), "subnet": str(cidr), "hostname": o.hostname,
@@ -4406,7 +4409,14 @@ async def list_power(
                                  for f in rs["feeds"]]
         rack_summary["devices"] = [{k: d[k] for k in ("name", "included", "exclude_reason", "load_w", "issues",
                                                       "allocations")} for d in rs["devices"]]
+    hint: dict[str, Any] = {}
+    if rack_id:                                  # 這座機櫃裡空的插座與還沒插的電源（型號上有、還沒登錄的也算）
+        from app.mcp.power_cabling import power_hint
+        seen = await visible_ids(session, user=user, object_type="device")
+        here = list((await session.execute(select(Device).where(Device.rack_id == rid).order_by(Device.name).limit(200))).scalars())
+        hint = await power_hint(session, user, [d for d in here if seen is None or d.id in seen])
     return {
+        **hint,
         "scope": scope, "truncated": any(t > n for t, n in zip(
             totals, (len(panels), len(feeds), len(outlets), len(pports)), strict=True)),
         "panel_count": totals[0], "feed_count": totals[1], "outlet_count": totals[2], "power_port_count": totals[3],
@@ -6371,7 +6381,7 @@ TOOLS: dict[str, dict[str, Any]] = {
     "list_power": {
         "fn": list_power,
         "description": (
-            "Power: panels, feeds, outlets (on which PDU / UPS) and the device power supplies in them. "
+            "Power: panels, feeds, outlets (on which PDU / UPS) and the power supplies in them. "
             "rack_id for one rack. fail_feeds (ids or names) simulates those feeds losing power."),
         "parameters": {"type": "object", "properties": {"rack_id": {"type": "string"}, "fail_feeds": {"type": "array", "items": {"type": "string"}}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
@@ -6381,7 +6391,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "Computers inventoried by OCS Inventory, one entry per computer with its IPs, OS, asset tag, agent "
             "version, last inventory and hardware summary. stale_days=N finds assets not inventoried for N days. "
             "count is the number of computers."),
-        "parameters": {"type": "object", "properties": {"subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "stale_days": {"type": "integer", "minimum": 0, "description": "Only computers not inventoried for this many days"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
+        "parameters": {"type": "object", "properties": {"subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "stale_days": {"type": "integer", "minimum": 0, "description": "not inventoried for this many days"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "list_rustdesk_audit": {
         "fn": list_rustdesk_audit,
@@ -6389,7 +6399,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "RustDesk connection audit from the clients: who connected to which device and when (conn), file "
             "transfers (file) and alarms (alarm: 1/2 = wrong passwords, 6 = IPv6 prefix flood, 0/10 = allowlist "
             "violation). Default window 168 hours; state 'since'."),
-        "parameters": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["conn", "file", "alarm", "note"]}, "q": {"type": "string", "description": "Search device or peer RustDesk ID, peer name, hostname"}, "hours": {"type": "integer", "minimum": 1, "maximum": 9600}, "subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
+        "parameters": {"type": "object", "properties": {"kind": {"type": "string", "enum": ["conn", "file", "alarm", "note"]}, "q": {"type": "string", "description": "RustDesk ID, peer name, hostname"}, "hours": {"type": "integer", "minimum": 1, "maximum": 9600}, "subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "list_rustdesk_peers": {
         "fn": list_rustdesk_peers,
@@ -6397,7 +6407,7 @@ TOOLS: dict[str, dict[str, Any]] = {
             "Devices registered on the RustDesk server: ID, online, last seen, server-seen IP, the matched IPAM "
             "record and how it matched, plus what the client reports (hostname, OS, user, version, heartbeat, key"
             " errors)."),
-        "parameters": {"type": "object", "properties": {"subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "online": {"type": "boolean", "description": "Only online (true) or offline (false) devices"}, "q": {"type": "string", "description": "Search RustDesk ID, hostname (record or client-reported), user or IP"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
+        "parameters": {"type": "object", "properties": {"subnet_cidr": {"type": "string"}, "subnet_id": {"type": "string"}, "online": {"type": "boolean", "description": "only online or only offline"}, "q": {"type": "string", "description": "RustDesk ID, hostname, user or IP"}, "limit": {"type": "integer", "minimum": 1, "maximum": 500}}},
     },
     "list_wazuh_agents": {
         "fn": list_wazuh_agents,

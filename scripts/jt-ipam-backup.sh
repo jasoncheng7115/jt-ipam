@@ -164,11 +164,17 @@ fi
 # ── 4. Encrypt (when a backup passphrase is set in the web UI) ──
 # exit 0 = encrypted (plain directory removed), 3 = no passphrase set (stay plain; the diagnostics
 # page warns), anything else = failure: keep the plain copy and fail this run so it is noticed.
-# The application (its code and packages belong to the service account) never runs as root: it gets the
+# The application never runs as root, only as the account of the service: it gets the
 # packed backup on stdin and returns the encrypted one on stdout; root only reads and writes the files.
 as_app_owner() {
     local owner home
     owner="$(stat -c %U "$APP_DIR")"
+    # since 1.0.47 the program directory belongs to root: the account is the one the backend runs as
+    if [[ "$owner" == root ]]; then
+        owner="$(systemctl show -p User --value jt-ipam-backend.service 2>/dev/null || true)"
+        if [[ -z "$owner" || "$owner" == root ]]; then owner=jtipam; fi
+        id -u "$owner" >/dev/null 2>&1 || owner=root
+    fi
     if [[ $(id -u) -eq 0 && "$owner" != root && "$owner" != UNKNOWN ]]; then
         # HOME must follow: with root's, the database driver looks in /root/.postgresql and is refused
         home="$(getent passwd "$owner" | cut -d: -f6)"

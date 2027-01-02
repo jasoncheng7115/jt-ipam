@@ -7473,7 +7473,7 @@
     "d_check_failed": "The check itself failed: {detail}",
     "f_run_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade",
     "f_rebuild_frontend": "Rebuild the frontend",
-    "f_rebuild_or_upgrade": "cd /opt/jt-ipam/frontend && npm run build (or run upgrade again)",
+    "f_rebuild_or_upgrade": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull",
     "f_schema_probe": "Check that the backend can reach the database and that the alembic directory is complete",
     "f_upgrade_or_alembic": "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade (or alembic upgrade head, then restart the backend)",
     "f_create_extension": "psql -d <db> -c 'CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;'",
@@ -7565,6 +7565,7 @@
       "backups": "Backups",
       "install": "Program and packages",
       "data": "Data directory",
+      "build": "Downloads and builds",
       "logs": "Logs"
     },
     "storage_child": {

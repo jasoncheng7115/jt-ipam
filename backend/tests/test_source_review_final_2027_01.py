@@ -517,7 +517,7 @@ async def test_a_large_body_is_refused_before_it_is_parsed(client) -> None:
 def test_the_installer_keeps_secrets_and_service_code_apart() -> None:
     sh = (ROOT / "scripts/jt-ipam.sh").read_text(encoding="utf-8")
     assert sh.index('( umask 077; : > "$ENV_FILE" )') < sh.index('cat > "$ENV_FILE" <<EOF')
-    # 服務帳號擁有的執行環境，不可以用 root 直接執行
+    # 執行環境裡的程式不可以用 root 直接執行
     for line in sh.splitlines():
         if re.search(r'"\$(bd|BACKEND_DIR)/\.venv/bin/python" -c', line):
             assert "sudo -u" in line, line

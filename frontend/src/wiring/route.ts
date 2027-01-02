@@ -16,7 +16,7 @@ export type CrossMode = "auto" | Cross;
 export interface CableRoute { cross?: Cross | null; shape?: Shape | null; side?: Side | null; out_mm?: number | null; a_mm?: number | null; b_mm?: number | null }
 export interface Pt { x: number; y: number }
 /** 一座機櫃的一面。left／right 是設備區的邊緣，outL／outR 是那一側第一條道可以從哪裡開始（有直立 PDU 時在它外面） */
-export interface Panel { left: number; right: number; top: number; bottom: number; outL: number; outR: number; /** 外框的上下緣：從上面、下面繞的線走在它外面 */ outT?: number; outB?: number; blockedL?: boolean; blockedR?: boolean; pxPerMm: number; unit: number; /** 另一端不在畫面上時，標籤從哪裡開始寫、一行字佔多高 */ tagR?: number; tagH?: number }
+export interface Panel { left: number; right: number; top: number; bottom: number; outL: number; outR: number; /** 外框的上下緣：從上面、下面繞的線走在它外面 */ outT?: number; outB?: number; /** 機櫃多時分成上下兩排：在第幾排 */ row?: number; /** 這一面的設備：斜拉的線不從別台上面跨過去 */ boxes?: { id: string; x: number; y: number; w: number; h: number }[]; blockedL?: boolean; blockedR?: boolean; pxPerMm: number; unit: number; /** 另一端不在畫面上時，標籤從哪裡開始寫、一行字佔多高 */ tagR?: number; tagH?: number }
 /** 線的一端：插孔中心、孔的半高，和那台設備的上下緣 */
 export interface EndAt extends Pt { panel: number; half: number; top: number; bottom: number; device: string }
 export interface Wire { id: string; a: EndAt; /** 另一端不在畫面上：null，線畫到側邊 */ b: EndAt | null; route?: CableRoute | null }
@@ -25,8 +25,16 @@ export interface Drawn { id: string; d: string; pts: Pt[]; shape: Shape; side: S
 const NEAR_UNITS = 3.2;
 /** 從機櫃上面、下面繞的線，一條佔多高（mm） */
 export const VIA = 5;
+const rowOf = (p?: Panel) => p?.row ?? 0;
+/** 兩端在不同排的機櫃：一律走兩排中間的空隙，跟「跨櫃的線」選哪一種無關 */
+const between = (w: Wire, panels: Panel[]) => !!w.b && rowOf(panels[w.a.panel]) !== rowOf(panels[w.b.panel]);
 /** 自動：隔壁直接拉，中間隔著別座的從上面繞 */
-export const crossOf = (w: Wire, mode: CrossMode): Cross | null => (!w.b || w.b.panel === w.a.panel ? null : w.route?.cross ?? (mode !== "auto" ? mode : Math.abs(w.b.panel - w.a.panel) > 1 ? "over" : "direct"));
+export const crossOf = (w: Wire, mode: CrossMode, panels: Panel[]): Cross | "row" | null => (!w.b || w.b.panel === w.a.panel ? null : between(w, panels) ? "row" : w.route?.cross ?? (mode !== "auto" ? mode : Math.abs(w.b.panel - w.a.panel) > 1 ? "over" : "direct"));
+/** 跨櫃的線從這一座的哪一側出去：往另一座的那一側；正好在上下兩排的同一直欄時都走右側 */
+function toward(from: number, to: number, panels: Panel[]): Side {
+  const p = panels[from], q = panels[to], dx = (q.left + q.right - p.left - p.right) / 2;
+  return dx < 0 && Math.abs(dx) > (p.right - p.left) * 0.3 ? "left" : "right";
+}
 const byId = (p: { id: string }, q: { id: string }) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0);
 
 /** 圓角折線 */
@@ -42,6 +50,11 @@ export function rounded(pts: Pt[], r: number): string {
   return `${d}L${f(e.x)} ${f(e.y)}`;
 }
 
+/** 兩端之間還夾著別台設備：直接拉過去會蓋在它上面 */
+function overOther(w: Wire, p: Panel): boolean {
+  const [up, low] = w.a.y <= w.b!.y ? [w.a, w.b!] : [w.b!, w.a], l = Math.min(up.x, low.x), r = Math.max(up.x, low.x);
+  return !!p.boxes?.some((q) => q.id !== up.device && q.id !== low.device && q.y > up.bottom - 1 && q.y + q.h < low.top + 1 && q.x < r && q.x + q.w > l);
+}
 /** 這條線畫成哪一種：自己指定的優先，再看整體設定；自動時很近的直接連 */
 export function shapeOf(w: Wire, mode: ShapeMode, panels: Panel[]): Shape {
   if (w.route?.shape) return w.route.shape;
@@ -49,7 +62,7 @@ export function shapeOf(w: Wire, mode: ShapeMode, panels: Panel[]): Shape {
   if (!w.b) return "side";
   if (mode !== "auto") return mode;
   const p = panels[w.a.panel];
-  return w.a.panel === w.b.panel && Math.abs(w.a.y - w.b.y) < NEAR_UNITS * p.unit && Math.abs(w.a.x - w.b.x) < (p.right - p.left) * 0.3 ? "direct" : "side";
+  return w.a.panel === w.b.panel && Math.abs(w.a.y - w.b.y) < NEAR_UNITS * p.unit && Math.abs(w.a.x - w.b.x) < (p.right - p.left) * 0.3 && !overOther(w, p) ? "direct" : "side";
 }
 
 /** 每條線走哪一側 */
@@ -58,7 +71,7 @@ export function sidesOf(wires: Wire[], shapes: Map<string, Shape>, mode: SideMod
   for (const w of [...wires].sort(byId)) {
     const s = shapes.get(w.id)!;
     if (s === "direct" || s === "orthogonal") continue;
-    const fixed: Side | null = w.b && w.b.panel !== w.a.panel ? (w.b.panel > w.a.panel ? "right" : "left") : !w.b ? "right" : w.route?.side ?? (mode === "left" || mode === "right" ? mode : null);
+    const fixed: Side | null = w.b && w.b.panel !== w.a.panel ? toward(w.a.panel, w.b.panel, panels) : !w.b ? "right" : w.route?.side ?? (mode === "left" || mode === "right" ? mode : null);
     if (fixed) { out.set(w.id, fixed); count[w.a.panel][fixed]++; } else rest.push(w);
   }
   const cost = (w: Wire, s: Side) => { const p = panels[w.a.panel], at = s === "left" ? p.left : p.right; return Math.abs(w.a.x - at) + Math.abs(w.b!.x - at) + ((s === "left" ? p.blockedL : p.blockedR) ? (p.right - p.left) * 0.25 : 0); };
@@ -90,7 +103,7 @@ function runs(wires: Wire[], sides: Map<string, Side>, shapes: Map<string, Shape
     if (!at || !side) continue;
     const other = end === "a" ? w.b : w.a, mid = (at.top + at.bottom) / 2, tall = at.bottom - at.top;
     const up = Math.abs(at.y - mid) > tall * 0.08 ? at.y < mid : !!other && other.y < at.y;
-    const s: Side = other && other.panel !== at.panel ? (other.panel > at.panel ? "right" : "left") : side;
+    const s: Side = other && other.panel !== at.panel ? toward(at.panel, other.panel, panels) : side;
     all.push({ id: w.id, end, at, side: s, y: at.y, up });
   }
   const groups = new Map<string, Run[]>();
@@ -114,7 +127,7 @@ function lanes(wires: Wire[], sides: Map<string, Side>, run: Map<string, Run>, p
   panels.forEach((p, i) => {
     for (const side of ["left", "right"] as const) {
       const mine = wires.flatMap((w) => {
-        const Y = via.get(w.id), to = w.b && Y != null && w.b.panel === i && sides.get(w.id) !== side ? `${w.id};b` : null;      // 繞過來的線，在另一座也要佔一道
+        const Y = via.get(w.id), to = w.b && Y != null && w.b.panel === i && toward(i, w.a.panel, panels) === side ? `${w.id};b` : null;      // 繞過來的線，在另一座也要佔一道
         if (!to && (w.a.panel !== i || sides.get(w.id) !== side)) return [];
         const ya = run.get(to ?? `${w.id};a`)!.y, yb = Y ?? (w.b ? run.get(`${w.id};b`)!.y : ya);
         return [{ w, key: to ?? w.id, lo: Math.min(ya, yb), hi: Math.max(ya, yb) }];
@@ -133,12 +146,14 @@ function lanes(wires: Wire[], sides: Map<string, Side>, run: Map<string, Run>, p
   return out;
 }
 
-/** 繞過去的線橫的那一段在哪個高度：近的走裡面、遠的走外面，少交叉 */
+/** 繞過去的線橫的那一段在哪個高度：近的走裡面、遠的走外面，少交叉。分成兩排時，上排從下面繞的與跨排的都走中間的空隙 */
 function viaOf(wires: Wire[], panels: Panel[], mode: CrossMode): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const to of ["over", "under"] as const) {
-    const mine = wires.filter((w) => crossOf(w, mode) === to).sort((x, y) => Math.abs(x.a.panel - x.b!.panel) - Math.abs(y.a.panel - y.b!.panel) || Math.abs(x.a.x - x.b!.x) - Math.abs(y.a.x - y.b!.x) || byId(x, y));
-    const edge = to === "over" ? Math.min(...panels.map((p) => p.outT ?? p.top)) : Math.max(...panels.map((p) => p.outB ?? p.bottom));
+  const out = new Map<string, number>(), far = (w: Wire) => Math.abs((panels[w.a.panel].left - panels[w.b!.panel].left));
+  const order = (x: Wire, y: Wire) => far(x) - far(y) || Math.abs(x.a.x - x.b!.x) - Math.abs(y.a.x - y.b!.x) || byId(x, y);
+  for (const row of new Set(panels.map(rowOf))) for (const to of ["over", "under"] as const) {
+    const here = panels.filter((p) => rowOf(p) === row), how = (w: Wire) => crossOf(w, mode, panels);
+    const mine = [...wires.filter((w) => how(w) === to && rowOf(panels[w.a.panel]) === row).sort(order), ...(to === "under" && row === 0 ? wires.filter((w) => how(w) === "row").sort(order) : [])];
+    const edge = to === "over" ? Math.min(...here.map((p) => p.outT ?? p.top)) : Math.max(...here.map((p) => p.outB ?? p.bottom));
     mine.forEach((w, n) => out.set(w.id, edge + (to === "over" ? -1 : 1) * (6 + n * VIA) * panels[w.a.panel].pxPerMm));
   }
   return out;

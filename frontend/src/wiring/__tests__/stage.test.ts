@@ -5,7 +5,7 @@ import { loadLibrary } from "@/faceplate/__tests__/library";
 import { locate } from "@/faceplate/locate";
 import { powerOf } from "@/faceplate";
 import { matchPower } from "../match";
-import { buildStage, cableColor, cableVlan, vlanColors, namesOf, nextLabel, powerSide, runFrom, shortPort, standIns, U, type WiringPort } from "../stage";
+import { buildStage, cableColor, foldAt, powerColors, POWER_COLORS, cableVlan, vlanColors, namesOf, nextLabel, powerSide, runFrom, shortPort, standIns, U, type WiringPort } from "../stage";
 
 const LIB = loadLibrary(), m = (n: string) => LIB.find((x) => `${x.manufacturer} ${x.model}` === n)!;
 const SW = m("Cisco Catalyst 9300-48P"), SRV = m("Dell PowerEdge R660");
@@ -118,6 +118,8 @@ describe("names and colours", () => {
   });
   it("shortens interface names but keeps the numbers", () => {
     expect(["sw GigabitEthernet1/0/47", "sw TenGigabitEthernet1/1/1", "a Ethernet1/49", "b Port 3", "c TwentyFiveGigE1/0/1", "d HundredGigE1/0/1"].map(shortPort)).toEqual(["sw Gi1/0/47", "sw Te1/1/1", "a Ethernet1/49", "b Port 3", "c Twe1/0/1", "d Hu1/0/1"]);
+    expect(["赤", "緑", "黄", "オレンジ"].map((x) => cableColor(x, "cat6a"))).toEqual(["紅", "綠", "黃", "橘"].map((x) => cableColor(x, "cat6a")));      // 日文寫法也認得
+    expect(powerColors(2, [cableColor("橙", null)])).toEqual(POWER_COLORS.slice(1, 3)); expect(powerColors(2, [])).toEqual(POWER_COLORS.slice(0, 2)); expect(new Set(powerColors(8, POWER_COLORS)).size).toBe(8);
     expect(cableColor("水藍", "fiber-mm")).toBe("#13a8a8"); expect(cableColor("藍", null)).toBe("#2f7de1");
   });
   it("reads the recorded colour, or falls back to the cable type", () => {
@@ -188,5 +190,25 @@ describe("power cables on the wiring stage", () => {
     expect(on(["PSU 1", "PSU 2"], ["psu-2", "PSU1"])).toEqual({ "psu-2": "PSU 2", PSU1: "PSU 1" });
     expect(on(["Power Supply 1", "Power Supply 2"], ["PWR2", "PWR1"])).toEqual({ PWR2: "Power Supply 2", PWR1: "Power Supply 1" });
     expect(on(["A", "B"], ["left", "right"])).toEqual({});
+  });
+});
+
+describe("two rows of racks", () => {
+  const racks = ["a", "b", "c"].map((id, i) => rack([dev(id, 1, "sw")], { rack_id: id, name: id, u_height: [10, 6, 10][i] }));
+  const see = (more: object = {}) => buildStage({ racks, faces: ["front", "rear"], models: new Map([["sw", SW]]), ports: [], style: "line", ...more });
+  it("puts the rest below, feet on one line, with room for the cables between", () => {
+    const one = see(), two = see({ first: 2, gap: 4 }), none = see({ first: 2 });
+    expect(one.panels.every((p) => p.row === 0)).toBe(true); expect(two.panels.map((p) => p.row)).toEqual([0, 0, 0, 0, 1, 1]);
+    for (const p of two.panels.slice(1, 4)) expect(p.bottom).toBeCloseTo(two.panels[0].bottom, 5);
+    expect(two.panels[4].x).toBeCloseTo(one.panels[0].x, 5); expect(two.w).toBeLessThan(one.w); expect(two.h).toBeGreaterThan(one.h * 1.7);
+    expect(two.panels[4].top - none.panels[4].top).toBeCloseTo(10 + 4 * 5, 5);
+    for (const p of two.panels) { expect(p.cap).toBeLessThan(p.y); expect(p.cap).toBeGreaterThan(p.row ? two.panels[0].bottom : 0); for (const b of p.boxes) expect(b.y).toBeGreaterThanOrEqual(p.top - 0.01); }
+  });
+  it("folds only when everything gets clearly bigger, and does not flip on a small change", () => {
+    const one = see(), at = (w: number, h: number, had: number | null = null) => foldAt(one.panels, one, { w, h }, had);
+    expect(at(1000, 700)).toBe(2); expect(at(3000, 400)).toBeNull(); expect(at(1000, 0)).toBeNull();
+    expect(foldAt(see({ racks: [racks[0]] }).panels, one, { w: 400, h: 900 }, null)).toBeNull();
+    let flip = 100; while (at(1000, flip) === null && flip < 1200) flip += 5;
+    expect(at(1000, flip - 10, 2)).toBe(2); expect(at(1000, flip - 10, null)).toBeNull();
   });
 });

@@ -35,7 +35,7 @@ import { useAuthStore } from "@/stores/auth";
 import { svgToPng } from "@/utils/platePictures";
 import { saveBlob } from "@/utils/saveFile";
 import { dragged, layout, segmentAt, shapeOf, type CableRoute, type EndAt, type Pt, type ShapeMode, type SideMode, type Wire, crossOf, type CrossMode } from "@/wiring/route";
-import { buildStage, everyDevice, cableColor, cableVlan, vlanColors, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerSide, standIns, type WiringPort, shortPort } from "@/wiring/stage";
+import { buildStage, everyDevice, foldAt, cableColor, cableVlan, vlanColors, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerColors, powerSide, standIns, type WiringPort, shortPort } from "@/wiring/stage";
 import { noSocket } from "@/wiring/match";
 
 const { t } = useI18n(), msg = useMessage(), route = useRoute(), router = useRouter(), auth = useAuthStore(), { plateStyle } = usePlateStyle();
@@ -76,7 +76,7 @@ try {
   if (SIDES.includes(v.side)) side.value = v.side;
   if (CROSS.includes(v.cross)) cross.value = v.cross;
   if (TINTS.includes(v.tint)) tint.value = v.tint;
-  if (v.zoom >= 0.2 && v.zoom <= 2.5) own.value = v.zoom;
+  if (v.zoom >= 0.1 && v.zoom <= 2.5) own.value = v.zoom;
   if (v.list === false) listOpen.value = false;
 } catch { /* 讀不到就用預設 */ }
 watch([shape, side, cross, own, listOpen, tint], () => { try { localStorage.setItem(KEY, JSON.stringify({ shape: shape.value, side: side.value, cross: cross.value, zoom: own.value, list: listOpen.value, tint: tint.value })); } catch { /* 忽略 */ } });
@@ -125,7 +125,7 @@ const style = computed(() => (plateStyle.value === "line" ? "line" as const : "r
 /** 接了線的埠是什麼線：推定主機的孔時用 */
 const wiredTypes = computed(() => new Map(cables.value.flatMap((c) => [c.a, c.b].flatMap((e) => (e?.port_id ? [[e.port_id, c.type] as const] : [])))));
 const linked = computed(() => cables.value.flatMap((c) => (c.a?.port_id && c.b?.port_id && !c.power ? [[c.a.port_id, c.b.port_id] as [string, string]] : [])));
-const stageOf = (faces: Face[], tags?: Set<string>, load?: Map<string, number>, over = 0, under = 0, show: Layer[] = layers.value) => buildStage({ over, under, layers: show, rowNames: Object.fromEntries(diagrams.value.map((d) => [d.rack_id, rackRowNames(d.kind, t)])), wired: wiredTypes.value, links: linked.value, racks: diagrams.value, faces, models: models.value, ports: ports.value, style: style.value, tags, load });
+const stageOf = (faces: Face[], show: Layer[] = layers.value, more: Partial<Parameters<typeof buildStage>[0]> = {}) => buildStage({ ...more, layers: show, rowNames: Object.fromEntries(diagrams.value.map((d) => [d.rack_id, rackRowNames(d.kind, t)])), wired: wiredTypes.value, links: linked.value, racks: diagrams.value, faces, models: models.value, ports: ports.value, style: style.value });
 /** 線多半接在哪一面，就先看哪一面；兩面都有就並排 */
 function bestFace(): "front" | "rear" | "both" {
   const n = { front: 0, rear: 0 }, used = new Set(shownCables.value.flatMap((c) => [c.a?.port_id, c.b?.port_id]));
@@ -137,7 +137,7 @@ const base = computed(() => stageOf(faces.value));
 interface Spot { panel: number; box: Box; hole: Hole }
 const spots = computed(() => { const m = new Map<string, Spot>(); base.value.panels.forEach((p, panel) => { for (const box of p.boxes) for (const hole of box.holes) if (hole.port) m.set(hole.port.id, { panel, box, hole }); }); for (const [id, h] of stands.value) { const s = h.port && m.get(h.port.id); if (s) m.set(id, s); } return m; });
 /** 不管現在看哪一面，圖上找得到孔的埠 */
-const wholeStage = computed(() => stageOf(["front", "rear"], undefined, undefined, 0, 0, ["net", "power"]));
+const wholeStage = computed(() => stageOf(["front", "rear"], ["net", "power"]));
 /** 橋接（vmbr0）、改名前的網卡、拆分埠：線畫在它實際用的那一孔 */
 const stands = computed(() => standIns(wholeStage.value.panels, ports.value, wiredTypes.value));
 /** 這一端實際在哪個埠的孔上 */
@@ -162,7 +162,8 @@ const live = shallowRef<{ id: string; route: CableRoute } | null>(null);       /
 const endText = (e: WiringEnd | null) => (!e ? t("wiring.end_none") : e.kind === "port" ? `${e.device_name} ${e.port_name}` : e.kind === "outlet" ? [e.feed, e.port_name].filter(Boolean).join(" ") : e.kind === "external" ? e.port_name ?? "" : t(`wiring.end_${e.kind}`));
 const titleOf = (c: WiringCable) => c.label || `${endText(c.a)} ↔ ${endText(c.b)}`;
 
-const picture = computed(() => {
+/** 每條線的兩端在哪裡（還沒留走線的位置），以及每一座要留多少位置 */
+const traffic = computed(() => {
   const found = spots.value, ps = base.value.panels, loose = new Map<string, number>(), out: { c: WiringCable; a: EndAt; b: EndAt | null; tag: string | null; ends: ("ok" | "guess" | "edge")[]; /** 畫的起點是 B 端（A 端不在圖上） */ flip: boolean }[] = [];
   const at = (s: Spot): EndAt => ({ panel: s.panel, x: s.hole.x, y: s.hole.y, half: s.hole.h / 2, top: s.box.y, bottom: s.box.y + s.box.h, device: s.box.id });
   /** 沒有孔可以對的：畫在設備的右緣，看得出接到哪一台；另一端在左邊的機櫃就畫在左緣，線不必穿過整台設備 */
@@ -189,10 +190,21 @@ const picture = computed(() => {
   // 照線的多寡留走線的位置，有標籤的右邊多留一塊：整張重排一次，兩端跟著平移
   const key = (e: EndAt) => `${ps[e.panel].rack};${ps[e.panel].face}`, tags = new Set<string>(), load = new Map<string, number>();
   for (const x of out) { if (!x.b) tags.add(key(x.a)); if (x.b && x.a.panel === x.b.panel && ["direct", "orthogonal"].includes(shapeOf({ id: x.c.id, a: x.a, b: x.b, route: x.c.route }, shape.value, ps))) continue; for (const k of new Set([x.a, x.b].filter((e): e is EndAt => !!e).map(key))) load.set(k, (load.get(k) ?? 0) + 1); }
-  const via = out.map((x) => crossOf({ id: x.c.id, a: x.a, b: x.b, route: x.c.route }, cross.value)), n = (k: string) => via.filter((v) => v === k).length;
-  const stage = stageOf(faces.value, tags, load, n("over"), n("under")), by = stage.panels.map((p, i) => ({ x: p.left - ps[i].left, y: p.top - ps[i].top }));
+  return { out, tags, load };
+});
+/** 照線的多寡留好位置的底圖；`first`＝分成上下兩排時，上排放幾座 */
+function arrange(first?: number) {
+  const { out, tags, load } = traffic.value, ps = base.value.panels, ids = [...new Set(ps.map((p) => p.rack))], split = ps.map((p) => ({ ...p, row: first && ids.indexOf(p.rack) >= first ? 1 : 0 }));
+  const via = out.map((x) => crossOf({ id: x.c.id, a: x.a, b: x.b, route: x.c.route }, cross.value, split)), n = (k: string, row?: number) => via.filter((v, i) => v === k && (row == null || split[out[i].a.panel].row === row)).length;
+  return { via, stage: stageOf(faces.value, layers.value, { tags, load, first, over: n("over", 0), over2: n("over", 1), gap: first ? n("under", 0) + n("row") : 0, under: n("under", first ? 1 : 0) }) };
+}
+const oneRow = computed(() => arrange());
+/** 機櫃多、排成一排會縮得太小時分成上下兩排。窄螢幕（照一般頁面捲）沒有固定的高度，維持一排 */
+const fold = computed<number | null>((had) => foldAt(oneRow.value.stage.panels, oneRow.value.stage, { w: avail.value, h: fill.height.value ? availH.value : 0 }, had ?? null));
+const picture = computed(() => {
+  const ps = base.value.panels, { out } = traffic.value, { stage, via } = fold.value ? arrange(fold.value) : oneRow.value, by = stage.panels.map((p, i) => ({ x: p.left - ps[i].left, y: p.top - ps[i].top }));
   const move = (e: EndAt | null) => e && { ...e, x: e.x + by[e.panel].x, y: e.y + by[e.panel].y, top: e.top + by[e.panel].y, bottom: e.bottom + by[e.panel].y };
-  return { stage, crossing: new Set(out.filter((_x, i) => via[i]).map((x) => x.c.id)), list: out.map((x) => ({ ...x, a: move(x.a)!, b: move(x.b) })) };
+  return { stage, crossing: new Set(out.filter((_x, i) => via[i] && via[i] !== "row").map((x) => x.c.id)), list: out.map((x) => ({ ...x, a: move(x.a)!, b: move(x.b) })) };
 });
 const wires = computed<Wire[]>(() => picture.value.list.map(({ c, a, b }) => ({ id: c.id, a, b, route: live.value?.id === c.id ? live.value.route : c.route })));
 const drawn = computed(() => layout(picture.value.stage.panels, wires.value, { shape: shape.value, side: side.value, cross: cross.value }));
@@ -202,7 +214,7 @@ const canvasWires = computed<CanvasWire[]>(() => drawn.value.map((d, i) => {
            tip: [titleOf(c), ...(c.power && c.a?.feed && c.a.kind === "port" ? [`${t("wiring.col_feed")} ${c.a.feed}`] : []), ...(c.label ? [`${endText(c.a)} ↔ ${endText(c.b)}`] : []), [c.power ? "" : c.type, c.power ? "" : vlanText(c), c.length_m != null ? `${c.length_m} m` : "", c.status === "planned" ? t("physical.cable_status_planned") : "", c.source === "auto" ? t("cable_infer.source_auto") : ""].filter(Boolean).join(" · "), ...(ends.includes("guess") ? [t("wiring.key_guess")] : []), ...(ends.includes("edge") ? [t("wiring.key_edge")] : [])].filter(Boolean).join("\n") };
 }));
 /** 電力線一個來源（PDU，或沒有指定設備的迴路）一個顏色；照名稱排，跟看哪一座無關 */
-const sources = computed(() => { const m = new Map<string, string>(); for (const c of cables.value) if (c.power) m.set(sourceOf(c), c.a?.device_name ?? c.a?.feed ?? endText(c.a)); return new Map([...m].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true })).map(([k, name], i) => [k, { name, color: POWER_COLORS[i % POWER_COLORS.length] }])); });
+const sources = computed(() => { const m = new Map<string, string>(); for (const c of cables.value) if (c.power) m.set(sourceOf(c), c.a?.device_name ?? c.a?.feed ?? endText(c.a)); const pick = powerColors(m.size, cables.value.filter((c) => !c.power).map((c) => cableColor(c.color, c.type))); return new Map([...m].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true })).map(([k, name], i) => [k, { name, color: pick[i] }])); });
 const sourceOf = (c: WiringCable) => c.a?.device_id ?? c.a?.feed ?? c.a?.port_id ?? "";
 /** 有埠帶著 VLAN 資料才能選；換到沒有資料的機櫃就照線的類型 */
 const hasVlan = computed(() => cables.value.some((c) => !c.power && cableVlan(c)));
@@ -214,7 +226,7 @@ const powerKeys = computed(() => (layer.value === "net" ? [] : [...new Set(pictu
 const colorKeys = computed(() => {
   const m = new Map<string, Set<string>>();
   for (const { c } of picture.value.list) if (!c.power) { const k = colorOf(c); m.set(k, (m.get(k) ?? new Set()).add(byVlan.value ? vlanText(c) || t("wiring.key_no_vlan") : [c.type || t("wiring.key_untyped"), c.color].filter(Boolean).join(" "))); }
-  return m.size > 1 || byVlan.value ? [...m].map(([color, names]) => ({ color, name: [...names].sort(byNumber).join(byVlan.value ? ", " : " / ") })).sort((a, b) => (byVlan.value ? byNumber(a.name, b.name) : 0)) : [];
+  return m.size > 1 || byVlan.value || (m.size && powerKeys.value.length) ? [...m].map(([color, names]) => ({ color, name: [...names].sort(byNumber).join(byVlan.value ? ", " : " / ") })).sort((a, b) => (byVlan.value ? byNumber(a.name, b.name) : 0)) : [];
 });
 const byNumber = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 /** 圖例：畫面上有的才列 */
@@ -234,14 +246,15 @@ function tips(h: Hole): string[] {
 
 // ─── 大小：沒拉過就符合畫面寬度 ───
 const theme = useThemeVars();
-const canvas = ref<InstanceType<typeof WiringCanvas> | null>(null), avail = ref(0);
+const canvas = ref<InstanceType<typeof WiringCanvas> | null>(null), avail = ref(0), availH = ref(0);
 // 垂直捲軸的位置一律先扣掉：用 clientWidth 算的話，捲軸出現→圖縮小→捲軸消失→圖放大，畫面會一直閃
 let bar = 12;
-watch(() => canvas.value?.wrap, (el, _old, stop) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => { bar = Math.max(bar, el.offsetWidth - 2 - el.clientWidth); avail.value = el.offsetWidth - 2 - bar; }); ro.observe(el); stop(() => ro.disconnect()); });
+watch(() => canvas.value?.wrap, (el, _old, stop) => { if (!el || typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver(() => { bar = Math.max(bar, el.offsetWidth - 2 - el.clientWidth); avail.value = el.offsetWidth - 2 - bar; availH.value = el.offsetHeight - 2; }); ro.observe(el); stop(() => ro.disconnect()); });
 /** 這頁只有一張卡片：佔滿視窗高度，圖與右欄各自捲動，水平捲軸一直在畫面裡（窄螢幕上下排，照一般頁面捲） */
 const card = ref<HTMLElement | null>(null), main = ref<HTMLElement | null>(null);
 const fill = useFillHeight(main, card, { min: 360, page: true });
-const zoom = computed(() => own.value ?? (avail.value ? Math.min(1.3, Math.max(0.2, Math.floor((avail.value / picture.value.stage.w) * 200) / 200)) : 1));
+/** 符合畫面：一排時符合寬度；分成兩排就是為了一眼看完，高度也要放得下 */
+const zoom = computed(() => own.value ?? (avail.value ? Math.min(1.3, Math.max(0.1, Math.floor(Math.min(avail.value / picture.value.stage.w, fold.value ? availH.value / picture.value.stage.h : Infinity) * 200) / 200)) : 1));
 
 // ─── 看：選一條線，整條路徑亮起來 ───
 const picked = ref<string | null>(null), hot = ref<string | null>(null), path = shallowRef<PortTrace | null>(null);
@@ -495,9 +508,14 @@ async function connect() {
       type: v.type || null, color: v.color.trim() || null, length_m: v.length_m, description: v.description.trim() || null, status: v.status });
     joinShow.value = false;
     await refresh();
-    msg.success(t("wiring.connected", { n: made.length }));
+    told(t("wiring.connected", { n: made.length }), () => takeOff(made));
     if (still()) void select(made[0] ?? null);
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
+}
+
+/** 復原剛接的這一批：一次全部拿掉；中途失敗也重讀，畫面上剩下的就是還在的 */
+async function takeOff(ids: string[]) {
+  try { for (const id of ids) { await Physical.deleteCable(id); if (picked.value === id) await select(null); } msg.success(t("common.deleted")); } finally { await refresh(); }
 }
 
 // ─── 編輯與刪除 ───
@@ -589,7 +607,7 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
       <label v-if="picture.crossing.size" class="wr-opt">{{ t("wiring.cross") }}<n-select v-model:value="cross" :options="crossOpts" :consistent-menu-width="false" data-testid="wiring-cross" /></label>
       </template>
       <label v-if="hasVlan && layer !== 'power'" class="wr-opt">{{ t("wiring.tint") }}<n-select v-model:value="tint" :options="tintOpts" :consistent-menu-width="false" data-testid="wiring-tint" /></label>
-      <span class="wr-opt"><zoom-slider :value="zoom" :width="90" @update:value="(v: number) => (own = v)" /><n-button v-if="own != null" size="small" data-testid="wiring-fit" @click="own = null"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("wiring.fit") }}</n-button></span>
+      <span class="wr-opt"><zoom-slider :value="zoom" :min="0.1" :width="90" @update:value="(v: number) => (own = v)" /><n-button v-if="own != null" size="small" data-testid="wiring-fit" @click="own = null"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("wiring.fit") }}</n-button></span>
       <n-dropdown trigger="click" :options="formats" :disabled="exporting || !diagrams.length" @select="onExport"><n-button size="small" :loading="exporting" :disabled="exporting || !diagrams.length" data-testid="wiring-export"><template #icon><n-icon><ExportIcon /></n-icon></template>{{ t("common.export") }}</n-button></n-dropdown>
     </div>
     <n-alert v-if="failed" type="error" :bordered="false" style="margin-top: 12px">{{ failed }}</n-alert>

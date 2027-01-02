@@ -24,7 +24,7 @@ from app.core.sqlin import in_values
 from app.models.device import Device
 from app.models.device_model import DeviceModel
 from app.models.location import Rack
-from app.models.physical import Cable, CableTermination, DevicePort
+from app.models.physical import Cable, CableTermination, DevicePort, DevicePowerPort
 from app.models.user import User
 from app.services.device_cards import same_name
 from app.services.rack import desk_row_name
@@ -32,7 +32,7 @@ from app.services.wiring import SOCKET_TYPES, same_hole
 
 PLAN_TTL, DONE_TTL, LOCK_TTL = 600, 86400, 60
 MAX_RACKS, MAX_FREE, MAX_CHARS = 8, 60, 9000
-NEXT = "If the user asked to connect ports, call plan_cabling now with the ports you chose. Describing the cables in text does nothing."
+NEXT = "If the user asked to connect ports, call plan_cabling now with the ports you chose (power cords: power true). Describing the cables in text does nothing."
 _DASH, _TAIL = re.compile(r"\s*[-~]\s*"), re.compile(r"(.*?)(\d+)(\D*)")
 _FREE = re.compile(r"free(?:\s*[:x*]?\s*(\d{1,3}))?", re.IGNORECASE)
 _KIND = re.compile(r"cat ?\d[a-z]?|dac|aoc|fib(?:er|re)[a-z -]*|om\d|os\d", re.IGNORECASE)
@@ -221,21 +221,23 @@ async def get_rack_wiring(session: AsyncSession, *, user: User, racks: list[str]
                     "free_count": len(free), **({"free_ports": _runs(free)[:MAX_FREE]} if free else {}),
                     **({"unregistered_sockets": _runs(spare)[:MAX_FREE]} if spare else {}), **({"console_ports": _runs(con)[:MAX_FREE]} if con else {}),
                     **({"linked_without_cable": _runs(sorted(linked, key=_natural))[:MAX_FREE]} if linked else {})})
-    head = {"racks": [r.name for r in rows], "cable_count": len(data["cables"]), "devices_without_cables": [x["device"] for x in out if not x["connected"]]}
+    from app.mcp.power_cabling import power_summary
+    head = {"racks": [r.name for r in rows], "cable_count": len(data["cables"]), "devices_without_cables": [x["device"] for x in out if not x["connected"]],
+            **await power_summary(session, [d for d in devices if d.type != "patch_panel"])}
     if len(rows) > 1:                                                   # 「這兩座之間接了哪些線」：直接給，不要模型自己對
         at = {str(d.id): names[d.rack_id] for d in devices}
         over = [f"{at[a['device_id']]} {a['device_name']} {a['port_name']} ↔ {at[b['device_id']]} {b['device_name']} {b['port_name']}" + (f" [{c['label']}]" if c["label"] else "")
                 for c in data["cables"] if (a := c["a"]) and (b := c["b"]) and a.get("device_id") in at and b.get("device_id") in at and at[a["device_id"]] != at[b["device_id"]]]
         head |= {"cables_between_racks": over[:80], "cables_between_racks_count": len(over)}
-    out, note = _shorten(out, one_rack=len(rows) == 1)
+    out, note = _shorten(out, one_rack=len(rows) == 1, room=MAX_CHARS - len(json.dumps({k: v for k, v in head.items() if k in ('power_supplies_without_outlet', 'free_outlets')}, ensure_ascii=False)))
     # 模型常常看完清單就用文字「規劃」起來，使用者等不到確認卡（2027-01-01 實測）：在結果裡講明下一步
     return {**({"next_step": NEXT} if getattr(user, "is_admin", False) else {}), **({"note": note} if note else {}), **head, "devices": out}
 
 
-def _shorten(out: list[dict[str, Any]], *, one_rack: bool) -> tuple[list[dict[str, Any]], str | None]:
+def _shorten(out: list[dict[str, Any]], *, one_rack: bool, room: int = MAX_CHARS) -> tuple[list[dict[str, Any]], str | None]:
     """AI 對話會截斷太長的結果，被截掉的裝置就變成「沒有接線」（2027-01-01 實測）：由我們決定省什麼，並且講明。
     先省空孔的名稱、線改成一行一條；還是太長就只給數量。"""
-    if len(json.dumps(out, ensure_ascii=False)) <= MAX_CHARS:
+    if len(json.dumps(out, ensure_ascii=False)) <= room:
         return out, None
     brief = []
     for x in out:
@@ -244,9 +246,9 @@ def _shorten(out: list[dict[str, Any]], *, one_rack: bool) -> tuple[list[dict[st
         brief.append({"device": x["device"], **({} if one_rack else {"rack": x["rack"]}), "u": x["u"], "free_count": x["free_count"], **({"connected": lines} if lines else {})})
     # 空孔還放得下就留交換器與配線架的：接線多半從這兩種找孔
     more = [{**b, **({"free_ports": ", ".join(x["free_ports"][:8])} if x.get("free_ports") and x["type"] in ("switch", "patch_panel") else {})} for b, x in zip(brief, out, strict=True)]
-    if len(json.dumps(more, ensure_ascii=False)) <= MAX_CHARS:
+    if len(json.dumps(more, ensure_ascii=False)) <= room:
         return more, "Every cable is listed. Free ports are named for switches and patch panels only: call again with device for the others."
-    if len(json.dumps(brief, ensure_ascii=False)) <= MAX_CHARS:
+    if len(json.dumps(brief, ensure_ascii=False)) <= room:
         return brief, "Every cable is listed. Names of free ports are left out because the list is long: call again with device to get them."
     return ([{**{k: v for k, v in x.items() if k != "connected"}, "cables": len(x.get("connected", []))} for x in brief],
             "Too long: only the number of cables per device. Call again for one rack, or with device, to see the cables.")
@@ -287,7 +289,7 @@ async def _free_names(session: AsyncSession, h: _Holes) -> list[str]:
 
 
 async def plan_cabling(session: AsyncSession, *, user: User, links: list[dict[str, Any]] | None = None, type: str | None = None,
-                       color: str | None = None, length_m: float | None = None, status: str | None = None) -> dict[str, Any]:
+                       color: str | None = None, length_m: float | None = None, status: str | None = None, power: bool = False) -> dict[str, Any]:
     from app.core.rate_limit import _redis_client
     from app.mcp.tools import _rest_rule_error
     from app.services.wiring import MAX_LINKS, connect_many
@@ -296,6 +298,8 @@ async def plan_cabling(session: AsyncSession, *, user: User, links: list[dict[st
     rows = [x for x in links or [] if isinstance(x, dict)]
     if not rows or len(rows) > MAX_LINKS:
         raise _tool_error(f"links is required: 1 to {MAX_LINKS} items with a_device, a_ports, b_device, b_ports")
+    if power:
+        return await _plan_power(session, user, rows, MAX_LINKS)
     status = status or "planned"
     if status not in ("planned", "connected"):
         raise _tool_error("status must be planned or connected")
@@ -350,6 +354,21 @@ async def plan_cabling(session: AsyncSession, *, user: User, links: list[dict[st
             "message": "Nothing is saved yet. Show the pairs to the user and ask before calling apply_cabling with this ticket."}
 
 
+async def _plan_power(session: AsyncSession, user: User, rows: list[dict[str, Any]], limit: int) -> dict[str, Any]:
+    """電源線：沒有線材、顏色與「規劃中」，只有哪一顆電源插在哪個插座。"""
+    from app.core.rate_limit import _redis_client
+    from app.mcp.power_cabling import pairs_of, try_pairs
+    from app.mcp.tools import _rest_rule_error
+    pairs, notes = await pairs_of(session, rows, limit)
+    if (problem := await try_pairs(session, pairs)) is not None:
+        raise _rest_rule_error(problem)
+    ticket = secrets.token_urlsafe(24)
+    await _redis_client().set(f"cabling:plan:{ticket}", json.dumps({"user": str(user.id), "power": True, "pairs": pairs, "attrs": {}, "notes": notes}), ex=PLAN_TTL)
+    return {"ticket": ticket, "expires_in_seconds": PLAN_TTL, "power_cords": len(pairs), "pairs": [{"link": p["text"]} for p in pairs],
+            **({"warnings": notes[:20]} if notes else {}),
+            "message": "Nothing is saved yet. Show the pairs and the warnings to the user and ask before calling apply_cabling with this ticket."}
+
+
 def _links(pairs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     from app.services.wiring import End
 
@@ -373,6 +392,12 @@ async def describe_ticket(user: User, ticket: str) -> str | None:
     if plan is None:
         return None
     lines = [p["text"] + (f" [{p['label']}]" if p["label"] else "") for p in plan["pairs"]]
+    if plan.get("power"):
+        alone = [n.split(":", 1)[0] for n in plan["notes"] if n.endswith("no redundancy")]
+        cord = len(plan["notes"]) - len(alone)
+        return (f"建立 {len(lines)} 條電源線：" + "、".join(lines[:12]) + (f" 等 {len(lines)} 條" if len(lines) > 12 else "")
+                + (f"（注意：{'、'.join(alone[:6])} 的電源都在同一個來源，沒有備援）" if alone else "")
+                + (f"（其中 {cord} 條的插座與電源規格不同，要用轉接的電源線）" if cord else ""))
     kind = "，".join(filter(None, ["規劃中" if plan["attrs"]["status"] == "planned" else "已接線", plan["attrs"]["type"]]))
     odd = f"（其中 {n} 條的一端是主控台孔，請確認）" if (n := plan.get("console")) else ""
     return f"建立 {len(lines)} 條纜線（{kind}）：" + "、".join(lines[:12]) + (f" 等 {len(lines)} 條" if len(lines) > 12 else "") + odd
@@ -396,12 +421,17 @@ async def apply_cabling(session: AsyncSession, *, user: User, ticket: str = "") 
         if done:
             had = json.loads(done)
             ids = [uuid.UUID(i) for i in had["cable_ids"]]
-            if had["user"] == str(user.id) and await session.scalar(select(func.count()).select_from(Cable).where(in_values(Cable.id, ids))):
+            there = select(func.count()).select_from(Cable).where(in_values(Cable.id, ids))
+            if had.get("power"):
+                there = select(func.count()).select_from(DevicePowerPort).where(in_values(DevicePowerPort.id, ids), DevicePowerPort.outlet_id.is_not(None))
+            if had["user"] == str(user.id) and await session.scalar(there):
                 return {"created": 0, "already_applied": True, "cable_ids": had["cable_ids"]}
         plan = await _plan(user, ticket)
         if plan is None:
             raise _tool_error("ticket not found or expired: call plan_cabling again")
         try:
+            if plan.get("power"):
+                return await _apply_power(session, user, ticket, plan["pairs"])
             made = await connect_many(session, _links(plan["pairs"]), plan["attrs"])
         except HTTPException as exc:
             raise _rest_rule_error(exc) from exc
@@ -415,10 +445,23 @@ async def apply_cabling(session: AsyncSession, *, user: User, ticket: str = "") 
         await redis.delete(lock)
 
 
+async def _apply_power(session: AsyncSession, user: User, ticket: str, pairs: list[dict[str, Any]]) -> dict[str, Any]:
+    from app.core.rate_limit import _redis_client
+    from app.mcp.power_cabling import connect_pairs
+    from app.mcp.tools import _audit_tool_write
+    made = await connect_pairs(session, pairs)
+    for p in made:
+        await _audit_tool_write(session, user=user, object_type="device_power_port", object_id=str(p.id), action="update",
+                                diff={"outlet_id": str(p.outlet_id), "batch": len(made)})
+    ids = [str(p.id) for p in made]
+    await _redis_client().set(f"cabling:done:{ticket}", json.dumps({"user": str(user.id), "power": True, "cable_ids": ids}), ex=DONE_TTL)
+    return {"created": len(made), "cable_ids": ids, "pairs": [p["text"] for p in pairs]}
+
+
 CABLING_TOOLS: dict[str, dict[str, Any]] = {
     "get_rack_wiring": {
         "fn": get_rack_wiring,
-        "description": "Network cabling (接線) of 1 to 8 racks: per device connections and free ports, devices without cables, cables between racks. Power cords: list_power.",
+        "description": "Network cabling (接線) of 1 to 8 racks: per device connections and free ports, devices without cables, cables between racks, power supplies without an outlet.",
         "parameters": {"type": "object", "properties": {
             "racks": {"type": "array", "items": {"type": "string"}, "description": "rack names"},
             "device": {"type": "string", "description": "only devices whose name contains this"},
@@ -426,16 +469,17 @@ CABLING_TOOLS: dict[str, dict[str, Any]] = {
     },
     "plan_cabling": {
         "fn": plan_cabling,
-        "description": "Connect ports with cables (接線), step 1: call it whenever the user asks to connect or cable ports. Checks without saving. Device names are enough, no lookup needed first. Ports: \"Gi1/0/1-16\", \"LAN 1, LAN 2\", or \"free:2\" = the first 2 free ones; both sides pair up in order. Returns the pairs and a ticket.",
+        "description": "Connect ports with cables (接線) or power cords (接電源, power: true), step 1: call it whenever the user asks for it. Checks without saving. Device names are enough, no lookup first. Ports: \"Gi1/0/1-16\", \"LAN 1, LAN 2\", or \"free:2\" = the first 2 free ones; both sides pair up in order. Returns the pairs and a ticket.",
         "parameters": {"type": "object", "properties": {
             "links": {"type": "array", "items": {"type": "object", "properties": {
                 "a_device": {"type": "string"}, "a_ports": {"type": "string"}, "b_device": {"type": "string"}, "b_ports": {"type": "string"},
-                "label": {"type": "string", "description": "cable label, only if the user gave one; counts up"},
+                "label": {"type": "string", "description": "only if the user gave one; counts up"},
             }, "required": ["a_device", "a_ports", "b_device", "b_ports"]}},
-            "type": {"type": "string", "description": "cable type the user named (用 cat6a): cat6, cat6a, fiber-mm, dac"},
+            "type": {"type": "string", "description": "the user named (用 cat6a): cat6, cat6a, fiber-mm, dac"},
             "color": {"type": "string"},
             "length_m": {"type": "number"},
             "status": {"type": "string", "enum": ["planned", "connected"], "description": "default planned"},
+            "power": {"type": "boolean", "description": "a = PDU or UPS outlets, b = power supplies"},
         }, "required": ["links"]},
     },
     "apply_cabling": {

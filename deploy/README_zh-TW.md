@@ -41,7 +41,7 @@ sudo ./scripts/install-debian.sh \
 5. 建 Python venv + 安裝 backend
 6. 自動產生 `SECRET_KEY` / `ENCRYPTION_KEY` / `AUDIT_CHAIN_GENESIS`
 7. 跑 `alembic upgrade head`
-8. `pnpm build` 前端到 `frontend/dist`
+8. 以 `jtipam-build` 帳號 `pnpm build` 前端到 `frontend/dist`
 9. **依 TLS 模式產生 `/etc/jt-ipam/backend.env`**
 10. 安裝 systemd unit：`jt-ipam-backend.service`
 11. 模式 A：安裝 nginx site；模式 B：產生自簽憑證
@@ -182,7 +182,7 @@ sudo systemctl restart jt-ipam-backend
 ```
 /opt/jt-ipam/                      # 程式碼（git checkout）
 ├── backend/
-│   ├── .venv/                     # Python venv (jtipam 擁有)
+│   ├── .venv/                     # Python venv (root 擁有，jtipam 只能讀)
 │   └── ...
 └── frontend/
     └── dist/                      # vite build 後的靜態檔（nginx 指向此）
@@ -237,26 +237,10 @@ sudo systemd-analyze security jt-ipam-backend
 
 ## 四、升級流程
 
+腳本會做完全部：備份、套件、遷移與資料核對、網頁介面、重新啟動。
+
 ```bash
-cd /opt/jt-ipam
-sudo -u jtipam git pull --ff-only
-
-# 後端依賴
-sudo -u jtipam backend/.venv/bin/pip install -e backend
-
-# DB migration（先備份）
-sudo -u postgres pg_dump jt_ipam | gzip > /var/backups/jt-ipam-$(date +%F).sql.gz
-sudo -u jtipam --preserve-env=PATH bash -c \
-  'set -a; source /etc/jt-ipam/backend.env; set +a; cd backend && .venv/bin/alembic upgrade head'
-
-# 前端
-cd /opt/jt-ipam/frontend
-sudo -u jtipam pnpm install --frozen-lockfile
-sudo -u jtipam pnpm build
-
-# 重啟
-sudo systemctl restart jt-ipam-backend
-sudo systemctl reload nginx
+sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade
 ```
 
 ---

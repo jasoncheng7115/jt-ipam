@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # The packages the web UI is built from, and the prebuilt web UI for hosts that cannot get them.
 #
-# Sourced by scripts/jt-ipam.sh (needs log, warn, die, REPO_ROOT, node on PATH). Run directly by the release
+# Sourced by scripts/jt-ipam.sh (needs log, warn, die, REPO_ROOT, node on PATH, scripts/tree-ownership.sh: packages are
+# installed and the web UI is built by the build account, in a copy of frontend/). Run directly by the release
 # workflow:   bash scripts/frontend-package.sh pack <version> <output directory>
 #
 # Many sites only allow what they know they need, and registry.npmjs.org is often not on that list
@@ -22,11 +23,8 @@ PNPM_BIN=""
 # What a prebuilt web UI must have been built from: every tracked file below frontend/ except the tests.
 # Empty when the tree is not a git checkout.
 frontend_source_id() {
-    local root="$1" owner list
-    local run=()
-    owner="$(stat -c '%U' "$root" 2>/dev/null || echo root)"
-    if [[ $EUID -eq 0 && "$owner" != root && "$owner" != UNKNOWN ]]; then run=(sudo -u "$owner"); fi
-    list="$("${run[@]}" git -c core.quotePath=true -C "$root" ls-tree -r HEAD -- frontend 2>/dev/null \
+    local root="$1" list
+    list="$(git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c core.quotePath=true -C "$root" ls-tree -r HEAD -- frontend 2>/dev/null \
         | grep -vE $'\t"?frontend/(e2e/|src/(.*/)?__tests__/)' || true)"
     [[ -n "$list" ]] || return 0
     sha256sum <<<"$list" | cut -d' ' -f1
@@ -142,6 +140,8 @@ prepare_frontend() {
         return 1
     fi
     ensure_node "$mode"
+    ensure_build_user
+    ensure_build_node
     log "Checking the packages of the web UI…"
     npm_registry_reachable || online=0
     npm_why="$FRONTEND_WHY"
@@ -152,18 +152,20 @@ prepare_frontend() {
     # then fails on the new dependency (2026-10-05, tweetnacl on the production host).
     if frontend_pnpm "$online"; then
         log "Using pnpm $("$PNPM_BIN" --version) (node $(node -v))"
+        open_frontend_work "$root"
         if [[ "$online" == 0 ]]; then
             # everything may already be here from the last upgrade
-            if ( cd "$root/frontend" && HOME=/var/lib/jt-ipam CI=true "$PNPM_BIN" install --frozen-lockfile --offline ) >"$plog" 2>&1; then
+            take_over_package_store
+            if in_frontend_work env CI=true "$PNPM_BIN" install --frozen-lockfile --offline >"$plog" 2>&1; then
                 rm -f "$plog"; FRONTEND_READY=packages
                 log "The npm registry cannot be reached, but every package is already on this host."
                 return 0
             fi
-        elif ( cd "$root/frontend" && HOME=/var/lib/jt-ipam CI=true "$PNPM_BIN" install --frozen-lockfile ) 2>&1 | tee "$plog"; then
+        elif in_frontend_work env CI=true "$PNPM_BIN" install --frozen-lockfile 2>&1 | tee "$plog"; then
             rm -f "$plog"; FRONTEND_READY=packages
             return 0
         elif grep -q 'LOCKFILE' "$plog" \
-            && ( cd "$root/frontend" && HOME=/var/lib/jt-ipam CI=true "$PNPM_BIN" install ); then
+            && in_frontend_work env CI=true "$PNPM_BIN" install; then
             rm -f "$plog"; FRONTEND_READY=packages
             return 0
         else
@@ -171,6 +173,7 @@ prepare_frontend() {
         fi
     fi
     rm -f "$plog"
+    close_frontend_work
     [[ -n "$npm_why" ]] || npm_why="pnpm could not be installed (see above)"
     log "${npm_why}. Trying the prebuilt web UI on GitHub instead…"
     if fetch_frontend "$root"; then

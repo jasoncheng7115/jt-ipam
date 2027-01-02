@@ -91,9 +91,10 @@ neutralised in practice by the surrounding controls.
 - **Host names in non-HTTP protocols** (LDAP, SMTP, SSH and similar) are resolved and checked before the connection, and
   the protocol library resolves them again. Such addresses are entered by administrators; TLS and host keys identify the
   server. HTTP connects to the address that was checked.
-- **The checkout belongs to the service account**, while `sudo scripts/jt-ipam.sh upgrade` runs from it as root and
-  builds the web UI as root. The service cannot write there: its systemd unit mounts the program directory read-only.
-  Whoever gains that account outside the sandbox could prepare an upgrade, so treat it like an administrator account.
+- **Packages from PyPI and npm** are downloaded and built by an account of its own (`jtipam-build`), never by root and
+  never by the service account. Their code still becomes part of the backend and of the web UI, as in any software that
+  uses packages. The program directory belongs to root and the service account can only read it; `doctor` checks this.
+  The first upgrade to 1.0.47 still starts from a directory that belongs to the service account and converts it.
 
 ## Release gate
 

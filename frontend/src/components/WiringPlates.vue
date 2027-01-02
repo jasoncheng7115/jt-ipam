@@ -18,7 +18,7 @@ const colors = (p: StagePanel) => { const f = props.finish[p.rack], c = finishCo
 <template>
   <svg ref="svg" class="wc-plates" :viewBox="`0 0 ${w} ${h}`" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif">
     <g v-for="p in panels" :key="`${p.rack}-${p.face}`" :data-panel="`${p.rack}-${p.face}`">
-      <text :x="(p.left + p.right) / 2" :y="text * 1.8" text-anchor="middle" :font-size="text * 1.5" font-weight="600" fill="currentColor">{{ p.name }} · {{ t(`racks.face_${p.face}`) }}</text>
+      <text :x="(p.left + p.right) / 2" :y="p.cap" text-anchor="middle" :font-size="text * 1.5" font-weight="600" fill="currentColor">{{ p.name }} · {{ t(`racks.face_${p.face}`) }}</text>
       <!-- 層架與 LackRack 照實際的樣子（與機櫃頁匯出同一份畫法；內容只有座標與顏色） -->
       <!-- eslint-disable-next-line vue/no-v-html -->
       <g v-if="p.open" :transform="`translate(${p.left} ${p.top}) scale(${p.open.sx} ${p.open.sy})`" data-testid="wiring-frame" v-html="p.open.under" />

@@ -25,7 +25,7 @@ export interface WiringPort extends PortLike { device_id: string; peer_port_id: 
 /** 圖上的一個孔。`key` 是型號上的名稱（背面的寫 rear:），擴充卡的孔寫 card:卡:第幾孔 */
 export interface Hole { id: string; device: string; key: string; name: string; group: string; x: number; y: number; w: number; h: number; port: WiringPort | null; /** 推定是這個埠，沒有人確認過 */ guess?: boolean }
 export interface Box { id: string; name: string; type: string; model: string | null; x: number; y: number; w: number; h: number; shapes: Path[]; transform: string; holes: Hole[]; /** 有設備圖 */ drawn: boolean; /** 看到的是設備的哪一面 */ plate?: Face; /** 擴充槽（PCIe、OCP、上行模組）與前面的 5.25 / 3.5 吋槽（`drive`）；`empty`：還沒裝東西 */ slots?: { key: string; x: number; y: number; w: number; h: number; empty: boolean; drive: boolean }[]; /** 直立在機櫃側邊：名稱直著寫在它上面，不列在機櫃左邊 */ side?: true; /** 機殼上主機板背板的開口；`empty`：還沒選主機板 */ board?: { key: string; x: number; y: number; w: number; h: number; empty: boolean } }
-export interface StagePanel extends Panel { rack: string; name: string; face: Face; x: number; y: number; w: number; h: number; rows: { u: number; label: string; y: number; h: number }[]; boxes: Box[]; /** 層架與 LackRack 的骨架（SVG 片段）；有外殼的機櫃沒有這個 */ open: { under: string; over: string; sx: number; sy: number } | null; shelf: boolean }
+export interface StagePanel extends Panel { rack: string; name: string; face: Face; x: number; y: number; w: number; h: number; rows: { u: number; label: string; y: number; h: number }[]; boxes: Box[]; /** 層架與 LackRack 的骨架（SVG 片段）；有外殼的機櫃沒有這個 */ open: { under: string; over: string; sx: number; sy: number } | null; shelf: boolean; /** 這一面標題的基準線 */ cap: number }
 
 export const U = 44.45, TAGS_W = 210, HEAD = 60, FRAME = 14;
 const PX = 250 / 482.6;                                                    // 後端給的繪製大小（px）換回 mm
@@ -41,7 +41,7 @@ export function namesOf(boxes: Pick<Box, "name" | "x" | "y" | "h" | "side">[], l
 /** 字大概多寬（13 級字）：中日文字是英文的兩倍 */
 const wide = (s: string) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e7f ? 13 : 7.4), 0);
 
-export interface Input { racks: RackDiagram[]; faces: Face[]; models: Map<string, PlateModel>; ports: WiringPort[]; style: PlateStyle; /** 哪些機櫃（機櫃;面）右邊要留標籤的位置 */ tags?: Set<string>; /** 每一座（機櫃;面）有幾條線 */ load?: Map<string, number>; /** 有幾條線從機櫃上面、下面繞過去：留位置 */ over?: number; under?: number; /** 有接線的埠與線的類型 */ wired?: Map<string, string | null>; /** 每一條線兩端的埠 */ links?: [string, string][]; /** 畫哪些孔；沒給就是網路孔 */ layers?: Layer[]; /** 每一座的列名（辦公桌的桌面、桌下）；沒給就是列號 */ rowNames?: Record<string, Record<number, string> | undefined> }
+export interface Input { racks: RackDiagram[]; faces: Face[]; models: Map<string, PlateModel>; ports: WiringPort[]; style: PlateStyle; /** 哪些機櫃（機櫃;面）右邊要留標籤的位置 */ tags?: Set<string>; /** 每一座（機櫃;面）有幾條線 */ load?: Map<string, number>; /** 有幾條線從機櫃上面、下面繞過去：留位置 */ over?: number; under?: number; /** 上下兩排：上排放幾座（不給＝全部一排）；`gap`＝兩排中間要走幾條線、`over2`＝下排從上面繞的 */ first?: number; gap?: number; over2?: number; /** 有接線的埠與線的類型 */ wired?: Map<string, string | null>; /** 每一條線兩端的埠 */ links?: [string, string][]; /** 畫哪些孔；沒給就是網路孔 */ layers?: Layer[]; /** 每一座的列名（辦公桌的桌面、桌下）；沒給就是列號 */ rowNames?: Record<string, Record<number, string> | undefined> }
 
 /** 一列一列的位置。層架與 LackRack 照匯出圖的骨架（層高、板厚、頂板都一樣），機櫃每 U 一樣高 */
 const rowsOf = (d: RackDiagram, top: number, open: ReturnType<typeof openFrameSvg>, names?: Record<number, string>) => {
@@ -181,22 +181,26 @@ export function buildStage(o: Input): { panels: StagePanel[]; w: number; h: numb
   const width = (d: RackDiagram) => (usesLevels(d.kind) ? (d.render_width_px ?? 250) / PX : PANEL_W);
   // 寬的（辦公桌、大層架）整張圖會縮得比較小，字跟著放大才看得清楚
   const k = (o.racks.length * o.faces.length > 1 ? 1.5 : 1) * Math.min(2, Math.max(1, ...o.racks.map((d) => width(d) / 700)));
-  const panels: StagePanel[] = [];
-  let x = 0;
+  const panels: StagePanel[] = [], first = o.first && o.first < o.racks.length ? o.first : o.racks.length, two = first < o.racks.length;
+  let x = 0, wide0 = 0;
   const opens = new Map(o.racks.flatMap((d) => (["front", "rear"] as const).map((f) => [`${d.rack_id};${f}`, openFrameSvg(d as unknown as ExportDiagram, f)] as const)));
-  const crown = (d: RackDiagram) => Math.max(0, ...onTop(d, "front", width(d), o.models).map((q) => q.h)), head = HEAD * Math.max(1, k / 1.5) + Math.max(0, ...o.racks.map(crown)) + (o.over ? 10 + o.over * VIA : 0);
-  const high = (d: RackDiagram) => rowsOf(d, 0, opens.get(`${d.rack_id};front`)!).reduce((a, r) => a + r.step, 0), tall = Math.max(0, ...o.racks.map(high));
+  const crown = (d: RackDiagram) => Math.max(0, ...onTop(d, "front", width(d), o.models).map((q) => q.h)), via = (n?: number) => (n ? 10 + n * VIA : 0), high = (d: RackDiagram) => rowsOf(d, 0, opens.get(`${d.rack_id};front`)!).reduce((a, r) => a + r.step, 0);
+  /** 一排：`from` 是這一排的上緣，機櫃底部對齊 */
+  const line = (racks: RackDiagram[], from: number, over?: number) => { const head = from + HEAD * Math.max(1, k / 1.5) + Math.max(0, ...racks.map(crown)) + via(over), tall = Math.max(0, ...racks.map(high)); return { from, foot: head + tall, end: head + tall + FRAME + 24 }; };
+  const upper = line(o.racks.slice(0, first), 0, o.over), lower = two ? line(o.racks.slice(first), upper.end + via(o.gap), o.over2) : null;
   const mine = new Map<string, WiringPort[]>();
   for (const p of o.ports) mine.set(p.device_id, [...(mine.get(p.device_id) ?? []), p]);
   const far = farKinds(o.racks, o.models, mine, o.links ?? []);
-  for (const d of o.racks) for (const face of o.faces) {
+  for (const [i, d] of o.racks.entries()) for (const face of o.faces) {
+    if (i === first && face === o.faces[0]) { wide0 = x; x = 0; }
+    const at0 = i < first ? upper : lower!;
     const shelf = usesLevels(d.kind), W = width(d), tops = onTop(d, face, W, o.models), open = opens.get(`${d.rack_id};${face}`) ?? null, post = open ? open.edge / PX : 0, real = open ? 0 : ((d as { render_side_px?: number }).render_side_px ?? 0) / PX;
     const strips = (d.side_devices ?? []).map((s) => ({ s, side: ((s.rack_face ?? "front") === face) === (s.side_mount === "left") ? "left" as const : "right" as const }));
     const cols = (side: "left" | "right") => Math.max(0, ...strips.filter((q) => q.side === side).map((q) => q.s.side_col + 1));
     const lanes = lanesFor(o.load?.get(`${d.rack_id};${face}`) ?? 0);
     const sideL = Math.max(real, cols("left") * STRIP + lanes + post), sideR = Math.max(real, cols("right") * STRIP + lanes + post), names = Math.max(40, ...namesOf([...tops.map((q) => ({ name: q.v.name, x: q.x, y: 9e3 - q.h / 2, h: 0 })), ...visible(d, face).map((v) => ({ name: v.name, x: 0, y: -(v.u_position + v.u_size / 2) * U, h: 0 }))], 13 * k * 1.25).map((n) => wide(n.text) * k)) + 18;
     x += names;
-    const top = head + tall - high(d), left = x + FRAME + sideL, rows = rowsOf(d, top, open, o.rowNames?.[d.rack_id]), bottom = rows.length ? rows[rows.length - 1].y + rows[rows.length - 1].step : top;
+    const top = at0.foot - high(d), left = x + FRAME + sideL, rows = rowsOf(d, top, open, o.rowNames?.[d.rack_id]), bottom = rows.length ? rows[rows.length - 1].y + rows[rows.length - 1].step : top;
     const boxes = visible(d, face).flatMap((v) => {
       const at = rows.filter((r) => r.u >= v.u_position && r.u < v.u_position + v.u_size);
       if (!at.length) return [];
@@ -217,12 +221,25 @@ export function buildStage(o: Input): { panels: StagePanel[]; w: number; h: numb
     panels.push({
       rack: d.rack_id, name: d.name, face, shelf, x, y: top - FRAME, w: 2 * FRAME + sideL + W + sideR, h: bottom - top + 2 * FRAME, rows, boxes,
       left, right: left + W, top, bottom, outL: left - cols("left") * STRIP - post - 2, outR: left + W + cols("right") * STRIP + post + 2, outT: top - FRAME - Math.max(0, ...tops.map((q) => q.h)), outB: bottom + FRAME,
-      open: open && { under: open.under, over: open.over, sx: 1 / PX, sy: tallOf(d) }, blockedL: cols("left") > 0, blockedR: cols("right") > 0, pxPerMm: 1, unit: U,
+      open: open && { under: open.under, over: open.over, sx: 1 / PX, sy: tallOf(d) }, blockedL: cols("left") > 0, blockedR: cols("right") > 0, pxPerMm: 1, unit: U, row: i < first ? 0 : 1, cap: at0.from + 13 * k * 1.8,
       tagR: x + 2 * FRAME + sideL + W + sideR + 14, tagH: 13 * k * 1.25,
     });
     x += 2 * FRAME + sideL + W + sideR + (o.tags?.has(`${d.rack_id};${face}`) ? TAGS_W * k : 24);
   }
-  return { panels, w: x, h: head + tall + FRAME + 24 + (o.under ? 10 + o.under * VIA : 0), text: 13 * k };
+  return { panels, w: Math.max(x, wide0), h: (lower ?? upper).end + via(o.under), text: 13 * k };
+}
+
+/**
+ * 排成一排時圖會縮得太小：上排放幾座，兩排一起看最大；一排就好的話回 null。
+ * `had`＝現在的排法：差不多大就不換，視窗拉一點點不會跳來跳去。
+ */
+export function foldAt(panels: StagePanel[], one: { w: number; h: number }, screen: { w: number; h: number }, had: number | null): number | null {
+  const racks = [...new Set(panels.map((p) => p.rack))], ends = racks.map((id) => Math.max(...panels.filter((p) => p.rack === id).map((p) => p.x + p.w))), tall = racks.map((id) => Math.max(...panels.filter((p) => p.rack === id).map((p) => p.h)));
+  if (racks.length < 2 || !(screen.w > 0) || !(screen.h > 0)) return null;
+  const most = Math.max(...tall), rest = one.h - most, size = (w: number, h: number) => Math.min(1.3, screen.w / w, screen.h / h);
+  const tries: [number | null, number][] = [[null, size(one.w, one.h)], ...racks.slice(1).map((_r, i): [number, number] => [i + 1, size(Math.max(ends[i], ends[ends.length - 1] - ends[i]) + 24, Math.max(...tall.slice(0, i + 1)) + Math.max(...tall.slice(i + 1)) + 2 * rest)])];
+  const score = ([n, v]: [number | null, number]) => v * (n === had ? 1.1 : 1) * (n === null ? 1.1 : 1);
+  return tries.reduce((a, b) => (score(b) > score(a) + 1e-9 ? b : a))[0];
 }
 
 /** 從這個孔往後數，連續幾個同類、還沒接線的孔（一次接一排）。照型號上的順序，遇到第一個接了線的就停 */
@@ -245,7 +262,7 @@ export function nextLabel(label: string, i: number, many: boolean): string | nul
 export const shortPort = (s: string) => s.replace(/\b(Gigabit|TenGigabit|TwentyFiveGig(?:abit)?|FortyGigabit|HundredGig(?:abit)?|Fast)(?:Ethernet|E)(?=[\d ])/g, (_m, k: string) => ({ G: "Gi", Te: "Te", Tw: "Twe", Fo: "Fo", H: "Hu", Fa: "Fa" })[/^(G|Te|Tw|Fo|H|Fa)/.exec(k)![0]]!);
 
 /** 線的顏色：登錄的顏色看得懂就用，不然照類型 */
-const NAMED: Record<string, string> = { 水: "#13a8a8", 青: "#13a8a8", 藍: "#2f7de1", 紅: "#d9363e", 綠: "#2f9e55", 黃: "#d9a400", 黑: "#4a4f57", 白: "#aeb6c0", 灰: "#8a929c", 橘: "#e8730c", 橙: "#e8730c", 紫: "#8a4fd3", 粉: "#dd5f9b",
+const NAMED: Record<string, string> = { 水: "#13a8a8", 青: "#13a8a8", 藍: "#2f7de1", 紅: "#d9363e", 綠: "#2f9e55", 黃: "#d9a400", 黑: "#4a4f57", 白: "#aeb6c0", 灰: "#8a929c", 橘: "#e8730c", 橙: "#e8730c", 紫: "#8a4fd3", 粉: "#dd5f9b", 赤: "#d9363e", 緑: "#2f9e55", 黄: "#d9a400", オレンジ: "#e8730c", ピンク: "#dd5f9b", グレー: "#8a929c", 桃: "#dd5f9b",
   blue: "#2f7de1", red: "#d9363e", green: "#2f9e55", yellow: "#d9a400", black: "#4a4f57", white: "#aeb6c0", gray: "#8a929c", grey: "#8a929c", orange: "#e8730c", purple: "#8a4fd3", pink: "#dd5f9b", aqua: "#13a8a8" };
 const TYPED: Record<string, string> = { cat5e: "#7a8794", cat6: "#2f7de1", cat6a: "#13a8a8", dac: "#4a4f57", "fiber-mm": "#13a8a8", "fiber-sm": "#d9a400" };
 /** 依 VLAN 上色：一個 VLAN 一個顏色（照編號排），trunk、沒有 VLAN 資料、兩端 VLAN 不同的各一個固定的顏色 */
@@ -266,6 +283,11 @@ export function vlanColors(cables: VlanEnds[]): (c: VlanEnds) => string {
 }
 /** 電力線一個來源一個顏色：A、B 兩路有沒有分開一眼看得出來；避開網路線常用的藍色，全部一起看時分得出來 */
 export const POWER_COLORS = ["#e8730c", "#c026a0", "#7a4a12", "#6d28d9", "#d9363e", "#0f766e", "#b08900", "#4a4f57"];
+/** 每個來源的顏色：網路線用掉的顏色先跳過，全部一起看時 PDU 的橘色才不會跟橘色的網路線混在一起；來源太多才用回來 */
+export function powerColors(n: number, used: Iterable<string>): string[] {
+  const busy = new Set(used), order = [...POWER_COLORS.filter((c) => !busy.has(c)), ...POWER_COLORS.filter((c) => busy.has(c))];
+  return Array.from({ length: n }, (_, i) => order[i % order.length]);
+}
 export function cableColor(color: string | null, type: string | null): string {
   const c = (color ?? "").trim().toLowerCase();
   if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(c)) return c;

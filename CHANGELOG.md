@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.47] - 2027-01-02
+
+### Added
+- **Power cords from the AI chat and MCP**
+  - For example "plug both power supplies of esx03 into pdu-a and pdu-b": it first lists which outlet each one goes to, and creates them only after you confirm.
+  - The system can pick free outlets, and takes the ones that fit first (C13 for a C14 supply).
+  - When every supply of a device is on one PDU or one circuit, the confirmation card says there is no redundancy.
+  - Looking up a device, the power of a rack or the wiring of a rack also lists the free outlets and the supplies that are not plugged in.
+
+### Security
+- **The program directory belongs to root**
+  - The source, the Python environment and the web UI in `/opt/jt-ipam` can now only be changed by root; the service account can only read them. Before, they belonged to the service account although the upgrade runs from there as root.
+  - Packages are downloaded and the web UI is built by a new account, `jtipam-build`, in `/var/lib/jt-ipam-build`. It owns nothing else, and nothing that comes from the internet runs as root any more.
+  - Existing sites are converted by the upgrade; there is nothing to do by hand. The first upgrade to this version still starts from the old directory, every later one is fully protected.
+  - Settings for a package mirror or a proxy (npm, pip, git) that were kept in the home of the service account are taken over.
+  - To use git in the program directory by hand: `sudo git -C /opt/jt-ipam …` instead of `sudo -u jtipam git …`.
+  - `doctor` checks that nobody else can change the program directory.
+  - This closes the remaining part of [GHSA-4qv4-2fvj-jq93](https://github.com/jasoncheng7115/jt-ipam/security/advisories/GHSA-4qv4-2fvj-jq93).
+
+### Changed
+- **Wiring diagram**
+  - Several racks that would become too small in one row are now laid out in two rows, all within the window; cables between the rows run through the gap.
+  - The message after connecting network cables has an "Undo" button, which also takes back a whole row connected at once.
+  - With "All" selected, the legend also lists the colors of the network cables, and the PDUs get colors that no network cable uses.
+  - When another device sits between two sockets, the cable takes the side of the rack instead of crossing over that device.
+  - Color names in Japanese (赤, 緑, 黄, オレンジ and others) are recognized.
+  - The diagram can be zoomed out to 10% (20% before), so no side is cut off when there are many racks.
+- **Installation and upgrade**
+  - The npm packages no longer stay in the program directory (about 300 MB less); the storage page shows the new folder as “Downloads and builds”.
+
+### Fixed
+- **Exported draw.io files**: dragging a device in draw.io drew a new line; it now moves the device and the cables follow (wiring diagram, rack diagram and device drawing).
+- **PDU drawings**: the outlets of 11 PDUs (APC AP7921B and others) were drawn on both the front and the rear; they are now drawn only on the side where they are, and so is the power inlet.
+
 ## [1.0.46] - 2027-01-02
 
 ### Added

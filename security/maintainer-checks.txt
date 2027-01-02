@@ -15,3 +15,8 @@
 1.0.46 ; New installation on Ubuntu 26.04, Ubuntu 24.04 and Rocky Linux 9, followed by the system check ; 在 Ubuntu 26.04、Ubuntu 24.04 與 Rocky Linux 9 全新安裝，並執行系統檢查 ; 2027-01-02 ; passed
 1.0.46 ; Upgrade from 1.0.45, 1.0.3, 0.6.15 and 0.4.32 on Debian 12 with data, before and after compared ; 在 Debian 12 從 1.0.45、1.0.3、0.6.15 與 0.4.32 帶資料升級，比對前後 ; 2027-01-02 ; passed (from 0.4.32 the upgrade has to be run twice)
 1.0.46 ; Installation without a PostgreSQL cluster, without IPv6 and with a broken locale ; 沒有 PostgreSQL 叢集、沒有 IPv6、語系設定損壞時的安裝 ; 2027-01-02 ; passed
+1.0.47 ; Full test run on a new, empty site (type check, lint, unit, backend, browser) ; 在全新的空白站台執行整套測試（型別、語法、單元、後端、瀏覽器） ; 2027-01-02 ; 7,099 backend, 2,138 web UI and 518 browser tests passed; 86 browser tests skipped (most need console servers or integrations that this site does not have)
+1.0.47 ; ZAP baseline scan of a running site, not signed in ; 對執行中的站台做 ZAP baseline 掃描（未登入） ; 2027-01-02 ; FAIL 0, WARN 0, PASS 56
+1.0.47 ; New installation on Ubuntu 26.04, Ubuntu 24.04 and Rocky Linux 9, followed by the system check ; 在 Ubuntu 26.04、Ubuntu 24.04 與 Rocky Linux 9 全新安裝，並執行系統檢查 ; 2027-01-02 ; passed
+1.0.47 ; Upgrade from 1.0.46, 1.0.3, 0.6.15 and 0.4.32 on Debian 12 with data, before and after compared ; 在 Debian 12 從 1.0.46、1.0.3、0.6.15 與 0.4.32 帶資料升級，比對前後 ; 2027-01-02 ; passed (from 0.4.32 the upgrade has to be run twice)
+1.0.47 ; Installation without a PostgreSQL cluster, without IPv6 and with a broken locale ; 沒有 PostgreSQL 叢集、沒有 IPv6、語系設定損壞時的安裝 ; 2027-01-02 ; passed

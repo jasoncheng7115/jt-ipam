@@ -157,6 +157,7 @@ def directories_usage() -> list[dict[str, Any]]:
         measure_dir("data", data, children=[
             ("uploads", ["uploads"]), ("geoip", ["geoip"]), ("package_cache", [".local", ".cache", ".npm"]),
         ]),
+        measure_dir("build", Path("/var/lib/jt-ipam-build")),
         measure_dir("logs", Path("/var/log/jt-ipam")),
     ]
 

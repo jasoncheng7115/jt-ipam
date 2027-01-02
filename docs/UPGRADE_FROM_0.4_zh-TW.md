@@ -60,17 +60,17 @@ build -> 重啟）拆開，讓你能跨過卡住的環節。
 `upgrade` 用 `git pull --ff-only`，舊 0.4 的 clone 若歷史和公開 repo 分岔就會中止。手動對齊：
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
-sudo -u jtipam git -C /opt/jt-ipam fetch origin
-sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main   # 客戶設定在 /etc/jt-ipam，不在 repo，安全
-sudo -u jtipam git -C /opt/jt-ipam log --oneline -1           # 確認已到最新 commit
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam config --global --add safe.directory /opt/jt-ipam
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main   # 客戶設定在 /etc/jt-ipam，不在 repo，安全
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam log --oneline -1           # 確認已到最新 commit
 ```
 
 若 `origin` 指向舊網址或 fetch 失敗，重設 remote：
 
 ```bash
-sudo -u jtipam git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
-sudo -u jtipam git -C /opt/jt-ipam fetch origin && sudo -u jtipam git -C /opt/jt-ipam reset --hard origin/main
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam remote set-url origin https://github.com/jasoncheng7115/jt-ipam.git
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam fetch origin && sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard origin/main
 ```
 
 ---
@@ -119,13 +119,6 @@ WebSocket 設定）：
 sudo /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull
 ```
 
-若想純手動 build：
-
-```bash
-cd /opt/jt-ipam/frontend && sudo npm run build
-sudo systemctl restart jt-ipam-backend
-```
-
 ---
 
 ## 步驟 6：驗證
@@ -152,7 +145,7 @@ curl -sk https://localhost/api/v1/health || curl -sk https://127.0.0.1:8443/api/
 
 ```bash
 # 程式碼回舊 commit
-sudo -u jtipam git -C /opt/jt-ipam reset --hard <舊commit>
+sudo -u "$(stat -c %U /opt/jt-ipam)" git -C /opt/jt-ipam reset --hard <舊commit>
 # 資料庫還原
 sudo -u postgres pg_restore --clean --no-owner -d jt_ipam /root/jt_ipam_YYYY-MM-DD_HHMM.dump
 # 重啟

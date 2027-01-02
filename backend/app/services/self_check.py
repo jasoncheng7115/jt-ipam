@@ -163,7 +163,7 @@ def _frontend_check() -> Check:
         if fev != backend_ver:
             return Check("frontend", "前端與後端版本不一致", "warn",
                          f"前端 {fev}、後端 {backend_ver}",
-                         "cd /opt/jt-ipam/frontend && npm run build（或重跑 upgrade）",
+                         "sudo bash /opt/jt-ipam/scripts/jt-ipam.sh upgrade --no-pull",
         title_key="doctor.c_frontend_mismatch", detail_key="doctor.c_frontend_mismatch_d", fix_key="doctor.f_rebuild_or_upgrade", params={"frontend": fev, "backend": backend_ver})
         return Check("frontend", "前端建置", "ok", f"與後端相同（{fev}）",
         title_key="doctor.c_frontend", detail_key="doctor.c_frontend_ok", params={"version": fev})
