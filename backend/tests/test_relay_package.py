@@ -147,9 +147,12 @@ def test_the_upgrade_adds_the_same_nginx_location_as_a_fresh_install(tmp_path, c
     start = shipped.index("    # jt-ipam-console-pages")
     site = tmp_path / "site"
     site.write_text(shipped[:start] + shipped[block.end() + 1:])
-    fn = re.search(r"^patch_nginx_console_pages\(\) \{\n.*?^\}\n", JT_IPAM.read_text(), re.S | re.M)
+    script = JT_IPAM.read_text()
+    fn = re.search(r"^patch_nginx_console_pages\(\) \{\n.*?^\}\n", script, re.S | re.M)
     assert fn
-    body = fn[0].replace("/etc/nginx/sites-available/jt-ipam", str(site))
+    helper = re.search(r"^nginx_free_name\(\) .*\n", script, re.M)
+    assert helper is not None
+    body = helper[0] + fn[0].replace("/etc/nginx/sites-available/jt-ipam", str(site))
     r = subprocess.run(["bash", "-c", "log() { :; }; warn() { echo \"$*\" >&2; }; nginx() { :; }; "  # noqa: S603, S607
                         "apply_nginx_config() { :; }\n" + body + "patch_nginx_console_pages; patch_nginx_console_pages"],
                        capture_output=True, text=True)

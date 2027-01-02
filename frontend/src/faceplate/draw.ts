@@ -460,10 +460,14 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
     else if (kind === "audio1") jack(mid, py + ph / 2, "#26292d");
     else if (kind === "audio2") ["#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 2, k));
     else if (kind === "spdif") { put(3, "#26292d", rect(mid - r * 1.15, py + ph / 2 - r * 1.15, r * 2.3, r * 2.3, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(mid - r * 0.45, py + ph / 2 - r * 0.45, r * 0.9, r * 0.9)); }
+    // IEEE 1394a 六針：一端是弧角的長孔，中間一片接點；RCA 同軸音源：橘色的圈
+    else if (kind === "fw") { put(2, METAL, rect(px, py, pw, ph, 0.8), METAL_EDGE); put(3, HOLE, `M${r1(px + 1.4 * f)} ${r1(py + 1.1 * f)}h${r1(pw - 4.6 * f)}l${r1(1.8 * f)} ${r1((ph - 2.2 * f) / 2)}l${r1(-1.8 * f)} ${r1((ph - 2.2 * f) / 2)}h${r1(4.6 * f - pw)}z`); put(4, "#8b9096", rect(px + 3 * f, py + ph * 0.4, pw - 8 * f, ph * 0.2)); }
+    else if (kind === "coax") { put(3, "#e0791f", disc(mid, py + ph / 2, r * 1.35), "#8a4a12", 0.4); put(4, METAL, disc(mid, py + ph / 2, r * 0.9), METAL_EDGE, 0.3); put(5, HOLE, disc(mid, py + ph / 2, r * 0.4)); }
     else if (kind === "lpt") { put(2, METAL, rect(px, py, pw, ph, 1.6), METAL_EDGE); put(3, "#a8527c", `M${r1(px + pw * 0.12)} ${r1(py + 1 * f)}h${r1(pw * 0.76)}l${r1(-1.6 * f)} ${r1(ph - 2 * f)}h${r1(3.2 * f - pw * 0.76)}z`, "#5d3148"); put(4, HOLE, [0, 1].flatMap((a) => Array.from({ length: 13 - a }, (_, i) => disc(px + pw * (0.17 + a * 0.027) + i * pw * 0.055, py + ph * (0.36 + a * 0.28), 0.55 * f))).join("")); put(3, "#8b9096", disc(px + pw * 0.06, py + ph / 2, 1.5 * f) + disc(px + pw * 0.94, py + ph / 2, 1.5 * f)); }
     else if (kind === "audio3") ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(mid, py + ph * (i + 0.5) / 3, k));
     else if (kind === "audio5") { ["#e39a3b", "#26292d"].forEach((k, i) => jack(px + pw * 0.25, py + ph * (i + 0.5) / 3, k)); put(3, "#26292d", rect(px + pw * 0.25 - r, py + ph * 5 / 6 - r, 2 * r, 2 * r, 0.8), "#5d6267", 0.4); put(4, "#8d2f2a", rect(px + pw * 0.25 - r * 0.4, py + ph * 5 / 6 - r * 0.4, r * 0.8, r * 0.8)); ["#4d8fd6", "#57b26a", "#e08bb0"].forEach((k, i) => jack(px + pw * 0.75, py + ph * (i + 0.5) / 3, k)); }
     else if (kind === "wifi") [0.22, 0.78].forEach((k) => { put(3, "#c9a24a", disc(mid, py + ph * k, 3.6 * f), "#8a6d2c", 0.5); put(4, "#e9d9a6", disc(mid, py + ph * k, 1.9 * f)); put(5, HOLE, disc(mid, py + ph * k, 0.7 * f)); });
+    else if (kind === "rjc") paint({ kind: "rj", n: 1, rows: 1, w: pw, h: ph, color: "#8fb9dc" }, px, py, pw, ph);              // 序列主控台：同一種孔，用淡藍色的框跟網路孔分開
     else one(kind, py, ph);
   };
   /** 主機板的背板，照實際大小放在開口中間。開口是直的（機箱立著）就整塊順時針轉 90 度：主機板在左、鍵盤滑鼠那一端在上 */
@@ -479,7 +483,7 @@ function drawBody(size: string, look: string, spec: string, side: "front" | "rea
       if (!isBoardSocket(p.k)) continue;
       no++;
       const q = made ?? { x: px, y: py, w: pw, h: ph };
-      cardSockets.push({ bay, no, kind: p.k as CardSocket["kind"], ...(up ? { x: r1(cx - (q.y + q.h - cy)), y: r1(cy + (q.x - cx)), w: q.h, h: q.w } : { x: q.x, y: q.y, w: q.w, h: q.h }) });
+      cardSockets.push({ bay, no, kind: (p.k === "rjc" ? "rj" : p.k) as CardSocket["kind"], ...(up ? { x: r1(cx - (q.y + q.h - cy)), y: r1(cy + (q.x - cx)), w: q.h, h: q.w } : { x: q.x, y: q.y, w: q.w, h: q.h }) });
     }
     lift = 0; spin = null;
   };

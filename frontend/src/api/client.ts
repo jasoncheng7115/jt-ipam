@@ -53,6 +53,7 @@ function localizeDetail(error: AxiosError): void {
     // 代碼決定流程（例如 PVE 回 tfa_required 要跳出驗證碼欄位），代碼攤掉就等於那個
     // 分支永遠不會成立 —— 所以另外掛一份在 detail_code 上。
     data.detail_code = detail.code;
+    data.detail_raw = detail;                 // 有些錯誤附上選項（例如好幾個符合的子網路）
     return;
   }
   // 欄位檢查失敗（422）：原因在 errors 清單，翻成「欄位：原因」（以前只顯示「Invalid request」）

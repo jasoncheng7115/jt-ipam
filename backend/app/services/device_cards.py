@@ -9,6 +9,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import uuid
 from collections import defaultdict
@@ -227,14 +229,16 @@ def connector(p: dict[str, Any]) -> str:
     m = str(p.get("media") or "").lower()
     if p.get("type") == "sas" or "sff-8644" in m:
         return "sas"
+    if m.startswith("de-"):
+        return "com"
     return "qsfp" if re.search(r"qsfp|osfp|cfp", m) else "sfp" if re.search(r"sfp|gfc|base-x", m) else "rj"
 
 
 # ───────────────────────── 選卡 ─────────────────────────
 
 def _card_key(key: str) -> tuple[str, int]:
-    """卡片代號 → 沒改過占幾槽的代號與它本來占幾槽。改過的代號後面帶 `|槽數`。"""
-    base = key.partition("|")[0]
+    """卡片代號 → 沒改過占幾槽的代號與它本來占幾槽。改過的代號後面帶 `|槽數`；`#` 後面是同一種卡的新版（見 `_store`）。"""
+    base = re.sub(r"#[0-9a-f]{8}$", "", key).partition("|")[0]
     return base, int(BUILTIN.get(base.removeprefix("builtin:"), {}).get("span") or 1)
 
 
@@ -288,13 +292,21 @@ async def _resolve(session: AsyncSession, src: dict[str, Any]) -> dict[str, Any]
 
 
 async def _store(session: AsyncSession, spec: dict[str, Any]) -> CardModel:
-    """把卡片規格寫進 card_models；同一種已經有就共用（兩個人同時裝也只會有一筆）。"""
+    """把卡片規格寫進 card_models；同一種已經有就共用（兩個人同時裝也只會有一筆）。
+
+    內建的清單與型號庫會更正：孔或排列跟之前存的不同時另外存一筆（代號後面加 `#` 與內容的雜湊），已經裝著的卡維持原樣。
+    共用舊的那一筆，新建的連接埠就會對到舊圖上的另一個孔。
+    """
     if spec.get("id"):
         c = await session.get(CardModel, spec["id"])
     else:
-        row = {k: v for k, v in spec.items() if k != "id"}
-        await session.execute(pg_insert(CardModel).values(id=uuid.uuid4(), **row).on_conflict_do_nothing(index_elements=["library_key"]))
-        c = await session.scalar(select(CardModel).where(CardModel.library_key == spec["library_key"]))
+        row, same = {k: v for k, v in spec.items() if k != "id"}, [spec["ports"], spec.get("panel")]
+        mark = hashlib.sha256(json.dumps(same, sort_keys=True).encode()).hexdigest()[:8]
+        for key in (spec["library_key"], f"{spec['library_key']}#{mark}"):
+            await session.execute(pg_insert(CardModel).values(id=uuid.uuid4(), **{**row, "library_key": key}).on_conflict_do_nothing(index_elements=["library_key"]))
+            c = await session.scalar(select(CardModel).where(CardModel.library_key == key))
+            if c is None or [c.ports, c.panel] == same:
+                break
     if c is None:
         raise ModelError("這張卡剛被別人刪除，請再試一次", code="card_model_not_found", status=404)
     return c
@@ -595,8 +607,8 @@ def _free(ports: list[DevicePort]) -> list[DevicePort]:
 
 
 def _mac_runs(ports: list[DevicePort], size: int) -> list[list[DevicePort]]:
-    """MAC 剛好連號、數量與卡片孔數相同的一組：多半是同一張卡，但只當建議。"""
-    nums = sorted(((int(re.sub(r"[^0-9a-f]", "", p.mac_address.lower()), 16), p) for p in ports if p.mac_address), key=lambda x: x[0])
+    """MAC 剛好連號、數量與卡片的網路孔數相同的一組：多半是同一張卡，但只當建議。"""
+    nums = sorted(((int(re.sub(r"[^0-9a-f]", "", p.mac_address.lower()), 16), p) for p in ports if p.mac_address and p.type != "console"), key=lambda x: x[0])
     runs: list[list[tuple[int, DevicePort]]] = []
     for n, p in nums:
         if runs and n == runs[-1][-1][0] + 1:
@@ -604,6 +616,11 @@ def _mac_runs(ports: list[DevicePort], size: int) -> list[list[DevicePort]]:
         else:
             runs.append([(n, p)])
     return [[p for _n, p in r] for r in runs if len(r) == size > 1][:5]
+
+
+def _nets(specs: list[dict[str, Any]]) -> int:
+    """卡片上的網路孔數：序列埠（COM、主控台）沒有 MAC，不可以算進去。"""
+    return sum((s.get("type") or "network") == "network" for s in specs)
 
 
 def _brief(p: DevicePort, cables: dict[uuid.UUID, list[dict[str, Any]]] | None = None) -> dict[str, Any]:
@@ -649,7 +666,7 @@ def _assign(plan: Plan, names: list[str], specs: list[dict[str, Any]], everyone:
         if pid is None:
             continue
         p = by_id.get(pid)
-        if p is None or p in out.values() or p.type in _NOT_SOCKET or (p.card_id is not None and p.card_id != mine):
+        if p is None or p in out.values() or p.type in _NOT_SOCKET or (p.card_id is not None and p.card_id != mine) or (specs[no - 1].get("type") == "console" and p.type == "network" and p.mac_address):
             raise ModelError("這個連接埠不能對應到這張卡", code="card_port_unavailable", name=p.name if p else str(pid))
         out[no] = p
     used = {p.id for p in out.values() if p} | {p.id for n, p in kept.items() if n not in chosen}
@@ -730,7 +747,7 @@ async def install(session: AsyncSession, dev: Device, bay_key: str, src: dict[st
     if dry_run:
         free = _free(everyone)
         cables = await _cables_of(session, [p.id for p in free])
-        plan.more = {"existing": [_brief(p, cables) for p in free], "mac_hints": [[_brief(p, cables) for p in g] for g in _mac_runs(free, len(names))]}
+        plan.more = {"existing": [_brief(p, cables) for p in free], "mac_hints": [[_brief(p, cables) for p in g] for g in _mac_runs(free, _nets(spec["ports"]))]}
         return plan
     card = DeviceCard(device_id=dev.id, bay_key=bay_key, card_model_id=(await _store(session, spec)).id, serial=serial, notes=notes)
     session.add(card)
@@ -813,7 +830,7 @@ async def remap(session: AsyncSession, dev: Device, card: DeviceCard, chosen: di
     if dry_run:
         free = _free(everyone)
         cables = await _cables_of(session, [p.id for p in free])
-        plan.more = {"existing": [_brief(p, cables) for p in free], "mac_hints": [[_brief(p, cables) for p in g] for g in _mac_runs(free, len(names))]}
+        plan.more = {"existing": [_brief(p, cables) for p in free], "mac_hints": [[_brief(p, cables) for p in g] for g in _mac_runs(free, _nets(cm.ports))]}
         return plan
     await _write_ports(session, dev, card, names, cm.ports, picks)
     return plan

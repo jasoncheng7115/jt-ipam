@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy import text
@@ -138,9 +139,17 @@ _SECTIONS = (
 )
 
 
+_TABLES = ("cables", "cable_terminations", "device_ports", "device_power_ports", "power_outlets")
+
+
 async def physical_check(session: AsyncSession) -> dict[str, Any]:
+    """升級前的清點是在舊版的資料庫上跑：還沒有那些資料表的版本（0066 以前），用到它們的類別就不列。"""
+    have = {t for t in _TABLES if (await session.execute(
+        text("SELECT to_regclass(:t) IS NOT NULL"), {"t": t})).scalar_one()}
     out: dict[str, Any] = {}
     for key, count_sql, items_sql in _SECTIONS:
+        if any(t not in have and re.search(rf"\b{t}\b", count_sql + items_sql) for t in _TABLES):
+            continue
         total = int((await session.execute(text(count_sql))).scalar_one())
         items = [dict(r) for r in (await session.execute(text(items_sql), {"lim": LIMIT})).mappings()] if total else []
         out[key] = {"total": total, "items": items}

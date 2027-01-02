@@ -11,7 +11,7 @@ import { NButton, NCard, NIcon, NProgress, NSpin, NTooltip, useMessage } from "n
 import { ChevronDownIcon, CopyIcon, DismissIcon, FailIcon, OkIcon, TasksIcon, WarnIcon, DeleteIcon } from "@/icons";
 import { restoreTracked, useTaskTracker, type TrackedTask } from "@/composables/useTaskTracker";
 import { taskKindLabel } from "@/utils/taskKind";
-import { taskResultText } from "@/utils/taskSummary";
+import { finishedWithErrors, taskResultText } from "@/utils/taskSummary";
 import { stageLabel, stepLine, stepState, taskPushSteps, type StepState } from "@/utils/certPushSteps";
 
 const props = defineProps<{ raised?: boolean }>();
@@ -36,7 +36,7 @@ onBeforeUnmount(() => { if (clock !== null) clearInterval(clock); });
 
 type StepView = { key: string; state: StepState; text: string; detail: string };
 type View = { id: string; state: "running" | "pending" | "succeeded" | "failed" | "lost"; label: string;
-  elapsed: string; progress: number; result: string;
+  elapsed: string; progress: number; result: string; /** 跑完了但有沒寫進去的 */ partial: boolean;
   /** 憑證推送：已完成的步驟與目前階段（使用者 2026-11-07：「推送憑證要顯示目前做到那個階段」） */
   steps: StepView[]; stage: string };
 
@@ -67,7 +67,7 @@ const views = computed<View[]>(() => tracked.value.map((x) => {
   });
   const running = state === "running" || state === "pending";
   return {
-    id: x.id, state, label, elapsed: elapsedText(x), progress: task?.progress ?? 0,
+    id: x.id, state, label, partial: !!task && finishedWithErrors(task), elapsed: elapsedText(x), progress: task?.progress ?? 0,
     result: x.lost ? t("tasks.tracker.lost") : task ? taskResultText(task, t) : "",
     steps, stage: running && push?.stage ? t("certpush.current_stage", { stage: stageLabel(push.stage, t, te) }) : "",
   };
@@ -111,6 +111,7 @@ async function copy(text: string): Promise<void> {
       <div v-for="v in views" :key="v.id" class="jt-tt-item" data-testid="task-tracker-item" :data-state="v.state">
         <div class="jt-tt-row">
           <n-spin v-if="v.state === 'running' || v.state === 'pending'" :size="14" />
+          <n-icon v-else-if="v.state === 'succeeded' && v.partial" :size="16" color="#f0a020"><WarnIcon /></n-icon>
           <n-icon v-else-if="v.state === 'succeeded'" :size="16" color="#18a058"><OkIcon /></n-icon>
           <n-icon v-else-if="v.state === 'lost'" :size="16" color="#f0a020"><WarnIcon /></n-icon>
           <n-icon v-else :size="16" color="#d03050"><FailIcon /></n-icon>

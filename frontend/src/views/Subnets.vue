@@ -94,7 +94,7 @@ function cidrSortNum(c: string): number {
 }
 
 const { isPinned: isSubnetPinned, toggle: toggleSubnetPin, ensureLoaded: ensurePinsLoaded } = usePinnedSubnets();
-function pinToggle(id: string) { void toggleSubnetPin(id); }
+function pinToggle(id: string) { toggleSubnetPin(id).catch(() => msg.error(t("common.pin_failed"))); }
 
 const allColumns: DataTableColumns<Subnet> = [
   { type: "selection" },
@@ -109,7 +109,7 @@ const allColumns: DataTableColumns<Subnet> = [
     title: () => t("cols.pinned"), key: "pinned", width: 64, align: "center",
     render: (r) => h(NTooltip, null, {
       trigger: () => h(NButton, {
-        size: "small", quaternary: true, type: isSubnetPinned(r.id) ? "warning" : "default",
+        size: "small", quaternary: true, type: isSubnetPinned(r.id) ? "warning" : "default", disabled: showArchived.value,
         onClick: (e: Event) => { e.stopPropagation(); pinToggle(r.id); },
       }, { icon: () => h(NIcon, { color: isSubnetPinned(r.id) ? "#f0a020" : undefined }, () => h(PinIcon)) }),
       default: () => t("common.pin"),

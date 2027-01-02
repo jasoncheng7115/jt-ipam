@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
-from app.models.device_model import DeviceLibraryEntry, DeviceModel
+from app.models.device_model import CardModel, DeviceLibraryEntry, DeviceModel
 from app.models.physical import Cable, DevicePort
 from app.services import board_panels as boards
 from app.services import device_library as lib
@@ -74,6 +74,13 @@ def test_a_bad_template_line_is_refused(line: str) -> None:
         boards.parse(line)
 
 
+def test_a_serial_console_on_an_rj45_socket_is_not_a_network_port() -> None:
+    p = boards.parse("a ; server ; A ; rjc:COM_1/usb2 rj1:LAN_1")["a"]["panel"]
+    assert [(x["name"], x["type"], x["media"]) for x in boards.ports_of(p)] == [("COM 1", "console", "rj-45"), ("LAN 1", "network", "1000base-t")]
+    with pytest.raises(ValueError, match="unknown part"):
+        boards.parse("a ; server ; A ; rjc1:COM_1")
+
+
 @pytest.mark.skipif(not (ROOT / "frontend/src/faceplate/board.ts").is_file(), reason="no frontend source")
 def test_the_part_sizes_match_the_ones_the_drawing_uses() -> None:
     src = (ROOT / "frontend/src/faceplate/board.ts").read_text("utf-8")
@@ -137,6 +144,43 @@ async def test_editing_the_board_keeps_ports_and_cables_by_name(client, auth_hea
     assert (now["LAN 2"].id, now["LAN 2"].card_port) == (ids["LAN 2"], 1)
     assert ids["LAN 1"] in {now["IPMI"].id, now["MGMT"].id}                    # 同一種孔，沿用同一個埠
     assert await db_session.get(Cable, wid)
+
+
+@pytest.mark.anyio
+async def test_a_corrected_template_does_not_reuse_the_old_picture(client, auth_headers, db_session) -> None:
+    """範本更正過（多了一孔）：已經裝著的維持原樣，新裝的用新的排列，埠與圖上的孔才對得起來。"""
+    key = "mb-s-2x1g-com"
+    a, b, c = [await _dev(db_session, *CHASSIS, name=n) for n in ("old-a", "old-b", "old-c")]
+    ids = [x.id for x in (a, b, c)]
+    await _install(client, auth_headers, a, "mb1", {"builtin": key})
+    old = (await db_session.execute(select(CardModel).where(CardModel.library_key == f"builtin:{key}"))).scalar_one()
+    old.panel, old.ports = old.panel[1:], old.ports[1:]                       # 當時的範本還沒有 COM 1
+    await db_session.commit()
+    for d in ids[1:]:
+        r = await client.post(f"{API}/{d}/cards", headers=auth_headers, json={"bay_key": "mb1", "card": {"builtin": key}})
+        assert r.status_code == 201, r.text
+    seen = []
+    for d in ids:
+        card = next(x for x in (await client.get(f"{API}/{d}/cards", headers=auth_headers)).json()["bays"] if x["key"] == "mb1")["card"]
+        names = [p["n"] for p in card["card"]["panel"] if "n" in p]
+        ports = {p.card_port: p.name for p in (await db_session.execute(select(DevicePort).where(DevicePort.device_id == d))).scalars()}
+        seen.append((card["card"]["id"], names))
+        if d != ids[0]:
+            assert [ports[i] for i in range(1, len(names) + 1)] == names
+    assert seen[0][1] == ["IPMI", "LAN 1", "LAN 2"]
+    assert seen[1][1] == ["COM 1", "IPMI", "LAN 1", "LAN 2"]
+    assert seen[1][0] == seen[2][0] != seen[0][0]                             # 新的那一種也只存一筆
+
+
+@pytest.mark.anyio
+async def test_swapping_the_console_socket_is_told(client, auth_headers, db_session) -> None:
+    d = await _dev(db_session, *CHASSIS)
+    await _install(client, auth_headers, d, "mb1", {"custom": {"name": "Old", "panel": [{"k": "com", "x": 10, "y": 28, "n": "COM 1", "m": "de-9"}, _rj("LAN 1", 50)]}})
+    port = (await db_session.execute(select(DevicePort).where(DevicePort.device_id == d.id, DevicePort.name == "COM 1"))).scalar_one()
+    await _cable(db_session, port)
+    cid = next(b for b in (await client.get(f"{API}/{d.id}/cards", headers=auth_headers)).json()["bays"] if b["key"] == "mb1")["card"]["id"]
+    body = {"card": {"custom": {"name": "New", "panel": [{"k": "rjc", "x": 10, "y": 28, "n": "COM 1", "m": "rj-45"}, _rj("LAN 1", 50)]}}, "dry_run": True}
+    assert (await client.post(f"{API}/{d.id}/cards/{cid}/replace", headers=auth_headers, json=body)).json()["connector_changed"] == ["COM 1"]
 
 
 @pytest.mark.anyio

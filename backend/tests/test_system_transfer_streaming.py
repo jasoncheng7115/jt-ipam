@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import json
 import secrets as _rng
+import types
 import uuid
 
 import pytest
@@ -220,3 +221,83 @@ async def test_analyze_and_dry_run_endpoints_stream_the_upload(client, auth_head
                             files=files, data={"passphrase": "nope"})
     assert bad.status_code == 400
     assert bad.json()["detail"]["code"] == "xfer_bad_passphrase"
+
+
+async def test_a_staged_file_is_imported_only_once(client, auth_headers, db_session, monkeypatch) -> None:
+    """回應途中斷線再按一次、或同時按兩次：第二個請求拿不到檔案。匯入整批還原了才可以再試。"""
+    from app.api.v1.endpoints import system_transfer as ep
+    from app.services import background_tasks as bt
+    from app.services.system_transfer import exporter, importer
+    await _seed(db_session)
+    raw, _counts = await exporter.export_compressed(db_session, ["core"])
+    buf = io.BytesIO()
+    crypto.write_sealed(buf, raw, PW, metadata={"app_version": "9.9.9", "scope": ["core"]}, rng=_rng)
+    r = await client.post("/api/v1/system/transfer/import/analyze", headers=auth_headers, files={"file": ("e.json", buf.getvalue(), "application/json")}, data={"passphrase": PW})
+    body, runners = {"token": r.json()["token"], "passphrase": PW, "mode": "merge", "dry_run": False}, []
+
+    async def _spawn(**kw):
+        runners.append(kw["runner"])
+        return types.SimpleNamespace(id=uuid.uuid4(), status="pending")
+    monkeypatch.setattr(bt, "spawn_task", _spawn)
+    go = lambda: client.post("/api/v1/system/transfer/import/apply", headers=auth_headers, json=body)  # noqa: E731
+    assert (await go()).status_code == 200
+    again = await go()
+    assert again.status_code == 410 and again.json()["detail"]["code"] == "xfer_staging_expired" and len(runners) == 1
+
+    async def _fail(*_a, **_k):
+        raise RuntimeError("rolled back")
+    real = importer.import_file
+    monkeypatch.setattr(importer, "import_file", _fail)
+    with pytest.raises(RuntimeError):
+        await runners[0](db_session, None)
+    monkeypatch.setattr(importer, "import_file", real)
+    assert (await go()).status_code == 200                       # 什麼都沒寫：同一份可以再試
+    assert (await runners[1](db_session, None))["tables"]["customers"]["updated"] == 1
+    assert (await go()).status_code == 410 and not list(ep._spool_dir().glob(body["token"].removesuffix(".json") + "*"))
+
+
+@pytest.mark.anyio
+async def test_an_import_that_may_have_been_written_is_not_offered_again(client, auth_headers, db_session, monkeypatch) -> None:
+    """commit 途中斷線＝可能已經寫進去；寫完之後稽核失敗＝已經寫進去。兩種都不可以放回去讓人再匯入一次。"""
+    from sqlalchemy.exc import OperationalError
+
+    from app.api.v1.endpoints import system_transfer as ep
+    from app.services import background_tasks as bt
+    from app.services.system_transfer import exporter, importer
+    await _seed(db_session)
+    raw, _counts = await exporter.export_compressed(db_session, ["core"])
+    buf = io.BytesIO()
+    crypto.write_sealed(buf, raw, PW, metadata={"app_version": "9.9.9", "scope": ["core"]}, rng=_rng)
+    runners: list = []
+
+    async def _spawn(**kw):
+        runners.append(kw["runner"])
+        return types.SimpleNamespace(id=uuid.uuid4(), status="pending")
+    monkeypatch.setattr(bt, "spawn_task", _spawn)
+
+    async def go() -> tuple[int, str]:
+        r = await client.post("/api/v1/system/transfer/import/analyze", headers=auth_headers, files={"file": ("e.json", buf.getvalue(), "application/json")}, data={"passphrase": PW})
+        token = r.json()["token"]
+        r = await client.post("/api/v1/system/transfer/import/apply", headers=auth_headers, json={"token": token, "passphrase": PW, "mode": "merge", "dry_run": False})
+        return r.status_code, token.removesuffix(".json")
+
+    status, token = await go()
+    assert status == 200
+    real = db_session.commit
+
+    async def lost():
+        raise OperationalError("COMMIT", {}, ConnectionResetError("gone"))
+    monkeypatch.setattr(db_session, "commit", lost)
+    with pytest.raises(importer.CommitUnknownError):
+        await runners[0](db_session, None)
+    monkeypatch.setattr(db_session, "commit", real)
+    await db_session.rollback()
+    assert not (ep._spool_dir() / f"{token}.json").exists()
+
+    async def no_audit(*_a, **_k):
+        raise RuntimeError("audit failed")
+    status, token = await go()
+    monkeypatch.setattr(ep, "append_audit", no_audit)
+    report = await runners[1](db_session, None)
+    assert report["audit_missing"] is True and report["tables"]["customers"]["updated"] == 1
+    assert not list(ep._spool_dir().glob(f"{token}*"))

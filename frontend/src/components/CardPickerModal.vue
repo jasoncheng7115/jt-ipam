@@ -196,7 +196,7 @@ async function apply() {
               <n-alert v-if="tight" type="info">{{ t("cards.crowded") }}</n-alert>
               <template v-if="!replacing && plan.ports.length">
                 <span class="cp-label">{{ t("cards.map_title") }}</span>
-                <CardPortMap :rows="plan.ports.map((p) => ({ no: p.no, default_name: p.default_name ?? p.name, media: p.media }))" :value="map" :existing="plan.existing ?? []" :hints="plan.mac_hints" :disabled="saving" @update:value="onMap" />
+                <CardPortMap :rows="plan.ports.map((p) => ({ no: p.no, default_name: p.default_name ?? p.name, media: p.media, type: p.type }))" :value="map" :existing="plan.existing ?? []" :hints="plan.mac_hints" :disabled="saving" @update:value="onMap" />
               </template>
               <span v-if="!drive" class="cp-label">{{ t("cards.effects") }}</span>
               <CardPlanEffects v-if="!drive || plan.released.length" v-model:delete-cables="deleteCables" :plan="plan" :busy="planning || saving" />

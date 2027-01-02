@@ -112,9 +112,56 @@ def _anomaly_keys(section: dict[str, Any]) -> set[str]:
     return keys
 
 
+# 改到上面這些表既有資料的遷移（新增欄位後只填新欄位的不算）。從較舊的版本升級時會經過它們，
+# 沒有寫在這裡的話，刻意的轉換會被當成資料遺失，升級就停在維護狀態（v0.6.35 以前升級，2027-01-02）。
+# 新的遷移動到這些表時 tests/test_upgrade_verify.py 會擋下來，要在 _expected 寫出轉換後該是什麼。
+CONVERSIONS = {124, 143, 144, 209, 220}
+_TURNOVER_IDENTITY = ("os_family", "os_guess", "device_kind", "device_model", "device_identified_at")
+_TURNOVER_OCS = ("os_ocs", "ocs_id", "ocs_tag", "ocs_agent", "ocs_notes", "ocs_hw", "last_seen_ocs")
+
+
+def _rev_no(rev: str | None) -> int | None:
+    return int(rev[:4]) if rev and rev[:4].isdigit() else None
+
+
+def _expected(table: str, row: dict[str, Any], after: dict[str, Any], ran: set[int]) -> dict[str, Any]:
+    """基準的一列經過這次跑的遷移之後應該是什麼。能算出來的照算（換算錯了一樣要抓到）；
+    要看其他資料才知道清不清的，只接受「清成空的」，而且要有遷移留下的依據。"""
+    row = dict(row)
+    if table == "devices":
+        if 143 in ran and "rack_side" in row:           # 半寬：rack_side → 12 格的起點與寬度
+            side = row.pop("rack_side")
+            row["rack_slot"], row["rack_slot_span"] = (6 if side == "right" else 0), (6 if side in ("left", "right") else 12)
+        if 144 in ran:                                  # 12 格 → 60 格
+            for f in ("rack_slot", "rack_slot_span"):
+                if row.get(f) is not None:
+                    row[f] *= 5
+    elif table == "ip_addresses":
+        def cleared(f: str) -> None:
+            if f in row and after.get(f) is None:
+                row[f] = None
+        if 124 in ran and row.get("last_seen_librenms") is not None and after.get("last_seen_arp") == row["last_seen_librenms"]:
+            cleared("last_seen_librenms")               # 其實是 ARP 看到的：搬到 last_seen_arp
+        if 209 in ran and after.get("device_since") is not None:
+            # 位址換給另一台設備之前的資料（條件同 0209）；換手之後才辨識、才盤點到的不可以清掉
+            since, seen = after["device_since"], row.get("device_identified_at")
+            if seen is None or seen < since:
+                for f in _TURNOVER_IDENTITY:
+                    cleared(f)
+            if row.get("last_seen_ocs") is not None and row["last_seen_ocs"] < since:
+                for f in _TURNOVER_OCS:
+                    cleared(f)
+        if 220 in ran and row.get("mac_source") == "manual":
+            cleared("mac_source")                       # 沒有人輸入過的「手動」
+    return row
+
+
 def compare(before: dict[str, Any], after: dict[str, Any], *, allow: set[str] | None = None) -> dict[str, Any]:
     """逐筆比對。allow：這次升級刻意改動、已另行驗證的「表.欄」（例如遷移明確轉換的欄位），不列為差異。"""
     allow = allow or set()
+    frm, to = _rev_no(before.get("alembic")), _rev_no(after.get("alembic"))
+    ran_from_before_ports = frm is not None and frm < 66
+    ran = {n for n in CONVERSIONS if frm is not None and to is not None and frm < n <= to}
     report: dict[str, Any] = {"before_alembic": before.get("alembic"), "after_alembic": after.get("alembic"),
                               "tables": {}, "files": {}, "new_anomalies": {}, "ok": True}
     for name, b in before["tables"].items():
@@ -126,18 +173,20 @@ def compare(before: dict[str, Any], after: dict[str, Any], *, allow: set[str] | 
             report["ok"] = False
             continue
         idx = {f: i for i, f in enumerate(a["fields"])}
-        t["missing_fields"] = [f for f in b["fields"] if f not in idx and f"{name}.{f}" not in allow]
+        wanted = _expected(name, dict.fromkeys(b["fields"]), {}, ran)
+        t["missing_fields"] = [f for f in wanted if f not in idx and f"{name}.{f}" not in allow]
         for oid, vals in b["rows"].items():
             av = a["rows"].get(oid)
             if av is None:
                 t["missing"].append(oid)
                 continue
             diffs = []
-            for f, bv in zip(b["fields"], vals, strict=True):
+            old = dict(zip(b["fields"], vals, strict=True))
+            for f, bv in _expected(name, old, dict(zip(a["fields"], av, strict=True)), ran).items():
                 if f"{name}.{f}" in allow or f not in idx:
                     continue
                 if av[idx[f]] != bv:
-                    diffs.append({"field": f, "before": bv, "after": av[idx[f]]})
+                    diffs.append({"field": f, "before": old.get(f), "after": av[idx[f]]} | ({"expected": bv} if old.get(f) != bv else {}))
             if diffs:
                 t["changed"].append({"id": oid, "diffs": diffs})
             else:
@@ -151,6 +200,8 @@ def compare(before: dict[str, Any], after: dict[str, Any], *, allow: set[str] | 
     if changed_files:
         report["ok"] = False
     for k, keys in after.get("anomalies", {}).items():
+        if k not in before.get("anomalies", {}) and ran_from_before_ports:
+            continue                                    # 舊版還沒有這些資料表，升級前沒辦法查，不能算是升級造成的
         new = sorted(set(keys) - set(before.get("anomalies", {}).get(k, [])))
         if new:
             report["new_anomalies"][k] = new

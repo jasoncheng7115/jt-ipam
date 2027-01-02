@@ -5,7 +5,7 @@ import { loadLibrary } from "@/faceplate/__tests__/library";
 import { locate } from "@/faceplate/locate";
 import { powerOf } from "@/faceplate";
 import { matchPower } from "../match";
-import { buildStage, cableColor, namesOf, nextLabel, powerSide, runFrom, shortPort, standIns, U, type WiringPort } from "../stage";
+import { buildStage, cableColor, cableVlan, vlanColors, namesOf, nextLabel, powerSide, runFrom, shortPort, standIns, U, type WiringPort } from "../stage";
 
 const LIB = loadLibrary(), m = (n: string) => LIB.find((x) => `${x.manufacturer} ${x.model}` === n)!;
 const SW = m("Cisco Catalyst 9300-48P"), SRV = m("Dell PowerEdge R660");
@@ -123,6 +123,17 @@ describe("names and colours", () => {
   it("reads the recorded colour, or falls back to the cable type", () => {
     expect([cableColor("深藍", null), cableColor("Red", "cat6"), cableColor("#ABCDEF", null), cableColor(null, "fiber-sm"), cableColor("url(x)", "?")]).toEqual(["#2f7de1", "#d9363e", "#abcdef", "#d9a400", "#2f7de1"]);
   });
+  it("colours by VLAN: one colour per VLAN, a fixed one for trunks and for cables nobody reports", () => {
+    const acc = (id: number | null) => ({ vlan: { mode: "access" as const, id } }), trunk = { vlan: { mode: "trunk" as const, id: 1 } }, none = { vlan: null };
+    expect([cableVlan({ a: acc(20), b: none }), cableVlan({ a: acc(20), b: trunk }), cableVlan({ a: acc(30), b: acc(20) }), cableVlan({ a: acc(20), b: acc(20) }), cableVlan({ a: none, b: null }), cableVlan({ a: acc(null), b: null })]).toEqual([[20], "trunk", [20, 30], [20], null, null]);
+    const cs = [{ a: acc(20), b: none }, { a: acc(10), b: null }, { a: trunk, b: none }, { a: none, b: none }, { a: none, b: acc(20) }], col = cs.map(vlanColors(cs));
+    expect(new Set(col).size).toBe(4); expect(col[4]).toBe(col[0]);
+    // 兩端 VLAN 不同的線自己一個顏色，不混進其中一個；VLAN 很多時也還分得出來
+    const odd = [{ a: acc(10), b: acc(30) }, { a: acc(10), b: acc(10) }, { a: acc(30), b: null }], paint = vlanColors(odd);
+    expect(new Set(odd.map(paint)).size).toBe(3);
+    const many = Array.from({ length: 30 }, (_, i) => ({ a: acc(i + 1), b: null }));
+    expect(new Set(many.map(vlanColors(many))).size).toBe(30);
+  });
   it("tells which expansion slots are still empty, inside the picture of the device", () => {
     const bays = [{ key: "od1", name: "External 5.25\" Bay 1", kind: "od" as const }, ...Array.from({ length: 7 }, (_, i) => ({ key: `pcie${i + 1}`, name: `PCIe Slot ${i + 1}`, kind: "pcie" as const })), { key: "mb1", name: "Motherboard 1", kind: "mb" as const }];
     const C = { manufacturer: "SilverStone", model: "RM42-502", u_height: 4, components: { ports: [], power: [], outlets: [], bays } }, see = (cards: object[]) => buildStage({ racks: [rack([dev("c", 1, "c", { type: "server", u_size: 4, cards })])], faces: ["front", "rear"], models: new Map([["c", C]]), ports: [], style: "line" }).panels.map((p) => p.boxes[0]);
@@ -141,6 +152,12 @@ describe("a server built from parts, cabled to a switch", () => {
   const r = rack([dev("sw", 1, "ib", { rack_face: "front" }), dev("c", 5, "c", { type: "server", u_size: 4, cards })]), blank = (id: string, name: string, card_id: string, card_port: number) => port(id, "c", name, { card_id, card_port, blank: true });
   const ports = [blank("h1", "LAN 1", "b", 1), blank("h2", "LAN 2", "b", 2), blank("q1", "PCIe2-1", "q", 1), blank("q2", "PCIe2-2", "q", 2), port("n0", "c", "nic0", { mac: "00:aa:bb:00:10:01" }), port("n1", "c", "nic1", { mac: "00:aa:bb:00:10:02" }), port("n2", "c", "nic2", { mac: "00:cc:05:00:20:07" }), port("n3", "c", "nic3", { mac: "00:cc:05:00:20:08" }), port("br", "c", "vmbr1", { type: "bridge", mac: "00:cc:05:00:20:08" }),
     ...["Eth1/1/1", "Eth1/1/2", "Eth1/1/3", "Eth1/1/4", "Eth1/3", "Eth1/4"].map((n) => port(n, "sw", n))];
+  it("never takes a serial console with an RJ45 shape for a network socket", () => {
+    const board = { id: "b", bay_key: "mb1", height: null, ports: [{ type: "console", media: "rj-45" }, ...cards[0].ports], panel: [{ k: "rjc", x: 2, y: 20, n: 1 }, { k: "rj", x: 20, y: 20, n: 2 }, { k: "rj", x: 40, y: 20, n: 3 }] };
+    const own = [blank("h0", "COM 1", "b", 1), blank("h1", "LAN 1", "b", 2), blank("h2", "LAN 2", "b", 3), port("n0", "c", "nic0", { mac: "00:aa:bb:00:10:01" }), port("n1", "c", "nic1", { mac: "00:aa:bb:00:10:02" })];
+    const { panels } = buildStage({ racks: [rack([dev("c", 5, "c", { type: "server", u_size: 4, cards: [board] })])], faces: ["rear"], models: new Map([["c", C as never]]), ports: own, style: "line" });
+    expect(panels[0].boxes[0].holes.map((h) => [h.name, h.port!.name])).toEqual([["COM 1", "COM 1"], ["LAN 1", "nic0"], ["LAN 2", "nic1"]]);
+  });
   it("finds the sockets by the connector at the other end of the cable", () => {
     const links: [string, string][] = [["Eth1/3", "n2"], ["Eth1/4", "br"]], wired = new Map<string, string | null>(links.flat().map((id) => [id, null]));
     const { panels } = buildStage({ racks: [r], faces: ["front", "rear"], models: new Map([["c", C as never], ["ib", IB]]), ports, style: "line", wired, links }), holes = panels.flatMap((p) => p.boxes.flatMap((b) => b.holes.filter((h) => h.port && !h.port.blank).map((h) => [p.face, h.name, h.port!.name, !!h.guess])));

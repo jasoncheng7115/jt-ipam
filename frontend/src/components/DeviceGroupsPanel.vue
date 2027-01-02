@@ -23,6 +23,7 @@ import { cmpNatural } from "@/utils/sort";
 import {
   CancelIcon, DeleteIcon, EditIcon, GroupIcon, InfoIcon, PlusIcon, RefreshIcon, SaveIcon,
 } from "@/icons";
+import { typeAhead } from "@/utils/lastOnly";
 
 const { t } = useI18n();
 const msg = useMessage();
@@ -133,39 +134,37 @@ const ipOptions = computed(() => {
           ...ipHits.value.map((x) => ({ label: x.ip, value: x.id }))];
 });
 
-let devTimer: ReturnType<typeof setTimeout> | null = null;
-function searchDevices(q: string) {
-  if (devTimer) clearTimeout(devTimer);
-  devTimer = setTimeout(async () => {
-    devSearching.value = true;
-    try {
-      const r = await listDevices({ q, pageSize: 50 });
-      deviceHits.value = r.items.map((d) => ({ id: d.id, name: d.name }));
-      for (const d of r.items) deviceNames.value[d.id] = d.name;
-    } catch { /* 搜尋失敗就維持原本的選項 */ } finally { devSearching.value = false; }
-  }, 250);
-}
-let ipTimer: ReturnType<typeof setTimeout> | null = null;
+const devFinder = typeAhead(async (q, mine) => {
+  devSearching.value = true;
+  try {
+    const r = await listDevices({ q, pageSize: 50 });
+    if (!mine()) return;
+    deviceHits.value = r.items.map((d) => ({ id: d.id, name: d.name }));
+    for (const d of r.items) deviceNames.value[d.id] = d.name;
+  } catch { /* 搜尋失敗就維持原本的選項 */ } finally { if (mine()) devSearching.value = false; }
+});
+const ipFinder = typeAhead(async (q, mine) => {
+  ipSearching.value = true;
+  try {
+    const r = await listAddresses({ q, pageSize: 50 });
+    if (!mine()) return;
+    ipHits.value = r.items.map((x) => ({ id: x.id, ip: String(x.ip).split("/")[0] }));
+    for (const x of ipHits.value) ipNames.value[x.id] = x.ip;
+  } catch { /* 同上 */ } finally { if (mine()) ipSearching.value = false; }
+});
 function searchIps(q: string) {
-  if (ipTimer) clearTimeout(ipTimer);
-  if (!q.trim()) { ipHits.value = []; return; }
-  ipTimer = setTimeout(async () => {
-    ipSearching.value = true;
-    try {
-      const r = await listAddresses({ q, pageSize: 50 });
-      ipHits.value = r.items.map((x) => ({ id: x.id, ip: String(x.ip).split("/")[0] }));
-      for (const x of ipHits.value) ipNames.value[x.id] = x.ip;
-    } catch { /* 同上 */ } finally { ipSearching.value = false; }
-  }, 250);
+  if (q.trim()) { ipFinder.type(q); return; }
+  ipFinder.cancel(); ipHits.value = []; ipSearching.value = false;
 }
+/** 每次打開對話框都重新開始：上一次打的字不會再帶進來 */
+function freshPickers() { void devFinder.now(); searchIps(""); }
 
 function openCreate() {
   editing.value = null;
   form.value = { name: "", kind: "stack", description: "", members: [
     { device_id: null, role: "master", order: 1 }, { device_id: null, role: "member", order: 2 }],
     representative_id: null, shared_ip_ids: [] };
-  searchDevices("");
-  ipHits.value = [];
+  freshPickers();
   show.value = true;
 }
 function openEdit(g: DeviceGroup) {
@@ -176,8 +175,7 @@ function openEdit(g: DeviceGroup) {
     members: [...g.members].sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
       .map((m) => ({ device_id: m.device_id, role: m.role ?? (ROLES_BY_KIND[g.kind]?.[0] ?? "member"), order: m.order })),
     representative_id: g.representative_id, shared_ip_ids: g.shared_ips.map((x) => x.id) };
-  searchDevices("");
-  ipHits.value = [];
+  freshPickers();
   show.value = true;
 }
 function addMember() {
@@ -301,7 +299,7 @@ onMounted(async () => {
             <div v-for="(m, i) in form.members" :key="i" class="dg-row" data-testid="dg-member-row">
               <n-select v-model:value="m.device_id" :options="deviceOptionsFor(i)" filterable remote clearable
                         :loading="devSearching" :placeholder="t('device_groups.pick_device')"
-                        @search="searchDevices" @update:value="(v: string | null) => v && searchDevices('')">
+                        @search="devFinder.type" @update:value="(v: string | null) => v && devFinder.type('')">
                 <template #empty><span class="dg-empty">{{ t("device_groups.no_device_hint") }}</span></template>
               </n-select>
               <n-select v-model:value="m.role" :options="roleOptions" style="width: 120px" />

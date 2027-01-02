@@ -96,25 +96,28 @@ async function run(dry_run: boolean, ports = picks()): Promise<CardPlan> {
     ? replaceCard(props.deviceId, installed.value.id, { card: source.value!, serial: installed.value.serial, notes: installed.value.notes, delete_cables: deleteCables.value, dry_run })
     : installCard(props.deviceId, { card: source.value!, bay_key: props.bay!.key, ports, dry_run });
 }
+/** 零件改過、新的建議還沒回來：舊的對應不能再點，第幾孔已經不一樣了 */
+const stale = ref(false);
 /** `keepMap`：使用者改了對應，照他的；改了零件之後第幾孔就不一樣了，重新建議 */
 async function preview(keepMap = false) {
   if (!source.value || !props.bay || !complete.value) { plan.value = null; planning.value = false; return; }
   const mine = ++seq;
-  planning.value = true; planError.value = "";
+  planning.value = true; planError.value = ""; if (!keepMap) stale.value = true;
   try {
     const r = await run(true, keepMap ? picks() : []);
     if (mine !== seq) return;
     plan.value = r;
     if (!keepMap) map.value = Object.fromEntries(r.ports.map((p) => [p.no, p.port_id]));
+    stale.value = false;
   } catch (e) { if (mine === seq) { planError.value = apiErrMsg(e); if (!keepMap) plan.value = null; } }
   finally { if (mine === seq) planning.value = false; }
 }
 /** 拖拉與打字停下來才問伺服器；在那之前先不給套用 */
-function later() { seq++; planning.value = true; if (timer) clearTimeout(timer); timer = setTimeout(() => void preview(), 350); }
+function later() { seq++; planning.value = stale.value = true; if (timer) clearTimeout(timer); timer = setTimeout(() => void preview(), 350); }
 function onParts(v: BoardPart[]) { parts.value = v; later(); }
 function onName(v: string) { name.value = v; later(); }
 function onMap(v: Record<number, string | null>) { map.value = v; void preview(true); }
-watch(deleteCables, () => { if (props.show && source.value) void preview(true); });
+watch(deleteCables, () => { if (props.show && source.value) void preview(!stale.value); });
 
 async function apply() {
   if (!props.bay || !source.value) return;
@@ -161,7 +164,7 @@ async function apply() {
               <template v-if="plan && !same">
                 <template v-if="!installed && plan.ports.length && plan.existing?.length">
                   <span class="bp-label">{{ t("cards.board_map") }}</span>
-                  <CardPortMap :rows="plan.ports.map((p) => ({ no: p.no, label: p.default_name ?? p.name, default_name: p.default_name ?? p.name, media: p.media }))" :value="map" :existing="plan.existing" :hints="plan.mac_hints" :disabled="saving" @update:value="onMap" />
+                  <CardPortMap :rows="plan.ports.map((p) => ({ no: p.no, label: p.default_name ?? p.name, default_name: p.default_name ?? p.name, media: p.media, type: p.type }))" :value="map" :existing="plan.existing" :hints="plan.mac_hints" :disabled="saving || stale" @update:value="onMap" />
                 </template>
                 <span class="bp-label">{{ t("cards.effects") }}</span>
                 <CardPlanEffects v-model:delete-cables="deleteCables" :plan="plan" :busy="planning || saving" />

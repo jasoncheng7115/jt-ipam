@@ -3,7 +3,7 @@ import { apiClient } from "@/api/client";
 import type { CableRoute } from "@/wiring/route";
 import type { WiringPort } from "@/wiring/stage";
 
-export interface WiringEnd { kind: "port" | "external" | "missing" | "no_permission" | /** 只登錄在迴路上的插座：不知道在哪一台 PDU */ "outlet"; /** 插座的迴路 */ feed?: string | null; port_id?: string; port_name?: string; device_id?: string; device_name?: string; rack_id?: string | null; rack_name?: string | null; /** 機櫃型態：辦公桌的位置寫桌面、桌下 */ rack_kind?: string | null; u_position?: number | null }
+export interface WiringEnd { kind: "port" | "external" | "missing" | "no_permission" | /** 只登錄在迴路上的插座：不知道在哪一台 PDU */ "outlet"; /** 插座的迴路 */ feed?: string | null; /** 這個埠的 VLAN（SNMP、MikroTik 或 LibreNMS 回報的）；沒有人回報就沒有 */ vlan?: { mode: "access" | "trunk"; id: number | null } | null; port_id?: string; port_name?: string; device_id?: string; device_name?: string; rack_id?: string | null; rack_name?: string | null; /** 機櫃型態：辦公桌的位置寫桌面、桌下 */ rack_kind?: string | null; u_position?: number | null }
 export interface WiringCable {
   id: string; label: string | null; type: string | null; color: string | null; length_m: number | null; status: string; source: "manual" | "auto"; description: string | null;
   /** 電力線：a 是插座、b 是電源，id 是那顆電源的 id */ power?: boolean;
@@ -40,5 +40,6 @@ export const Wiring = {
     return (await apiClient.put<{ route: CableRoute | null }>(`/api/v1/wiring/power/${id}/route`, route)).data.route;
   },
   /** 這個插座（電源）是圖上的哪一孔；null＝取消 */
-  async placePower(kind: "outlet" | "power", id: string, hole: EndRef | null): Promise<void> { await apiClient.put(`/api/v1/wiring/power-holes/${kind}/${id}`, { hole }); },
+  /** 回放上去之前登錄在哪個機櫃；取消（hole＝null）時帶 `rack` 就一起還原 */
+  async placePower(kind: "outlet" | "power", id: string, hole: EndRef | null, rack?: string | null): Promise<string | null> { return (await apiClient.put<{ previous_rack_id?: string | null }>(`/api/v1/wiring/power-holes/${kind}/${id}`, { hole, ...(rack === undefined ? {} : { rack_id: rack }) })).data.previous_rack_id ?? null; },
 };

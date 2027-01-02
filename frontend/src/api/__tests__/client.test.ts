@@ -95,4 +95,12 @@ describe("權杖不放 localStorage", () => {
     expect(localStorage.getItem("refresh_token")).toBeNull();
     post.mockRestore();
   });
+
+  it("錯誤附帶的選項要留著給畫面用（好幾個重疊的子網路讓使用者挑）", async () => {
+    const rejected = (apiClient.interceptors.response as any).handlers[0].rejected;
+    const detail = { code: "impact_ambiguous_target", message: "x", params: { subnets: "192.0.2.0/24, 192.0.2.0/24" }, candidates: ["a", "b"] };
+    const e: any = await rejected({ config: {}, response: { status: 409, headers: {}, data: { detail } } }).catch((x: unknown) => x);
+    expect(typeof e.response.data.detail).toBe("string");
+    expect(e.response.data.detail_raw.candidates).toEqual(["a", "b"]);
+  });
 });

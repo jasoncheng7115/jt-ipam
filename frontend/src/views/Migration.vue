@@ -73,6 +73,7 @@ type MigrationResult = {
   on_conflict?: string;
   tables?: Record<string, Omit<TableRow, "name">>;
   error?: string | null;
+  summary_unavailable?: boolean;
 };
 const resultObj = computed<MigrationResult | null>(() => {
   if (!result.value) return null;
@@ -563,6 +564,11 @@ onUnmounted(() => window.removeEventListener("resize", onResizeSteps));
         <pre style="white-space: pre-wrap; margin: 0">{{ resultObj.error }}</pre>
       </n-alert>
 
+      <n-alert v-else-if="resultObj.summary_unavailable" type="warning" style="margin-bottom: 12px"
+               :title="t('tasks.summary.unavailable')">
+        <template #icon><n-icon><WarnIcon /></n-icon></template>
+      </n-alert>
+
       <n-alert v-else-if="totalErrored > 0" type="error" style="margin-bottom: 12px"
                :title="t('migration.result_partial_failure_title')">
         <template #icon><n-icon><WarnIcon /></n-icon></template>
@@ -581,7 +587,7 @@ onUnmounted(() => window.removeEventListener("resize", onResizeSteps));
         </span>
       </n-alert>
 
-      <n-data-table size="small" :bordered="false" :columns="resultCols" :data="tableRows" />
+      <n-data-table v-if="!resultObj.summary_unavailable" size="small" :bordered="false" :columns="resultCols" :data="tableRows" />
 
       <n-collapse v-if="allErrorMessages.length" :default-expanded-names="['errors']"
                   style="margin-top: 12px">

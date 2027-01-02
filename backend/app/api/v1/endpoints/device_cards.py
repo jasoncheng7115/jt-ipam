@@ -38,7 +38,7 @@ Notes = Annotated[str | None, Field(max_length=2000)]
 class BoardPart(StrictModel):
     """主機板背板上的一個零件：左上角的位置（mm）；網路孔、光纖孔、序列埠另有名稱與介面。"""
     k: Literal["rj", "sfp", "qsfp", "com", "ps2", "usb", "usb2", "usbc", "hdmi", "dp", "vga", "dvi", "audio1", "audio3", "audio5", "wifi", "btn",
-               "mdp", "esata", "lpt", "audio2", "spdif", "dc"]
+               "mdp", "esata", "lpt", "audio2", "spdif", "dc", "rjc", "fw", "coax"]
     x: Annotated[float, Field(ge=-1, le=boards.W, allow_inf_nan=False)]
     y: Annotated[float, Field(ge=-1, le=boards.H, allow_inf_nan=False)]
     n: Annotated[str | None, Field(max_length=64)] = None

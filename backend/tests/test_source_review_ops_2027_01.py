@@ -132,10 +132,13 @@ def test_the_upgrade_adds_the_war_room_location(tmp_path, before: str) -> None:
         old = re.sub(r"    # jtipam-lookup-noquery.*?\n    \}\n\n", "", old, flags=re.S).replace("        access_log /var/log/nginx/access.log jtipam_noquery;\n", "")
         assert "jtipam_noquery" not in old
     site.write_text(old)
-    fn = re.search(r"^patch_nginx_token_logging\(\) \{\n.*?^\}\n", (ROOT / "scripts/jt-ipam.sh").read_text(), re.S | re.M)
+    script = (ROOT / "scripts/jt-ipam.sh").read_text()
+    fn = re.search(r"^patch_nginx_token_logging\(\) \{\n.*?^\}\n", script, re.S | re.M)
+    helper = re.search(r"^nginx_free_name\(\) .*\n", script, re.M)
+    assert helper is not None
     assert fn
     r = subprocess.run(["bash", "-c", "set -euo pipefail; log() { :; }; warn() { echo \"$*\" >&2; }; nginx() { :; }; apply_nginx_config() { :; }\n"  # noqa: S603, S607
-                        + fn[0].replace("/etc/nginx/sites-available/jt-ipam", str(site)) + "patch_nginx_token_logging; patch_nginx_token_logging"],
+                        + helper[0] + fn[0].replace("/etc/nginx/sites-available/jt-ipam", str(site)) + "patch_nginx_token_logging; patch_nginx_token_logging"],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     got = site.read_text()

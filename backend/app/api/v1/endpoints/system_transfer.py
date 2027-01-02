@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import logging
 import os
 import re
 import uuid
@@ -30,6 +32,7 @@ from app.schemas.system_transfer import ExportRequest, ImportApplyRequest
 from app.services.system_transfer import crypto, exporter, importer, registry, streaming
 from app.version import __version__
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/system/transfer", tags=["system-transfer"],
                    dependencies=[Depends(require_admin)])
 
@@ -289,6 +292,8 @@ async def apply_import_ep(
         scanned = await asyncio.to_thread(streaming.scan, path, payload.passphrase)
     except crypto.TransferCryptoError as exc:
         raise HTTPException(status_code=400, detail=ui_detail("xfer_bad_passphrase", "密碼錯誤或檔案損毀")) from exc
+    except FileNotFoundError as exc:          # 另一個請求剛好拿走了
+        raise HTTPException(status_code=410, detail=ui_detail("xfer_staging_expired", "匯入暫存檔已過期，請重新上傳分析")) from exc
     passphrase = payload.passphrase
 
     mode = payload.mode
@@ -303,26 +308,47 @@ async def apply_import_ep(
         )
         return {"dry_run": True, "report": report}
 
+    # 先把這一份拿走：回應途中斷線、或同時按了兩次時，第二個請求找不到檔案（410），不會匯入兩次
+    taken = path.with_suffix(".running.json")
+    try:
+        path.rename(taken)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=410, detail=ui_detail("xfer_staging_expired", "匯入暫存檔已過期，請重新上傳分析")) from exc
+
     async def _runner(sess: AsyncSession, _task: BackgroundTask) -> dict[str, Any]:
-        report = await importer.import_file(
-            sess, path, passphrase, mode=mode, dry_run=False, actor_user_id=actor_id, scanned=scanned,
-        )
-        await append_audit(
-            sess, actor_user_id=str(actor_id), actor_ip=actor_ip, actor_user_agent=actor_ua,
-            object_type="system", object_id=None, action="import",
-            diff={"mode": mode, "tables": {k: v for k, v in report["tables"].items()}},
-            request_id=request_id,
-        )
-        # 匯入完清掉暫存檔
         try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
+            report = await importer.import_file(
+                sess, taken, passphrase, mode=mode, dry_run=False, actor_user_id=actor_id, scanned=scanned,
+            )
+        except importer.CommitUnknownError:
+            raise                       # 可能已經寫進去了：這一份不放回去
+        except Exception:
+            taken.rename(path)          # 整批已還原、什麼都沒寫：可以再試一次
+            raise
+        # 資料已經寫進去了：後面的收尾失敗也還是匯入成功，不可以讓人以為要再匯入一次
+        try:
+            taken.unlink(missing_ok=True)
+            await append_audit(
+                sess, actor_user_id=str(actor_id), actor_ip=actor_ip, actor_user_agent=actor_ua,
+                object_type="system", object_id=None, action="import",
+                diff={"mode": mode, "tables": {k: v for k, v in report["tables"].items()}},
+                request_id=request_id,
+            )
+            await sess.commit()
+        except Exception:
+            logger.exception("system import was written, but its audit record was not")
+            report["audit_missing"] = True
+            with contextlib.suppress(Exception):
+                await sess.rollback()
         return report
 
     from app.services.background_tasks import spawn_task
-    task = await spawn_task(
-        session=session, kind="system.import", target_type="system",
-        target_label=mode, actor_user_id=actor_id, runner=_runner,
-    )
+    try:
+        task = await spawn_task(
+            session=session, kind="system.import", target_type="system",
+            target_label=mode, actor_user_id=actor_id, runner=_runner,
+        )
+    except Exception:
+        taken.rename(path)
+        raise
     return {"task_id": str(task.id), "status": task.status, "dry_run": False}

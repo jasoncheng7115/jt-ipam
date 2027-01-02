@@ -241,7 +241,7 @@ async def _validate_renumber(session: AsyncSession, user: Any, sc: Scenario, roo
         if len(best) > 1:
             raise ScenarioError("impact_ambiguous_target", "Several overlapping subnets contain the new IP",
                                 status=409, address=str(new), subnets=", ".join(r.cidr for r in best),
-                                candidates=[str(r.id) for r in best])
+                                candidates=[str(r.id) for r in best], options=await _subnet_choices(session, best))
         row = best[0]
         net = ipaddress.ip_network(row.cidr, strict=False)
     why = special_reason(new, net)
@@ -372,6 +372,16 @@ async def _has_live_record(session: AsyncSession, ip_ids: Sequence[uuid.UUID]) -
         SELECT 1 FROM ip_addresses a JOIN subnets s ON s.id = a.subnet_id
          WHERE a.id = ANY(CAST(:ids AS uuid[])) AND s.archived_at IS NULL LIMIT 1
     """), {"ids": [str(i) for i in ip_ids]})).first() is not None
+
+
+async def _subnet_choices(session: AsyncSession, rows: list[Any]) -> list[dict[str, Any]]:
+    """重疊的子網路 CIDR 常常一樣：附上說明、區段、單位，畫面才分得出是哪一個（只給看得到的那幾個）。"""
+    got = (await session.execute(text("""
+        SELECT s.id::text AS id, s.cidr::text AS cidr, s.description, sec.name AS section_name, c.name AS customer_name
+          FROM subnets s LEFT JOIN sections sec ON sec.id = s.section_id LEFT JOIN customers c ON c.id = s.customer_id
+         WHERE s.id = ANY(CAST(:ids AS uuid[])) ORDER BY s.cidr, c.name, sec.name, s.id
+    """), {"ids": [str(r.id) for r in rows]})).mappings().all()
+    return [dict(r) for r in got]
 
 
 async def _containing_subnets(session: AsyncSession, user: Any, addr: Any,

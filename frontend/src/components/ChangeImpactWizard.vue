@@ -3,7 +3,7 @@
            :mask-closable="!busy" data-testid="cip-wizard" @update:show="(v: boolean) => !v && close()">
     <n-form label-placement="top" :disabled="busy">
       <n-form-item v-if="!presetScenario" :label="t('change_impact.f_scenario')">
-        <n-radio-group v-model:value="scenario" name="scenario">
+        <n-radio-group :value="scenario" name="scenario" @update:value="onScenario">
           <n-radio-button v-for="sv in ALL_SCENARIOS" :key="sv" :value="sv" :data-testid="`cip-wiz-scn-${sv}`">
             {{ t(`change_impact.scenario.${sv}`) }}
           </n-radio-button>
@@ -40,7 +40,7 @@
         <template v-else-if="scenario === 'ip_renumber'">
           <n-input v-model:value="oldIp" :disabled="!subnetId"
                    :placeholder="subnet ? t('change_impact.f_old_ip_in', { cidr: subnet.cidr }) : t('change_impact.f_pick_subnet_first')"
-                   data-testid="cip-wiz-old-ip" @blur="lookupOld" />
+                   data-testid="cip-wiz-old-ip" @update:value="onOldIp" @blur="onOldBlur" />
           <n-select v-if="oldCandidates.length > 1" v-model:value="targetId" style="margin-top: 6px"
                     :options="oldCandidates.map((c) => ({ label: `${c.ip} (${c.subnet})${c.hostname ? ' · ' + c.hostname : ''}`, value: c.id }))"
                     :placeholder="t('change_impact.f_pick_record')" />
@@ -107,6 +107,7 @@ import {
 } from "@/api/changeImpact";
 import { CancelIcon, ChangeImpactIcon } from "@/icons";
 import { listDevices } from "@/api/basic";
+import { lastOnly, typeAhead } from "@/utils/lastOnly";
 
 const props = defineProps<{
   show: boolean;
@@ -140,44 +141,61 @@ const sectionId = ref<string | null>(null);
 const subnetId = ref<string | null>(null);
 const snLoading = ref(false);
 const snQuery = ref("");
-let snTimer: ReturnType<typeof setTimeout> | undefined;
 const pickedSubnet = ref<TargetSubnets["subnets"][number] | null>(null);
 const subnet = computed(() => scope.value.subnets.find((s) => s.id === subnetId.value) ?? pickedSubnet.value);
-const subnetOptions = computed(() => scope.value.subnets.map((s) => ({
-  value: s.id,
-  label: [s.cidr, s.description].filter(Boolean).join(" · ")
-    + `（${[s.section_name, s.customer_name, s.vrf_name ? `VRF ${s.vrf_name}` : ""].filter(Boolean).join(" · ")}）`,
-})));
+type TargetSubnet = { id: string; cidr: string; description?: string | null; section_name?: string | null; customer_name?: string | null; vrf_name?: string | null };
+const subnetText = (s: TargetSubnet) => {
+  const where = [s.section_name, s.customer_name, s.vrf_name ? `VRF ${s.vrf_name}` : ""].filter(Boolean).join(" · ");
+  return [s.cidr, s.description].filter(Boolean).join(" · ") + (where ? `（${where}）` : "");
+};
+/** 說明、區段、單位都一樣的重疊子網路：至少用編號分開 */
+function distinct(list: { value: string; label: string }[]) {
+  const n = new Map<string, number>(); for (const c of list) n.set(c.label, (n.get(c.label) ?? 0) + 1);
+  return list.map((c) => (n.get(c.label)! > 1 ? { ...c, label: `${c.label} #${c.value.slice(0, 8)}` } : c));
+}
+const subnetOptions = computed(() => distinct(scope.value.subnets.map((s) => ({ value: s.id, label: subnetText(s) }))));
 function looksLikeIp(q: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(q) || (q.includes(":") && /^[0-9a-fA-F:]+$/.test(q));
 }
 
+let opening = 0;
+const submitTurn = lastOnly();
 watch(() => props.show, (v) => {
   if (!v) return;
+  opening++; submitTurn(); busy.value = false;
   scenario.value = props.presetScenario ?? "ip_renumber";
   targetId.value = props.presetTargetId ?? null;
+  clearTimeout(oldTimer); oldTurn(); asked = "";
   oldIp.value = ""; oldCandidates.value = []; newIp.value = ""; title.value = ""; windowRange.value = null;
   targetSubnetId.value = null; subnetChoices.value = []; error.value = "";
   customerId.value = null; sectionId.value = null; subnetId.value = null; pickedSubnet.value = null;
   alsoDown.value = []; mode.value = "direct";
   snQuery.value = ""; scopeLoaded.value = false; noWritable.value = false;
+  scope.value = { subnets: [], sections: [], customers: [], truncated: false };
   if (!props.presetTargetId) void loadSubnets(true);
 });
 
-async function loadSubnets(first = false) {
+let firstLoad = false;
+const snFinder = typeAhead(async (_q, mine) => {
+  const first = firstLoad, at = opening; firstLoad = false;
   snLoading.value = true;
   try {
     const r = await targetSubnets({ q: snQuery.value, sectionId: sectionId.value, customerId: customerId.value });
+    if (at !== opening) return;                                           // 關掉又打開：上一次開啟時查的，一律不收
+    if (first) noWritable.value = !r.subnets.length;
+    if (!mine()) {                                                        // 已經在找別的：這一批只留下單位、區段的選項
+      if (first) scope.value = { ...scope.value, sections: r.sections, customers: r.customers };
+      return;
+    }
     // 單位、區段選項以第一次（沒有任何條件）拿到的為準，篩選後不會縮掉別的選項
     scope.value = first ? r : { ...r, sections: scope.value.sections, customers: scope.value.customers };
-    if (first) noWritable.value = !r.subnets.length;
     scopeLoaded.value = true;
-  } catch (e) { error.value = apiErrMsg(e); } finally { snLoading.value = false; }
-}
+  } catch (e) { if (mine()) error.value = apiErrMsg(e); } finally { if (mine()) snLoading.value = false; }
+});
+function loadSubnets(first = false) { firstLoad = first; return snFinder.now(); }
 function onSubnetSearch(q: string) {
   snQuery.value = q.trim();
-  if (snTimer) clearTimeout(snTimer);
-  snTimer = setTimeout(() => void loadSubnets(), 250);
+  snFinder.type(snQuery.value);
 }
 function onFilter() {
   subnetId.value = null; pickedSubnet.value = null; onSubnet(null);
@@ -185,7 +203,7 @@ function onFilter() {
 }
 function onSubnet(id: string | null) {
   pickedSubnet.value = scope.value.subnets.find((s) => s.id === id) ?? null;
-  oldCandidates.value = []; targetId.value = null; error.value = "";
+  oldTurn(); oldCandidates.value = []; targetId.value = null; error.value = "";
   // 在子網路搜尋框打的是 IP：選好子網路就直接帶進「要改的 IP」
   if (id && !oldIp.value && looksLikeIp(snQuery.value)) {
     oldIp.value = snQuery.value;
@@ -207,25 +225,49 @@ const defaultTitle = computed(() => {
   if (scenario.value === "node_downtime") return t("change_impact.default_title_downtime", { device: who });
   return t("change_impact.default_title_decom", { device: who });
 });
+/** 重疊網段的選項是照當時的新位址與對象算的，其中一個改了就要重算，不能把上一個網段送出去 */
+watch([newIp, scenario, targetId], () => { targetSubnetId.value = null; subnetChoices.value = []; });
 const canSubmit = computed(() => !!targetId.value && (scenario.value !== "ip_renumber" || !!newIp.value.trim()));
 
-async function lookupOld() {
-  const ip = oldIp.value.trim();
-  oldCandidates.value = [];
-  if (!ip || (!props.presetTargetId && !subnetId.value)) { targetId.value = null; return; }
-  try {
-    oldCandidates.value = await candidates(ip, subnetId.value);
-    targetId.value = oldCandidates.value.length === 1 ? oldCandidates.value[0].id : null;
-    error.value = oldCandidates.value.length ? "" : t("change_impact.no_such_record");
-  } catch (e) { error.value = apiErrMsg(e); }
+const oldTurn = lastOnly();
+let oldTimer: ReturnType<typeof setTimeout> | undefined, asked = "";
+/** 位址一改，前一次查到的記錄就不算數：不然送出去的是上一個位址的計畫 */
+function onOldIp(v: string) {
+  clearTimeout(oldTimer);
+  oldTurn(); asked = ""; oldCandidates.value = []; targetId.value = null; error.value = "";
+  if (looksLikeIp(v.trim())) oldTimer = setTimeout(() => void lookupOld(), 400);
 }
+function onOldBlur() { if (asked !== `${subnetId.value}|${oldIp.value.trim()}`) void lookupOld(); }
+async function lookupOld() {
+  clearTimeout(oldTimer);
+  const ip = oldIp.value.trim(), mine = oldTurn();
+  oldCandidates.value = []; targetId.value = null;
+  if (!ip || !subnetId.value) return;
+  asked = `${subnetId.value}|${ip}`;
+  try {
+    const found = await candidates(ip, subnetId.value);
+    if (!mine()) return;
+    oldCandidates.value = found;
+    targetId.value = found.length === 1 ? found[0].id : null;
+    error.value = found.length ? "" : t("change_impact.no_such_record");
+  } catch (e) { if (mine()) { asked = ""; error.value = apiErrMsg(e); } }
+}
+/** IP 改址的對象是 IP 記錄，其餘是裝置：換情境時原本選的對象不能留著 */
+function onScenario(v: ScenarioType) {
+  if ((v === "ip_renumber") !== (scenario.value === "ip_renumber")) { clearTimeout(oldTimer); oldTurn(); asked = ""; targetId.value = null; oldCandidates.value = []; error.value = ""; }
+  scenario.value = v;
+  if (v === "ip_renumber" && oldIp.value) void lookupOld();
+}
+const devTurn = lastOnly(), alsoTurn = lastOnly();
 async function searchDevices(q: string) {
+  const mine = devTurn();
   devLoading.value = true;
   try {
     const r = await listDevices({ q, pageSize: 20 });
+    if (!mine()) return;
     // 同名裝置要分得出來：帶上主要 IP
     devOptions.value = r.items.map((d) => ({ label: d.ip ? `${d.name} · ${d.ip}` : d.name, value: d.id }));
-  } finally { devLoading.value = false; }
+  } finally { if (mine()) devLoading.value = false; }
 }
 
 // 一起停機的裝置：自己的選項清單（跟根目標的下拉分開，搜尋時才不會把已選的名稱蓋掉）
@@ -233,12 +275,14 @@ const alsoOpts = ref<{ label: string; value: string }[]>([]);
 const alsoLoading = ref(false);
 const alsoLabels = new Map<string, string>();
 async function searchAlso(q: string) {
+  const mine = alsoTurn();
   alsoLoading.value = true;
   try {
     const r = await listDevices({ q, pageSize: 20 });
+    if (!mine()) return;
     alsoOpts.value = r.items.map((d) => ({ label: d.ip ? `${d.name} · ${d.ip}` : d.name, value: d.id }));
     for (const o of alsoOpts.value) alsoLabels.set(o.value, o.label);
-  } finally { alsoLoading.value = false; }
+  } finally { if (mine()) alsoLoading.value = false; }
 }
 const alsoOptions = computed(() => {
   const out = new Map(alsoOpts.value.map((o) => [o.value, o]));
@@ -249,7 +293,8 @@ const alsoOptions = computed(() => {
 function close() { emit("update:show", false); }
 
 async function submit() {
-  if (!targetId.value) return;
+  if (!targetId.value || busy.value) return;
+  const mine = submitTurn();
   busy.value = true;
   error.value = "";
   try {
@@ -266,18 +311,22 @@ async function submit() {
       planned_end: windowRange.value ? new Date(windowRange.value[1]).toISOString() : null,
     }, crypto.randomUUID?.());
     await startRun(plan.id);
+    if (!mine()) return;                    // 已經關掉又重新打開：計畫建好了，在清單裡，不要把新的那個視窗關掉
     close();
     void router.push({ name: "change_impact_plan", params: { id: plan.id } });
   } catch (e: any) {
+    if (!mine()) return;
     // 新位址落在好幾個重疊的子網路：讓使用者選，不猜（後端附上候選）
-    const d = e?.response?.data?.detail;
+    const d = e?.response?.data?.detail_raw;
     if (d?.code === "impact_ambiguous_target" && Array.isArray(d.candidates)) {
       const cidrs = String(d.params?.subnets || "").split(",").map((s: string) => s.trim());
-      subnetChoices.value = d.candidates.map((id: string, i: number) => ({ label: cidrs[i] || id, value: id }));
+      const more = new Map<string, TargetSubnet>((d.options ?? []).map((o: TargetSubnet) => [o.id, o]));
+      subnetChoices.value = d.candidates.map((id: string, i: number) => { const o = more.get(id); return { label: o ? subnetText(o) : cidrs[i] || id, value: id }; });
+      subnetChoices.value = distinct(subnetChoices.value);
     }
     error.value = apiErrMsg(e);
   } finally {
-    busy.value = false;
+    if (mine()) busy.value = false;
   }
 }
 </script>

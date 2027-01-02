@@ -21,6 +21,7 @@ import {
 import { fmtDate } from "@/utils/datetime";
 import { loadNumberFont, NUMBER_FONTS } from "@/views/warroom/warroomFonts";
 import WrsIntelSettings from "@/views/warroom/WrsIntelSettings.vue";
+import { typeAhead } from "@/utils/lastOnly";
 
 const { t } = useI18n();
 const msg = useMessage();
@@ -64,7 +65,6 @@ const SCOPE_KINDS: ScopeKind[] = ["customers", "sections", "subnets"];
 
 const scopeOpts = ref<Record<ScopeKind, ScopeOption[]>>({ customers: [], sections: [], subnets: [] });
 const scopeLoading = ref<Record<ScopeKind, boolean>>({ customers: false, sections: false, subnets: false });
-const scopeTimers: Partial<Record<ScopeKind, ReturnType<typeof setTimeout>>> = {};
 function mergeOpts(a: ScopeOption[], b: ScopeOption[]): ScopeOption[] {
   const seen = new Set<string>();
   return [...a, ...b].filter((o) => (seen.has(o.value) ? false : (seen.add(o.value), true)));
@@ -73,16 +73,15 @@ function selectedOpts(kind: ScopeKind): ScopeOption[] {
   const ids = new Set(s.value?.scope?.[kind] ?? []);
   return scopeOpts.value[kind].filter((o) => ids.has(o.value));
 }
-function searchScope(kind: ScopeKind, q: string) {
-  if (scopeTimers[kind]) clearTimeout(scopeTimers[kind]);
-  scopeTimers[kind] = setTimeout(async () => {
-    scopeLoading.value[kind] = true;
-    try {
-      scopeOpts.value[kind] = mergeOpts(selectedOpts(kind), await searchWarroomScope(kind, q));
-    } catch (e) { msg.error(apiErrMsg(e)); }
-    finally { scopeLoading.value[kind] = false; }
-  }, 250);
-}
+const scopeFinders = Object.fromEntries(SCOPE_KINDS.map((kind) => [kind, typeAhead(async (q, mine) => {
+  scopeLoading.value[kind] = true;
+  try {
+    const found = await searchWarroomScope(kind, q);
+    if (mine()) scopeOpts.value[kind] = mergeOpts(selectedOpts(kind), found);
+  } catch (e) { if (mine()) msg.error(apiErrMsg(e)); }
+  finally { if (mine()) scopeLoading.value[kind] = false; }
+})])) as Record<ScopeKind, ReturnType<typeof typeAhead>>;
+const searchScope = (kind: ScopeKind, q: string) => scopeFinders[kind].type(q);
 function applyLabels(v: WarroomSettings) {
   for (const k of SCOPE_KINDS) scopeOpts.value[k] = mergeOpts(v.scope_labels?.[k] ?? [], scopeOpts.value[k]);
 }

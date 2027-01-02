@@ -4,6 +4,8 @@ import type { UserMe, TokenResponse } from "@/types";
 import { apiClient, tryRefreshToken } from "@/api/client";
 import { AUTH_COOKIE_HEADERS, clearAccessToken, getAccessToken, setAccessToken } from "@/api/token";
 import { clearTracked } from "@/composables/useTaskTracker";
+import { resetPinned } from "@/composables/usePinned";
+import { resetPinnedSubnets } from "@/composables/usePinnedSubnets";
 
 /**
  * 登入狀態。
@@ -37,6 +39,8 @@ export const useAuthStore = defineStore("auth", () => {
     mfaSetup.value = false;
     pendingRecoveryCodes.value = null;
     clearAccessToken();
+    resetPinned();
+    resetPinnedSubnets();
   }
 
   function startSecondStep(data: TokenResponse): void {

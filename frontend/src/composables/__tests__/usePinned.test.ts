@@ -70,6 +70,7 @@ describe("usePinned", () => {
     expect(updatePreferences).toHaveBeenCalledWith(
       expect.objectContaining({ pinned: expect.objectContaining({ [ns]: ["m1", "m2"] }) }),
     );
+    await flush(); await flush();                     // 存到帳號之後才刪本機這一份
     expect(localStorage.getItem(`jtipam.pinned.${ns}`)).toBeNull();
   });
 
@@ -113,5 +114,73 @@ describe("usePinned", () => {
     expect(updatePreferences).toHaveBeenCalledTimes(2);
     expect(updatePreferences.mock.calls[1][0]).toEqual(
       { pinned: expect.objectContaining({ dash_rack_room: [], dash_racks: ["k1"] }) });
+  });
+
+  it("讀不到偏好時不寫回去：拿空的當現況會把帳號原本釘選的清掉；之後讀得到再補上", async () => {
+    getPreferences.mockRejectedValueOnce(new Error("offline"));
+    const usePinned = await freshUsePinned();
+    const pin = usePinned("racks");
+    await flush(); await flush();
+    getPreferences.mockRejectedValueOnce(new Error("offline"));
+    await expect(pin.setAll(["r9"])).rejects.toThrow();
+    expect(updatePreferences).not.toHaveBeenCalled();
+    getPreferences.mockResolvedValue({ pinned: { racks: ["r1"], locations: ["l1"] } });
+    pin.toggle("r2");
+    await flush(); await flush(); await flush();
+    expect(pin.ids.value).toEqual(["r1", "r2"]);
+    expect(updatePreferences.mock.calls.slice(-1)[0][0]).toEqual({ pinned: { racks: ["r1", "r2"], locations: ["l1"] } });
+  });
+
+  it("換帳號：上一個人的釘選不留下來，也不寫進下一個人的偏好", async () => {
+    getPreferences.mockResolvedValue({ pinned: { racks: ["a1"], locations: ["a2"] } });
+    const usePinned = await freshUsePinned(), { resetPinned } = await import("@/composables/usePinned");
+    const pin = usePinned("racks");
+    await flush(); await flush();
+    expect(pin.ids.value).toEqual(["a1"]);
+    resetPinned();
+    expect(pin.ids.value).toEqual([]);
+    getPreferences.mockResolvedValue({ pinned: { racks: ["b1"] } });
+    usePinned("racks");
+    await flush(); await flush();
+    pin.toggle("b2");
+    expect(updatePreferences.mock.calls.slice(-1)[0][0]).toEqual({ pinned: { racks: ["b1", "b2"] } });
+  });
+
+  it("沒存成要讓呼叫端知道，選擇留著；舊版本機資料存好才刪", async () => {
+    localStorage.setItem("jtipam.pinned.old", JSON.stringify(["m"]));
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    const usePinned = await freshUsePinned(), pin = usePinned("old");
+    for (let i = 0; i < 5; i++) await flush();
+    expect(localStorage.getItem("jtipam.pinned.old")).not.toBeNull();
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    await expect(pin.setAll(["a"])).rejects.toThrow("offline");
+    expect(pin.ids.value).toEqual(["a"]);
+    await pin.setAll(["a"]);
+    expect(updatePreferences.mock.calls.slice(-1)[0][0]).toEqual({ pinned: { old: ["a"] } });
+  });
+  it("a pin that was not saved goes back, so that pressing it again tries again", async () => {
+    getPreferences.mockResolvedValue({ pinned: { racks: ["r1"] } }); updatePreferences.mockResolvedValue({});
+    const usePinned = await freshUsePinned(), pin = usePinned("racks"); await pin.whenReady();
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    expect(await pin.toggle("r2")).toBe(false); expect(pin.ids.value).toEqual(["r1"]);
+    expect(await pin.toggle("r2")).toBe(true); expect(pin.ids.value).toEqual(["r1", "r2"]);
+    // 取消第一個沒存成：回到第一個；先存到的那一個不受後面失敗的影響
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    expect(await pin.toggle("r1")).toBe(false); expect(pin.ids.value).toEqual(["r1", "r2"]);
+    updatePreferences.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("offline"));
+    expect(await Promise.all([pin.toggle("r3"), pin.toggle("r4")])).toEqual([true, false]); expect(pin.ids.value).toEqual(["r1", "r2", "r3"]);
+    // 取消第一個又馬上釘回去、兩次都沒存成：順序也要回到原來的樣子
+    updatePreferences.mockRejectedValueOnce(new Error("offline")).mockRejectedValueOnce(new Error("offline"));
+    await Promise.all([pin.toggle("r1"), pin.toggle("r1")]); expect(pin.ids.value).toEqual(["r1", "r2", "r3"]);
+  });
+  it("local pins that were not moved to the account yet survive a failed change", async () => {
+    localStorage.setItem("jtipam.pinned.racks", JSON.stringify(["l1", "l2"]));
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    const usePinned = await freshUsePinned(), pin = usePinned("racks"); await pin.whenReady(); await flush(); await flush();
+    updatePreferences.mockRejectedValueOnce(new Error("offline"));
+    expect(await pin.toggle("r9")).toBe(false); expect(pin.ids.value).toEqual(["l1", "l2"]);
+    updatePreferences.mockResolvedValue({});
+    await usePinned("other").setAll(["o"]);
+    expect(updatePreferences.mock.calls.slice(-1)[0][0]).toEqual({ pinned: { racks: ["l1", "l2"], other: ["o"] } });
   });
 });

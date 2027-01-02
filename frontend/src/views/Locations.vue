@@ -212,7 +212,7 @@ const allCols = computed<DataTableColumns<Location>>(() => [
       h(NButton, {
         size: "small", quaternary: true,
         type: pin.isPinned(r.id) ? "warning" : "default", title: t("common.pin"),
-        onClick: (e: MouseEvent) => { e.stopPropagation(); pin.toggle(r.id); },
+        onClick: (e: MouseEvent) => { e.stopPropagation(); void pin.toggle(r.id).then((ok) => { if (!ok) msg.error(t("common.pin_failed")); }); },
       }, { icon: () => h(NIcon, { color: pin.isPinned(r.id) ? "#f0a020" : undefined }, () => h(PinIcon)) }),
       iconAction(EditIcon, t("common.edit"), () => openEdit(r)),
       h(NPopconfirm, { onPositiveClick: () => del(r) }, {

@@ -49,3 +49,61 @@ async def test_a_task_that_succeeds_still_ends_as_succeeded(db_session) -> None:
     assert task.finished_at is not None
     row = (await db_session.execute(select(BackgroundTask).where(BackgroundTask.id == task.id))).scalar_one()
     assert row.error is None
+
+
+@pytest.mark.anyio
+async def test_the_final_state_is_written_again_after_a_database_restart(db_session, monkeypatch) -> None:
+    """資料庫剛好重新啟動：第一次寫不進去要再試，不然作業永遠「執行中」，等它的畫面也停不下來。"""
+    task = BackgroundTask(kind="test.retry", status="running", trigger="manual", progress=0)
+    db_session.add(task)
+    await db_session.commit()
+    real, tries = bt.SessionLocal, []
+
+    def flaky():
+        tries.append(1)
+        if len(tries) < 3:
+            raise ConnectionError("the database system is starting up")
+        return real()
+
+    monkeypatch.setattr(bt, "SessionLocal", flaky)
+    monkeypatch.setattr(bt, "_FINAL_RETRY", (0, 0, 0))
+    await bt._persist_final(task.id, status="succeeded", summary={"n": 1}, error=None)
+    await db_session.refresh(task)
+    assert (len(tries), task.status, task.summary) == (3, "succeeded", {"n": 1})
+
+
+@pytest.mark.anyio
+async def test_a_summary_that_cannot_be_stored_does_not_keep_the_task_running(db_session, monkeypatch) -> None:
+    """摘要寫不進欄位（例如含 NUL 字元）：再試幾次都一樣，至少把結果記下來。"""
+    task = BackgroundTask(kind="test.summary", status="running", trigger="manual", progress=0)
+    db_session.add(task)
+    await db_session.commit()
+    monkeypatch.setattr(bt, "_FINAL_RETRY", (0, 0, 0))
+    await bt._persist_final(task.id, status="succeeded", error=None, summary={
+        "errored": 3, "columns": ["a\x00b", "\ud800"], "ratio": float("nan"), "when": {1, }, "id": task.id})
+    await db_session.refresh(task)
+    # 失敗筆數要留著：少了它，畫面會把有失敗的匯入講成完成
+    assert (task.status, task.progress) == ("succeeded", 100)
+    assert task.summary == {"errored": 3, "columns": ["ab", "?"], "ratio": None, "when": [1], "id": str(task.id)}
+
+
+@pytest.mark.anyio
+async def test_a_report_given_up_says_so(db_session, monkeypatch) -> None:
+    task = BackgroundTask(kind="test.summary", status="running", trigger="manual", progress=0)
+    db_session.add(task)
+    await db_session.commit()
+    monkeypatch.setattr(bt, "_FINAL_RETRY", (0, 0, 0))
+    monkeypatch.setattr(bt, "_storable", lambda v: v)
+    await bt._persist_final(task.id, status="succeeded", summary={"errored": 3, "x": "\x00"}, error=None)
+    await db_session.refresh(task)
+    assert (task.status, task.summary) == ("succeeded", {"summary_unavailable": True})
+
+
+@pytest.mark.anyio
+async def test_an_error_with_a_nul_is_stored(db_session, monkeypatch) -> None:
+    task = BackgroundTask(kind="test.summary", status="running", trigger="manual", progress=0)
+    db_session.add(task)
+    await db_session.commit()
+    await bt._persist_final(task.id, status="failed", summary=None, error="ValueError: a\x00b")
+    await db_session.refresh(task)
+    assert (task.status, task.error) == ("failed", "ValueError: ab")

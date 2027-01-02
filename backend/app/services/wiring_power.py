@@ -170,13 +170,17 @@ async def move(session: AsyncSession, line: DevicePowerPort, side: str, to: End)
     return now
 
 
-async def pin(session: AsyncSession, kind: str, port_id: uuid.UUID, to: End | None) -> dict[str, Any]:
-    """「這個插座（電源）就是圖上這一孔」：線不變，只記位置。`to` 是 None＝取消。回稽核內容。"""
+async def pin(session: AsyncSession, kind: str, port_id: uuid.UUID, to: End | None, *, rack: tuple[uuid.UUID | None] | None = None) -> dict[str, Any]:
+    """「這個插座（電源）就是圖上這一孔」：線不變，只記位置。`to` 是 None＝取消；這時 `rack` 有給（含 None）就把插座放回原來的機櫃。回稽核內容。"""
     if kind == "outlet":
         o = await _outlet(session, End(port_id=port_id))
         if to is None:
             o.model_outlet = o.source_device_id = None
-            return {"source_device_id": None, "model_outlet": None}
+            if rack is not None:
+                if rack[0] is not None and await session.get(Rack, rack[0]) is None:
+                    raise HTTPException(422, detail=ui_detail("rack_not_found", "找不到這個機櫃"))
+                o.rack_id = rack[0]
+            return {"source_device_id": None, "model_outlet": None, **({"rack_id": str(rack[0]) if rack[0] else None} if rack is not None else {})}
         dev, name = await _hole(session, to, "outlet")
         taken = await session.scalar(select(PowerOutlet).where(PowerOutlet.source_device_id == dev.id, PowerOutlet.model_outlet == name, PowerOutlet.id != o.id))
         if taken is not None:
@@ -184,9 +188,10 @@ async def pin(session: AsyncSession, kind: str, port_id: uuid.UUID, to: End | No
         user = await session.scalar(select(DevicePowerPort.device_id).where(DevicePowerPort.outlet_id == o.id).limit(1))
         if user == dev.id:
             raise HTTPException(422, detail=ui_detail("power_own_outlet", "不能接到自己的插座"))
+        before = o.rack_id
         o.source_device_id, o.model_outlet = dev.id, name
         o.rack_id = dev.rack_id or o.rack_id
-        return {"source_device_id": str(dev.id), "model_outlet": name}
+        return {"source_device_id": str(dev.id), "model_outlet": name, "previous_rack_id": str(before) if before else None}
     p = await _inlet(session, End(port_id=port_id))
     if to is None:
         p.model_port = None

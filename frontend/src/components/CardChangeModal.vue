@@ -23,7 +23,7 @@ const targets = computed(() => props.bays.filter((b) => !b.missing && !b.card &&
 const own = computed<ExistingPort[]>(() => (card.value?.ports ?? []).map((p) => ({ id: p.id, name: p.name, mac_address: p.mac_address, origin: p.origin, cabled: p.cables.length > 0 })));
 /** 卡自己的埠只有原本那些；現有的埠從預覽拿 */
 const existing = computed(() => [...own.value, ...(plan.value?.existing ?? []).filter((p) => !own.value.some((o) => o.id === p.id))]);
-const rows = computed(() => (plan.value?.ports ?? []).map((p) => ({ no: p.no, ...(props.bay?.kind === "mb" ? { label: p.default_name ?? p.name } : {}), default_name: p.default_name ?? p.name, media: p.media })));
+const rows = computed(() => (plan.value?.ports ?? []).map((p) => ({ no: p.no, ...(props.bay?.kind === "mb" ? { label: p.default_name ?? p.name } : {}), default_name: p.default_name ?? p.name, media: p.media, type: p.type })));
 const picks = () => Object.entries(map.value).map(([no, port_id]) => ({ no: Number(no), port_id }));
 
 let seq = 0;

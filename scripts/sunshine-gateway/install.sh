@@ -66,6 +66,9 @@ install_sunshine_gateway_files() {
     install -m 0644 "$REPO_ROOT/deploy/systemd/$SUNSHINE_UNIT" "/etc/systemd/system/$SUNSHINE_UNIT"
     if [[ ! -s "$secret" ]]; then
         ( umask 077; openssl rand -hex 32 > "$secret" )
+    fi
+    # Also when it is there already: an upgrade before 1.0.46 may have left it to root alone, then the backend cannot read it
+    if [[ -f "$secret" && ! -L "$secret" ]]; then
         chown "root:$group" "$secret"
         chmod 0640 "$secret"
     fi

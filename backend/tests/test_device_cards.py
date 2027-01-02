@@ -588,3 +588,19 @@ async def test_the_library_of_cards_can_be_filtered_by_type(client, auth_headers
     assert "gpu-nvidia-t400-4gb" in [c["builtin"] for c in t400] and all("T400" in c["model"] for c in t400)
     assert (await ask(q="nvidia t400", type="sas"))["library"]["total"] == 0
     assert (await client.get("/api/v1/card-models", headers=auth_headers, params={"kind": "pcie", "type": "x"})).status_code == 422
+
+
+async def test_serial_ports_of_a_board_are_not_part_of_the_mac_hint(client, auth_headers, db_session) -> None:
+    """主機板背板有 COM 又有兩個 LAN：MAC 連號的建議只算網路孔（以前把 COM 也算進去，永遠湊不到數量，湊到了又放錯孔）。"""
+    d = await _dev(db_session, {"name": "Motherboard 1"})
+    for i in range(2):
+        await _port(db_session, d, f"eno{i + 1}", mac_address=f"00:00:5e:00:53:1{i}")
+    await _port(db_session, d, "ttyS0", type="console", mac_address="00:00:5e:00:53:12")
+    panel = [{"k": "com", "x": 20, "y": 10, "n": "COM 1"}, {"k": "rj", "x": 60, "y": 10, "n": "LAN 1"}, {"k": "rj", "x": 80, "y": 10, "n": "LAN 2"}]
+    r = await _install(client, auth_headers, d, "mb1", {"custom": {"name": "Board", "panel": panel}}, dry_run=True)
+    assert [p["type"] for p in r["ports"]] == ["console", "network", "network"]
+    assert [[p["name"] for p in g] for g in r["mac_hints"]] == [["eno1", "eno2"]]
+    # 過時的畫面把網路埠指到序列埠的孔：不收
+    nic = r["mac_hints"][0][0]["id"]
+    bad = await _install(client, auth_headers, d, "mb1", {"custom": {"name": "Board", "panel": panel}}, ports=[{"no": 1, "port_id": nic}], dry_run=True, status=409)
+    assert bad["detail"]["code"] == "card_port_unavailable"

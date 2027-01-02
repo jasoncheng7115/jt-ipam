@@ -65,8 +65,9 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 def _err(exc: ScenarioError) -> HTTPException:
     params = {k: v for k, v in exc.params.items() if not isinstance(v, (list, dict))}
     detail = ui_detail(exc.code, str(exc), **params)
-    if "candidates" in exc.params:
-        detail["candidates"] = exc.params["candidates"]
+    for k in ("candidates", "options"):
+        if k in exc.params:
+            detail[k] = exc.params[k]
     return HTTPException(status_code=exc.status, detail=detail)
 
 

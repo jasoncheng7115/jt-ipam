@@ -16,8 +16,14 @@ INSERT INTO devices (id, name, type, rack_id, location_id, u_position, u_size, r
   ('0f000000-0000-4000-8000-000000000022', 'fx-pp', 'patch_panel', '0f000000-0000-4000-8000-000000000011', NULL, 41, 1, 'front', now(), now()),
   ('0f000000-0000-4000-8000-000000000023', 'fx-srv-front', 'server', '0f000000-0000-4000-8000-000000000011', NULL, 10, 1, 'front', now(), now()),
   ('0f000000-0000-4000-8000-000000000024', 'fx-srv-rear', 'server', '0f000000-0000-4000-8000-000000000011', NULL, 10, 1, 'rear', now(), now()),
-  ('0f000000-0000-4000-8000-000000000025', 'fx-desk', 'workstation', NULL, '0f000000-0000-4000-8000-000000000001', NULL, NULL, NULL, now(), now()),
+  ('0f000000-0000-4000-8000-000000000025', 'fx-desk', 'other', NULL, '0f000000-0000-4000-8000-000000000001', NULL, NULL, NULL, now(), now()),
   ('0f000000-0000-4000-8000-000000000026', 'fx-xroom', 'server', '0f000000-0000-4000-8000-000000000012', NULL, 5, 2, 'front', now(), now());
+-- 半寬安裝：v0.6.35 以前是 rack_side，之後換算成格子（升級核對要認得這個換算）
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'devices' AND column_name = 'rack_side') THEN
+    UPDATE devices SET rack_side = 'right' WHERE name = 'fx-srv-front';
+  END IF;
+END $$;
 INSERT INTO device_ports (id, device_id, name, type, created_at, updated_at) VALUES
   ('0f000000-0000-4000-8000-000000000031', '0f000000-0000-4000-8000-000000000021', 'Gi1/0/1', 'network', now(), now()),
   ('0f000000-0000-4000-8000-000000000032', '0f000000-0000-4000-8000-000000000021', 'Gi1/0/2', 'network', now(), now()),

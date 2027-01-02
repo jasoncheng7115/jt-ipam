@@ -89,7 +89,7 @@ async def _network(session: AsyncSession, vis: set[uuid.UUID] | None, devices: d
             return {"kind": "no_permission"}
         return {"kind": "port", "port_id": str(p.id), "port_name": p.name, "device_id": str(d.id), "device_name": d.name,
                 "rack_id": str(d.rack_id) if d.rack_id else None, "rack_name": names.get(d.rack_id, (None, None))[0], "rack_kind": names.get(d.rack_id, (None, None))[1],
-                "u_position": d.u_position}
+                "u_position": d.u_position, "vlan": _vlan(p)}
 
     return {
         "ports": [_port(p) for p in ports.values()],
@@ -98,6 +98,19 @@ async def _network(session: AsyncSession, vis: set[uuid.UUID] | None, devices: d
                     "description": c.description, "route": c.route,
                     "a": end(ends.get(c.id, {}).get("A")), "b": end(ends.get(c.id, {}).get("B"))} for c in cables],
     }
+
+
+def _vlan(p: DevicePort) -> dict[str, Any] | None:
+    """這個埠的 VLAN 設定（接線圖照它上色）；沒有來源回報就是 None，不猜。
+
+    不帶標籤的 VLAN 可以有好幾個：進來的封包歸 PVID，所以以 PVID 為準；
+    PVID 不在裡面又不只一個，就不知道是哪一個，留空不猜。
+    """
+    if not (p.vlan_mode or p.pvid or p.untagged_vlans or p.tagged_vlans):
+        return None
+    trunk = p.vlan_mode == "trunk" or bool(p.tagged_vlans)
+    plain = p.untagged_vlans or []
+    return {"mode": "trunk" if trunk else "access", "id": p.pvid if not plain or p.pvid in plain else plain[0] if len(plain) == 1 else None}
 
 
 def _port(p: DevicePort) -> dict[str, Any]:

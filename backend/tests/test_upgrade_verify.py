@@ -19,7 +19,7 @@ from app.models.location import Location
 from app.models.permission import Permission
 from app.models.physical import Cable, CableTermination, DevicePort, DevicePowerPort
 from app.services.upgrade_verify import compare, snapshot
-from sqlalchemy import update
+from sqlalchemy import text, update
 
 
 async def _data(db, tmp_path):  # type: ignore[no-untyped-def]
@@ -167,3 +167,84 @@ async def test_cli_writes_private_files(db_session, tmp_path, monkeypatch) -> No
     assert await asyncio.to_thread(cli.main, ["compare", "--before", str(before), "--report", str(report)]) == 0
     assert stat.S_IMODE(os.stat(report).st_mode) == 0o600
     assert json.loads(report.read_text())["ok"] is True
+
+
+def _inv(rev: str, table: str, rows: dict[str, dict]) -> dict:  # type: ignore[type-arg]
+    fields = list(next(iter(rows.values())))
+    return {"alembic": rev, "anomalies": {}, "files": {},
+            "tables": {table: {"fields": fields, "rows": {k: [v[f] for f in fields] for k, v in rows.items()}}}}
+
+
+def test_conversions_of_older_versions_are_not_data_loss() -> None:
+    """從 0143 以前升級：rack_side 換算成格子。以前算成「少了欄位」，升級停在維護狀態（2027-01-02）。"""
+    b = _inv("0139_locale_ja", "devices", {k: {"name": k, "rack_side": k} for k in ("full", "left", "right")})
+    new = {"full": (0, 60), "left": (0, 30), "right": (30, 30)}
+    a = _inv("0288_rack_desk", "devices", {k: {"name": k, "rack_slot": s, "rack_slot_span": w} for k, (s, w) in new.items()})
+    r = compare(b, a)
+    assert r["ok"], r
+    assert r["tables"]["devices"]["matched"] == 3
+    # 換算錯了一樣要抓到
+    a["tables"]["devices"]["rows"]["right"][1] = 0
+    r = compare(b, a)
+    assert not r["ok"]
+    assert r["tables"]["devices"]["changed"] == [{"id": "right", "diffs": [{"field": "rack_slot", "before": None, "after": 0, "expected": 30}]}]
+    # 沒有經過那個遷移（版本沒有跨過去）：少了欄位就是少了
+    b["alembic"] = "0200_x"
+    assert compare(b, a)["tables"]["devices"]["missing_fields"] == ["rack_side"]
+    # 一台裝置都沒有也一樣要過
+    b["alembic"], b["tables"]["devices"]["rows"] = "0139_locale_ja", {}
+    assert compare(b, a)["ok"]
+
+
+def test_cleared_by_a_migration_needs_its_trace() -> None:
+    row = {"os_family": "macos", "ocs_id": "7", "device_identified_at": "2026-01-01", "last_seen_ocs": "2026-01-01", "mac_source": "manual", "last_seen_librenms": "t1", "note": "x"}
+    old = _inv("0120_x", "ip_addresses", {"a": row})
+    def after(**kw):  # type: ignore[no-untyped-def]
+        return _inv("0288_x", "ip_addresses", {"a": {**row, "device_since": None, "last_seen_arp": None, **kw}})
+    def bad(a):  # type: ignore[no-untyped-def]
+        return [d["field"] for c in compare(old, a)["tables"]["ip_addresses"]["changed"] for d in c["diffs"]]
+    assert bad(after(os_family=None, ocs_id=None, device_since="2026-02-01", mac_source=None, last_seen_librenms=None, last_seen_arp="t1")) == []
+    assert bad(after(os_family=None)) == ["os_family"], "沒有換手卻清掉"
+    assert bad(after(last_seen_librenms=None)) == ["last_seen_librenms"], "沒有搬到 last_seen_arp"
+    assert bad(after(os_family="linux", device_since="2026-02-01", mac_source="arp")) == ["os_family", "mac_source"], "只接受清空，不接受換成別的"
+    assert bad(after(note=None)) == ["note"]
+    assert bad(after(os_family=None, ocs_id=None, device_since="2025-01-01")) == ["os_family", "ocs_id"], "換手之後才辨識到的"
+
+
+@pytest.mark.anyio
+async def test_physical_check_on_a_database_without_the_later_tables(db_session) -> None:
+    """v0.4.32（0058）還沒有埠與電源埠的資料表：以前升級前的清點直接失敗，站台停在維護狀態。"""
+    from app.services.physical_check import physical_check
+    full = await physical_check(db_session)
+    await db_session.execute(text("DROP TABLE device_ports, device_power_ports CASCADE"))
+    try:
+        r = await physical_check(db_session)
+        assert set(full) - set(r) == {"ports_multi_cable", "outlets_multi_psu", "asymmetric_peers", "incomplete_cables", "legacy_outlet_links"}
+        assert r["total"] == 0
+        snap = await snapshot(db_session)
+        assert "device_ports" not in snap["tables"]
+    finally:
+        await db_session.rollback()
+    before = {"alembic": "0058_x", "anomalies": {}, "files": {}, "tables": {}}
+    after = {"alembic": "0288_x", "anomalies": {"asymmetric_peers": ["x"]}, "files": {}, "tables": {}}
+    assert compare(before, after)["ok"]
+    assert not compare({**before, "alembic": "0200_x"}, after)["ok"]
+
+
+def test_every_migration_that_rewrites_checked_data_is_known() -> None:
+    """動到核對範圍裡既有資料的遷移都要在 CONVERSIONS 裡有對應的處理；只填新增欄位的列在下面。"""
+    import re
+    from pathlib import Path
+
+    from app.services.upgrade_verify import CONVERSIONS, TABLES
+    only_new_columns = {69, 113, 260}
+    names = "|".join(TABLES)
+    pat = re.compile(rf"""UPDATE\s+(?:ONLY\s+)?"?(?:{names})\b|DELETE\s+FROM\s+"?(?:{names})\b
+        |drop_column\(\s*["'](?:{names})["']|rename_table\(|drop_table\(\s*["'](?:{names})["']
+        |alter_column\(\s*["'](?:{names})["'](?:[^()]|\([^()]*\))*new_column_name
+        |ALTER\s+TABLE\s+(?:{names})\s+(?:DROP|RENAME)\s+COLUMN""", re.X | re.I)
+    found = set()
+    for f in (Path(__file__).parents[1] / "alembic" / "versions").glob("0*.py"):
+        if pat.search(f.read_text(encoding="utf-8").split("def downgrade")[0]):
+            found.add(int(f.name[:4]))
+    assert found == CONVERSIONS | only_new_columns

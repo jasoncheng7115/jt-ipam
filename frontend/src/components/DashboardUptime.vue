@@ -9,7 +9,7 @@
     </template>
     <!-- 控制列：自標題列搬到內文最上方 -->
     <n-space align="center" justify="end" style="margin-bottom: 10px">
-      <n-button size="small" @click="openPicker">
+      <n-button size="small" :loading="opening" @click="openPicker">
         <template #icon><n-icon :component="SettingsIcon" /></template>
         {{ t("uptime.dash_edit") }}
       </n-button>
@@ -51,7 +51,7 @@
     <!-- 視窗矮（筆電＋字型放大）時內容在裡面捲動，儲存 / 取消一定看得到（客戶 11-03：按鈕被擠出畫面） -->
     <n-modal
       v-model:show="pickerShow"
-      preset="card"
+      preset="card" :closable="!saving" :mask-closable="!saving" :close-on-esc="!saving"
       style="width: 640px; max-width: calc(100vw - 32px)"
       :content-style="{ maxHeight: 'calc(100vh - 220px)', overflowY: 'auto' }"
       :title="t('uptime.dash_edit')"
@@ -71,7 +71,7 @@
         :theme-overrides="MENU_FIT"
         data-testid="uptime-picker"
         :placeholder="t('uptime.dash_ph')"
-        @search="onSearch"
+        @search="finder.type"
       />
       <div v-if="draft.length > MAX" class="over">
         {{ t("uptime.dash_over", { n: MAX }) }}
@@ -103,10 +103,10 @@
       </div>
       <template #footer>
         <n-space justify="end">
-          <n-button data-testid="uptime-cancel" @click="pickerShow = false">
+          <n-button data-testid="uptime-cancel" :disabled="saving" @click="pickerShow = false">
             <template #icon><n-icon :component="CancelIcon" /></template>{{ t("common.cancel") }}
           </n-button>
-          <n-button type="primary" :disabled="draft.length > MAX" data-testid="uptime-save" @click="save">
+          <n-button type="primary" :disabled="draft.length > MAX || saving" :loading="saving" data-testid="uptime-save" @click="save">
             <template #icon><n-icon :component="SaveIcon" /></template>{{ t("common.save") }}
           </n-button>
         </n-space>
@@ -121,7 +121,7 @@ import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
   NAlert, NButton, NCard, NEmpty, NIcon, NModal, NRadioButton, NRadioGroup,
-  NSelect, NSpace, NSpin, NTag, NTooltip,
+  NSelect, NSpace, NSpin, NTag, NTooltip, useMessage,
 } from "naive-ui";
 import CardTitle from "@/components/CardTitle.vue";
 import UptimeCells from "@/components/UptimeCells.vue";
@@ -132,14 +132,16 @@ import {
 import { apiClient } from "@/api/client";
 import { listAddresses } from "@/api/addresses";
 import { usePinned } from "@/composables/usePinned";
+import { lastOnly, typeAhead } from "@/utils/lastOnly";
 
 const MAX = 30;          // 儀表板區塊上限
 const DAYS = 90;
 
 const { t } = useI18n();
+const msg = useMessage();
 const router = useRouter();
 // 存在 user_preferences.pinned["uptime_ips"]（既有的通用釘選機制，免加欄位）
-const { ids, toggle } = usePinned("uptime_ips");
+const { ids, setAll, whenReady } = usePinned("uptime_ips");
 
 interface Day { date: string; status: "up" | "partial" | "down" | "unknown" }
 interface Row {
@@ -197,27 +199,31 @@ function renderTag({ option, handleClose }: { option: { value?: string | number 
            { default: () => labelCache.value[id] ?? t("uptime.dash_ip_gone") });
 }
 
+const loadTurn = lastOnly();
 async function load() {
-  if (!ids.value.length) { rows.value = []; return; }
+  const mine = loadTurn();
+  if (!ids.value.length) { rows.value = []; loading.value = false; return; }
   loading.value = true;
   try {
     const { data } = await apiClient.post("/api/v1/addresses/uptime/batch", {
       ip_ids: ids.value.slice(0, MAX), days: DAYS,
     });
+    if (!mine()) return;
     rows.value = data.items ?? [];
     // 批次結果本身就帶 ip/hostname → 已追蹤的那些不必再打一次 API 才有標籤
     for (const r of rows.value) labelCache.value[r.ip_id] = ipLabel(r.ip, r.hostname);
   } catch {
-    rows.value = [];
+    if (mine()) rows.value = [];
   } finally {
-    loading.value = false;
+    if (mine()) loading.value = false;
   }
 }
 
-async function loadOptions(q?: string) {
+const finder = typeAhead(async (q, mine) => {
   optLoading.value = true;
   try {
     const res = await listAddresses({ page: 1, pageSize: 200, q: q || undefined });
+    if (!mine()) return;
     lastQuery.value = q ?? "";
     const rank = rankFor(lastQuery.value);
     ipOptions.value = res.items.map((a: any) => {
@@ -232,24 +238,22 @@ async function loadOptions(q?: string) {
       return 0;
     }).map(({ label, value }: { label: string; value: string }) => ({ label, value }));
   } catch {
-    ipOptions.value = [];
+    if (mine()) ipOptions.value = [];
   } finally {
-    optLoading.value = false;
+    if (mine()) optLoading.value = false;
   }
-}
+});
 
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-function onSearch(q: string) {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => void loadOptions(q), 250);
-}
-
-function openPicker() {
+const opening = ref(false);
+async function openPicker() {
+  // 還不知道現在選了哪些就打開，存檔會把原本選的與排序蓋掉
+  opening.value = true;
+  try { if (!(await whenReady()) || !(await sortReady())) { msg.error(t("errors.network")); return; } } finally { opening.value = false; }
   draftSortKey.value = sortKey.value;
   draftSortDir.value = sortDir.value;
   draft.value = [...ids.value];
   pickerShow.value = true;
-  void loadOptions();
+  void finder.now();
 }
 
 // 排序偏好存在 user_preferences.table_columns（既有的表格顯示偏好袋，免加欄位）
@@ -262,7 +266,10 @@ const draftSortDir = ref<SortDir>("asc");
 
 const SORT_PREF_KEY = "uptime_sort";
 
-async function loadSort() {
+let sortLoading: Promise<boolean> | null = null;
+/** 讀過排序偏好沒有；失敗的話下一次再讀 */
+const sortReady = () => (sortLoading ??= loadSort().then((ok) => { if (!ok) sortLoading = null; return ok; }));
+async function loadSort(): Promise<boolean> {
   try {
     const { data } = await apiClient.get<{ table_columns: Record<string, unknown> | null }>(
       "/api/v1/me/preferences",
@@ -270,19 +277,16 @@ async function loadSort() {
     const v = data?.table_columns?.[SORT_PREF_KEY] as { key?: SortKey; dir?: SortDir } | undefined;
     if (v?.key) sortKey.value = v.key;
     if (v?.dir) sortDir.value = v.dir;
-  } catch { /* 沒登入 / 失敗 → 用預設 */ }
+    return true;
+  } catch { return false; /* 用預設 */ }
 }
 
-async function saveSort() {
-  try {
-    const { data } = await apiClient.get<{ table_columns: Record<string, unknown> | null }>(
-      "/api/v1/me/preferences",
-    );
-    // 讀回整包再寫：只送自己這一格會把別的表格的欄位偏好整個蓋掉
-    const bag = { ...(data?.table_columns ?? {}) };
-    bag[SORT_PREF_KEY] = { key: sortKey.value, dir: sortDir.value };
-    await apiClient.patch("/api/v1/me/preferences", { table_columns: bag });
-  } catch { /* 後端失敗不回滾 UI */ }
+async function saveSort(key: SortKey, dir: SortDir) {
+  const { data } = await apiClient.get<{ table_columns: Record<string, unknown> | null }>("/api/v1/me/preferences");
+  // 讀回整包再寫：只送自己這一格會把別的表格的欄位偏好整個蓋掉
+  const bag = { ...(data?.table_columns ?? {}) };
+  bag[SORT_PREF_KEY] = { key, dir };
+  await apiClient.patch("/api/v1/me/preferences", { table_columns: bag });
 }
 
 /** IPv4 轉可比較的數值；非 IPv4 退回字串比較。 */
@@ -314,15 +318,16 @@ const sortedRows = computed(() => {
   });
 });
 
-function save() {
-  // usePinned 只提供 toggle → 用差集把它推到 draft 的內容
-  const before = new Set(ids.value);
-  const after = new Set(draft.value.slice(0, MAX));
-  for (const id of before) if (!after.has(id)) toggle(id);
-  for (const id of after) if (!before.has(id)) toggle(id);
-  sortKey.value = draftSortKey.value;
-  sortDir.value = draftSortDir.value;
-  void saveSort();
+const saving = ref(false);
+async function save() {
+  const key = draftSortKey.value, dir = draftSortDir.value;        // 存檔途中又改的不算
+  saving.value = true;
+  try {
+    await setAll(draft.value.slice(0, MAX));
+    await saveSort(key, dir);
+  } catch { msg.error(t("errors.network")); return; } finally { saving.value = false; }
+  sortKey.value = key;
+  sortDir.value = dir;
   pickerShow.value = false;
   void load();
 }
@@ -331,7 +336,7 @@ function goIp(id: string) {
   router.push({ name: "address-detail", params: { id } }).catch(() => {});
 }
 
-onMounted(() => { void loadSort(); void load(); });
+onMounted(() => { void sortReady(); void load(); });
 watch(ids, load, { deep: true });
 </script>
 

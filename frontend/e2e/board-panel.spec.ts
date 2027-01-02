@@ -44,11 +44,17 @@ test("主機板背板：挑範本、改排列、接線", async ({ page, request 
     await page.goto(`/devices/${pc}`);
     const panel = page.getByTestId("device-cards"), dlg = page.getByTestId("board-picker");
     await panel.getByTestId("card-install-mb1").click();
-    // 先畫前面的，捲到底再接著畫，最後每一片都在
-    const all = (await get("/card-models?kind=mb")).builtin.length, tiles = dlg.locator("[data-testid^='board-pick-mb-']");
-    await expect(tiles.first()).toBeVisible(); expect(await tiles.count()).toBeLessThan(all);
-    await expect(async () => { await dlg.locator(".bp-scroll").evaluate((e) => { e.scrollTop = e.scrollHeight; }); expect(await tiles.count()).toBe(all); }).toPass({ timeout: 30_000, intervals: [50] });
-    await dlg.getByTestId("board-maker").locator("input").fill("Supermicro"); await page.locator(".n-base-select-option", { hasText: /^Supermicro/ }).click();
+    // 先畫前面的，捲到底再接著畫；型號庫有幾千塊，全部捲完太久，所以只選一家捲到最後一片
+    const builtin = (await get("/card-models?kind=mb")).builtin as { model: string }[], tiles = dlg.locator("[data-testid^='board-pick-mb-']");
+    const bottom = () => dlg.locator(".bp-scroll").evaluate((e) => { e.scrollTop = e.scrollHeight; });
+    await expect(tiles.first()).toBeVisible(); const first = await tiles.count(); expect(first).toBeLessThan(builtin.length);
+    await expect(async () => { await bottom(); expect(await tiles.count()).toBeGreaterThan(first); }).toPass({ timeout: 30_000, intervals: [50] });
+    const jetway = builtin.filter((c) => /^jetway /i.test(c.model)).length; expect(jetway).toBeGreaterThan(first);
+    await dlg.getByTestId("board-maker").locator("input").fill("Jetway"); await page.locator(".n-base-select-option", { hasText: /^Jetway/ }).click();
+    await expect(tiles.first()).toContainText("Jetway");
+    await expect(async () => { await bottom(); expect(await tiles.count()).toBe(jetway); }).toPass({ timeout: 30_000, intervals: [50] });
+    await dlg.getByTestId("board-maker").hover(); await dlg.getByTestId("board-maker").locator(".n-base-clear__clear").click(); await page.keyboard.press("Tab");
+    await dlg.getByTestId("board-maker").click(); await dlg.getByTestId("board-maker").locator("input").fill("Supermicro"); await page.locator(".n-base-select-option", { hasText: /^Supermicro/ }).click();
     await expect(dlg.getByTestId("board-pick-mb-d-2x1g")).toHaveCount(0); await expect(tiles.first()).toContainText("Supermicro");
     await page.screenshot({ path: `${DIR}/rack-wiring-board-maker.png` });
     await dlg.getByTestId("board-maker").hover(); await dlg.getByTestId("board-maker").locator(".n-base-clear__clear").click(); await page.keyboard.press("Tab");

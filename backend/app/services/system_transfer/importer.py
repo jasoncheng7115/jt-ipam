@@ -21,6 +21,7 @@ from sqlalchemy import Date, DateTime, LargeBinary, Time, delete, select
 from sqlalchemy import and_ as sa_and
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Uuid as GenericUUID
 
@@ -137,12 +138,22 @@ async def _apply_deferred(
         try:
             async with session.begin_nested():
                 cond = sa_and(*[table.c[k] == v for k, v in pk.items()])
-                await session.execute(table.update().where(cond).values(**values))
-            fixed += 1
+                hit = (await session.execute(table.update().where(cond).values(**values))).rowcount  # type: ignore[attr-defined]
+            if hit:
+                fixed += 1
+            elif len(errors) < 20:
+                errors.append(f"{name} pk={pk}: row not found")
         except Exception as exc:
             if len(errors) < 20:
                 errors.append(f"{name} pk={pk}: {type(exc).__name__}: {exc}")
     return fixed, errors
+
+
+def shortfalls(report: dict[str, Any]) -> dict[str, int]:
+    """匯入不完整的每一種情形各有幾筆；全部是 0 才是真的完成（命令列的結束代碼用）。"""
+    ref = report.get("deferred_refs") or {}
+    return {"rows": sum(r.get("errored", 0) for r in report["tables"].values()), "secrets": int((report.get("central_secrets") or {}).get("errored", 0)),
+            "references": ref.get("total", 0) - ref.get("fixed", 0), "tables_not_cleared": len(report.get("not_cleared") or [])}
 
 
 def _pk_cols(table) -> list[str]:
@@ -188,6 +199,7 @@ class _TableImporter:
     async def feed(self, rows: list[dict[str, Any]]) -> None:
         name, table, res, pk_cols = self.name, self.table, self.result, self.pk_cols
         prepared: list[tuple[dict[str, Any], dict[str, Any], bool]] = []
+        later: dict[int, tuple[str, dict[str, Any], dict[str, Any]]] = {}      # 哪一列（coerced 的 id）寫好之後要補什麼
         for raw in rows:
             raw = dict(raw)
             sec = raw.pop("__secrets__", None)
@@ -204,7 +216,7 @@ class _TableImporter:
                     hold = {c: coerced.pop(c) for c in self.deferred if c in coerced}
                     hold = {c: v for c, v in hold.items() if v is not None}
                     if hold and self.pending is not None:
-                        self.pending.append((name, {c: coerced[c] for c in pk_cols}, hold))
+                        later[id(coerced)] = (name, {c: coerced[c] for c in pk_cols}, hold)
                 prepared.append((coerced, raw, _pk_value(table, coerced) in self.existing))
             except Exception as exc:
                 _record_error(res, name, raw, exc)
@@ -212,6 +224,12 @@ class _TableImporter:
         # 一批一次寫（2026-09-30 大量資料測試：以前每一列一個 SAVEPOINT＋重新編譯一次 INSERT，
         # 43 萬列的匯入要跑幾十分鐘）。欄位組合相同的列用同一個語句 executemany；
         # 整批失敗才退回逐列，壞掉的那幾列照樣報得出來、其他列照寫。
+        # 沒寫進去的列不補：合併模式下那會改到這台原本的那一列，只改一半
+        def written(coerced: dict[str, Any], is_update: bool) -> None:
+            _count(res, is_update)
+            if self.pending is not None and (held := later.get(id(coerced))):
+                self.pending.append(held)
+
         for i in range(0, len(prepared), _IMPORT_BATCH):
             groups: dict[tuple[str, ...], list[tuple[dict[str, Any], dict[str, Any], bool]]] = {}
             for item in prepared[i:i + _IMPORT_BATCH]:
@@ -229,10 +247,10 @@ class _TableImporter:
                         except Exception as exc:
                             _record_error(res, name, raw, exc)
                             continue
-                        _count(res, is_update)
+                        written(coerced, is_update)
                     continue
-                for _c, _r, is_update in items:
-                    _count(res, is_update)
+                for coerced, _r, is_update in items:
+                    written(coerced, is_update)
 
 
 async def _import_table(
@@ -276,11 +294,19 @@ def _record_error(res: TableResult, name: str, raw: dict[str, Any], exc: Excepti
 #: 匯出包裡的那份稽核記錄仍然是來源機器的完整備份，要查就看匯出檔本身。
 NEVER_IMPORT: dict[str, str] = {
     "audit_logs": "append-only hash chain of this machine; never imported (the export file keeps the source copy)",
+    # 正在跑的匯入自己就是其中一筆：取代模式會把它清掉，畫面就再也等不到結果
+    "background_tasks": "task records belong to the machine that ran them",
+    # 取代會讓正在操作的管理員登出；合併會把已經撤銷的登入蓋回有效
+    "user_sessions": "sign-in sessions belong to the machine that issued them",
 }
 
 
-async def _wipe(session: AsyncSession, names: list[str], *, protect_user_id: uuid.UUID | None) -> None:
-    """反相依序清空 in-scope 表；users 表保留目前登入 admin 那列。每表獨立 SAVEPOINT。"""
+async def _wipe(session: AsyncSession, names: list[str], *, protect_user_id: uuid.UUID | None) -> list[str]:
+    """反相依序清空 in-scope 表；users 表保留目前登入 admin 那列。每表獨立 SAVEPOINT。
+
+    清不掉的表（鎖等太久、還有沒清的資料指著它）裡，舊資料會跟匯入的混在一起：回傳原因，寫進報告，不可以當成完整取代。
+    """
+    failed: list[str] = []
     for name in reversed(names):
         table = registry.table_by_name(name)
         try:
@@ -289,8 +315,9 @@ async def _wipe(session: AsyncSession, names: list[str], *, protect_user_id: uui
                 if name == "users" and protect_user_id is not None:
                     stmt = stmt.where(table.c.id != protect_user_id)
                 await session.execute(stmt)
-        except Exception:
-            pass
+        except Exception as exc:
+            failed.append(f"{name}: {type(exc).__name__}: {exc}")
+    return failed
 
 
 #: 0267 起全域讀取是獨立的授權（infra）。更早的匯出檔裡，下面任一類的「全部」就代表看得到全域資料
@@ -350,7 +377,8 @@ async def apply_import(
 
     known = await _once_global(session) if old_permissions and mode == "merge" else set()
     if mode == "replace":
-        await _wipe(session, present, protect_user_id=actor_user_id)
+        if failed := await _wipe(session, present, protect_user_id=actor_user_id):
+            report["not_cleared"] = failed
 
     pending: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
     for name in present:
@@ -371,7 +399,7 @@ async def apply_import(
     if dry_run:
         await session.rollback()
     else:
-        await session.commit()
+        await _commit(session)
     return report
 
 
@@ -433,7 +461,8 @@ async def apply_import_stream(
 
     known = await _once_global(session) if old_permissions and mode == "merge" else set()
     if mode == "replace":
-        await _wipe(session, present, protect_user_id=actor_user_id)
+        if failed := await _wipe(session, present, protect_user_id=actor_user_id):
+            report["not_cleared"] = failed
 
     pending: list[tuple[str, dict[str, Any], dict[str, Any]]] = []
     done: set[str] = set()
@@ -515,8 +544,21 @@ async def apply_import_stream(
     if dry_run:
         await session.rollback()
     else:
-        await session.commit()
+        await _commit(session)
     return report
+
+
+class CommitUnknownError(RuntimeError):
+    """送出 commit 之後連線出問題：可能已經寫進去了，不可以當成「整批還原」。"""
+
+
+async def _commit(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except IntegrityError:          # 資料庫明確退回：什麼都沒寫
+        raise
+    except Exception as exc:
+        raise CommitUnknownError(f"the connection was lost while the import was being written ({type(exc).__name__})") from exc
 
 
 async def import_file(

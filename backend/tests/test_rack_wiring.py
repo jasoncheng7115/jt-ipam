@@ -73,6 +73,22 @@ async def test_sixteen_at_once_and_read_back(client, auth_headers, db_session):
     assert n == 16
 
 
+async def test_cable_ends_tell_their_vlan(client, auth_headers, db_session):
+    rack, _p, _s, f, g = await _site(db_session)
+    g[0].vlan_mode, g[0].pvid, g[0].untagged_vlans = "access", 20, [20]
+    g[1].vlan_mode, g[1].pvid, g[1].untagged_vlans, g[1].tagged_vlans = "trunk", 1, [1], [10, 20]
+    g[2].pvid = 30                                        # 只知道 PVID（LibreNMS）
+    g[3].vlan_mode, g[3].pvid, g[3].untagged_vlans = "access", 30, [10, 30]        # 好幾個不帶標籤的：進來的歸 PVID
+    await db_session.commit()
+    await client.post("/api/v1/wiring/connect", headers=auth_headers, json={"links": _links(f, g)[:4]})
+    f[0].untagged_vlans = [10, 20]                        # 兩個不帶標籤、又沒有 PVID：不知道是哪一個，不猜
+    await db_session.commit()
+    d = (await client.get("/api/v1/wiring", headers=auth_headers, params={"rack_id": str(rack.id)})).json()
+    got = {c["label"]: (c["a"]["vlan"], c["b"]["vlan"]) for c in d["cables"]}
+    assert got == {"A01-01": ({"mode": "access", "id": None}, {"mode": "access", "id": 20}), "A01-02": (None, {"mode": "trunk", "id": 1}),
+                   "A01-03": (None, {"mode": "access", "id": 30}), "A01-04": (None, {"mode": "access", "id": 30})}
+
+
 async def test_one_busy_port_stops_the_whole_batch(client, auth_headers, db_session):
     _r, _p, _s, f, g = await _site(db_session)
     one = [{"a": {"port_id": str(f[0].id)}, "b": {"port_id": str(g[8].id)}, "label": "C-098"}]
@@ -335,6 +351,16 @@ async def test_a_wall_outlet_can_be_placed_on_the_pdu_and_others_stay_hidden(cli
     r = await client.put(f"/api/v1/wiring/power-holes/power/{psu.id}", headers=auth_headers, json={"hole": {"device_id": str(pdu.id), "model_port": "Input"}})
     assert r.status_code == 409                                      # 別台的電源孔
     assert (await client.put(f"/api/v1/wiring/power-holes/outlet/{wall.id}", headers=auth_headers, json={"hole": None})).status_code == 200
+    # 復原：放上去之前登錄在哪個機櫃也要回去
+    wall.rack_id = None
+    await db_session.commit()
+    r = await client.put(f"/api/v1/wiring/power-holes/outlet/{wall.id}", headers=auth_headers, json=hole)
+    await db_session.refresh(wall)
+    assert r.json()["previous_rack_id"] is None and wall.rack_id == rack.id
+    assert (await client.put(f"/api/v1/wiring/power-holes/outlet/{wall.id}", headers=auth_headers, json={"hole": None, "rack_id": None})).status_code == 200
+    await db_session.refresh(wall)
+    assert wall.rack_id is None
+    assert (await client.put(f"/api/v1/wiring/power-holes/outlet/{wall.id}", headers=auth_headers, json={"hole": None, "rack_id": str(wall.id)})).status_code == 422
     await client.put(f"/api/v1/wiring/power-holes/outlet/{wall.id}", headers=auth_headers, json=hole)
     # PDU 搬到看不到的機櫃：線還在，另一端不寫是哪一台、接在哪個迴路
     other = Rack(name="SECRET-RACK", location_id=rack.location_id, u_height=24)

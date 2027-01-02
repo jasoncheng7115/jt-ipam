@@ -285,3 +285,60 @@ async def test_batched_import_isolates_a_bad_row(db_session, monkeypatch):
     assert rows[5]["id"] in res.errors[0]
     n = (await db_session.execute(select(func.count()).select_from(Customer))).scalar_one()
     assert n == 8
+
+
+async def test_replace_keeps_running_task_and_sessions_and_reports_tables_it_could_not_clear(db_session, monkeypatch):
+    """取代匯入：正在跑的匯入工作與登入階段不可以被清掉；清不掉的表要寫進報告（以前吞掉，畫面照樣說完成）。"""
+    from app.models.background_task import BackgroundTask
+    from app.models.customer import Customer
+    from sqlalchemy import delete, func, select, text
+
+    db_session.add_all([BackgroundTask(kind="system.import", status="running"), Customer(name="left over")])
+    await db_session.commit()
+    inner = {"tables": {"background_tasks": [], "user_sessions": [], "customers": []}, "central_secrets": []}
+    monkeypatch.setattr(importer, "delete", lambda t: text("SELECT 1/0") if t.name == "customers" else delete(t))
+    report = await importer.apply_import(db_session, inner, mode="replace", dry_run=False)
+    assert await db_session.scalar(select(func.count()).select_from(BackgroundTask)) == 1
+    assert set(report["skipped"]) == {"background_tasks", "user_sessions"}
+    assert [x.split(":")[0] for x in report["not_cleared"]] == ["customers"]
+
+
+@pytest.mark.asyncio
+async def test_a_reference_is_not_filled_in_for_a_row_that_was_not_written(db_session):
+    """合併模式：主資料寫不進去（名稱撞到別的埠）的那一列，原本的資料要整列維持原樣，不可以只改到對應的埠。"""
+    from app.models.device import Device
+    from app.models.physical import DevicePort
+
+    dev = Device(name=f"xfer-{uuid.uuid4().hex[:8]}")
+    db_session.add(dev)
+    await db_session.flush()
+    a, b, c = (DevicePort(device_id=dev.id, name=n, type="network") for n in ("a", "b", "c"))
+    db_session.add_all([a, b, c])
+    await db_session.flush()
+    base = {"device_id": str(dev.id), "type": "network"}
+    rows = [{**base, "id": str(a.id), "name": "b", "peer_port_id": str(c.id)},      # 撞到 b
+            {**base, "id": str(c.id), "name": "c", "peer_port_id": str(b.id)}]
+    data = {"metadata": {"scope": ["all"], "app_version": "t", "schema_version": None}, "tables": {"device_ports": rows}, "central_secrets": []}
+    rep = await importer.apply_import(db_session, data, mode="merge", dry_run=False, actor_user_id=None)
+    assert rep["tables"]["device_ports"]["errored"] == 1 and rep["tables"]["device_ports"]["updated"] == 1
+    assert rep["deferred_refs"]["total"] == rep["deferred_refs"]["fixed"] == 1
+    for p in (a, c):
+        await db_session.refresh(p)
+    assert (a.name, a.peer_port_id, c.peer_port_id) == ("a", None, b.id)
+
+
+def test_the_command_line_says_when_an_import_is_incomplete(monkeypatch, capsys):
+    import types
+
+    from app.cli import system_transfer as cli
+
+    full = {"tables": {"users": {"inserted": 1, "updated": 0, "skipped": 0, "errored": 0}}, "deferred_refs": {"total": 2, "fixed": 2, "errors": []}, "central_secrets": {"errored": 0}}
+    monkeypatch.setattr(cli.streaming, "scan", lambda *_a: types.SimpleNamespace(metadata={}))
+    for extra, words in (({}, None), ({"not_cleared": ["roles: x"]}, "tables_not_cleared=1"), ({"deferred_refs": {"total": 2, "fixed": 1, "errors": ["devices pk"]}}, "references=1"),
+                         ({"central_secrets": {"errored": 3}}, "secrets=3")):
+        async def _report(*_a, _r={**full, **extra}):
+            return _r
+        monkeypatch.setattr(cli, "_apply", _report)
+        code, out = cli._import("f", "merge", False, "p"), capsys.readouterr()
+        assert (code, words in out.err if words else out.err == "") == (1 if words else 0, True)
+        assert ("[ok] import" in out.out) is (words is None)

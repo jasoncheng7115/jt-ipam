@@ -59,6 +59,55 @@ test("系統匯出：統計中有提示；按鈕不能按時寫出原因", async
   await expect(page.getByTestId("st-import-why")).toContainText("請先選擇匯出檔");
 });
 
+test("系統匯入：分析途中可以取消，取消後可以再分析", async ({ page }) => {
+  await login(page);
+  let asked = 0;
+  await page.route("**/api/v1/system/transfer/import/analyze", async (route) => {
+    asked += 1;
+    if (asked === 1) { await new Promise((r) => setTimeout(r, 8000)); await route.abort().catch(() => {}); return; }
+    await route.fulfill({ status: 400, json: { detail: { code: "transfer_bad_passphrase", message: "passphrase" } } });
+  });
+  await page.goto("/system-transfer");
+  await page.locator("input[type=file]").setInputFiles({ name: "x.jtipam", mimeType: "application/octet-stream", buffer: Buffer.from("x".repeat(2000)) });
+  await page.locator("input[type=password]").last().fill("a-long-passphrase-1");
+  await page.getByTestId("st-analyze").click();
+  await expect(page.getByTestId("st-analyze-stop")).toBeVisible();
+  await page.screenshot({ path: "test-results/st-analyzing.png", fullPage: true });
+  await page.getByTestId("st-analyze-stop").click();
+  await expect(page.getByTestId("st-analyze-stop")).toHaveCount(0);
+  await expect(page.getByTestId("st-analyze")).toBeEnabled();
+  await page.getByTestId("st-analyze").click();
+  await expect.poll(() => asked).toBe(2);
+  await expect(page.getByTestId("st-analyze-stop")).toHaveCount(0);
+});
+
+test("系統匯入：中斷的作業不可以說成失敗再給按；沒有報告不可以說成完成", async ({ page }) => {
+  await login(page);
+  let end: Record<string, unknown> = { status: "failed", error: "interrupted: backend restarted", summary: null };
+  await page.route("**/api/v1/system/transfer/import/analyze", (r) => r.fulfill({ json: {
+    token: "t1", metadata: { format_version: 1, app_version: "1", schema_version: "1", scope: [], exported_at: null, encrypted: true },
+    target_schema_version: "1", counts: { devices: 2 }, central_secrets: 0, warnings: [] } }));
+  await page.route("**/api/v1/system/transfer/import/apply", (r) => r.fulfill({ json: { dry_run: false, task_id: "11111111-1111-4111-8111-111111111111" } }));
+  await page.route("**/api/v1/tasks/11111111-*", (r) => r.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", kind: "system.import", progress: 100, ...end } }));
+  await page.goto("/system-transfer");
+  const run = async () => {
+    await page.locator("input[type=file]").setInputFiles({ name: "x.jtipam", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+    await page.locator("input[type=password]").last().fill("a-long-passphrase-1");
+    await page.getByTestId("st-analyze").click();
+    await page.getByTestId("st-apply").click();
+    await page.locator(".n-popconfirm .n-button--primary-type, .n-popconfirm .n-button--error-type").last().click();
+  };
+  await run();
+  await expect(page.getByTestId("st-used")).toContainText("可能已經匯入");
+  await expect(page.getByTestId("st-apply")).toBeDisabled();
+  await expect(page.locator(".n-data-table")).toHaveCount(0);      // 檔案裡的筆數不可以當成匯入的結果
+  await page.screenshot({ path: "test-results/st-interrupted.png", fullPage: true });
+  end = { status: "succeeded", error: null, summary: { summary_unavailable: true } };
+  await run();
+  await expect(page.locator(".n-message").filter({ hasText: "報告存不進資料庫" })).toBeVisible();
+  await expect(page.getByTestId("st-apply")).toBeDisabled();
+});
+
 test("代理自動驗證 jt-ipam：一列一個設定，開關存得住", async ({ page }) => {
   await login(page);
   await page.goto("/system-settings");

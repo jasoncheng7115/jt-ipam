@@ -4,6 +4,42 @@ All notable changes to this project are documented here. The format is loosely
 based on [Keep a Changelog](https://keepachangelog.com/); versions track
 `frontend/package.json` / `backend/app/version.py`.
 
+## [1.0.46] - 2027-01-02
+
+### Added
+- **Motherboard back panels**
+  - A new part: the serial console on an RJ45 socket. A light blue frame tells it apart from the network ports, and it takes a cable like any other port.
+  - 18 Supermicro boards, such as the A2SAV and X11SDW series, now show this socket.
+  - 724 more boards: 65 from Supermicro, 58 from Biostar, many ASUS, Gigabyte and Foxconn desktop boards of the years 2004 to 2018, the others are Advantech, Kontron, DFI, Commell, ECS, Fujitsu, Colorful, Sapphire, EVGA, Maxsun, MACHINIST, Zotac, Gigabyte server and workstation boards, Tyan, Intel and more.
+  - Two new parts: FireWire (IEEE 1394) and coaxial audio (S/PDIF RCA).
+  - A network port can be set to 100M.
+- **Graphics cards**: 648 more, 1,450 in total: Gigabyte, MSI, Sapphire, ASRock, PowerColor, Inno3D, Gainward, Palit, Zotac, Colorful, KFA2, PNY, EVGA, Sparkle and more.
+- **Cable picture: colors by VLAN**: set “Cable color” to “By VLAN” and every VLAN gets its own color, with one fixed color for trunks and one for cables without VLAN data; the key lists them. The menu appears when a port in the racks reports a VLAN. Pointing at a cable shows its VLAN too. A cable with different VLANs at its two ends is red, and the exported cable list has a VLAN column.
+
+### Fixed
+- **Upgrading from 0.6.35 or earlier stopped half-way**: the data check of the upgrade took the conversion of the rack width field for lost data, ended with “upgrade data check failed” and left the site stopped. No data was lost. The check now follows the rules of the conversion. Three other intended clean-ups on the way from older versions (an address that moved to another device, a MAC wrongly marked as entered by hand, an online time that only came from ARP) are no longer reported either. Upgrades from versions before 0.4.79 failed earlier, while the existing data was listed, because the table of the power ports did not exist yet; this is corrected too. A site that stopped there only has to run the upgrade again with this version.
+- **Sites whose program folder belongs to root** (mostly installed with 0.4.x): an upgrade handed the folders for floor plan uploads and for the change of the site certificate, and the secret file of the Sunshine gateway, to root, so these functions did not work; the upgrade to this version corrects it. From 0.4.x the first run stops while the web pages are built, because the old upgrade script does not update Node.js; run the upgrade once more and it completes.
+- **Importing a large system export**: the web page could not import an export file over 16 MB, because nginx refused it. Files up to 512 MB work now, and an upgrade adjusts the nginx settings of an existing site. On a slow line, the upload and the download no longer stop after 15 seconds, and when the check of a file fails, the real reason is shown instead of always “wrong passphrase”. If another reverse proxy is in front of jt-ipam, raise its upload limit yourself.
+- **Lists that search while typing**: on a slow connection, the result of an earlier input no longer replaces the result of a later one (linking an IP to a device, device groups, maintenance windows, IP change assessment, services, relay nodes, war room and dashboard cards). In the IP change assessment, changing the old IP clears the record found for the previous one, so it can no longer be used by mistake. When several overlapping subnets contain the new IP, the choices show the description, section and unit, and a changed new IP asks again.
+- **Pins**: when they cannot be loaded, this no longer counts as “no pins” and overwrites them; signing in with another account in the same tab no longer shows the pins of the previous one. When the settings of a dashboard card cannot be saved, its window stays open and says so; pinning several subnets in a row no longer loses one of them.
+- **System export and import**: a connection without progress for 2 minutes stops with an explanation; the check can be cancelled; after choosing another file or passphrase the earlier result can no longer be applied; an import of only a part says so.
+- **“Replace” when importing a system export**
+  - Tables that could not be cleared are listed with the reason, instead of reporting a complete import.
+  - Task records and sign-in sessions in the export file are not imported, so the running import and the current sign-in are no longer cleared.
+  - References that were not restored (such as the primary IP of a device) are counted in full; changing the mode clears the earlier preview; a file that was imported needs a new check before it can be imported again.
+- **Importing a system export**
+  - When a row was not written, its references are no longer filled in afterwards; when merging, that used to change the row this machine already had.
+  - On the command line, an incomplete import (tables not cleared, references not restored, secrets not written) lists the reasons and ends with a failure code.
+  - All reasons are listed, not only the first few; when the record of the task cannot be reached for 5 minutes, the page stops waiting and says so. While the outcome is unknown, or after the staged file expired, “Apply” stays disabled and the reason is shown.
+  - A checked file can be imported only once, also when two windows apply it at the same moment. When the service is restarted or the database connection is lost while the data is being written, the page says that the data may have been imported already, instead of offering to import it again; an import that succeeded is no longer shown as failed when only its audit record could not be written, and the page says so.
+- **nginx settings during an upgrade**: hand-edited settings are examined more carefully; they are changed only when that is certain, otherwise they stay as they are and a hint says what to add. Working copies and backups get new names, so no file of the administrator is overwritten.
+- **Pins that were not saved are reported** and go back to what they were; a subnet pinned earlier in another tab is no longer overwritten.
+- **Changing the rack in the wiring diagram**: when loading fails, the previous rack is no longer left on the screen; when you change the rack or select another cable while a change is being saved, your selection is left alone. Undoing the placement of a wall outlet puts it back into the rack it was in before.
+- **Background tasks**: when the database restarts at the moment the final state is written, it is tried again until it is stored, so a task no longer stays “running”. Characters the database does not accept are replaced in the report; a report that cannot be stored at all is marked “No report” instead of looking as if nothing had failed. When rows of a CSV import were refused, the panel of background tasks lists how many and shows a warning icon, no longer just “Done”.
+- **Maintenance windows**: after a change of the scope, saving waits until the affected objects are counted and confirmed again; when they cannot be counted, the reason is shown.
+- **Expansion cards in the rack**: after the sockets of a built-in model were corrected, newly fitted cards use the corrected drawing; fitted cards stay as they are.
+- **Ports suggested by MAC address for boards and cards**: a run of consecutive MAC addresses fills only the network ports, no longer the serial ports.
+
 ## [1.0.45] - 2027-01-02
 
 ### Added

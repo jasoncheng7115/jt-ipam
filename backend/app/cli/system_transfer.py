@@ -116,7 +116,8 @@ def _import(file: str, mode: str, dry_run: bool, passphrase: str) -> int:
         return 1
 
     tag = "DRY-RUN (nothing written)" if dry_run else "APPLIED"
-    print(f"[ok] import {tag}  mode={mode}")
+    short = {k: n for k, n in importer.shortfalls(report).items() if n}
+    print(f"[{'incomplete' if short else 'ok'}] import {tag}  mode={mode}")
     tot = {"inserted": 0, "updated": 0, "skipped": 0, "errored": 0}
     for name, r in sorted(report["tables"].items()):
         for k in tot:
@@ -130,7 +131,11 @@ def _import(file: str, mode: str, dry_run: bool, passphrase: str) -> int:
         print(f"       encrypted_secrets: +{n_ins} skip{n_skip} err{n_err}")
     print(f"[total] inserted={tot['inserted']} updated={tot['updated']} "
           f"skipped={tot['skipped']} errored={tot['errored']}")
-    return 1 if tot["errored"] else 0
+    if short:
+        print("[incomplete] " + ", ".join(f"{k}={n}" for k, n in short.items()), file=sys.stderr)
+        for line in [*(report.get("not_cleared") or []), *((report.get("deferred_refs") or {}).get("errors") or [])]:
+            print(f"       {line}", file=sys.stderr)
+    return 1 if short else 0
 
 
 def main(argv: list[str] | None = None) -> int:

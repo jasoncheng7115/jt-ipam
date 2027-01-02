@@ -13,7 +13,7 @@ const emit = defineEmits<{ (e: "update:parts", v: BoardPart[]): void }>();
 const { t } = useI18n();
 const { w: VW, h: VH, x: PX, y: PY } = BOARD_VIEW, MAX_PARTS = 60;
 /** 規格名稱不翻譯；其他的照介面語言 */
-const NAMES: Partial<Record<BoardKind, string>> = { rj: "RJ45", sfp: "SFP", qsfp: "QSFP", com: "COM", ps2: "PS/2", usb: "USB x 1", usb2: "USB x 2", usbc: "USB-C", hdmi: "HDMI", dp: "DP", vga: "VGA", dvi: "DVI", wifi: "Wi-Fi", mdp: "Mini DP", esata: "eSATA", lpt: "LPT", spdif: "S/PDIF", dc: "DC" };
+const NAMES: Partial<Record<BoardKind, string>> = { rj: "RJ45", sfp: "SFP", qsfp: "QSFP", com: "COM (DE-9)", rjc: "COM (RJ45)", ps2: "PS/2", usb: "USB x 1", usb2: "USB x 2", usbc: "USB-C", hdmi: "HDMI", dp: "DP", vga: "VGA", dvi: "DVI", wifi: "Wi-Fi", mdp: "Mini DP", esata: "eSATA", lpt: "LPT", spdif: "S/PDIF", dc: "DC", fw: "FireWire", coax: "S/PDIF (RCA)" };
 const nameOf = (k: BoardKind) => NAMES[k] ?? t(`cards.board_part_${k}`);
 const kinds = Object.keys(BOARD_SIZE) as BoardKind[];
 

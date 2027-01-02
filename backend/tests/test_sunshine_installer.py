@@ -46,6 +46,26 @@ def test_a_failed_install_only_warns(tmp_path, case) -> None:
     assert not (tmp_path / "sunshine-gateway.secret").exists()
 
 
+@pytest.mark.parametrize("before", [None, "kept-as-it-is"])
+def test_the_secret_is_handed_to_the_service_also_when_it_exists(tmp_path, before) -> None:
+    """1.0.45 以前的升級可能把金鑰檔留給 root 一個人：以前只有新建時才設群組，再升級也改不回來。"""
+    src = (SRC / "install.sh").read_text(encoding="utf-8")
+    part = src[src.index('    if [[ ! -s "$secret" ]]; then'):src.index("    systemctl daemon-reload")]
+    secret = tmp_path / "s.secret"
+    if before:
+        secret.write_text(before)
+        secret.chmod(0o600)
+    script = f"""
+        secret='{secret}' group=svc
+        chown() {{ echo "chown $*"; }}
+        {part}
+    """
+    r = subprocess.run(["bash", "-c", script], capture_output=True, text=True, timeout=60)  # noqa: S603, S607
+    assert r.stdout.strip() == f"chown root:svc {secret}", r.stderr
+    assert secret.stat().st_mode & 0o777 == 0o640
+    assert secret.read_text() == before if before else len(secret.read_text().strip()) == 64
+
+
 def test_release_is_pinned_for_both_architectures() -> None:
     env = (SRC / "source.env").read_text(encoding="utf-8")
     version = re.search(r"^SUNSHINE_GATEWAY_VERSION=(\S+)$", env, re.M).group(1)

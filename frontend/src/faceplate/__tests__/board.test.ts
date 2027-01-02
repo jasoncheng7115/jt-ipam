@@ -17,6 +17,12 @@ describe("motherboard back panels", () => {
     expect(lan.x).toBeGreaterThan(38); expect(lan.x).toBeLessThan(46);
     expect(p.sockets).toHaveLength(0);
   });
+  it("draws a serial console on an RJ45 socket in its own colour, and it takes a cable", () => {
+    const d = (k: "rj" | "rjc") => drawBoard([{ k, x: 5, y: 5, n: "COM 1" }]), con = d("rjc"), lan = d("rj");
+    expect(con.cardSockets).toEqual(lan.cardSockets); expect(con.cardSockets[0].kind).toBe("rj");
+    expect(con.shapes.map((s) => s.fill)).not.toEqual(lan.shapes.map((s) => s.fill));
+    expect(nextPortName("rjc", [{ k: "com", x: 1, y: 1, n: "COM 1" }])).toBe("COM 2");
+  });
   it("sits inside the opening of a chassis, also when the chassis arranges itself", () => {
     const p = plateOf(chassis(["5.25\" Bay 1", "PCIe Slot 1", "PCIe Slot 2", "PCIe Slot 3", "PCIe Slot 4", "PCIe Slot 5", "PCIe Slot 6", "PCIe Slot 7", "PSU 1", "Motherboard 1"]), "rear", "real", true, false, [card]);
     const s = p.slots.find((x) => x.key === "mb1")!;

@@ -6,7 +6,7 @@ import { NButton, NIcon, NSelect } from "naive-ui";
 import type { ExistingPort } from "@/api/deviceCards";
 import { LinkIcon } from "@/icons";
 
-const props = defineProps<{ rows: { no: number; /** 這一孔印在板子上的名稱（沒給就顯示第幾孔） */ label?: string; default_name: string; media?: string | null }[]; value: Record<number, string | null>; existing: ExistingPort[]; hints?: ExistingPort[][]; disabled?: boolean }>();
+const props = defineProps<{ rows: { no: number; /** 這一孔印在板子上的名稱（沒給就顯示第幾孔） */ label?: string; default_name: string; media?: string | null; /** 網路孔或序列埠；沒給就當網路孔 */ type?: string }[]; value: Record<number, string | null>; existing: ExistingPort[]; hints?: ExistingPort[][]; disabled?: boolean }>();
 const emit = defineEmits<{ (e: "update:value", v: Record<number, string | null>): void }>();
 const { t } = useI18n();
 const NEW = "";
@@ -17,7 +17,11 @@ const options = computed(() => Object.fromEntries(props.rows.map((r) => {
   return [r.no, [{ label: t("cards.port_new", { name: r.default_name }), value: NEW }, ...props.existing.filter((p) => !taken.has(p.id)).map((p) => ({ label: label(p), value: p.id }))]];
 })));
 const set = (no: number, id: string) => emit("update:value", { ...props.value, [no]: id || null });
-const useHint = (g: ExistingPort[]) => emit("update:value", Object.fromEntries(props.rows.map((r, i) => [r.no, g[i]?.id ?? null])));
+/** MAC 連號的一組照順序放進網路孔；序列埠沒有 MAC，維持原本選的 */
+function useHint(g: ExistingPort[]) {
+  const ids = g.map((p) => p.id), nets = props.rows.filter((r) => (r.type ?? "network") === "network").map((r) => r.no);
+  emit("update:value", Object.fromEntries(props.rows.map(({ no }) => { const i = nets.indexOf(no), had = props.value[no] ?? null; return [no, i >= 0 ? ids[i] ?? null : had && ids.includes(had) ? null : had]; })));
+}
 </script>
 
 <template>

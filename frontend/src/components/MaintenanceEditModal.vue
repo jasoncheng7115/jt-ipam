@@ -5,16 +5,17 @@
  * 超過大範圍門檻要勾「我確認」才送得出去。
  */
 import JtDatePicker from "@/components/JtDatePicker.vue";
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, toRaw, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   NAlert, NButton, NCheckbox, NCheckboxGroup, NForm, NFormItem, NIcon, NInput, NInputGroup, NInputNumber, NModal, NRadioButton,
-  NRadioGroup, NSelect, NSpace, NTimePicker, useMessage,
+  NRadioGroup, NSelect, NSpace, NSpin, NTimePicker, useMessage,
 } from "naive-ui";
-import { CancelIcon, DeleteIcon, PlusIcon, SaveIcon } from "@/icons";
+import { CancelIcon, DeleteIcon, PlusIcon, SaveIcon, SyncIcon } from "@/icons";
 import { apiErrMsg } from "@/api/client";
 import { Maintenance, type Counts, type ScopeIn, type ScopeType, type Window } from "@/api/maintenance";
 import { UNIT_MINUTES, WEEKDAY_ORDER, durationLabel, type DurationUnit } from "@/utils/maintenance";
+import { lastOnly } from "@/utils/lastOnly";
 
 const props = defineProps<{ show: boolean; window?: Window | null; presetScopes?: (ScopeIn & { label?: string })[] }>();
 const emit = defineEmits<{ "update:show": [boolean]; saved: [Window] }>();
@@ -72,12 +73,16 @@ watch(() => props.show, (v) => {
   void refreshPreview();
 });
 
+const turns = new WeakMap<Row, ReturnType<typeof lastOnly>>();
 async function search(r: Row, q: string) {
+  const key = toRaw(r);
+  if (!turns.has(key)) turns.set(key, lastOnly());
+  const mine = turns.get(key)!();
   r.loading = true;
   try {
     const items = await Maintenance.search(r.type, q);
-    r.options = items.map((x) => ({ label: x.label, value: encode(r.type, x.id, x.integration_kind ?? null) }));
-  } catch { /* 搜不到就空著 */ } finally { r.loading = false; }
+    if (mine()) r.options = items.map((x) => ({ label: x.label, value: encode(r.type, x.id, x.integration_kind ?? null) }));
+  } catch { /* 搜不到就空著 */ } finally { if (mine()) r.loading = false; }
 }
 function onType(r: Row) { r.value = null; r.options = []; r.range = ""; void search(r, ""); }
 
@@ -98,12 +103,22 @@ function scopesOut(): ScopeIn[] {
   return out;
 }
 let timer: ReturnType<typeof setTimeout> | null = null;
+const previewTurn = lastOnly();
+/** 正在算會影響多少：算完之前不能存，不然存下去的是沒看過的範圍 */
+const counting = ref(false), previewError = ref("");
 async function refreshPreview() {
-  const sc = scopesOut();
-  if (!sc.length) { counts.value = null; return; }
-  try { counts.value = await Maintenance.preview(sc); } catch { counts.value = null; }
+  if (timer) clearTimeout(timer);
+  const sc = scopesOut(), mine = previewTurn();
+  counts.value = null; previewError.value = ""; counting.value = sc.length > 0;
+  if (!sc.length) return;
+  try { const got = await Maintenance.preview(sc); if (mine()) counts.value = got; } catch (e) { if (mine()) previewError.value = apiErrMsg(e); } finally { if (mine()) counting.value = false; }
 }
-watch(rows, () => { if (timer) clearTimeout(timer); timer = setTimeout(refreshPreview, 500); }, { deep: true });
+/** 範圍一改，前一次的預覽與「我知道範圍很大」的確認就不算數 */
+watch(() => JSON.stringify(scopesOut()), () => {
+  previewTurn(); form.confirm = false; counts.value = null; previewError.value = ""; counting.value = scopesOut().length > 0;
+  if (timer) clearTimeout(timer);
+  timer = setTimeout(refreshPreview, 500);
+});
 const large = computed(() => !!counts.value && counts.value.ips > (counts.value.large_threshold ?? 500));
 
 function iso(ts: number): string { return new Date(ts).toISOString(); }
@@ -132,7 +147,7 @@ async function save() {
     msg.success(t("common.saved"));
   } catch (e) { msg.error(apiErrMsg(e)); } finally { form.busy = false; }
 }
-const canSave = computed(() => !!form.title.trim() && scopesOut().length > 0 && (!large.value || form.confirm));
+const canSave = computed(() => !!form.title.trim() && scopesOut().length > 0 && !!counts.value && (!large.value || form.confirm));
 </script>
 
 <template>
@@ -208,6 +223,11 @@ const canSave = computed(() => !!form.title.trim() && scopesOut().length > 0 && 
           <n-button size="small" dashed @click="rows.push(newRow())">
             <template #icon><n-icon><PlusIcon /></n-icon></template>{{ t("maint.add_scope") }}
           </n-button>
+          <div v-if="counting" class="preview" data-testid="maint-counting"><n-spin :size="12" /> {{ t("maint.counting") }}</div>
+          <n-alert v-else-if="previewError" type="error" :bordered="false" style="margin-top: 8px" :title="t('maint.preview_failed')" data-testid="maint-preview-error">
+            {{ previewError }}
+            <div style="margin-top: 6px"><n-button size="small" @click="refreshPreview"><template #icon><n-icon><SyncIcon /></n-icon></template>{{ t("common.retry") }}</n-button></div>
+          </n-alert>
           <div v-if="counts" class="preview" data-testid="maint-preview">
             {{ t("maint.preview", { ips: counts.ips, subnets: counts.subnets, devices: counts.devices,
                                     integrations: counts.integrations, agents: counts.agents }) }}

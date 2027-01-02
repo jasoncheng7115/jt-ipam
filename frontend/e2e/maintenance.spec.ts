@@ -108,7 +108,15 @@ test("維護排程：裝置頁一鍵維護、頂端提示、延長與提前結�
     await page.locator(".n-base-select-option", { hasText: "裝置" }).first().click();
     await row0.getByTestId("maint-scope-pick").click();
     await page.keyboard.type(`maint-sw-${tag}`);
+    // 影響範圍算不出來時不能存，說明原因並可以重試
+    await page.route("**/api/v1/maintenance/preview", (r) => r.fulfill({ status: 503, json: { detail: "down" } }));
     await page.locator(".n-base-select-option", { hasText: `maint-sw-${tag}` }).click();
+    await expect(dlg.getByTestId("maint-preview-error")).toBeVisible();
+    await expect(page.getByTestId("maint-save")).toBeDisabled();
+    await page.mouse.move(4, 4);
+    await dlg.screenshot({ path: "test-results/maint-preview-error.png" });
+    await page.unroute("**/api/v1/maintenance/preview");
+    await dlg.getByTestId("maint-preview-error").getByRole("button").click();
     await expect(dlg.getByTestId("maint-preview")).toContainText("1 台裝置");
     await page.mouse.move(4, 4);
     await dlg.screenshot({ path: "test-results/maint-dialog.png" });

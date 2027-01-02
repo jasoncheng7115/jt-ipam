@@ -1,26 +1,27 @@
 /** 主機板的背板（I/O 擋板）：零件的大小與位置。畫在機殼的開口裡（draw.ts 的 `mb`），選板與改板的視窗也用同一份。 */
-export type BoardKind = "rj" | "sfp" | "qsfp" | "com" | "ps2" | "usb" | "usb2" | "usbc" | "hdmi" | "dp" | "vga" | "dvi" | "audio1" | "audio3" | "audio5" | "wifi" | "btn" | "mdp" | "esata" | "lpt" | "audio2" | "spdif" | "dc";
+export type BoardKind = "rj" | "sfp" | "qsfp" | "com" | "ps2" | "usb" | "usb2" | "usbc" | "hdmi" | "dp" | "vga" | "dvi" | "audio1" | "audio3" | "audio5" | "wifi" | "btn" | "mdp" | "esata" | "lpt" | "audio2" | "spdif" | "dc" | "rjc" | "fw" | "coax";
 /** `x`、`y`：左上角（mm），主機板平放在下面、左邊是鍵盤滑鼠那一端。連接埠另有名稱與介面 */
 export interface BoardPart { k: BoardKind; x: number; y: number; n?: string; m?: string }
 export const BOARD_W = 158.75, BOARD_H = 44.45;
-/** 寬、高（mm）。與後端 board_panels.py 的 SIZE 相同（測試會比對） */
+/** 寬、高（mm）。與後端 board_panels.py 的 SIZE 相同（測試會比對）。順序就是「加上」那一排按鈕的順序 */
 export const BOARD_SIZE: Record<BoardKind, [number, number]> = {
-  rj: [15.6, 13], sfp: [15, 10], qsfp: [18.6, 10], com: [26, 9.4], ps2: [13, 13], usb: [14, 6.4], usb2: [14, 13.6], usbc: [9, 3.6],
-  hdmi: [15, 5.8], dp: [16, 5.8], vga: [26, 9.4], dvi: [32, 9.4], audio1: [8, 8], audio3: [9, 28], audio5: [19, 28], wifi: [9, 24], btn: [6, 6],
-  mdp: [9, 5.6], esata: [14, 6], lpt: [53, 9.4], audio2: [8, 18], spdif: [8, 8], dc: [9, 9],
+  rj: [15.6, 13], sfp: [15, 10], qsfp: [18.6, 10], com: [26, 9.4], rjc: [15.6, 13],
+  usb: [14, 6.4], usb2: [14, 13.6], usbc: [9, 3.6], ps2: [13, 13], fw: [13, 6.4], esata: [14, 6], lpt: [53, 9.4],
+  hdmi: [15, 5.8], dp: [16, 5.8], mdp: [9, 5.6], vga: [26, 9.4], dvi: [32, 9.4],
+  audio1: [8, 8], audio2: [8, 18], audio3: [9, 28], audio5: [19, 28], spdif: [8, 8], coax: [9, 9], wifi: [9, 24], btn: [6, 6], dc: [9, 9],
 };
 /** 會登錄成連接埠的零件；其他只是畫出來 */
-export const BOARD_SOCKETS: BoardKind[] = ["rj", "sfp", "qsfp", "com"];
+export const BOARD_SOCKETS: BoardKind[] = ["rj", "sfp", "qsfp", "com", "rjc"];
 export const isBoardSocket = (k: BoardKind): boolean => BOARD_SOCKETS.includes(k);
 /** 每一種連接埠可以選的介面 → 顯示的名稱 */
 export const BOARD_MEDIA: Partial<Record<BoardKind, [string, string][]>> = {
-  rj: [["1000base-t", "1G"], ["2.5gbase-t", "2.5G"], ["5gbase-t", "5G"], ["10gbase-t", "10G"]],
+  rj: [["1000base-t", "1G"], ["2.5gbase-t", "2.5G"], ["5gbase-t", "5G"], ["10gbase-t", "10G"], ["100base-tx", "100M"]],
   sfp: [["1000base-x-sfp", "1G"], ["10gbase-x-sfpp", "10G"], ["25gbase-x-sfp28", "25G"]],
-  qsfp: [["40gbase-x-qsfpp", "40G"], ["100gbase-x-qsfp28", "100G"]], com: [["de-9", "DE-9"]],
+  qsfp: [["40gbase-x-qsfpp", "40G"], ["100gbase-x-qsfp28", "100G"]], com: [["de-9", "DE-9"]], rjc: [["rj-45", "RJ45"]],
 };
 /** 新加的連接埠先給一個沒用過的名稱 */
 export function nextPortName(k: BoardKind, parts: BoardPart[]): string {
-  const base = { rj: "LAN", sfp: "SFP", qsfp: "QSFP", com: "COM" }[k as "rj"] ?? "Port", used = new Set(parts.map((p) => p.n?.trim().toLowerCase()));
+  const base = { rj: "LAN", sfp: "SFP", qsfp: "QSFP", com: "COM", rjc: "COM" }[k as "rj"] ?? "Port", used = new Set(parts.map((p) => p.n?.trim().toLowerCase()));
   for (let i = 1; ; i++) if (!used.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 }
 /** 留在背板裡、對齊 0.5 mm */

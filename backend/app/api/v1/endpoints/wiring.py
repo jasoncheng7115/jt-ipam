@@ -135,8 +135,9 @@ class PowerLink(StrictModel):
 
 
 class PinHole(StrictModel):
-    """`hole` 留空＝取消指定。"""
+    """`hole` 留空＝取消指定；這時有給 `rack_id`（含 null）就把插座放回原來的機櫃（指定時回的 `previous_rack_id`）。"""
     hole: WiringEnd | None = None
+    rack_id: uuid.UUID | None = None
 
 
 async def _line(session: AsyncSession, port_id: uuid.UUID) -> DevicePowerPort:
@@ -202,7 +203,8 @@ async def put_power_hole(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> dict[str, Any]:
     """指定這個插座（或電源）是圖上的哪一孔；線不變。"""
-    diff = await wiring_power.pin(session, kind, port_id, End(**payload.hole.model_dump()) if payload.hole else None)
+    diff = await wiring_power.pin(session, kind, port_id, End(**payload.hole.model_dump()) if payload.hole else None,
+                                  rack=(payload.rack_id,) if "rack_id" in payload.model_fields_set else None)
     await _audit(session, user, request, port_id, "update", diff, "power_outlet" if kind == "outlet" else "device_power_port")
     await session.commit()
     return diff

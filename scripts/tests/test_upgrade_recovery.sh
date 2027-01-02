@@ -83,5 +83,20 @@ else
   bad "檔案內容沒有跟著換"
 fi
 
+# 0.4.x 的程式目錄屬於 root：服務用的檔案要交給 jt-ipam-backend 執行的帳號，不是交給 root
+UNIT_USER=svc
+systemctl() { [[ "$*" == "show -p User --value jt-ipam-backend.service" ]] && echo "$UNIT_USER"; }
+id() { [[ "$1" == svc ]]; }
+[ "$(service_user root)" = svc ] && ok "服務帳號取自 systemd 單元" || bad "服務帳號不對：$(service_user root)"
+UNIT_USER=root; [ "$(service_user owner)" = owner ] && ok "單元寫 root 時用原本的帳號" || bad "單元寫 root 時不對"
+UNIT_USER="";   [ "$(service_user owner)" = owner ] && ok "沒有單元時用原本的帳號" || bad "沒有單元時不對"
+UNIT_USER=gone; [ "$(service_user owner)" = owner ] && ok "帳號不存在時用原本的帳號" || bad "帳號不存在時不對"
+unset -f systemctl id
+if grep -nE 'install_(recog_db|device_library|sunshine_gateway|tls_apply|local_scan_agent) .*JTIPAM_USER' <(sed -n '/^cmd_upgrade\|local SVC_USER/,$p' "$SCRIPT"); then
+  bad "升級時還有檔案交給程式目錄的擁有者"
+else
+  ok "升級時建立的檔案都交給服務帳號"
+fi
+
 echo "  $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

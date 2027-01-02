@@ -66,13 +66,16 @@ export function aggregateCounts(summary: any): { ins: number; upd: number; err: 
   }
   // 沒有明確的「總數」欄位命中時（如 OPNsense 心跳 {mappings:9}），用 新增+更新 當總數，
   // 至少反映「有做事」，不要顯示成 0。
-  if (out.total === 0) out.total = out.ins + out.upd;
+  // IP 的 CSV 匯入沒有總數：略過與退回的列也算讀到的
+  const csv = ["inserted", "skipped", "errored"].every((k) => typeof summary[k] === "number");
+  if (out.total === 0) out.total = out.ins + out.upd + (csv ? n(summary.skipped) + out.err : 0);
   return out;
 }
 
 // 把 task summary 翻譯成人話
 export function formatSummary(kind: string, summary: any, t: T): string {
   if (!summary || typeof summary !== "object") return "—";
+  if (summary.summary_unavailable) return t("tasks.summary.unavailable");
 
   // 通用統計欄位 (migration / sync 都用)
   const lines: string[] = [];
@@ -94,6 +97,15 @@ export function formatSummary(kind: string, summary: any, t: T): string {
     }
     if (!lines.length) return t("tasks.summary.no_change");
     return lines.join("；");
+  }
+
+  // 1z) CSV 匯入：一層的筆數（以前落到最後一句「完成」，整份都被退回也看不出來）
+  if (kind === "ip.csv_import" || kind === "device.csv_import") {
+    const p: string[] = [], ins = num(summary.inserted) + num(summary.created);
+    if (ins) p.push(t("common.added_n", { n: ins }));
+    if (num(summary.updated)) p.push(t("common.updated_n", { n: num(summary.updated) }));
+    if (num(summary.errored) || summary.fatal) p.push(t("common.failed_n", { n: num(summary.errored) || 1 }));
+    return p.length ? p.join("；") : t("tasks.summary.no_change");
   }
 
   // 1a) 代理推上來的回報與資料庫更新：各有自己的形狀，直接講結果
@@ -275,6 +287,12 @@ export function taskResultText(task: Pick<BackgroundTask, "kind" | "status" | "s
   return formatSummary(task.kind, task.summary, t);
 }
 
+/** 作業跑完了、但有沒寫進去的：不可以跟全部成功用同一個圖示 */
+export function finishedWithErrors(task: Pick<BackgroundTask, "status" | "summary">): boolean {
+  const s = task.summary as Record<string, unknown> | null;
+  return task.status === "succeeded" && !!s && (!!s.summary_unavailable || !!s.fatal || Number(s.errored ?? 0) > 0 || (!!s.tables && aggregateCounts(s).err > 0));
+}
+
 /** 結果欄的標籤（10-23 使用者：「RustDesk、GeoIP、IP 探測、Recog 的結果欄顯示方式跟其他不一樣，風格請統一」）。
  *  這些作業的結果不是「新增／更新幾筆」，以前直接印一句話；改成跟其他作業一樣的一排標籤（名稱＋數字），
  *  點開仍是完整說明與原始 JSON。回傳 null＝用通用的「新增／更新／失敗／總數」四個標籤。 */
@@ -282,6 +300,7 @@ export type ChipType = "default" | "info" | "warning" | "success" | "error";
 export interface SummaryChip { label: string; type: ChipType }
 
 export function summaryChips(kind: string, summary: any, t: T): SummaryChip[] | null {
+  if (summary?.summary_unavailable) return [{ label: t("tasks.chip.no_report"), type: "warning" }];
   if (!TEXT_SUMMARY_KINDS.has(kind) && !CHIP_ONLY_KINDS.has(kind)) return null;
   if (!summary || typeof summary !== "object") return [];
   const num = (v: any) => (typeof v === "number" ? v : Number(v ?? 0)) || 0;

@@ -9,13 +9,16 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
+import math
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select, update
+from sqlalchemy.exc import InterfaceError, OperationalError, StatementError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import SessionLocal
@@ -230,14 +233,45 @@ async def update_task_progress(task_id: uuid.UUID, summary: dict[str, Any], prog
         logger.exception("failed to write progress of task %s", task_id)
 
 
+_FINAL_RETRY = (1, 5, 15)
+
+
+def _storable(v: Any) -> Any:
+    """摘要裡資料庫不收的東西換掉（NUL、不成對的代理字元、NaN、不是 JSON 的型別），其餘照舊。"""
+    if isinstance(v, str):
+        return v.replace("\x00", "").encode("utf-8", "replace").decode()
+    if isinstance(v, dict):
+        return {_storable(str(k)): _storable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, set)):
+        return [_storable(x) for x in v]
+    if v is None or isinstance(v, (bool, int)):
+        return v
+    if isinstance(v, float):
+        return v if math.isfinite(v) else None
+    return _storable(str(v))
+
+
 async def _persist_final(task_id: uuid.UUID, *, status: str, summary: dict[str, Any] | None,
                          error: str | None) -> None:
-    values: dict[str, Any] = {"status": status, "error": error, "finished_at": datetime.now(UTC)}
+    values: dict[str, Any] = {"status": status, "error": _storable(error), "finished_at": datetime.now(UTC)}
     if status == "succeeded":
         values.update(summary=summary, progress=100)
-    try:
-        async with SessionLocal() as sess:
-            await sess.execute(update(BackgroundTask).where(BackgroundTask.id == task_id).values(**values))
-            await sess.commit()
-    except Exception:
-        logger.exception("failed to persist task %s final state", task_id)
+    # 資料庫剛好重新啟動：多試幾次，不然作業會一直停在「執行中」，等它的畫面也跟著一直等
+    # （一直試到寫進去為止；程式先停掉的話，下次啟動會把它標成中斷）
+    refused = 0
+    for wait in itertools.chain(_FINAL_RETRY, itertools.repeat(60)):
+        try:
+            async with SessionLocal() as sess:
+                await sess.execute(update(BackgroundTask).where(BackgroundTask.id == task_id).values(**values))
+                await sess.commit()
+            return
+        except Exception as exc:
+            logger.exception("failed to persist task %s final state; trying again in %s s", task_id, wait)
+            if isinstance(exc, StatementError) and not isinstance(exc, (OperationalError, InterfaceError)):
+                # 摘要寫不進欄位：先換掉資料庫不收的字元，還是不行才放棄，並且明講沒有報告（裡面有失敗筆數，不可以當成沒有失敗）
+                refused += 1
+                if values.get("summary") is not None:
+                    values["summary"] = _storable(summary) if refused < len(_FINAL_RETRY) else {"summary_unavailable": True}
+                    if refused == len(_FINAL_RETRY):
+                        logger.error("task %s: the report could not be stored: %.4000r", task_id, summary)
+        await asyncio.sleep(wait)

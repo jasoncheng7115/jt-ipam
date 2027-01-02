@@ -27,6 +27,7 @@ import {
 import { fmtDateTime } from "@/utils/datetime";
 import { fmtBytes } from "@/utils/bytes";
 import { SUDO } from "@/utils/sudo";
+import { lastOnly } from "@/utils/lastOnly";
 
 const { t, te } = useI18n();
 const msg = useMessage();
@@ -108,15 +109,18 @@ const subnets = ref<SelectOption[]>([]);
 const subnetsLoading = ref(false);
 let known: SelectOption[] = [];             // 已選的子網路要一直有名字，不管目前搜尋到什麼
 
+const subnetTurn = lastOnly();
 async function searchSubnets(q: string) {
+  const mine = subnetTurn();
   subnetsLoading.value = true;
   try {
     const found = (await listSubnets({ q: q.trim() || undefined, pageSize: 100 })).items
       .map((s) => ({ value: s.id, label: s.description ? `${s.cidr}  ${s.description}` : s.cidr }));
+    if (!mine()) return;
     known = [...known.filter((k) => subnetIds.value.includes(String(k.value))), ...found]
       .filter((o, i, a) => a.findIndex((x) => x.value === o.value) === i);
     subnets.value = known;
-  } catch (e) { msg.error(apiErrMsg(e)); } finally { subnetsLoading.value = false; }
+  } catch (e) { if (mine()) msg.error(apiErrMsg(e)); } finally { if (mine()) subnetsLoading.value = false; }
 }
 async function openEdit(r: RelayNode | null) {
   editing.value = r;
@@ -128,12 +132,12 @@ async function openEdit(r: RelayNode | null) {
   known = picked.map((s) => ({ value: s.object_id, label: s.label ?? s.object_id }));
   subnets.value = known;
   showEdit.value = true;
+  void searchSubnets("");          // 先送：等憑證與區段時使用者已經在搜尋的話，不會被這一次蓋掉
   try {
     const [c, s] = await Promise.all([listCertificates(), fetchAllSections()]);
     certs.value = c.items.map((x) => ({ value: x.id, label: x.name }));
     sections.value = s.map((x) => ({ value: x.id, label: x.name }));
   } catch (e) { msg.error(apiErrMsg(e)); }
-  void searchSubnets("");
 }
 const formProblem = computed(() => {
   if (!form.name.trim()) return t("common.name_required");

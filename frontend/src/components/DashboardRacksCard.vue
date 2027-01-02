@@ -10,7 +10,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import {
-  NButton, NCard, NEmpty, NForm, NFormItem, NIcon, NModal, NRadio, NRadioGroup, NSelect, NSlider, NSpace, NSpin, NTag,
+  NButton, NCard, NEmpty, NForm, NFormItem, NIcon, NModal, NRadio, NRadioGroup, NSelect, NSlider, NSpace, NSpin, NTag, useMessage,
 } from "naive-ui";
 import RackDiagram from "@/components/RackDiagram.vue";
 import CardTitle from "@/components/CardTitle.vue";
@@ -25,6 +25,7 @@ const props = defineProps<{
 }>();
 const { t } = useI18n();
 const router = useRouter();
+const msg = useMessage();
 const MAX = 12;
 
 const roomPin = usePinned("dash_rack_room");
@@ -92,23 +93,26 @@ const mode = ref<"room" | "racks">("room");
 const formRoom = ref<string | null>(null);
 const formRacks = ref<string[]>([]);
 const formScale = ref(1);
-function openSettings() {
+async function openSettings() {
+  if (!(await rackPin.whenReady())) { msg.error(t("errors.network")); return; }      // 還不知道現在的設定：拿空的當草稿存檔會蓋掉
   formScale.value = scale.value;
   mode.value = roomId.value || !rackPin.ids.value.length ? "room" : "racks";
   formRoom.value = roomId.value;
   formRacks.value = [...rackPin.ids.value];
   show.value = true;
 }
-function save() {
-  scalePin.setAll(formScale.value === 1 ? [] : [String(Math.round(formScale.value * 100) / 100)]);
-  if (mode.value === "room") {
-    roomPin.setAll(formRoom.value ? [formRoom.value] : []);
-    rackPin.setAll([]);
-  } else {
-    roomPin.setAll([]);
-    rackPin.setAll(formRacks.value);
-  }
-  show.value = false;
+const saving = ref(false);
+async function save() {
+  const room = mode.value === "room";
+  saving.value = true;
+  try {
+    await Promise.all([
+      scalePin.setAll(formScale.value === 1 ? [] : [String(Math.round(formScale.value * 100) / 100)]),
+      roomPin.setAll(room && formRoom.value ? [formRoom.value] : []),
+      rackPin.setAll(room ? [] : formRacks.value),
+    ]);
+    show.value = false;
+  } catch { msg.error(t("errors.network")); } finally { saving.value = false; }
 }
 const locOptions = computed(() => props.locations.map((l) => ({ label: l.name, value: l.id })));
 const rackOptions = computed(() => props.racks.map((r) => ({
@@ -168,7 +172,7 @@ const rackOptions = computed(() => props.racks.map((r) => ({
       </div>
     </n-spin>
 
-    <n-modal v-model:show="show" preset="card" :title="t('dashboard.racks_settings_title')"
+    <n-modal v-model:show="show" preset="card" :closable="!saving" :mask-closable="!saving" :close-on-esc="!saving" :title="t('dashboard.racks_settings_title')"
              style="width: 520px; max-width: calc(100vw - 32px)">
       <n-form label-placement="top">
         <n-form-item :label="t('dashboard.racks_mode')">
@@ -198,8 +202,8 @@ const rackOptions = computed(() => props.racks.map((r) => ({
       </n-form>
       <template #footer>
         <n-space justify="end">
-          <n-button @click="show = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}</n-button>
-          <n-button type="primary" data-testid="dash-racks-save" @click="save"><template #icon><n-icon><SaveIcon /></n-icon></template>{{ t("common.save") }}</n-button>
+          <n-button :disabled="saving" @click="show = false"><template #icon><n-icon><CancelIcon /></n-icon></template>{{ t("common.cancel") }}</n-button>
+          <n-button type="primary" data-testid="dash-racks-save" :loading="saving" :disabled="saving" @click="save"><template #icon><n-icon><SaveIcon /></n-icon></template>{{ t("common.save") }}</n-button>
         </n-space>
       </template>
     </n-modal>

@@ -21,19 +21,21 @@ W, H = 158.75, 44.45
 SIZE: dict[str, tuple[float, float]] = {
     "rj": (15.6, 13), "sfp": (15, 10), "qsfp": (18.6, 10), "com": (26, 9.4), "ps2": (13, 13), "usb": (14, 6.4), "usb2": (14, 13.6), "usbc": (9, 3.6),
     "hdmi": (15, 5.8), "dp": (16, 5.8), "vga": (26, 9.4), "dvi": (32, 9.4), "audio1": (8, 8), "audio3": (9, 28), "audio5": (19, 28), "wifi": (9, 24), "btn": (6, 6),
-    "mdp": (9, 5.6), "esata": (14, 6), "lpt": (53, 9.4), "audio2": (8, 18), "spdif": (8, 8), "dc": (9, 9),
+    "mdp": (9, 5.6), "esata": (14, 6), "lpt": (53, 9.4), "audio2": (8, 18), "spdif": (8, 8), "dc": (9, 9), "rjc": (15.6, 13),
+    "fw": (13, 6.4), "coax": (9, 9),
 }
 #: 這幾種是連接埠（會建立成裝置的埠），其餘只是畫出來
-SOCKETS = ("rj", "sfp", "qsfp", "com")
+SOCKETS = ("rj", "sfp", "qsfp", "com", "rjc")
 GROUPS = ("desktop", "itx", "workstation", "server", "industrial")
 MEDIA: dict[str, dict[str, str]] = {
-    "rj": {"1": "1000base-t", "2.5": "2.5gbase-t", "5": "5gbase-t", "10": "10gbase-t"},
+    "rj": {"1": "1000base-t", "2.5": "2.5gbase-t", "5": "5gbase-t", "10": "10gbase-t", "0.1": "100base-tx"},      # 第一個是新加的孔預設的
     "sfp": {"1": "1000base-x-sfp", "10": "10gbase-x-sfpp", "25": "25gbase-x-sfp28"},
     "qsfp": {"40": "40gbase-x-qsfpp", "100": "100gbase-x-qsfp28"},
     "com": {"": "de-9"},
+    "rjc": {"": "rj-45"},      # RJ45 形狀的序列主控台孔，不是網路孔
 }
 MAX_PARTS, MAX_PORTS = 60, 24
-_TOKEN = re.compile(r"(rj|sfp|qsfp|com)([\d.]*):([A-Za-z0-9+_-]+)|([a-z]+\d?)")
+_TOKEN = re.compile(r"(rjc|rj|sfp|qsfp|com)([\d.]*):([A-Za-z0-9+_-]+)|([a-z]+\d?)")
 _PAD, _GAP, _BESIDE = 4.0, 7.0, 1.5
 
 
@@ -130,7 +132,7 @@ def clean(panel: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def ports_of(panel: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """背板上的連接埠，照零件的順序就是第幾孔。"""
-    return [{"name": p["n"], "type": "console" if p["k"] == "com" else "network", "media": p["m"]} for p in panel if p["k"] in SOCKETS]
+    return [{"name": p["n"], "type": "console" if p["k"] in ("com", "rjc") else "network", "media": p["m"]} for p in panel if p["k"] in SOCKETS]
 
 
 def custom_key(name: str, panel: list[dict[str, Any]]) -> str:

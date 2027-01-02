@@ -791,7 +791,7 @@ onMounted(() => {
             v-if="subnet"
             size="small"
             :type="isPinned(subnet.id) ? 'primary' : 'default'"
-            @click="togglePinned(subnet.id)"
+            @click="togglePinned(subnet.id).catch(() => msg.error(t('common.pin_failed')))"
           >
             <template #icon><n-icon><PinIcon /></n-icon></template>
             {{ isPinned(subnet.id) ? t('subnet_detail.unpin') : t('subnet_detail.pin') }}

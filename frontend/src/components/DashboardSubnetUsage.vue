@@ -14,7 +14,7 @@
         {{ t("dashboard.usage_auto_hint", { n: max }) }}
       </span>
       <span v-else />
-      <n-button size="small" data-testid="subnet-usage-edit" @click="openPicker">
+      <n-button size="small" data-testid="subnet-usage-edit" :loading="loading" @click="openPicker">
         <template #icon><n-icon :component="SettingsIcon" /></template>
         {{ t("dashboard.usage_pick") }}
       </n-button>
@@ -56,7 +56,7 @@
     </n-spin>
 
     <!-- 選子網路（伺服器端搜尋：子網路很多的站台不能整包載入） -->
-    <n-modal v-model:show="pickerShow" preset="card" style="max-width: 600px" :title="t('dashboard.usage_pick_title')">
+    <n-modal v-model:show="pickerShow" preset="card" :closable="!saving" :mask-closable="!saving" :close-on-esc="!saving" style="max-width: 600px" :title="t('dashboard.usage_pick_title')">
       <n-alert type="info" :show-icon="true" style="margin-bottom: 12px">
         {{ t("dashboard.usage_pick_hint", { n: max }) }}
       </n-alert>
@@ -70,7 +70,7 @@
         :loading="optLoading"
         :placeholder="t('dashboard.usage_pick_ph')"
         data-testid="subnet-usage-select"
-        @search="onSearch"
+        @search="finder.type"
       />
       <div v-if="draft.length > max" class="over">{{ t("dashboard.usage_over", { n: max }) }}</div>
       <template #footer>
@@ -116,6 +116,7 @@ import { getSubnetUsageCards, type UsageSubnet } from "@/api/dashboard";
 import { listSubnets } from "@/api/subnets";
 import { usePinned } from "@/composables/usePinned";
 import { fmtUsagePct, gaugeArc, usageLevel, usagePct } from "@/utils/subnetUsageGauge";
+import { typeAhead } from "@/utils/lastOnly";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -127,6 +128,8 @@ const items = ref<UsageSubnet[]>([]);
 const mode = ref<"pinned" | "auto">("auto");
 const max = ref(4);
 const loading = ref(false);
+/** 已經知道帳號現在選了哪些 */
+const ready = ref(false);
 
 async function load() {
   loading.value = true;
@@ -135,9 +138,11 @@ async function load() {
     items.value = r.items;
     mode.value = r.mode;
     max.value = r.max;
+    ready.value = true;
     for (const it of r.items) labelCache.value[it.subnet_id] = subnetLabel(it.cidr, it.description);
   } catch {
     items.value = [];
+    ready.value = false;
   } finally {
     loading.value = false;
   }
@@ -196,32 +201,30 @@ const selectOptions = computed(() => {
   }));
 });
 
-async function loadOptions(q?: string) {
+const finder = typeAhead(async (q, mine) => {
   optLoading.value = true;
   try {
     const res = await listSubnets({ page: 1, pageSize: 50, q: q?.trim() || undefined });
+    if (!mine()) return;
     options.value = res.items.map((s) => {
       const label = subnetLabel(String(s.cidr), s.description);
       labelCache.value[s.id] = label;
       return { label, value: s.id };
     });
   } catch {
-    options.value = [];
+    if (mine()) options.value = [];
   } finally {
-    optLoading.value = false;
+    if (mine()) optLoading.value = false;
   }
-}
+});
 
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-function onSearch(q: string) {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => void loadOptions(q), 250);
-}
-
-function openPicker() {
+async function openPicker() {
+  // 還不知道現在選了哪些就打開，存檔會把原本選的全部蓋掉
+  if (!ready.value) await load();
+  if (!ready.value) { msg.error(t("errors.network")); return; }
   draft.value = mode.value === "pinned" ? items.value.map((i) => i.subnet_id) : [];
   pickerShow.value = true;
-  void loadOptions();
+  void finder.now();
 }
 
 async function save() {

@@ -425,3 +425,17 @@ async def test_isoinsight_leases_count_for_old_and_new_addresses(db_session, adm
     # 已到期的租約不算
     res = await _run(db_session, admin_user, root, "198.51.100.81")
     assert not {"dhcp.new_ip_leased", "dhcp.new_ip_leased_until"} & set(_rules(res))
+
+
+async def test_overlapping_destination_subnets_come_with_what_tells_them_apart(db_session, admin_user) -> None:
+    """同一個 CIDR 登錄在兩個區段：只給 CIDR 的話畫面上兩個選項一模一樣，選不下去。"""
+    from app.services.change_impact.scenario import ScenarioError
+    root = await _ip(db_session, await _net(db_session, "192.0.2.0/24"), "192.0.2.10")
+    for text in ("Office", "Lab"):
+        await _net(db_session, "198.51.100.0/24", description=text)
+    with pytest.raises(ScenarioError) as e:
+        await _run(db_session, admin_user, root, "198.51.100.80")
+    assert e.value.code == "impact_ambiguous_target"
+    got = e.value.params["options"]
+    assert {o["id"] for o in got} == set(e.value.params["candidates"])
+    assert {o["description"] for o in got} == {"Office", "Lab"} and all(o["section_name"] and o["cidr"] == "198.51.100.0/24" for o in got)

@@ -35,7 +35,7 @@ import { useAuthStore } from "@/stores/auth";
 import { svgToPng } from "@/utils/platePictures";
 import { saveBlob } from "@/utils/saveFile";
 import { dragged, layout, segmentAt, shapeOf, type CableRoute, type EndAt, type Pt, type ShapeMode, type SideMode, type Wire, crossOf, type CrossMode } from "@/wiring/route";
-import { buildStage, everyDevice, cableColor, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerSide, standIns, type WiringPort, shortPort } from "@/wiring/stage";
+import { buildStage, everyDevice, cableColor, cableVlan, vlanColors, nextLabel, runFrom, type Box, type Face, type Hole, type Layer, POWER_COLORS, powerSide, standIns, type WiringPort, shortPort } from "@/wiring/stage";
 import { noSocket } from "@/wiring/match";
 
 const { t } = useI18n(), msg = useMessage(), route = useRoute(), router = useRouter(), auth = useAuthStore(), { plateStyle } = usePlateStyle();
@@ -66,6 +66,8 @@ const KEY = "jt.wiring";
 const shape = ref<ShapeMode>("auto"), side = ref<SideMode>("smart"), cross = ref<CrossMode>("auto"), own = ref<number | null>(null);
 /** 右邊的線清單：收起來時圖用整個寬度，點了線或設備才在圖上面浮出那一塊說明 */
 const listOpen = ref(true);
+/** 網路線的顏色代表什麼：登錄的顏色與線的類型，或 VLAN */
+const tint = ref<"cable" | "vlan">("cable"), TINTS = ["cable", "vlan"] as const;
 const CROSS: CrossMode[] = ["auto", "over", "under", "direct"];
 const SHAPES: ShapeMode[] = ["auto", "side", "horizontal", "direct", "orthogonal"], SIDES: SideMode[] = ["smart", "balanced", "left", "right"];
 try {
@@ -73,27 +75,39 @@ try {
   if (SHAPES.includes(v.shape)) shape.value = v.shape;
   if (SIDES.includes(v.side)) side.value = v.side;
   if (CROSS.includes(v.cross)) cross.value = v.cross;
+  if (TINTS.includes(v.tint)) tint.value = v.tint;
   if (v.zoom >= 0.2 && v.zoom <= 2.5) own.value = v.zoom;
   if (v.list === false) listOpen.value = false;
 } catch { /* 讀不到就用預設 */ }
-watch([shape, side, cross, own, listOpen], () => { try { localStorage.setItem(KEY, JSON.stringify({ shape: shape.value, side: side.value, cross: cross.value, zoom: own.value, list: listOpen.value })); } catch { /* 忽略 */ } });
-const shapeOpts = computed(() => SHAPES.map((v) => ({ value: v, label: t(`wiring.shape_${v}`) }))), sideOpts = computed(() => SIDES.map((v) => ({ value: v, label: t(`wiring.side_${v}`) }))), crossOpts = computed(() => CROSS.map((v) => ({ value: v, label: t(`wiring.cross_${v}`) })));
+watch([shape, side, cross, own, listOpen, tint], () => { try { localStorage.setItem(KEY, JSON.stringify({ shape: shape.value, side: side.value, cross: cross.value, zoom: own.value, list: listOpen.value, tint: tint.value })); } catch { /* 忽略 */ } });
+const shapeOpts = computed(() => SHAPES.map((v) => ({ value: v, label: t(`wiring.shape_${v}`) }))), sideOpts = computed(() => SIDES.map((v) => ({ value: v, label: t(`wiring.side_${v}`) }))), crossOpts = computed(() => CROSS.map((v) => ({ value: v, label: t(`wiring.cross_${v}`) }))), tintOpts = computed(() => TINTS.map((v) => ({ value: v, label: t(`wiring.tint_${v}`) })));
 
-let round = 0;
+let round = 0, fetches = 0, applied = 0, shownFor = "";
+/** 整頁載入與改線後的重讀可能同時在跑：晚開始的那一次讀到的才是新的，先回來也算 */
+function take(n: number, data: { ports: WiringPort[]; cables: WiringCable[] }) { if (n > applied) { applied = n; ports.value = data.ports; cables.value = data.cables; } }
 async function load(fresh: boolean) {
-  const mine = ++round, ids = [...chosen.value];
-  if (!ids.length) { diagrams.value = []; ports.value = []; cables.value = []; return; }
+  const mine = ++round, n = ++fetches, ids = [...chosen.value], key = ids.join();
+  // 換了機櫃：先前那幾台的圖不留著，讀失敗時才不會看著舊的機櫃卻以為是新的
+  if (key !== shownFor) { diagrams.value = []; ports.value = []; cables.value = []; shownFor = key; }
+  if (!ids.length) { loading.value = false; failed.value = ""; return; }
   loading.value = true; failed.value = "";
   try {
     const [ds, data] = await Promise.all([Promise.all(ids.map(getRackDiagram)), Wiring.load(ids)]);
     const want = [...new Set(ds.flatMap((d) => everyDevice(d).map((x) => x.photo?.id).filter((x): x is string => !!x)))], got = new Map<string, PlateModel>();
     await Promise.all(want.map(async (id) => { const m = await cachedDeviceModel(id); if (m) got.set(id, m as unknown as PlateModel); }));
     if (mine !== round) return;
-    models.value = got; diagrams.value = ds; ports.value = data.ports; cables.value = data.cables;
+    models.value = got; diagrams.value = ds;
+    take(n, data);
     if (fresh) face.value = bestFace();
   } catch (e) { if (mine === round) failed.value = apiErrMsg(e); } finally { if (mine === round) loading.value = false; }
 }
-async function refresh() { const data = await Wiring.load(chosen.value); ports.value = data.ports; cables.value = data.cables; }
+/** 動手之前先記下來：等伺服器的時候使用者換了機櫃、或點了別條線，做完就不要再動他的選擇 */
+function here() { const at = chosen.value.join(), on = picked.value; return () => at === chosen.value.join() && on === picked.value; }
+/** 改了線之後重新讀；途中換了機櫃、或又改了一次，較早的結果就不收 */
+async function refresh(): Promise<void> {
+  const at = chosen.value.join(), n = ++fetches, data = await Wiring.load(chosen.value);
+  if (at === chosen.value.join()) take(n, data);
+}
 onMounted(async () => {
   try { racks.value = (await apiClient.get<{ items: RackRow[] }>("/api/v1/racks", { params: { page: 1, page_size: 500 } })).data.items; } catch (e) { msg.error(apiErrMsg(e)); }
   const q = [route.query.rack ?? []].flat().filter((x): x is string => typeof x === "string");
@@ -185,19 +199,24 @@ const drawn = computed(() => layout(picture.value.stage.panels, wires.value, { s
 const canvasWires = computed<CanvasWire[]>(() => drawn.value.map((d, i) => {
   const { c, tag, ends } = picture.value.list[i];
   return { drawn: d, ends, power: !!c.power, color: colorOf(c), planned: c.status === "planned", auto: c.source === "auto", tag: tag && tag.length > 30 ? `${tag.slice(0, 29)}…` : tag,
-           tip: [titleOf(c), ...(c.power && c.a?.feed && c.a.kind === "port" ? [`${t("wiring.col_feed")} ${c.a.feed}`] : []), ...(c.label ? [`${endText(c.a)} ↔ ${endText(c.b)}`] : []), [c.power ? "" : c.type, c.length_m != null ? `${c.length_m} m` : "", c.status === "planned" ? t("physical.cable_status_planned") : "", c.source === "auto" ? t("cable_infer.source_auto") : ""].filter(Boolean).join(" · "), ...(ends.includes("guess") ? [t("wiring.key_guess")] : []), ...(ends.includes("edge") ? [t("wiring.key_edge")] : [])].filter(Boolean).join("\n") };
+           tip: [titleOf(c), ...(c.power && c.a?.feed && c.a.kind === "port" ? [`${t("wiring.col_feed")} ${c.a.feed}`] : []), ...(c.label ? [`${endText(c.a)} ↔ ${endText(c.b)}`] : []), [c.power ? "" : c.type, c.power ? "" : vlanText(c), c.length_m != null ? `${c.length_m} m` : "", c.status === "planned" ? t("physical.cable_status_planned") : "", c.source === "auto" ? t("cable_infer.source_auto") : ""].filter(Boolean).join(" · "), ...(ends.includes("guess") ? [t("wiring.key_guess")] : []), ...(ends.includes("edge") ? [t("wiring.key_edge")] : [])].filter(Boolean).join("\n") };
 }));
 /** 電力線一個來源（PDU，或沒有指定設備的迴路）一個顏色；照名稱排，跟看哪一座無關 */
 const sources = computed(() => { const m = new Map<string, string>(); for (const c of cables.value) if (c.power) m.set(sourceOf(c), c.a?.device_name ?? c.a?.feed ?? endText(c.a)); return new Map([...m].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true })).map(([k, name], i) => [k, { name, color: POWER_COLORS[i % POWER_COLORS.length] }])); });
 const sourceOf = (c: WiringCable) => c.a?.device_id ?? c.a?.feed ?? c.a?.port_id ?? "";
-const colorOf = (c: WiringCable) => (c.power ? sources.value.get(sourceOf(c))?.color ?? POWER_COLORS[0] : cableColor(c.color, c.type));
+/** 有埠帶著 VLAN 資料才能選；換到沒有資料的機櫃就照線的類型 */
+const hasVlan = computed(() => cables.value.some((c) => !c.power && cableVlan(c)));
+const byVlan = computed(() => tint.value === "vlan" && hasVlan.value), vlanColor = computed(() => vlanColors(cables.value.filter((c) => !c.power)));
+const vlanText = (c: WiringCable) => { const v = cableVlan(c); return v === "trunk" ? t("ports.vlan_trunk") : v ? `VLAN ${v.join(" / ")}` : ""; };
+const colorOf = (c: WiringCable) => (c.power ? sources.value.get(sourceOf(c))?.color ?? POWER_COLORS[0] : byVlan.value ? vlanColor.value(c) : cableColor(c.color, c.type));
 const powerKeys = computed(() => (layer.value === "net" ? [] : [...new Set(picture.value.list.filter((x) => x.c.power).map((x) => sourceOf(x.c)))].map((k) => sources.value.get(k)!).filter(Boolean)));
-/** 網路線的顏色代表什麼：照線的類型，登錄過顏色的用登錄的。只有一種顏色就不用說明 */
+/** 圖例。照類型上色時只有一種顏色就不用說明 */
 const colorKeys = computed(() => {
   const m = new Map<string, Set<string>>();
-  for (const { c } of picture.value.list) if (!c.power) { const k = colorOf(c); m.set(k, (m.get(k) ?? new Set()).add([c.type || t("wiring.key_untyped"), c.color].filter(Boolean).join(" "))); }
-  return m.size > 1 ? [...m].map(([color, names]) => ({ color, name: [...names].sort().join(" / ") })) : [];
+  for (const { c } of picture.value.list) if (!c.power) { const k = colorOf(c); m.set(k, (m.get(k) ?? new Set()).add(byVlan.value ? vlanText(c) || t("wiring.key_no_vlan") : [c.type || t("wiring.key_untyped"), c.color].filter(Boolean).join(" "))); }
+  return m.size > 1 || byVlan.value ? [...m].map(([color, names]) => ({ color, name: [...names].sort(byNumber).join(byVlan.value ? ", " : " / ") })).sort((a, b) => (byVlan.value ? byNumber(a.name, b.name) : 0)) : [];
 });
+const byNumber = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
 /** 圖例：畫面上有的才列 */
 const keys = computed(() => {
   const l = picture.value.list, has = (k: string) => l.some((x) => x.ends.includes(k as "ok"));
@@ -367,32 +386,36 @@ async function land(m: { cable: WiringCable; side: "A" | "B" }, h: Hole) {
 }
 /** 只留最近一次改接的復原：前一次的已經對不上現在的接法 */
 let undoMsg: { destroy: () => void } | null = null;
-function told(text: string, undo: (() => void) | null) {
+function told(text: string, undo: (() => unknown) | null) {
+  const run = async () => { try { await undo?.(); } catch (e) { msg.error(apiErrMsg(e)); } };
   undoMsg?.destroy();
-  const done = undoMsg = msg.success(() => h("span", { class: "wr-undo" }, [text, undo ? h(NButton, { size: "tiny", style: "margin-left: 10px", "data-testid": "wiring-undo", onClick: () => { done.destroy(); undo(); } }, { icon: () => h(NIcon, null, () => h(UndoIcon)), default: () => t("wiring.undo") }) : null]), { duration: 8000, closable: true });
+  const done = undoMsg = msg.success(() => h("span", { class: "wr-undo" }, [text, undo ? h(NButton, { size: "tiny", style: "margin-left: 10px", "data-testid": "wiring-undo", onClick: () => { done.destroy(); void run(); } }, { icon: () => h(NIcon, null, () => h(UndoIcon)), default: () => t("wiring.undo") }) : null]), { duration: 8000, closable: true });
 }
-async function moveTo(m: { cable: WiringCable; side: "A" | "B" }, to: EndRef, where: string) {
+async function moveTo(m: { cable: WiringCable; side: "A" | "B" }, to: EndRef, where: string, still = here()) {
   saving.value = true;
   try {
     if (m.cable.power) {
       const r = await Wiring.movePower(m.cable.id, m.side, to), old = endText(m.side === "A" ? m.cable.a : m.cable.b);
-      await refresh(); void select(r.id);
+      await refresh();
+      if (still()) void select(r.id);
       const now = cables.value.find((c) => c.id === r.id);
       if (r.changed && now) told(t("wiring.moved", { cable: t("wiring.this_cable"), port: where }), () => void moveTo({ cable: now, side: m.side }, { port_id: r.from_port_id }, old));
       return;
     }
     const r = await Wiring.moveEnd(m.cable.id, m.side, to);
     landShow.value = false;
-    await refresh(); void select(m.cable.id);
+    await refresh();
+    if (still()) void select(m.cable.id);
     if (!r.changed) return;
     const back = r.from_port_id;
     told(t("wiring.moved", { cable: m.cable.label || t("wiring.this_cable"), port: where }), back ? () => void moveTo(m, { port_id: back }, endText(m.side === "A" ? m.cable.a : m.cable.b)) : null);
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
 }
 async function landOk() {
-  const l = landing.value!, id = asPort.value[0];
-  if (id) { try { await Physical.updatePort(id, { model_port: l.hole.key } as never); } catch (e) { msg.error(apiErrMsg(e)); return; } }
-  await moveTo(l, id ? { port_id: id } : ref_(l.hole, newName.value[0]), id ? l.hole.name : `${deviceName.value.get(l.hole.device) ?? ""} ${l.hole.key.startsWith("@") ? newName.value[0].trim() || l.hole.name : l.hole.name}`);
+  const l = landing.value!, id = asPort.value[0], still = here();
+  saving.value = true;
+  if (id) { try { await Physical.updatePort(id, { model_port: l.hole.key } as never); } catch (e) { msg.error(apiErrMsg(e)); saving.value = false; return; } }
+  await moveTo(l, id ? { port_id: id } : ref_(l.hole, newName.value[0]), id ? l.hole.name : `${deviceName.value.get(l.hole.device) ?? ""} ${l.hole.key.startsWith("@") ? newName.value[0].trim() || l.hole.name : l.hole.name}`, still);
 }
 /** 選到的線有哪幾端可以改接（另一端是外部、看不到的裝置也可以換成這裡的孔） */
 const plugEnds = computed(() => { const c = current.value; return c ? ([["A", c.a], ["B", c.b]] as const).filter(([, e]) => e?.kind !== "no_permission").map(([side, e]) => ({ side, text: shortPort(endText(e)) })) : []; });
@@ -410,15 +433,16 @@ function fits(h: Hole): boolean {
 const canKind = (p: WiringPort, h: Hole) => powerSide(h) === (p.type === "outlet" ? "out" : p.type === "power" ? "in" : null);
 /** 電力線沒有別的欄位要填：點完兩個孔就接好，可以馬上復原 */
 async function plugIn(a: Hole, b: Hole) {
-  const [out, into] = powerSide(a) === "out" ? [a, b] : [b, a];
+  const [out, into] = powerSide(a) === "out" ? [a, b] : [b, a], still = here();
   saving.value = true;
   try {
     const id = await Wiring.plug(ref_(out), ref_(into));
-    await refresh(); void select(id);
+    await refresh();
+    if (still()) void select(id);
     told(t("wiring.connected", { n: 1 }), () => void unplug(id));
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
 }
-async function unplug(id: string) { try { await Wiring.unplug(id); await select(null); await refresh(); msg.success(t("common.deleted")); } catch (e) { msg.error(apiErrMsg(e)); } }
+async function unplug(id: string) { try { await Wiring.unplug(id); if (picked.value === id) await select(null); await refresh(); msg.success(t("common.deleted")); } catch (e) { msg.error(apiErrMsg(e)); } }
 
 async function onHole(h: Hole) {
   if (placing.value) {
@@ -437,7 +461,7 @@ async function onHole(h: Hole) {
     if (!fits(h)) { msg.warning(t("wiring.kind_mix")); return; }
     const m = moving.value, wall = m.cable.power && m.side === "A" && m.cable.a?.kind === "outlet" ? m.cable.a.port_id : null;
     // 只登錄在迴路上的插座（A-01）放到 PDU 還沒登錄的孔：就是它，線與迴路都不變
-    if (wall && !h.port) { moving.value = null; saving.value = true; try { await Wiring.placePower("outlet", wall, { device_id: h.device, model_port: h.key }); await refresh(); told(t("wiring.pinned", { port: m.cable.a!.port_name, hole: h.name }), () => void Wiring.placePower("outlet", wall, null).then(refresh)); } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; } return; }
+    if (wall && !h.port) { moving.value = null; saving.value = true; try { const before = await Wiring.placePower("outlet", wall, { device_id: h.device, model_port: h.key }); await refresh(); told(t("wiring.pinned", { port: m.cable.a!.port_name, hole: h.name }), () => Wiring.placePower("outlet", wall, null, before).then(refresh)); } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; } return; }
     await land(m, h); return;
   }
   if (c) { if (from.value) msg.warning(t("wiring.port_busy", { port: holeText(h) })); else void select(c.id); return; }
@@ -460,7 +484,7 @@ const ref_ = (h: Hole, name?: string): EndRef => (h.port ? { port_id: h.port.id 
 const newName = ref<string[]>(["", ""]);
 const unnamed = computed(() => { const j = joining.value; return j && (count.value ?? 1) === 1 ? [j.a, j.b].map((hole, i) => ({ hole, i })).filter((x) => !x.hole.port && x.hole.key.startsWith("@") && !asPort.value[x.i]) : []; });
 async function connect() {
-  const j = joining.value;
+  const j = joining.value, still = here();
   if (!j) return;
   saving.value = true;
   try {
@@ -472,7 +496,7 @@ async function connect() {
     joinShow.value = false;
     await refresh();
     msg.success(t("wiring.connected", { n: made.length }));
-    void select(made[0] ?? null);
+    if (still()) void select(made[0] ?? null);
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
 }
 
@@ -485,11 +509,12 @@ async function saveEdit() {
     const v = edit.value;
     await Physical.updateCable(picked.value!, { type: v.type || null, label: v.label.trim() || null, color: v.color.trim() || null, length_m: v.length_m, description: v.description.trim() || null, status: v.status });
     editing.value = false; await refresh(); msg.success(t("common.saved"));
-    if (!current.value) void select(null);
+    if (picked.value && !current.value) void select(null);
   } catch (e) { msg.error(apiErrMsg(e)); } finally { saving.value = false; }
 }
 async function remove() {
-  try { await Physical.deleteCable(picked.value!); await select(null); await refresh(); msg.success(t("common.deleted")); } catch (e) { msg.error(apiErrMsg(e)); }
+  const id = picked.value!;
+  try { await Physical.deleteCable(id); if (picked.value === id) await select(null); await refresh(); msg.success(t("common.deleted")); } catch (e) { msg.error(apiErrMsg(e)); }
 }
 
 // ─── 匯出 ───
@@ -503,7 +528,8 @@ function exportList(fmt: ExportFormat, name: string, title: string) {
     { key: "kind", label: t("wiring.col_kind"), value: (c) => t(c.power ? "wiring.kind_power" : "wiring.kind_net") }, { key: "label", label: t("physical.cable_label") },
     { key: "from", label: t("wiring.col_from"), value: (c) => c.a?.device_name ?? (c.a?.kind === "outlet" ? c.a.feed ?? "" : c.a && c.a.kind !== "port" ? endText(c.a) : "") }, { key: "from_port", label: t("wiring.col_from_port"), value: (c) => c.a?.port_name ?? "" }, { key: "from_rack", label: t("wiring.col_from_rack"), value: (c) => rackText(c.a) },
     { key: "to", label: t("wiring.col_to"), value: (c) => c.b?.device_name ?? (c.b && c.b.kind !== "port" ? endText(c.b) : "") }, { key: "to_port", label: t("wiring.col_to_port"), value: (c) => c.b?.port_name ?? "" }, { key: "to_rack", label: t("wiring.col_to_rack"), value: (c) => rackText(c.b) },
-    { key: "type", label: t("cols.type"), value: (c) => (c.power ? "" : c.type ?? "") }, { key: "color", label: t("physical.cable_color"), value: (c) => c.color ?? "", fill: (c) => colorOf(c as WiringCable) }, { key: "length_m", label: t("physical.cable_length_m") },
+    { key: "type", label: t("cols.type"), value: (c) => (c.power ? "" : c.type ?? "") }, { key: "color", label: t("physical.cable_color"), value: (c) => c.color ?? "", fill: (c) => (c.power ? colorOf(c as WiringCable) : cableColor(c.color, c.type)) },
+    ...(hasVlan.value && layer.value !== "power" ? [{ key: "vlan", label: "VLAN", value: (c: Record<string, any>) => (c.power ? "" : vlanText(c as WiringCable)) }] : []), { key: "length_m", label: t("physical.cable_length_m") },
     ...(layer.value === "net" ? [] : [{ key: "feed", label: t("wiring.col_feed"), value: (c: Record<string, any>) => c.a?.feed ?? "" }]),
     { key: "status", label: t("common.status"), value: (c) => t(`physical.cable_status_${c.status}`) }, { key: "description", label: t("sections.description") },
   ];
@@ -562,6 +588,7 @@ const finish = computed(() => Object.fromEntries(diagrams.value.map((d) => [d.ra
       <label class="wr-opt">{{ t("wiring.side") }}<n-select v-model:value="side" :options="sideOpts" :consistent-menu-width="false" data-testid="wiring-side" /></label>
       <label v-if="picture.crossing.size" class="wr-opt">{{ t("wiring.cross") }}<n-select v-model:value="cross" :options="crossOpts" :consistent-menu-width="false" data-testid="wiring-cross" /></label>
       </template>
+      <label v-if="hasVlan && layer !== 'power'" class="wr-opt">{{ t("wiring.tint") }}<n-select v-model:value="tint" :options="tintOpts" :consistent-menu-width="false" data-testid="wiring-tint" /></label>
       <span class="wr-opt"><zoom-slider :value="zoom" :width="90" @update:value="(v: number) => (own = v)" /><n-button v-if="own != null" size="small" data-testid="wiring-fit" @click="own = null"><template #icon><n-icon><FitIcon /></n-icon></template>{{ t("wiring.fit") }}</n-button></span>
       <n-dropdown trigger="click" :options="formats" :disabled="exporting || !diagrams.length" @select="onExport"><n-button size="small" :loading="exporting" :disabled="exporting || !diagrams.length" data-testid="wiring-export"><template #icon><n-icon><ExportIcon /></n-icon></template>{{ t("common.export") }}</n-button></n-dropdown>
     </div>

@@ -612,6 +612,10 @@ ensure_unit_dirs() {
     install -d -m 0755 /etc/jt-ipam 2>/dev/null || true
 }
 
+# The patch_nginx_* steps keep the previous site file next to it. A name that is taken (an earlier upgrade, a file of the
+# administrator) is not used again; the same goes for the working copy.
+nginx_free_name() { local n=0 f="$1"; while [[ -e "$f" ]]; do n=$((n + 1)); f="$1.$n"; done; printf '%s' "$f"; }
+
 # Every console protocol whose WebSocket needs the nginx upgrade headers.
 # Adding a protocol here is the ONLY place to change: both the fresh-install
 # template check and the upgrade patch below are derived from it.
@@ -636,7 +640,7 @@ patch_nginx_token_logging() {
     grep -q 'jtipam_noquery' "$site" || need_log=1
     grep -q 'location = /warroom {' "$site" || need_wr=1
     (( need_log || need_wr )) || return 0
-    local bak="${site}.pre-noquery.bak"
+    local bak tmp; tmp="$(nginx_free_name "${site}.upgrade")"; bak="$(nginx_free_name "${site}.pre-noquery.bak")"
     cp -p "$site" "$bak" 2>/dev/null || true
     log "Keeping tokens in query strings out of the nginx access log…"
     (( need_log )) && awk '
@@ -664,7 +668,7 @@ patch_nginx_token_logging() {
         if (nxt !~ /jtipam_noquery/) print "        access_log /var/log/nginx/access.log jtipam_noquery;";
         print nxt;
       }
-    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    ' "$site" > "$tmp" && mv "$tmp" "$site"
     # war room display links made before 1.0.44 (2027-01-01); newer links keep the token out of the request
     (( need_wr )) && awk '
       !done && /location \/api\/ \{/ {
@@ -677,7 +681,7 @@ patch_nginx_token_logging() {
         done = 1;
       }
       { print }
-    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    ' "$site" > "$tmp" && mv "$tmp" "$site"
     if apply_nginx_config; then
         log "nginx access log no longer records tokens in query strings."
     else
@@ -713,7 +717,7 @@ patch_nginx_readyz_phpipam() {
     grep -q 'embed\\.svg' "$site" || need_embed=1
     grep -q '@rate_limited' "$site" || need_429=1
     (( need_ready || need_php || need_embed || need_429 )) || return 0
-    local bak="${site}.pre-readyz.bak"
+    local bak tmp; tmp="$(nginx_free_name "${site}.upgrade")"; bak="$(nginx_free_name "${site}.pre-readyz.bak")"
     cp -p "$site" "$bak" 2>/dev/null || true
     if (( need_php )); then
         log "Fixing nginx phpIPAM login rate-limit location…"
@@ -733,7 +737,7 @@ patch_nginx_readyz_phpipam() {
             ins = 1;
           }
           { print }
-        ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+        ' "$site" > "$tmp" && mv "$tmp" "$site"
     fi
     if (( need_embed )); then
         # Rack embed SVG: other sites load it with <img>; the server-level CORP same-origin blocks
@@ -755,7 +759,7 @@ patch_nginx_readyz_phpipam() {
             done = 1;
           }
           { print }
-        ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+        ' "$site" > "$tmp" && mv "$tmp" "$site"
     fi
     if (( need_429 )); then
         # nginx's own 429 (limit_req) carried no Retry-After, unlike the backend's (2026-10-01).
@@ -775,7 +779,7 @@ patch_nginx_readyz_phpipam() {
             done = 1;
           }
           { print }
-        ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+        ' "$site" > "$tmp" && mv "$tmp" "$site"
     fi
     if apply_nginx_config; then
         log "nginx /readyz + phpIPAM login limit + rack embed + 429 Retry-After patched + reloaded."
@@ -808,6 +812,7 @@ nginx_modern_http2() {
     ver="$(nginx -v 2>&1 | sed -nE 's#^nginx version: [^/]+/([0-9]+\.[0-9]+\.[0-9]+).*#\1#p')"
     [[ -n "$ver" ]] || return 0
     [[ "$(printf '%s\n' 1.25.1 "$ver" | sort -V | head -1)" == 1.25.1 ]] || return 0
+    local tmp; tmp="$(mktemp "${site}.XXXXXX")" || return 0          # a name of its own: never a file of the administrator
     awk '
       /^[[:space:]]*listen[[:space:]].*[[:space:]]http2([[:space:]]|;)/ {
         match($0, /^[[:space:]]*/); indent = substr($0, 1, RLENGTH); sub(/[[:space:]]+http2/, "");
@@ -815,8 +820,8 @@ nginx_modern_http2() {
       }
       pending && !/^[[:space:]]*listen[[:space:]]/ { print indent "http2 on;"; pending = 0 }
       { print }
-    ' "$site" > "${site}.tmp" && cat "${site}.tmp" > "$site"
-    rm -f "${site}.tmp"
+    ' "$site" > "$tmp" && cat "$tmp" > "$site"
+    rm -f "$tmp"
     log "nginx $ver: HTTP/2 is now set with \"http2 on;\" ($site)"
 }
 
@@ -825,7 +830,7 @@ patch_nginx_http2() {
     local site=/etc/nginx/sites-available/jt-ipam
     [[ -f "$site" ]] || return 0
     command -v nginx >/dev/null 2>&1 || return 0
-    local bak="${site}.pre-http2.bak" before
+    local bak before; bak="$(nginx_free_name "${site}.pre-http2.bak")"
     before="$(cat "$site")"
     nginx_modern_http2 "$site"
     [[ "$before" == "$(cat "$site")" ]] && return 0
@@ -847,6 +852,7 @@ nginx_gzip_static() {
     [[ -f "$site" ]] || return 0
     grep -qE '^[[:space:]]*gzip(_types|_static)?[[:space:]]' "$site" && return 0
     grep -qE '^[[:space:]]*try_files \$uri \$uri/ /index\.html;' "$site" || return 0
+    local tmp; tmp="$(mktemp "${site}.XXXXXX")" || return 0
     awk '
         { print }
         /^[ \t]*location \/ \{[ \t]*$/ { spa=1; next }
@@ -861,8 +867,8 @@ nginx_gzip_static() {
             spa=0
         }
         /^[ \t]*\}/ { spa=0 }
-    ' "$site" > "${site}.tmp" && cat "${site}.tmp" > "$site"
-    rm -f "${site}.tmp"
+    ' "$site" > "$tmp" && cat "$tmp" > "$site"
+    rm -f "$tmp"
 }
 
 # Upgrade: same rules as the other patch_nginx_* functions (back up, gate on `nginx -t`, restore on failure).
@@ -870,7 +876,7 @@ patch_nginx_gzip() {
     local site=/etc/nginx/sites-available/jt-ipam
     [[ -f "$site" ]] || return 0
     command -v nginx >/dev/null 2>&1 || return 0
-    local bak="${site}.pre-gzip.bak" before
+    local bak before; bak="$(nginx_free_name "${site}.pre-gzip.bak")"
     before="$(cat "$site")"
     nginx_gzip_static "$site"
     [[ "$before" == "$(cat "$site")" ]] && return 0
@@ -880,6 +886,164 @@ patch_nginx_gzip() {
     else
         warn "nginx -t failed after the gzip patch; restoring previous config."
         cat "$bak" > "$site"
+        apply_nginx_config || true
+    fi
+    return 0
+}
+
+# A system export larger than 16 MB could not be imported through nginx: client_max_body_size of the site applied, while
+# jt-ipam itself takes up to 512 MB (2027-01-02). Adds the location of the template to an existing site ($1), in front of
+# the `location /api/` of every server block that has none yet, with the backend address that location uses. An /api/
+# location with directives that decide where or how a request is sent (another Host header, proxy_ssl_*, access rules ...)
+# is left alone, and so is a server with a route of its own between /api/ and the import URL: a copy without them could
+# send the file to the wrong backend. patch_nginx_transfer_import says so.
+# Idempotent. nginx_transfer_import_missing $1 prints how many server blocks still lack it.
+nginx_transfer_import_awk() {
+    awk -v only_count="$2" '
+        function plain(t) { sub(/\r$/, "", t); sub(/^[ \t]*#.*/, "", t); sub(/[ \t;{}]#.*/, "", t); return t; }
+        # everything between the braces of the location that starts at line i
+        function body(i,    k, t, n, c, d, out) {
+            d = 0; out = "";
+            for (k = i; k <= NR; k++) {
+                t = plain(line[k]) " ";
+                for (n = 1; n <= length(t); n++) {
+                    c = substr(t, n, 1);
+                    if (c == "}" && --d <= 0) return out;
+                    if (d > 0) out = out c;
+                    if (c == "{") d++;
+                }
+            }
+            return "";
+        }
+        # the backend (http(s)://host[:port]) when the location holds nothing but what the template and its snippet do, or ""
+        function backend(i,    part, n, k, t, to, seen) {
+            n = split(body(i), part, /[;{}]/); to = ""; seen = 0;
+            for (k = 1; k <= n; k++) {
+                t = part[k]; gsub(/[ \t]+/, " ", t); sub(/^ /, "", t); sub(/ $/, "", t);
+                if (t == "") continue;
+                if (t ~ /^proxy_pass https?:\/\/[^\/$ ]+$/) { sub(/^proxy_pass /, "", t); to = t; seen++; continue; }
+                if (t ~ /^(limit_req|limit_req_status|limit_conn|proxy_read_timeout|proxy_send_timeout|proxy_connect_timeout|proxy_buffering|proxy_request_buffering|proxy_hide_header|proxy_intercept_errors|client_max_body_size|client_body_timeout|access_log|error_log) /) continue;
+                if (t == "proxy_http_version 1.1" || t ~ /^include [^ ]*\/jt-ipam-proxy\.conf$/) continue;
+                if (t == "if ($request_method = TRACE)" || t == "return 405") continue;
+                if (t ~ /^proxy_set_header (Host \$host|X-Real-IP \$remote_addr|X-Forwarded-For \$proxy_add_x_forwarded_for|X-Forwarded-Proto \$scheme|X-Request-ID \$request_id|Upgrade \$http_upgrade|Connection \$connection_upgrade)$/) continue;
+                return "";
+            }
+            return seen == 1 ? to : "";
+        }
+        # which location the path p of a location directive (modifier m) is for the upload URL: 1 /api/, 2 a route of its own, 3 the import location
+        function kind(m, p,    w2) {
+            gsub(/["\047]/, "", p);
+            if (m ~ /^~/ && m != "~*" && m != "~") return 0;
+            # nginx reads the pattern as PCRE, awk does not: what awk cannot judge counts as a route of its own (the site stays as it is)
+            if (m == "~" || m == "~*") {
+                gsub(/\(\?:/, "(", p);
+                if (p ~ /\[[^]]*\\[a-zA-Z]/) return 2;
+                gsub(/\\d/, "[0-9]", p); gsub(/\\w/, "[A-Za-z0-9_]", p); gsub(/\\s/, "[ \t]", p);
+                w2 = gsub(/\{[0-9]+,?[0-9]*\}/, "*", p);      # a repetition count: "any number" matches at least as much
+                if (p ~ /\\[a-zA-Z0-9]|\(\?|[{}]|[*+?][*+?]|\[\[/) return 2;
+                if (m == "~*") p = tolower(p);
+                if (url !~ p && apply !~ p) return 0; if (w2 || url !~ p) return 2; return p ~ /transfer\/import/ ? 3 : 2;
+            }
+            if (m == "=") return p == url ? 3 : p == apply ? 2 : 0;
+            if (index(url, p) != 1 || length(p) < 4) return 0;
+            if (p == "/api/" || p == "/api") return 1;
+            return p ~ /\/transfer\/import/ ? 3 : 2;
+        }
+        BEGIN { url = "/api/v1/system/transfer/import/analyze"; apply = "/api/v1/system/transfer/import/apply"; }
+        {
+            line[NR] = $0; t = plain($0);
+            # every location and server of this line, in order
+            r = t;
+            while (match(r, /(^|[ \t;{}])(server[ \t]*(\{|$)|location[ \t]+(=|\^~|~\*|~)?[ \t]*("[^"]*"|\047[^\047]*\047|[^ \t{;]+))/)) {
+                w = substr(r, RSTART, RLENGTH); r = substr(r, RSTART + RLENGTH); sub(/^[ \t;{}]+/, "", w);
+                if (w ~ /^server/) { srv++; continue; }
+                sub(/^location[ \t]+/, "", w); m = "";
+                # nginx also takes the modifier inside the quotes: location "~*^/api/"
+                if (w ~ /^["\047](=|\^~|~)/) w = substr(w, 2, length(w) - 2);
+                if (match(w, /^(=|\^~|~\*|~)/)) { m = substr(w, 1, RLENGTH); w = substr(w, RLENGTH + 1); sub(/^[ \t]+/, "", w); }
+                k = w == "" ? 2 : kind(m == "^~" ? "" : m, w);      # the modifier alone in quotes: not judged, the site stays as it is
+                if (k == 3) has[srv + 0] = 1; else if (k) api[srv + 0] = 1;
+                if (k == 2) own[srv + 0] = 1;
+                if (!inloc) { inloc = 1; top = depth; }
+            }
+            # a location whose pattern stands on the next line is not read: the site stays as it is
+            if (t ~ /(^|[ \t;{}])location[ \t]*(=|\^~|~\*|~)?[ \t]*$/) api[srv + 0] = own[srv + 0] = 1;
+            of[NR] = srv + 0;
+            if (!inloc && t ~ /^[ \t]*proxy_set_header[ \t]/) hdr[srv + 0] = 1;
+            o = gsub(/\{/, "{", t); depth += o; if (o) open = 1; depth -= gsub(/\}/, "}", t);
+            if (inloc && open && depth <= top) inloc = 0;
+            if (!inloc) open = 0;
+        }
+        END {
+            if (only_count) { n = 0; for (k in api) if (!(k in has)) n++; print n; exit; }
+            for (i = 1; i <= NR; i++) {
+                if (!(of[i] in has) && !(of[i] in own) && plain(line[i]) ~ /^[ \t]*location[ \t]+(\^~[ \t]+)?\/api\/[ \t]*(\{.*)?$/ && (to = backend(i)) != "" &&
+                    !((of[i] in hdr || 0 in hdr) && body(i) !~ /jt-ipam-proxy\.conf|proxy_set_header/)) {
+                    print "    # jt-ipam-transfer-import: a system export can be far larger than the other uploads (jt-ipam takes up to 512 MB),";
+                    print "    # and checking it takes longer than an ordinary request. The inner location only exists to replace the read timeout";
+                    print "    # of the snippet (nginx refuses a directive twice in one block).";
+                    print "    location /api/v1/system/transfer/import/ {";
+                    print "        client_max_body_size 520m;";
+                    print "        client_body_timeout 120s;";
+                    print "        include /etc/nginx/snippets/jt-ipam-proxy.conf;";
+                    print "        location ~ ^/api/v1/system/transfer/import/ {";
+                    print "            limit_req zone=login burst=10 nodelay;";
+                    print "            proxy_read_timeout 600s;";
+                    print "            proxy_pass " to ";";
+                    print "        }";
+                    print "    }";
+                    print "";
+                }
+                print line[i];
+            }
+        }
+    ' "$1"
+}
+nginx_transfer_import_missing() { nginx_transfer_import_awk "$1" 1 2>/dev/null || echo unknown; }
+nginx_transfer_import() {
+    local site="$1" new
+    [[ -f "$site" ]] || return 0
+    [[ "$(nginx_transfer_import_missing "$site")" == 0 ]] && return 0
+    new="$(mktemp "${site}.XXXXXX")" || return 0
+    nginx_transfer_import_awk "$site" "" > "$new" && [[ -s "$new" ]] && ! cmp -s "$new" "$site" && cat "$new" > "$site"
+    rm -f "$new"
+    return 0
+}
+
+# Upgrade: same rules as the other patch_nginx_* functions (back up, gate on `nginx -t`, restore on failure). The work is
+# done on a copy next to the site file, which then replaces it in one step: an interrupted upgrade leaves one of the two.
+# The names of the copy and the backup are new each time, so no file of the administrator is overwritten or removed.
+# shellcheck disable=SC2120  # the tests pass a file of their own
+patch_nginx_transfer_import() {
+    local site="${1:-/etc/nginx/sites-available/jt-ipam}"
+    [[ -f "$site" ]] || return 0
+    command -v nginx >/dev/null 2>&1 || return 0
+    site="$(readlink -f "$site")"
+    [[ "$(nginx_transfer_import_missing "$site")" == 0 ]] && return 0
+    local new bak
+    if ! new="$(mktemp "${site}.new.XXXXXX")" || ! cp -p "$site" "$new"; then
+        [[ -n "${new:-}" ]] && rm -f "$new"
+        warn "could not copy $site; the upload limit for importing a system export stays as it is."
+        return 0
+    fi
+    nginx_transfer_import "$new"
+    if [[ "$(nginx_transfer_import_missing "$new")" != 0 ]]; then
+        warn "$site: a \"location /api/\" has its own layout and was not changed. To import system exports larger than its"
+        warn "  client_max_body_size, add the block marked \"jt-ipam-transfer-import\" from"
+        warn "  $REPO_ROOT/deploy/nginx/jt-ipam.conf in front of it, with the same backend settings as that location."
+    fi
+    if cmp -s "$site" "$new"; then rm -f "$new"; return 0; fi
+    if ! bak="$(mktemp "${site}.pre-transfer.XXXXXX")" || ! cp -p "$site" "$bak"; then
+        rm -f "$new"; [[ -n "${bak:-}" ]] && rm -f "$bak"
+        warn "could not back up $site; the upload limit for importing a system export stays as it is."
+        return 0
+    fi
+    mv -f "$new" "$site"
+    if apply_nginx_config; then
+        log "nginx now accepts system export files up to 512 MB for the import page (previous file: $bak)."
+    else
+        warn "nginx -t failed after the import-size patch; restoring previous config."
+        mv -f "$bak" "$site"
         apply_nginx_config || true
     fi
     return 0
@@ -1019,7 +1183,7 @@ patch_nginx_websocket() {
     # Already lists every current protocol → nothing to do
     grep -qF "(${WS_PROTOCOLS})/ws" "$site" && return 0
 
-    local bak="${site}.pre-ws.bak"
+    local bak tmp; tmp="$(nginx_free_name "${site}.upgrade")"; bak="$(nginx_free_name "${site}.pre-ws.bak")"
 
     # An existing WS location with ANY protocol list → rewrite the whole line to
     # the current one. Matching the line rather than each historical list means a
@@ -1030,7 +1194,7 @@ patch_nginx_websocket() {
         cp -p "$site" "$bak" 2>/dev/null || true
         awk -v repl="    ${WS_LOCATION_LINE}" \
             '/location ~ \^\/api\/v1\/addresses\/\[0-9a-fA-F-\]\+\/.*\/ws\$/ { print repl; next } { print }' \
-            "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+            "$site" > "$tmp" && mv "$tmp" "$site"
         if apply_nginx_config; then
             log "nginx WebSocket location widened (${WS_PROTOCOLS}) + reloaded."
         else
@@ -1048,7 +1212,7 @@ patch_nginx_websocket() {
         { printf '%s\n' \
             '# jt-ipam-conn-ws: WebSocket upgrade map (added on upgrade)' \
             'map $http_upgrade $connection_upgrade { default upgrade; '\'''\'' close; }' \
-            ''; cat "$site"; } > "${site}.tmp" && mv "${site}.tmp" "$site"
+            ''; cat "$site"; } > "$tmp" && mv "$tmp" "$site"
     fi
 
     # 2) dedicated WS location, inserted before the first "location /api/ {"
@@ -1075,7 +1239,7 @@ patch_nginx_websocket() {
         ins = 1;
       }
       { print }
-    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    ' "$site" > "$tmp" && mv "$tmp" "$site"
 
     if apply_nginx_config; then
         log "nginx WebSocket patch applied + reloaded."
@@ -1097,7 +1261,7 @@ patch_nginx_agent_relay() {
     command -v nginx >/dev/null 2>&1 || return 0
     grep -q 'scan-agents/relay' "$site" && return 0
     grep -q 'connection_upgrade' "$site" || return 0      # patch_nginx_websocket adds the map first
-    local bak="${site}.pre-relay.bak"
+    local bak tmp; tmp="$(nginx_free_name "${site}.upgrade")"; bak="$(nginx_free_name "${site}.pre-relay.bak")"
     log "Adding nginx location for scan agent console relay…"
     cp -p "$site" "$bak" 2>/dev/null || true
     local proto='$scheme'
@@ -1122,7 +1286,7 @@ patch_nginx_agent_relay() {
         ins = 1;
       }
       { print }
-    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    ' "$site" > "$tmp" && mv "$tmp" "$site"
     if apply_nginx_config; then
         log "nginx agent relay location added + reloaded."
     else
@@ -1140,7 +1304,7 @@ patch_nginx_console_pages() {
     [[ -f "$site" ]] || return 0
     command -v nginx >/dev/null 2>&1 || return 0
     grep -q 'relay-check' "$site" && return 0
-    local bak="${site}.pre-console-pages.bak"
+    local bak tmp; tmp="$(nginx_free_name "${site}.upgrade")"; bak="$(nginx_free_name "${site}.pre-console-pages.bak")"
     log "Adding nginx location for the remote desktop pages…"
     cp -p "$site" "$bak" 2>/dev/null || true
     local proto='$scheme'
@@ -1169,7 +1333,7 @@ patch_nginx_console_pages() {
         ins = 1;
       }
       { print }
-    ' "$site" > "${site}.tmp" && mv "${site}.tmp" "$site"
+    ' "$site" > "$tmp" && mv "$tmp" "$site"
     if ! grep -q 'relay-check' "$site"; then
         warn "nginx: could not find where to add the remote desktop pages; relay nodes will not work until it is added (see docs/INSTALL.md)."
     elif apply_nginx_config; then
@@ -1236,6 +1400,12 @@ install_ai_audit_timer() {
 # must never run code jtipam can edit. Installed by BOTH install and upgrade, in every TLS mode
 # (the page only offers the swap in direct mode; switching modes later needs nothing else).
 TLS_APPLY_HELPER=/usr/local/libexec/jt-ipam-tls-apply
+# The account jt-ipam-backend runs as; $1 when the unit does not say, or says root.
+service_user() {  # <fallback>
+    local u; u="$(systemctl show -p User --value jt-ipam-backend.service 2>/dev/null || true)"
+    if [[ -n "$u" && "$u" != root ]] && id "$u" >/dev/null 2>&1; then echo "$u"; else echo "$1"; fi
+}
+
 install_tls_apply() {  # <service user> <service group>
     local user="$1" group="$2"
     install -d -m 0755 -o root -g root /usr/local/libexec
@@ -2958,6 +3128,9 @@ cmd_upgrade() {
 
     # Run git / pip / pnpm as the repo owner (avoid root touching jtipam's files and venv)
     local JTIPAM_USER="${JTIPAM_USER:-$(stat -c '%U' "$ROOT")}"
+    # The account the service runs as: on sites whose checkout belongs to root (0.4.x) the owner above is root, and files
+    # handed to root cannot be read or written by the backend (uploads, certificate swap, Sunshine gateway secret).
+    local SVC_USER; SVC_USER="$(service_user "$JTIPAM_USER")"
     # the proxy of the person running this (sudo HTTPS_PROXY=… jt-ipam.sh upgrade) goes along to git and pip
     as_user() { sudo --preserve-env=HTTPS_PROXY,HTTP_PROXY,NO_PROXY,https_proxy,http_proxy,no_proxy -u "$JTIPAM_USER" "$@"; }
 
@@ -3085,7 +3258,7 @@ cmd_upgrade() {
     fi
 
     # -- 3c. ensure upload directories exist (floorplans etc.; may not exist yet when upgrading from an old version) --
-    install -d -o "$JTIPAM_USER" -g "$JTIPAM_USER" -m 0750 \
+    install -d -o "$SVC_USER" -g "$(id -gn "$SVC_USER")" -m 0750 \
       /var/lib/jt-ipam/uploads /var/lib/jt-ipam/uploads/floorplans 2>/dev/null || true
 
     # -- 4. backend dependencies --
@@ -3171,15 +3344,15 @@ cmd_upgrade() {
     RESUME_SERVICES=("$SVC" "${PAUSED_TIMERS[@]}")
 
     # -- 5b. Recog fingerprint database (optional): install if missing, update if GitHub has a newer release --
-    install_recog_db "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$RECOG_ZIP"
-    install_device_library "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER"
+    install_recog_db "$ROOT/backend" "$ENV_FILE" "$SVC_USER" "$RECOG_ZIP"
+    install_device_library "$ROOT/backend" "$ENV_FILE" "$SVC_USER"
 
     # -- 5c. Sunshine gateway (optional): install if missing, update when this release pins a newer one --
-    install_sunshine_gateway "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$SUNSHINE_TARBALL"
+    install_sunshine_gateway "$ROOT/backend" "$ENV_FILE" "$SVC_USER" "$SUNSHINE_TARBALL"
 
     # -- 6. frontend build (as root with a clean toolchain, then chown back) --
     log "Building frontend…"
-    build_frontend "$ROOT/frontend" "$JTIPAM_USER:$JTIPAM_USER" upgrade "$FRONTEND_TARBALL"
+    build_frontend "$ROOT/frontend" "$SVC_USER:$(id -gn "$SVC_USER")" upgrade "$FRONTEND_TARBALL"
 
     # -- 6b. ensure nginx forwards WebSocket (SSH terminal); idempotent, safe no-op if already present --
     patch_nginx_websocket
@@ -3189,6 +3362,7 @@ cmd_upgrade() {
     patch_nginx_token_logging
     patch_nginx_http2
     patch_nginx_gzip
+    patch_nginx_transfer_import
     # SELinux labels / booleans nginx needs (RHEL family; no-op without SELinux or without the nginx site)
     [[ -f /etc/nginx/sites-available/jt-ipam ]] && selinux_setup_nginx
 
@@ -3223,7 +3397,7 @@ cmd_upgrade() {
     # -- 6e. scheduled AI review now has its own timer (it used to run inside jt-ipam-sync) --
     install_ai_audit_timer
     # -- 6f. server certificate swap from System settings (2026-12-15) --
-    install_tls_apply "$JTIPAM_USER" "$(id -gn "$JTIPAM_USER" 2>/dev/null || echo "$JTIPAM_USER")"
+    install_tls_apply "$SVC_USER" "$(id -gn "$SVC_USER" 2>/dev/null || echo "$SVC_USER")"
 
     # -- 7. restart backend --
     log "Restarting $SVC…"
@@ -3257,9 +3431,9 @@ cmd_upgrade() {
     # setting that reads "scan on this host" has no scheduler behind it.
     local _up_tls _up_port _up_url
     _up_tls="$(grep -oP 'BACKEND_TLS_MODE=\K\S+' "$ENV_FILE" 2>/dev/null || echo nginx)"
-    _up_port="$(grep -oP 'BACKEND_PORT=\K\S+' "$ENV_FILE" 2>/dev/null || echo 8443)"
+    _up_port="$(grep -oP '^BACKEND_BIND_PORT=\K[0-9]+' "$ENV_FILE" 2>/dev/null || echo 8443)"
     if [[ "$_up_tls" == "nginx" ]]; then _up_url="https://127.0.0.1"; else _up_url="https://127.0.0.1:${_up_port}"; fi
-    install_local_scan_agent "$ROOT/backend" "$ENV_FILE" "$JTIPAM_USER" "$_up_url"
+    install_local_scan_agent "$ROOT/backend" "$ENV_FILE" "$SVC_USER" "$_up_url"
 
     trap - ERR
     log "Upgrade complete: ${OLD_VER} (${OLD_REV}) -> ${NEW_VER} (${NEW_REV})  alembic $(alembic_head)"

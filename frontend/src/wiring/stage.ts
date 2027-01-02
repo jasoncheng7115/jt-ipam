@@ -65,11 +65,12 @@ function spotsOf(model: PlateModel, m: PlateModel, ears: boolean): ReturnType<ty
 
 const RANKED = ["switch", "router", "firewall", "patch_panel"];
 /** 網卡 → 主機板或擴充卡上的孔（推定）。兩面都要算：孔在背面，正面那一張圖也要得到同一個答案 */
-function cardGuess(held: WiringPort[], at: ReturnType<typeof locateCards>, cards: { id: string; bay_key: string }[], ports: WiringPort[], placed: Set<string>, wired: Map<string, string | null>, far: Map<string, string>): Map<string, string> {
+function cardGuess(held: WiringPort[], at: ReturnType<typeof locateCards>, cards: NonNullable<RackDeviceSlot["cards"]>, ports: WiringPort[], placed: Set<string>, wired: Map<string, string | null>, far: Map<string, string>): Map<string, string> {
   const groups = new Map<string, SocketGroup>(), board = new Set(cards.filter((c) => /^mb\d+$/.test(c.bay_key)).map((c) => c.id));
   for (const q of held) {
     const s = at[q.card_id!]?.[q.card_port!], mb = board.has(q.card_id!);
-    if (!s || !["rj", "sfp", "qsfp"].includes(s.kind)) continue;
+    // RJ45 形狀的序列主控台孔不是網路孔
+    if (!s || !["rj", "sfp", "qsfp"].includes(s.kind) || cards.find((c) => c.id === q.card_id)?.ports?.[q.card_port! - 1]?.type === "console") continue;
     const k = `${q.card_id};${mb ? (isBmc(q.name) ? "bmc" : s.kind) : ""}`, g = groups.get(k) ?? { card: q.card_id!, board: mb, sockets: [] };
     g.sockets.push({ key: `card:${q.card_id}:${q.card_port}`, name: q.blank ? q.name : "", kind: s.kind, no: q.card_port!, open: !!q.blank && !wired.has(q.id), port: q.blank ? null : q });
     groups.set(k, g);
@@ -247,6 +248,22 @@ export const shortPort = (s: string) => s.replace(/\b(Gigabit|TenGigabit|TwentyF
 const NAMED: Record<string, string> = { 水: "#13a8a8", 青: "#13a8a8", 藍: "#2f7de1", 紅: "#d9363e", 綠: "#2f9e55", 黃: "#d9a400", 黑: "#4a4f57", 白: "#aeb6c0", 灰: "#8a929c", 橘: "#e8730c", 橙: "#e8730c", 紫: "#8a4fd3", 粉: "#dd5f9b",
   blue: "#2f7de1", red: "#d9363e", green: "#2f9e55", yellow: "#d9a400", black: "#4a4f57", white: "#aeb6c0", gray: "#8a929c", grey: "#8a929c", orange: "#e8730c", purple: "#8a4fd3", pink: "#dd5f9b", aqua: "#13a8a8" };
 const TYPED: Record<string, string> = { cat5e: "#7a8794", cat6: "#2f7de1", cat6a: "#13a8a8", dac: "#4a4f57", "fiber-mm": "#13a8a8", "fiber-sm": "#d9a400" };
+/** 依 VLAN 上色：一個 VLAN 一個顏色（照編號排），trunk、沒有 VLAN 資料、兩端 VLAN 不同的各一個固定的顏色 */
+const VLAN_COLORS = ["#2f7de1", "#2f9e55", "#e8730c", "#8a4fd3", "#13a8a8", "#c026a0", "#b08900", "#7a4a12", "#dd5f9b", "#6b8e00"], TRUNK = "#4a4f57", NO_VLAN = "#aeb6c0", MISMATCH = "#d9363e";
+/** 用完一輪之後是同一組顏色的深色與淺色，超過三輪才會重複 */
+const shade = (hex: string, n: number) => (n ? `#${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).map((v) => Math.round(n === 1 ? v * 0.58 : v + (255 - v) * 0.45).toString(16).padStart(2, "0")).join("")}` : hex);
+type VlanEnds = { a: { vlan?: { mode: "access" | "trunk"; id: number | null } | null } | null; b: { vlan?: { mode: "access" | "trunk"; id: number | null } | null } | null };
+/** 一條線的 VLAN：一端是 trunk 就是 trunk；兩端都說 access 但編號不同，兩個都列出來。都沒說就是 null */
+export function cableVlan(c: VlanEnds): "trunk" | number[] | null {
+  const says = [c.a?.vlan, c.b?.vlan].filter((v) => !!v);
+  if (says.some((v) => v!.mode === "trunk")) return "trunk";
+  const ids = [...new Set(says.map((v) => v!.id).filter((v): v is number => v != null))].sort((x, y) => x - y);
+  return ids.length ? ids : null;
+}
+export function vlanColors(cables: VlanEnds[]): (c: VlanEnds) => string {
+  const ids = [...new Set(cables.map(cableVlan).filter((v): v is number[] => Array.isArray(v) && v.length === 1).map((v) => v[0]))].sort((x, y) => x - y);
+  return (c) => { const v = cableVlan(c); if (v === "trunk" || !v) return v ? TRUNK : NO_VLAN; if (v.length > 1) return MISMATCH; const i = ids.indexOf(v[0]); return shade(VLAN_COLORS[i % VLAN_COLORS.length], Math.floor(i / VLAN_COLORS.length) % 3); };
+}
 /** 電力線一個來源一個顏色：A、B 兩路有沒有分開一眼看得出來；避開網路線常用的藍色，全部一起看時分得出來 */
 export const POWER_COLORS = ["#e8730c", "#c026a0", "#7a4a12", "#6d28d9", "#d9363e", "#0f766e", "#b08900", "#4a4f57"];
 export function cableColor(color: string | null, type: string | null): string {
